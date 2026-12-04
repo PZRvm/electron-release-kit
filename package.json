@@ -27,8 +27,8 @@
     "node": ">=20"
   },
   "bin": {
-    "erk": "./cli.mjs",
-    "electron-release-kit": "./cli.mjs"
+    "erk": "cli.mjs",
+    "electron-release-kit": "cli.mjs"
   },
   "main": "./src/main/index.cjs",
   "types": "./src/main/index.d.ts",
