@@ -2,7 +2,7 @@
 
 [简体中文](../faq.md) · [繁體中文](../zh-TW/faq.md) · [English](./faq.md)
 
-[Back to README](../../README.en.md) · [Configuration](./configuration.md) · [API & CLI](./api.md) · [How It Works](./how-it-works.md)
+[Back to README](../../README.md) · [Configuration](./configuration.md) · [API & CLI](./api.md) · [How It Works](./how-it-works.md)
 
 ## Table of Contents
 

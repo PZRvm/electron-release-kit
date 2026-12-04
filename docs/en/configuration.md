@@ -2,7 +2,7 @@
 
 [简体中文](../configuration.md) · [繁體中文](../zh-TW/configuration.md) · [English](./configuration.md)
 
-[Back to README](../../README.en.md) · [API & CLI](./api.md) · [How It Works](./how-it-works.md) · [FAQ](./faq.md)
+[Back to README](../../README.md) · [API & CLI](./api.md) · [How It Works](./how-it-works.md) · [FAQ](./faq.md)
 
 **Zero-config by default**: In most projects you don't need a config file at all—standard defaults work out of the box.  
 When you want to customize behavior, place a config file in your **app root directory** (the directory pointed to by workflow input `working-directory`). Files are resolved in this order:

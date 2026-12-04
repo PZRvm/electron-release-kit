@@ -2,7 +2,7 @@
 
 [简体中文](./configuration.md) · [繁體中文](./zh-TW/configuration.md) · [English](./en/configuration.md)
 
-[返回 README](../README.md) · [API 与命令行](./api.md) · [工作原理](./how-it-works.md) · [常见问题](./faq.md)
+[返回 README](../README.zh-CN.md) · [API 与命令行](./api.md) · [工作原理](./how-it-works.md) · [常见问题](./faq.md)
 
 **零配置即可起步**：在绝大多数项目中，你完全不需要创建任何配置文件，直接按默认约定即可发版。  
 需要自定义行为时，在**应用根目录**（即工作流输入 `working-directory` 指向的目录）放置配置文件即可，支持按以下顺序自动查找：

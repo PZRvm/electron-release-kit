@@ -2,7 +2,7 @@
 
 [简体中文](./api.md) · [繁體中文](./zh-TW/api.md) · [English](./en/api.md)
 
-[返回 README](../README.md) · [配置指南](./configuration.md) · [工作原理](./how-it-works.md) · [常见问题](./faq.md)
+[返回 README](../README.zh-CN.md) · [配置指南](./configuration.md) · [工作原理](./how-it-works.md) · [常见问题](./faq.md)
 
 ## 目录
 
