@@ -1,7 +1,6 @@
 node_modules
 dist
 out
-.release-kit
 package-lock.json
 examples/plain/package-lock.json
 third_party
