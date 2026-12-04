@@ -19,9 +19,26 @@ function fakeNative(state = {}) {
   }
 }
 
-test('initSparkle 与 createSparkle 返回同一种对象', () => {
-  assert.equal(typeof initSparkle, 'function')
-  assert.equal(typeof initSparkle().checkForUpdates, 'function')
+test('initSparkle 立即初始化：onEvent 生效，checkForUpdates 直接可用', () => {
+  const state = {}
+  const events = []
+  const sparkle = initSparkle({
+    platform: 'darwin',
+    bridgePath: () => '/app/Resources/sparkle/bridge.node',
+    load: () => fakeNative(state),
+    onEvent: (event) => events.push(event.type)
+  })
+  assert.equal(sparkle.available, true)
+  assert.equal(sparkle.checkForUpdates(), true)
+  state.emit('{"type":"found","version":"1.1.0"}')
+  assert.deepEqual(events, ['found'])
+})
+
+test('initSparkle 不可用时返回 false，而不是抛错', () => {
+  const sparkle = initSparkle({ platform: 'linux' })
+  assert.equal(sparkle.available, false)
+  assert.equal(sparkle.reason, 'unsupported-platform')
+  assert.equal(sparkle.checkForUpdates(), false)
 })
 
 test('非 macOS 上 init 返回 false，其余调用都是安全的空操作', () => {
@@ -76,13 +93,30 @@ test('加载成功后事件分发给 init 的回调与 on 的订阅者', () => {
   assert.deepEqual(loaded, ['/app/Resources/sparkle/bridge.node'])
 })
 
-test('原生模块接口不完整时抛错', () => {
+test('原生模块接口不完整或加载失败时标记原因，不抛错', (t) => {
+  const original = console.error
+  console.error = () => {}
+  t.after(() => {
+    console.error = original
+  })
   const sparkle = createSparkle({
     platform: 'darwin',
     bridgePath: () => '/app/bridge.node',
     load: () => ({})
   })
-  assert.throws(() => sparkle.init(), /接口不完整/)
+  assert.equal(sparkle.init(), false)
+  assert.equal(sparkle.reason, 'bridge-invalid')
+  const broken = createSparkle({
+    platform: 'darwin',
+    bridgePath: () => '/app/bridge.node',
+    load: () => {
+      throw new Error('dlopen failed')
+    }
+  })
+  assert.equal(broken.init(), false)
+  assert.equal(broken.reason, 'init-failed')
+  assert.equal(broken.available, false)
+  assert.equal(broken.checkForUpdates(), false)
 })
 
 test('artifactNames 与 artifactTemplates 展开后一致', () => {

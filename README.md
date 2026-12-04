@@ -143,14 +143,16 @@ Reusable release infrastructure for `electron-builder` apps: Sparkle + EdDSA aut
 ## 主进程 API
 
 ```js
+// 在 app.whenReady() 之后调用，立即初始化并返回
 const sparkle = initSparkle({ onEvent?: (event) => void })
-sparkle.init()               // app.whenReady() 之后调用。返回是否可用；非 macOS 和开发模式返回 false
-sparkle.checkForUpdates()   // 弹出标准更新窗口。上一个更新会话未结束时返回 false
-sparkle.canCheckForUpdates() // 用于决定「检查更新」菜单是否置灰
-sparkle.on(type, listener)  // type：found | not-found | downloaded | will-install | cycle-finished
-sparkle.available            // 是否已就绪
-sparkle.reason               // 不可用的原因：unsupported-platform 或 bridge-missing
+sparkle.checkForUpdates() // 弹出标准更新窗口；不可用，或上一个更新会话尚未结束时返回 false
+sparkle.canCheckForUpdates() // 更新器已就绪且可以发起新的检查，用于决定「检查更新」菜单是否置灰
+sparkle.on(type, listener) // type：found | not-found | downloaded | will-install | cycle-finished
+sparkle.available // 是否可用
+sparkle.reason // 不可用的原因：unsupported-platform | bridge-missing | bridge-invalid | init-failed
 ```
+
+初始化失败不会抛错：应用照常启动，只是没有更新入口，原因同时打印到主进程日志。需要自己控制初始化时机时，用 `createSparkle(options)` 创建，之后调用 `sparkle.init(callback)`。
 
 原生桥只导出 `init`、`checkForUpdates`、`canCheckForUpdates` 三个函数，窗口、下载、验签和替换全部由官方 Sparkle 完成。
 
@@ -182,7 +184,7 @@ sparkle.reason               // 不可用的原因：unsupported-platform 或 br
 
 **CI 里 macOS 签名校验失败。** 确认发布由 `erk build` 打包，且不是自己绕过工作流直接调用 `electron-builder`。
 
-**本地联调更新。** 构建时设置 `SPARKLE_FEED_URL`（模板里可用 `<arch>`）指向本地 appcast，并在配置里打开 `sparkle.allowInsecureFeed`。
+**本地联调更新。** 构建时设置 `SPARKLE_FEED_URL`（模板里可用 `<arch>`）指向本地 appcast，并在配置里打开 `sparkle.allowInsecureFeed`。示例应用支持两个开关：`ERK_EXAMPLE_CHECK=1` 启动后自动检查一次更新，`ERK_EXAMPLE_QUIT_ON=downloaded` 下载完成后自动退出以演练安装与重启。
 
 **国内网络。** Sparkle 与 headers 从 GitHub 和 Electron 官方地址下载；安装包走项目自己的 `.npmrc` 镜像。
 

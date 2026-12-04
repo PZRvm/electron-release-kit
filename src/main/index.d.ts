@@ -10,16 +10,19 @@ export type SparkleEventType = SparkleEvent['type']
 export interface Sparkle {
   /** 原生桥已就绪时为 true。 */
   readonly available: boolean
-  /** 不可用的原因：unsupported-platform（非 macOS）或 bridge-missing（未打包的开发模式）。 */
+  /**
+   * 不可用的原因：unsupported-platform（非 macOS）、bridge-missing（未打包的开发模式）、
+   * bridge-invalid（桥的接口不完整）或 init-failed（桥加载或 Sparkle 启动失败，详见日志）。
+   */
   readonly reason: string
   /**
    * 启动 Sparkle。必须在 app.whenReady() 之后、主线程上调用；重复调用无副作用。
-   * 返回是否可用。
+   * 返回是否可用，不可用时不会抛错。
    */
   init(onEvent?: (event: SparkleEvent) => void): boolean
-  /** 弹出标准更新窗口。上一个更新会话未结束时忽略本次请求并返回 false。 */
+  /** 弹出标准更新窗口。不可用，或上一个更新会话尚未结束时忽略本次请求并返回 false。 */
   checkForUpdates(): boolean
-  /** 是否可以发起新的检查，用于决定「检查更新」菜单是否置灰。 */
+  /** 更新器已就绪且可以发起新的检查，用于决定「检查更新」菜单是否置灰。 */
   canCheckForUpdates(): boolean
   /** 订阅事件，返回取消订阅的函数。 */
   on<K extends SparkleEventType>(
@@ -29,6 +32,8 @@ export interface Sparkle {
 }
 
 export interface SparkleOptions {
+  /** 每个更新事件都会调用；也可以之后用 sparkle.on 订阅。 */
+  onEvent?: (event: SparkleEvent) => void
   /** 应用内桥文件的路径，默认 process.resourcesPath/sparkle/bridge.node。 */
   bridgePath?: () => string
   /** 加载原生模块的方式，默认经 createRequire 加载。 */
@@ -37,5 +42,7 @@ export interface SparkleOptions {
   platform?: string
 }
 
+/** 创建并立即初始化。必须在 app.whenReady() 之后调用；不可用时不抛错，原因见 sparkle.reason。 */
 export function initSparkle(options?: SparkleOptions): Sparkle
+/** 只创建不初始化，需要自己控制初始化时机时使用，之后调用 sparkle.init(callback)。 */
 export function createSparkle(options?: SparkleOptions): Sparkle
