@@ -39,6 +39,23 @@ sparkle.reason // 不可用的原因：unsupported-platform | bridge-missing | b
 
 原生桥只导出 `init`、`checkForUpdates`、`canCheckForUpdates` 三个函数，窗口、下载、验签和替换全部由官方 Sparkle 完成。
 
+## 试用工具用的底层接口
+
+`electron-release-kit/sparkle` 导出几个现成的函数，供项目自己的本地试用工具使用：需要构造新旧两个版本、给打过补丁的应用重新签名时才用得上，正式发布不需要。
+
+```js
+import {
+  prepareSparkleSdk, // 下载并校验 sdk/sparkle.json 钉死的 Sparkle SDK，返回解包目录
+  signArchive, // 用官方 sign_update 给更新包签名，私钥取自 SPARKLE_PRIVATE_KEY
+  renderAppcast, // 渲染 kit 约定的单版本 appcast
+  releaseUrls, // GitHub Release 的 feed 与下载地址
+  validateArchive, // 校验更新包里的 Info.plist 与主程序
+  validateAppcast // 校验 appcast 的格式、归档大小与 EdDSA 签名
+} from 'electron-release-kit/sparkle'
+```
+
+只有 ES Module 一种导入方式。类型定义见包内的 `src/sparkle/index.d.ts`。
+
 ## `erk` 命令行
 
 安装后有两个等价的入口：`npx electron-release-kit <命令>` 和 `npx erk <命令>`。

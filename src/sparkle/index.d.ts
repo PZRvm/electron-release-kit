@@ -1,0 +1,66 @@
+/** 供本地试用工具使用的底层接口：下载并校验 Sparkle SDK、用官方 sign_update 签名、渲染与校验 appcast。 */
+export interface SparkleRepository {
+  owner: string
+  repo: string
+}
+
+export type SparkleArch = 'arm64' | 'x64'
+
+export interface AppcastInput {
+  baseName: string
+  productName: string
+  version: string
+  arch: SparkleArch
+  /** 更新 ZIP 的字节数。 */
+  length: number
+  /** signArchive 返回的 Base64 签名。 */
+  signature: string
+  /** RFC 1123 格式的发布时间。 */
+  date: string
+  repository: SparkleRepository
+  minimumSystemVersion: string
+}
+
+/** generateAppcast 与 validateArchive 共用的目标描述：逐项取自构建清单。 */
+export interface AppcastTarget {
+  baseName: string
+  productName: string
+  version: string
+  arch: SparkleArch
+  repository: SparkleRepository
+  minimumSystemVersion: string
+  /** 写进应用 Info.plist 的更新配置。 */
+  sparkle: { feedUrl: string; publicKey: string; policy: Record<string, boolean | number | string> }
+}
+
+/** 下载并校验 sdk/sparkle.json 钉死的 Sparkle SDK，返回解包后的目录。 */
+export function prepareSparkleSdk(options: {
+  projectDir: string
+  log?: (message: string) => void
+}): string
+
+/** GitHub Release 的 feed、下载与发布页地址。 */
+export function releaseUrls(repository: SparkleRepository): {
+  feed: (arch: string) => string
+  download: (version: string) => string
+  releases: string
+}
+
+/** 渲染 kit 约定的单版本 appcast。 */
+export function renderAppcast(input: AppcastInput): string
+
+/**
+ * 用官方 sign_update 给更新包签名。私钥取自环境变量 SPARKLE_PRIVATE_KEY，只经 stdin 传入。
+ * sdkRoot 是 prepareSparkleSdk 的返回值。
+ */
+export function signArchive(file: string, sdkRoot: string): string
+
+/** 校验更新 ZIP 里应用的 Info.plist 与主程序，必须与目标逐项一致；不符时抛错。 */
+export function validateArchive(file: string, expected: AppcastTarget): void
+
+/** 校验目录里的 appcast：逐字重建比较，再核对归档大小与 EdDSA 签名；不符时抛错。 */
+export function validateAppcast(
+  directory: string,
+  expected: AppcastInput,
+  options?: { key?: string }
+): void

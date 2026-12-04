@@ -43,6 +43,10 @@
       "import": "./src/main/index.cjs",
       "require": "./src/main/index.cjs"
     },
+    "./sparkle": {
+      "types": "./src/sparkle/index.d.ts",
+      "import": "./src/sparkle/index.mjs"
+    },
     "./after-pack": "./src/hooks/after-pack.cjs",
     "./package.json": "./package.json"
   },
