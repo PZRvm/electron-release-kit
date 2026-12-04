@@ -1,0 +1,180 @@
+// Sparkle appcast 的生成与校验，以及更新 ZIP 内实际元数据的核对。
+import { execFileSync } from 'node:child_process'
+import { verify } from 'node:crypto'
+import { readFileSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { createRequire } from 'node:module'
+import { publicKey, validateSigningKeys } from './keys.mjs'
+import { artifactNames } from './plan.mjs'
+import { ARCHS, prepareSparkleSdk, STABLE_VERSION } from './sparkle-sdk.mjs'
+
+const requireKit = createRequire(import.meta.url)
+const MAX_NOTES = 12000
+
+export function releaseUrls(repository) {
+  const base = `https://github.com/${repository.owner}/${repository.repo}`
+  return {
+    feed: (arch) => `${base}/releases/latest/download/appcast-${arch}.xml`,
+    download: (version) => `${base}/releases/download/v${version}`,
+    releases: `${base}/releases`
+  }
+}
+
+function xml(value) {
+  return String(value).replace(
+    /[&<>"']/g,
+    (character) =>
+      ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&apos;' })[character]
+  )
+}
+
+function checkedNames(baseName, version, arch) {
+  if (!STABLE_VERSION.test(version) || !ARCHS.includes(arch)) {
+    throw new Error('无效的 appcast 版本或架构')
+  }
+  return artifactNames(baseName, version)
+}
+
+export function renderAppcast({
+  baseName,
+  productName,
+  version,
+  arch,
+  length,
+  signature,
+  date,
+  repository,
+  minimumSystemVersion
+}) {
+  const names = checkedNames(baseName, version, arch)
+  const urls = releaseUrls(repository)
+  const base = urls.download(version)
+  return `<?xml version="1.0" encoding="utf-8"?>
+<rss version="2.0" xmlns:sparkle="http://www.andymatuschak.org/xml-namespaces/sparkle">
+  <channel>
+    <title>${xml(productName)}</title>
+    <item>
+      <title>${xml(version)}</title>
+      <pubDate>${xml(date)}</pubDate>
+      <sparkle:version>${xml(version)}</sparkle:version>
+      <sparkle:shortVersionString>${xml(version)}</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>${xml(minimumSystemVersion)}</sparkle:minimumSystemVersion>
+      <sparkle:fullReleaseNotesLink>${xml(urls.releases)}</sparkle:fullReleaseNotesLink>
+      <sparkle:releaseNotesLink>${xml(`${base}/${names.notes}`)}</sparkle:releaseNotesLink>
+      <enclosure url="${xml(`${base}/${names.mac(arch).zip}`)}" length="${length}" type="application/octet-stream" sparkle:edSignature="${signature}" />
+    </item>
+  </channel>
+</rss>
+`
+}
+
+/**
+ * 仅接受 kit 生成的单版本规范格式：逐字重建比较，拒绝实体、额外条目、重复字段与任意 URL，
+ * 再核对归档大小与 EdDSA 签名。
+ */
+export function validateAppcast(directory, expected, { key } = {}) {
+  const names = checkedNames(expected.baseName, expected.version, expected.arch)
+  const mac = names.mac(expected.arch)
+  const text = readFileSync(join(directory, mac.appcast), 'utf8')
+  if (text.length > 8192) throw new Error(`appcast 过大：${mac.appcast}`)
+  const signature = text.match(/sparkle:edSignature="([A-Za-z0-9+/]{86}==)"/)?.[1]
+  const length = text.match(/length="([1-9]\d*)"/)?.[1]
+  const date = text.match(/<pubDate>([^<]+)<\/pubDate>/)?.[1]
+  if (
+    !signature ||
+    !length ||
+    !date ||
+    !Number.isFinite(Date.parse(date)) ||
+    text !== renderAppcast({ ...expected, length, signature, date })
+  ) {
+    throw new Error(`appcast 格式、版本或 URL 不符：${mac.appcast}`)
+  }
+  const bytes = readFileSync(join(directory, mac.zip))
+  if (
+    bytes.length !== Number(length) ||
+    !verify(null, bytes, publicKey(key), Buffer.from(signature, 'base64'))
+  ) {
+    throw new Error(`Sparkle 归档大小或 EdDSA 签名不符：${mac.zip}`)
+  }
+}
+
+/** 核对更新 ZIP 里应用的 Info.plist 与主程序：它们必须与被签名的目标完全一致。 */
+export function validateArchive(file, expected) {
+  if (process.platform !== 'darwin') throw new Error('更新 ZIP 校验需要在 macOS 上执行')
+  const zip = new (requireKit('adm-zip'))(file)
+  const infos = zip
+    .getEntries()
+    .filter((entry) => /^[^/]+\.app\/Contents\/Info\.plist$/.test(entry.entryName))
+  if (infos.length !== 1) throw new Error('更新 ZIP 必须包含唯一的顶层应用包')
+  const plist = infos[0].getData()
+  const get = (key) =>
+    execFileSync('plutil', ['-extract', key, 'raw', '-o', '-', '-'], {
+      input: plist,
+      encoding: 'utf8'
+    }).trim()
+  const expectedPlist = {
+    CFBundleVersion: expected.version,
+    CFBundleShortVersionString: expected.version,
+    LSMinimumSystemVersion: expected.minimumSystemVersion,
+    SUPublicEDKey: expected.sparkle.publicKey,
+    SUFeedURL: expected.sparkle.feedUrl,
+    ...expected.sparkle.policy
+  }
+  for (const [key, value] of Object.entries(expectedPlist)) {
+    if (get(key) !== String(value)) {
+      throw new Error(`归档应用的 ${key} 与签名目标不一致：期望 ${value}`)
+    }
+  }
+  const executable = get('CFBundleExecutable')
+  if (!executable || /[/\\]/.test(executable)) throw new Error('无效的主程序路径')
+  const binaryEntry = infos[0].entryName.replace('Info.plist', `MacOS/${executable}`)
+  const entry = zip.getEntry(binaryEntry)
+  if (!entry) throw new Error('归档缺少主程序')
+  const binary = entry.getData()
+  if (
+    binary.length < 8 ||
+    binary.readUInt32LE(0) !== 0xfeedfacf ||
+    binary.readUInt32LE(4) !== (expected.arch === 'arm64' ? 0x100000c : 0x1000007)
+  ) {
+    throw new Error('归档主程序架构不匹配')
+  }
+}
+
+/** 用官方 sign_update 签名归档。私钥只走 stdin：不出现在参数、产物或日志中。 */
+export function signArchive(file, sdkRoot) {
+  return execFileSync(join(sdkRoot, 'bin', 'sign_update'), ['--ed-key-file', '-', '-p', file], {
+    input: `${process.env.SPARKLE_PRIVATE_KEY}\n`,
+    encoding: 'utf8',
+    stdio: ['pipe', 'pipe', 'pipe']
+  }).trim()
+}
+
+/** 校验更新 ZIP、用官方工具签名、写出发布说明与 appcast，再反向校验一遍。 */
+export function generateAppcast(outDir, expected) {
+  validateSigningKeys()
+  const sdkRoot = prepareSparkleSdk({ projectDir: expected.projectDir })
+  const names = checkedNames(expected.baseName, expected.version, expected.arch)
+  const archive = join(outDir, names.mac(expected.arch).zip)
+  validateArchive(archive, expected)
+  const signature = signArchive(archive, sdkRoot)
+  if (!expected.notes?.trim() || expected.notes.length > MAX_NOTES) {
+    throw new Error('版本更新日志为空或过长')
+  }
+  writeFileSync(join(outDir, names.notes), expected.notes)
+  writeFileSync(
+    join(outDir, names.mac(expected.arch).appcast),
+    renderAppcast({
+      baseName: expected.baseName,
+      productName: expected.productName,
+      version: expected.version,
+      arch: expected.arch,
+      repository: expected.repository,
+      minimumSystemVersion: expected.minimumSystemVersion,
+      length: readFileSync(archive).length,
+      signature,
+      date: new Date().toUTCString()
+    })
+  )
+  validateAppcast(outDir, expected)
+  return names.mac(expected.arch).appcast
+}

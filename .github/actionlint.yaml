@@ -1,0 +1,6 @@
+# actionlint 1.7.12 的属性表还没收录 job.workflow_repository / job.workflow_sha，
+# 但它们是 GitHub 官方文档给出的「可复用工作流检出自身」的写法。只豁免这两条，其余照常检查。
+paths:
+  .github/workflows/release.yml:
+    ignore:
+      - 'property "workflow_(repository|sha)" is not defined'

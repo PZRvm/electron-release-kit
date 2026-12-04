@@ -1,0 +1,77 @@
+// 测试共用的小工具：临时目录、密钥、签名、临时 git 仓库。
+import { execFileSync } from 'node:child_process'
+import { createPrivateKey, randomBytes, sign } from 'node:crypto'
+import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { dirname, join } from 'node:path'
+import { generateSparkleKeys } from '../src/lib/keys.mjs'
+
+const PKCS8_PREFIX = Buffer.from('302e020100300506032b657004220420', 'hex')
+
+export function tempDir(prefix = 'erk-test-') {
+  return mkdtempSync(join(tmpdir(), prefix))
+}
+
+export function write(file, content) {
+  mkdirSync(dirname(file), { recursive: true })
+  writeFileSync(
+    file,
+    typeof content === 'string' || Buffer.isBuffer(content)
+      ? content
+      : JSON.stringify(content, null, 2)
+  )
+  return file
+}
+
+export function json(file, value) {
+  return write(file, `${JSON.stringify(value, null, 2)}\n`)
+}
+
+export function makeKeys() {
+  return generateSparkleKeys()
+}
+
+/** 等价于官方 sign_update 的输出：Ed25519 签名的 Base64。 */
+export function signEd25519(seed, bytes) {
+  const key = createPrivateKey({
+    key: Buffer.concat([PKCS8_PREFIX, Buffer.from(seed, 'base64')]),
+    type: 'pkcs8',
+    format: 'der'
+  })
+  return sign(null, bytes, key).toString('base64')
+}
+
+export function randomFile(file, size) {
+  return write(file, randomBytes(size))
+}
+
+export function gitIn(dir, ...args) {
+  return execFileSync(
+    'git',
+    [
+      '-c',
+      'user.email=test@example.com',
+      '-c',
+      'user.name=test',
+      '-c',
+      'commit.gpgsign=false',
+      ...args
+    ],
+    { cwd: dir, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }
+  ).trim()
+}
+
+/** 建一个带一次初始提交的临时 git 仓库。 */
+export function initRepo(dir) {
+  gitIn(dir, 'init', '-q', '-b', 'main')
+  write(join(dir, 'README.md'), '# test\n')
+  gitIn(dir, 'add', '.')
+  gitIn(dir, 'commit', '-q', '-m', 'init')
+  return dir
+}
+
+export function commitAll(dir, message) {
+  gitIn(dir, 'add', '-A')
+  gitIn(dir, 'commit', '-q', '-m', message)
+  return gitIn(dir, 'rev-parse', 'HEAD')
+}

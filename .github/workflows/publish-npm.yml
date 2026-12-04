@@ -1,0 +1,52 @@
+# 推送版本标签时把 npm 包发布到官方源。
+# 首次发布需要在本机执行 npm login 与 npm publish，之后在 npm 包设置里把本仓库设为 Trusted Publisher，
+# 此后的发布由这个工作流自动完成，不需要保存任何 token。
+name: Publish to npm
+
+on:
+  push:
+    tags:
+      - 'v[0-9]+.[0-9]+.[0-9]+'
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    name: 发布 electron-release-kit
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      # Trusted Publishing 通过 OIDC 换取短期凭证，需要 id-token: write。
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # Trusted Publishing 要求 npm CLI >= 11.5.1、Node >= 22.14，Node 24 自带的 npm 满足。
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '24'
+          registry-url: 'https://registry.npmjs.org'
+          package-manager-cache: false
+      - run: npm ci
+      - run: npm test
+      # 标签必须与 package.json 的版本一致；该版本已经在 npm 上时跳过，重复推送标签不会报错。
+      - id: state
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          version="$(node -p "require('./package.json').version")"
+          if [ "v$version" != "$TAG" ]; then
+            echo "标签 $TAG 与 package.json 的版本 $version 不一致" >&2
+            exit 1
+          fi
+          if npm view "electron-release-kit@$version" version >/dev/null 2>&1; then
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+            echo "electron-release-kit@$version 已在 npm 上，跳过发布"
+          else
+            echo "skip=false" >> "$GITHUB_OUTPUT"
+          fi
+      - run: npm publish
+        if: steps.state.outputs.skip != 'true'

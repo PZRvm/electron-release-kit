@@ -1,0 +1,48 @@
+'use strict'
+// electron-builder 的 afterPack 入口：afterPack: electron-release-kit/after-pack
+// 先执行消费方自己的钩子，再在 macOS 上嵌入 Sparkle，最后写出构建清单。
+const { createRequire } = require('node:module')
+const { join, resolve } = require('node:path')
+const { pathToFileURL } = require('node:url')
+
+const requireFromKit = createRequire(__filename)
+const lib = (name) => import(pathToFileURL(requireFromKit.resolve(`../lib/${name}`)).href)
+
+async function loadHook(specifier, projectDir) {
+  if (typeof specifier === 'function') return specifier
+  if (typeof specifier !== 'string' || !specifier) return null
+  const base = specifier.startsWith('.')
+    ? resolve(projectDir, specifier)
+    : createRequire(join(projectDir, 'package.json')).resolve(specifier)
+  try {
+    const loaded = require(base)
+    return loaded.default || loaded
+  } catch (error) {
+    if (error.code !== 'ERR_REQUIRE_ESM') throw error
+    const loaded = await import(pathToFileURL(base).href)
+    return loaded.default || loaded
+  }
+}
+
+async function afterPack(context) {
+  const projectDir = context.packager.projectDir || process.cwd()
+  const { loadKitConfig } = await lib('config.mjs')
+  const { config } = await loadKitConfig(projectDir)
+  const app = await lib('mac-app.mjs')
+  const arch = app.ARCH_BY_NUMBER[context.arch]
+  if (!arch) throw new Error(`electron-release-kit 只支持 arm64 / x64，当前架构：${context.arch}`)
+  // 消费方自己的钩子先执行，之后才写入 Sparkle，保证它们看到的是原始产物。
+  for (const specifier of [config.hooks.afterPack, process.env.ERK_CHAINED_AFTER_PACK]) {
+    const hook = await loadHook(specifier, projectDir)
+    if (hook) await hook(context)
+  }
+  if (context.electronPlatformName !== 'darwin') {
+    app.writePlainManifest(context, config, context.electronPlatformName, arch)
+    return
+  }
+  const manifest = app.embedSparkle(context, { kitConfig: config, arch })
+  console.log(`[erk] Sparkle 已嵌入 ${manifest.appName}：feed ${manifest.sparkle.feedUrl}`)
+}
+
+module.exports = afterPack
+module.exports.default = afterPack

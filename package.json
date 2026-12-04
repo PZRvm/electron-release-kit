@@ -1,0 +1,70 @@
+{
+  "name": "electron-release-kit",
+  "version": "1.0.0",
+  "description": "Reusable release kit for electron-builder apps: Sparkle + EdDSA auto-update on macOS, NSIS + electron-updater on Windows, and GitHub Actions three-target packaging with atomic releases.",
+  "license": "MIT",
+  "author": "Zerui Pang",
+  "homepage": "https://github.com/PZRvm/electron-release-kit#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/PZRvm/electron-release-kit.git"
+  },
+  "bugs": {
+    "url": "https://github.com/PZRvm/electron-release-kit/issues"
+  },
+  "keywords": [
+    "electron",
+    "electron-builder",
+    "sparkle",
+    "auto-update",
+    "ed25519",
+    "nsis",
+    "github-actions",
+    "reusable-workflow"
+  ],
+  "type": "module",
+  "engines": {
+    "node": ">=20"
+  },
+  "bin": {
+    "erk": "./cli.mjs",
+    "electron-release-kit": "./cli.mjs"
+  },
+  "main": "./src/main/index.cjs",
+  "types": "./src/main/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./src/main/index.d.ts",
+      "import": "./src/main/index.cjs",
+      "require": "./src/main/index.cjs"
+    },
+    "./main": {
+      "types": "./src/main/index.d.ts",
+      "import": "./src/main/index.cjs",
+      "require": "./src/main/index.cjs"
+    },
+    "./after-pack": "./src/hooks/after-pack.cjs",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "cli.mjs",
+    "src/",
+    "native/",
+    "sdk/",
+    "LICENSE",
+    "README.md"
+  ],
+  "scripts": {
+    "test": "node --test test/",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "lint:workflows": "actionlint"
+  },
+  "dependencies": {
+    "adm-zip": "0.5.16",
+    "js-yaml": "4.3.2"
+  },
+  "devDependencies": {
+    "prettier": "3.7.4"
+  }
+}

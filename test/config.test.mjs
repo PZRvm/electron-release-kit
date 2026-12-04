@@ -1,0 +1,126 @@
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import { join } from 'node:path'
+import {
+  CONFIG_FILES,
+  defaultConfig,
+  fill,
+  loadKitConfig,
+  resolveFeedUrl,
+  resolveRepository
+} from '../src/lib/config.mjs'
+import { json, tempDir, write } from './helpers.mjs'
+
+const repository = { owner: 'octo', repo: 'app' }
+
+function configDir(name, value) {
+  const dir = tempDir('erk-config-')
+  if (name.endsWith('.json')) json(join(dir, name), value)
+  else write(join(dir, name), `export default ${JSON.stringify(value)}`)
+  return dir
+}
+
+test('没有配置文件时全部使用默认值', async () => {
+  const dir = tempDir('erk-config-')
+  assert.deepEqual(await loadKitConfig(dir), { config: defaultConfig(), file: null })
+  assert.deepEqual(CONFIG_FILES, [
+    'release-kit.config.mjs',
+    'release-kit.config.cjs',
+    'release-kit.config.json'
+  ])
+})
+
+test('JSON 配置与默认值合并', async () => {
+  const dir = configDir('release-kit.config.json', {
+    releaseNotes: { strict: false },
+    artifacts: { baseName: 'my-app' },
+    sparkle: { localizedDisplayNames: { zh_CN: '示例应用' } }
+  })
+  const { config, file } = await loadKitConfig(dir)
+  assert.equal(config.releaseNotes.strict, false)
+  assert.equal(config.releaseNotes.file, defaultConfig().releaseNotes.file)
+  assert.equal(config.artifacts.baseName, 'my-app')
+  assert.deepEqual(config.sparkle.localizedDisplayNames, { zh_CN: '示例应用' })
+  assert.ok(file.endsWith('release-kit.config.json'))
+})
+
+test('未知键、类型错误、保留键和缺失的 SHA-256 都会报错', async () => {
+  const cases = [
+    [{ sparkle: { headerz: 'kit' } }, /不是可识别的配置项/],
+    [{ releaseNotes: { strict: 'no' } }, /应为布尔值/],
+    [{ releaseInputs: { ignore: 'docs' } }, /应为数组/],
+    [{ releaseNotes: { file: 'notes.md' } }, /<version>/],
+    [{ sparkle: { infoPlist: { SUFeedURL: 'x' } } }, /保留键/],
+    [{ sparkle: { headers: { version: '33.0.0' } } }, /sha256 必填/],
+    [{ sparkle: { loadSmoke: 'maybe' } }, /loadSmoke/],
+    [{ artifacts: { baseName: '@scope/app' } }, /baseName/]
+  ]
+  for (const [value, message] of cases) {
+    const dir = configDir('release-kit.config.json', value)
+    await assert.rejects(loadKitConfig(dir), message)
+  }
+})
+
+test('mjs 与 cjs 配置都能加载', async () => {
+  const mjs = tempDir('erk-config-')
+  write(join(mjs, 'release-kit.config.mjs'), 'export default { releaseNotes: { strict: false } }\n')
+  assert.equal((await loadKitConfig(mjs)).config.releaseNotes.strict, false)
+  const cjs = tempDir('erk-config-')
+  write(
+    join(cjs, 'release-kit.config.cjs'),
+    'module.exports = { releaseNotes: { strict: false } }\n'
+  )
+  assert.equal((await loadKitConfig(cjs)).config.releaseNotes.strict, false)
+})
+
+test('resolveRepository：publish 优先，其次 package.json，最后 GITHUB_REPOSITORY', () => {
+  const publish = { provider: 'github', owner: 'a', repo: 'b' }
+  assert.equal(resolveRepository({ publish, pkg: { repository: 'github:c/d' }, env: {} }).repo, 'b')
+  assert.equal(
+    resolveRepository({ publish: [{ provider: 'github', owner: 'a', repo: 'b' }], env: {} }).repo,
+    'b'
+  )
+  assert.equal(
+    resolveRepository({ publish: 'github', pkg: { repository: 'github:c/d' }, env: {} }).repo,
+    'd'
+  )
+  assert.equal(
+    resolveRepository({ pkg: { repository: { url: 'git+https://github.com/c/d.git' } }, env: {} })
+      .owner,
+    'c'
+  )
+  assert.equal(resolveRepository({ env: { GITHUB_REPOSITORY: 'e/f' } }).source, 'GITHUB_REPOSITORY')
+  assert.throws(() => resolveRepository({ env: {} }), /无法确定 GitHub 仓库/)
+})
+
+test('resolveFeedUrl：默认指向 Latest Release，构建期可覆盖，非 HTTPS 需显式允许', () => {
+  const config = defaultConfig()
+  const feed = resolveFeedUrl({ arch: 'arm64', repository, config, env: {} })
+  assert.equal(feed.url, 'https://github.com/octo/app/releases/latest/download/appcast-arm64.xml')
+  assert.equal(feed.overridden, false)
+  const overridden = resolveFeedUrl({
+    arch: 'x64',
+    repository,
+    config,
+    env: { SPARKLE_FEED_URL: 'https://example.com/<arch>.xml' }
+  })
+  assert.equal(overridden.url, 'https://example.com/x64.xml')
+  assert.equal(overridden.overridden, true)
+  const local = { SPARKLE_FEED_URL: 'http://127.0.0.1:7000/appcast-<arch>.xml' }
+  assert.throws(
+    () => resolveFeedUrl({ arch: 'x64', repository, config, env: local }),
+    /allowInsecureFeed/
+  )
+  const allowed = resolveFeedUrl({
+    arch: 'x64',
+    repository,
+    config: { ...config, sparkle: { ...config.sparkle, allowInsecureFeed: true } },
+    env: local
+  })
+  assert.equal(allowed.insecure, true)
+})
+
+test('fill 替换占位符并拒绝未知占位符', () => {
+  assert.equal(fill('appcast-<arch>.xml', { arch: 'x64' }), 'appcast-x64.xml')
+  assert.throws(() => fill('a-<bogus>', { arch: 'x64' }), /未知占位符/)
+})

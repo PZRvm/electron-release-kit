@@ -1,0 +1,123 @@
+# kit 自测：单元测试、原生桥在各 Electron 版本上的加载冒烟、发布流程演练（不发布）。
+name: Kit self-test
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: selftest-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  unit:
+    name: 单元测试与静态检查
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - run: npm run format:check
+      - name: 工作流静态检查
+        uses: rhysd/actionlint@914e7df21a07ef503a81201c76d2b11c789d3fca # v1.7.12
+        with:
+          files: .github/workflows/*.yml
+
+  native:
+    name: 原生桥冒烟（${{ matrix.arch }} / Electron ${{ matrix.electron }}）
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        # 用同一份钉死的 headers 编译，分别在新旧 Electron 上加载，验证 headers 与 Electron 版本解耦。
+        include:
+          - os: macos-15
+            arch: arm64
+            electron: '45'
+          - os: macos-15
+            arch: arm64
+            electron: '33'
+          - os: macos-15-intel
+            arch: x64
+            electron: '45'
+          - os: macos-15-intel
+            arch: x64
+            electron: '33'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '22'
+          package-manager-cache: false
+      - name: 安装被测 Electron
+        run: |
+          mkdir -p "$RUNNER_TEMP/electron-under-test"
+          echo '{"name":"electron-under-test","private":true}' > "$RUNNER_TEMP/electron-under-test/package.json"
+          npm install --prefix "$RUNNER_TEMP/electron-under-test" --no-audit --no-fund "electron@${{ matrix.electron }}"
+      # 新版 electron 包没有 postinstall，二进制要显式下载；旧版已装好时这一步是空操作。
+      - name: 下载被测 Electron 的二进制
+        run: node "$RUNNER_TEMP/electron-under-test/node_modules/electron/install.js"
+      - name: 编译原生桥并加载
+        run: >-
+          node cli.mjs native-smoke --arch ${{ matrix.arch }}
+          --electron "$RUNNER_TEMP/electron-under-test/node_modules/electron/dist/Electron.app/Contents/MacOS/Electron"
+      # macOS 收尾路径的回归测试需要系统的 plutil 和官方 sign_update，其余平台自动跳过。
+      - name: 全量单元测试
+        if: matrix.arch == 'arm64' && matrix.electron == '45'
+        run: npm ci --no-audit --no-fund && npm test
+
+  # 演练不发布任何东西，密钥每次现场生成、用完即弃，仓库里不需要预先配置。
+  keys:
+    name: 生成演练用的一次性密钥
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      public: ${{ steps.keys.outputs.public }}
+      private: ${{ steps.keys.outputs.private }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '22'
+          package-manager-cache: false
+      - id: keys
+        run: |
+          node cli.mjs keys generate --stdout > "$RUNNER_TEMP/keys.txt"
+          pattern='^[A-Za-z0-9+/]{43}=$'
+          {
+            echo "public=$(grep -m1 -E "$pattern" "$RUNNER_TEMP/keys.txt")"
+            echo "private=$(grep -E "$pattern" "$RUNNER_TEMP/keys.txt" | tail -n 1)"
+          } >> "$GITHUB_OUTPUT"
+
+  release:
+    name: 发布流程演练（不发布）
+    needs: [unit, native, keys]
+    uses: ./.github/workflows/release.yml
+    permissions:
+      contents: write
+    with:
+      working-directory: examples/plain
+      # 示例用 file:../.. 链接本仓库，npm 不会替被链接的包安装它自己的依赖，需要单独装一次。
+      install-command: npm ci && npm ci --prefix ../.. --omit=dev
+      build-command: npm run build
+      sparkle-public-ed-key: ${{ needs.keys.outputs.public }}
+      dry-run: true
+    secrets:
+      SPARKLE_PRIVATE_KEY: ${{ needs.keys.outputs.private }}

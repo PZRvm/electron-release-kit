@@ -1,0 +1,16 @@
+{
+  "sparkle": {
+    "version": "2.10.1",
+    "url": "https://github.com/sparkle-project/Sparkle/releases/download/2.10.1/Sparkle-2.10.1.tar.xz",
+    "sha256": "1a856d2a9edb8e628de88121d7be04cf0e2167f8641650b78fca00b14244cf27",
+    "license": "MIT",
+    "source": "https://github.com/sparkle-project/Sparkle/tree/2.10.1"
+  },
+  "electronHeaders": {
+    "version": "45.3.0",
+    "url": "https://artifacts.electronjs.org/headers/dist/v45.3.0/node-v45.3.0-headers.tar.gz",
+    "sha256": "f41d98ee91b154a09d5397b9ff676986174c6adfc5d23d57e1e43aa73bfb13d4"
+  },
+  "napiVersion": 8,
+  "deploymentTarget": "13.0"
+}

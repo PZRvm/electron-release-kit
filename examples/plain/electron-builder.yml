@@ -1,0 +1,16 @@
+# 示例的 electron-builder 配置。afterPack、安装包命名、dmg + zip 目标由 erk build 自动补全。
+appId: com.pzrvm.erk-example
+productName: ERK Example
+files:
+  - src/**
+  - out/**
+  - index.html
+mac:
+  # 免费路线：ad-hoc 签名，不需要 Apple 开发者证书
+  identity: '-'
+  hardenedRuntime: false
+  notarize: false
+publish:
+  provider: github
+  owner: PZRvm
+  repo: electron-release-kit

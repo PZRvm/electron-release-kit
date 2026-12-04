@@ -1,0 +1,19 @@
+{
+  "name": "erk-example-plain",
+  "version": "0.0.1",
+  "description": "electron-release-kit 自测用的最小 Electron 应用：无打包器、纯 HTML",
+  "private": true,
+  "main": "src/main.js",
+  "author": "example.com",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "start": "npm run build && electron .",
+    "dist:mac": "npm run build && erk build --mac",
+    "dist:win": "npm run build && erk build --win"
+  },
+  "devDependencies": {
+    "electron": "45.3.0",
+    "electron-builder": "^26.0.12",
+    "electron-release-kit": "file:../.."
+  }
+}

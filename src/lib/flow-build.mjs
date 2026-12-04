@@ -1,0 +1,318 @@
+// erk build / mac-artifacts / artifact-list / workflow-check：构建阶段使用的命令。
+import { execFileSync } from 'node:child_process'
+import {
+  appendFileSync,
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  realpathSync,
+  rmSync,
+  statSync,
+  writeFileSync
+} from 'node:fs'
+import { createRequire } from 'node:module'
+import { join, relative, resolve } from 'node:path'
+import { pathToFileURL } from 'node:url'
+import { generateAppcast } from './appcast.mjs'
+import { loadBuilderConfig } from './builder-config.mjs'
+import { loadKitConfig } from './config.mjs'
+import { manifestPath, readManifest } from './manifest.mjs'
+import { artifactTemplates, readPackage, resolvePlan } from './plan.mjs'
+import { readReleaseNotes } from './release-notes.mjs'
+import { cacheDir, kitVersion, loadBridgeSmoke, runAsNodeEnabled } from './sparkle-sdk.mjs'
+
+const requireFromKit = createRequire(import.meta.url)
+const KIT_HOOK = realpathSync(requireFromKit.resolve('../hooks/after-pack.cjs'))
+export const KIT_HOOK_SPECIFIER = 'electron-release-kit/after-pack'
+
+async function loadContext() {
+  const projectDir = process.cwd()
+  const { config: kitConfig } = await loadKitConfig(projectDir)
+  return { projectDir, kitConfig, pkg: readPackage(projectDir) }
+}
+
+// --config / -c 由 erk 消费，其余参数原样转给 electron-builder。
+function splitArgs(args) {
+  const forward = []
+  let explicit
+  for (let i = 0; i < args.length; i++) {
+    const match = args[i].match(/^(?:--config|-c)(?:=(.*))?$/)
+    if (!match) {
+      forward.push(args[i])
+      continue
+    }
+    explicit = match[1] ?? args[++i]
+  }
+  return { explicit, forward }
+}
+
+function withTarget(target, required) {
+  const list = target === undefined ? [] : Array.isArray(target) ? [...target] : [target]
+  const names = list.map((item) => (typeof item === 'string' ? item : item?.target))
+  for (const name of required) {
+    if (!names.includes(name)) list.push(name)
+  }
+  return list
+}
+
+/** 正式发布所需的配置补全：ad-hoc 签名、dmg + zip 目标、安装包命名、更新日志与 afterPack 钩子。 */
+export function applyReleaseDefaults(config, plan, notes) {
+  const mac = { ...(config.mac || {}) }
+  const win = { ...(config.win || {}) }
+  const nsis = { ...(config.nsis || {}) }
+  const dmg = { ...(config.dmg || {}) }
+  const releaseInfo = { ...(config.releaseInfo || {}) }
+  const templates = artifactTemplates(plan.baseName)
+  // 没有证书材料时默认做 ad-hoc 签名；提供了证书则交给 electron-builder 自动发现。
+  const signingMaterial = ['CSC_LINK', 'WIN_CSC_LINK', 'CSC_KEY_PASSWORD', 'CSC_NAME'].some(
+    (key) => process.env[key]
+  )
+  if ((mac.identity === undefined || mac.identity === null) && !signingMaterial) mac.identity = '-'
+  if (mac.identity === '-' && mac.hardenedRuntime === undefined) mac.hardenedRuntime = false
+  mac.target = withTarget(mac.target, ['dmg', 'zip'])
+  win.target = withTarget(win.target, ['nsis'])
+  for (const [object, expected] of [
+    [mac, templates.mac],
+    [dmg, templates.mac],
+    [nsis, templates.win]
+  ]) {
+    if (object.artifactName !== undefined && object.artifactName !== expected) {
+      console.warn(`[erk] artifactName 与 kit 的文件名约定不一致，已按约定覆盖：${expected}`)
+    }
+    object.artifactName = expected
+  }
+  releaseInfo.releaseNotes = notes
+  return {
+    config: {
+      ...config,
+      mac,
+      win,
+      nsis,
+      dmg,
+      releaseInfo,
+      afterPack: KIT_HOOK_SPECIFIER
+    },
+    chain: config.afterPack
+  }
+}
+
+const overrideExpression = (base, release) =>
+  [
+    '{',
+    `  ...${base},`,
+    `  mac: ${JSON.stringify(release.mac)},`,
+    `  win: ${JSON.stringify(release.win)},`,
+    `  nsis: ${JSON.stringify(release.nsis)},`,
+    `  dmg: ${JSON.stringify(release.dmg)},`,
+    `  releaseInfo: ${JSON.stringify(release.releaseInfo)},`,
+    `  afterPack: ${JSON.stringify(KIT_HOOK_SPECIFIER)}`,
+    '}'
+  ].join('\n')
+
+// 消费方的 JS 配置通过 require / import 引入，保留其中的函数；
+// YAML、JSON 与 package.json#build 配置直接内嵌为字面量。
+// release 是补全后的 electron-builder 配置对象本身。
+export function writeGeneratedConfig({ dir, loaded, release }) {
+  const esm = loaded.format === 'js' && loaded.file.endsWith('.mjs')
+  const file = join(dir, `electron-builder.release.config.${esm ? 'mjs' : 'cjs'}`)
+  rmSync(dir, { recursive: true, force: true })
+  mkdirSync(dir, { recursive: true })
+  if (esm) {
+    const imported = `consumerConfig`
+    writeFileSync(
+      file,
+      `import ${imported} from ${JSON.stringify(pathToFileURL(loaded.file).href)}\n` +
+        `export default ${overrideExpression(imported, release)}\n`
+    )
+  } else {
+    const base =
+      loaded.format === 'js'
+        ? `require(${JSON.stringify(loaded.file)})`
+        : JSON.stringify(loaded.config, null, 2)
+    writeFileSync(
+      file,
+      `'use strict'\nconst consumerConfig = ${base}\nmodule.exports = ${overrideExpression('consumerConfig', release)}\n`
+    )
+  }
+  return file
+}
+
+// 消费方原有的 afterPack 由 kit 的钩子代为调用，路径通过环境变量传给打包进程。
+export function writeChain(dir, loaded, projectDir) {
+  const original = loaded.config.afterPack
+  if (!original) return null
+  const esm = loaded.format === 'js' && loaded.file.endsWith('.mjs')
+  const file = join(dir, `after-pack-chain.${esm ? 'mjs' : 'cjs'}`)
+  if (typeof original === 'string') {
+    const resolved = original.startsWith('.')
+      ? resolve(projectDir, original)
+      : createRequire(join(projectDir, 'package.json')).resolve(original)
+    if (realpathSync(resolved) === KIT_HOOK) return null
+    writeFileSync(
+      file,
+      `'use strict'\nconst hook = require(${JSON.stringify(resolved)})\nmodule.exports.default = hook.default || hook\n`
+    )
+    return file
+  }
+  if (loaded.format !== 'js')
+    throw new Error('afterPack 为函数时，electron-builder 配置必须是 JS 模块')
+  writeFileSync(
+    file,
+    esm
+      ? `import consumerConfig from ${JSON.stringify(pathToFileURL(loaded.file).href)}\nexport default consumerConfig.afterPack\n`
+      : `'use strict'\nconst consumerConfig = require(${JSON.stringify(loaded.file)})\nmodule.exports.default = consumerConfig.afterPack\n`
+  )
+  return file
+}
+
+/**
+ * 用生成的发布配置调用 electron-builder。
+ * 只通过 --config 传配置，不传 -c. 点属性参数（Windows PowerShell 会剥掉 -c 前缀）。
+ */
+export async function buildCommand(args) {
+  const { projectDir, kitConfig, pkg } = await loadContext()
+  const { explicit, forward } = splitArgs(args)
+  const loaded = await loadBuilderConfig(projectDir, explicit)
+  const plan = resolvePlan({ builderConfig: loaded.config, pkg, kitConfig, projectDir })
+  const { body } = readReleaseNotes(plan.version, kitConfig.releaseNotes, {
+    root: projectDir,
+    repository: plan.repository
+  })
+  if (process.platform === 'darwin') {
+    for (const key of ['SPARKLE_PUBLIC_ED_KEY', 'SPARKLE_PRIVATE_KEY']) {
+      if (!process.env[key]) throw new Error(`正式 macOS 构建缺少 ${key}`)
+    }
+  }
+  const release = applyReleaseDefaults(loaded.config, plan, body)
+  const dir = join(cacheDir(projectDir), 'config')
+  const generated = writeGeneratedConfig({ dir, loaded, release: release.config })
+  const chain = writeChain(dir, loaded, projectDir)
+  console.log(`[erk] 发布配置已生成：${generated}`)
+  const cli = createRequire(join(projectDir, 'package.json')).resolve('electron-builder/cli.js')
+  const hasPublish = forward.some((arg) => arg === '--publish' || arg.startsWith('--publish='))
+  execFileSync(
+    process.execPath,
+    [cli, '--config', generated, ...forward, ...(hasPublish ? [] : ['--publish', 'never'])],
+    {
+      cwd: projectDir,
+      stdio: 'inherit',
+      env: chain ? { ...process.env, ERK_CHAINED_AFTER_PACK: chain } : process.env
+    }
+  )
+}
+
+function verifySignature(app) {
+  try {
+    execFileSync('/usr/bin/codesign', ['--verify', '--deep', '--strict', app], { stdio: 'inherit' })
+  } catch {
+    throw new Error(
+      `应用签名校验失败：${app}。请确认 electron-builder 配置了 mac.identity（免费路线用 "-"）；由 PR 合并触发的工作流必须设置 CSC_FOR_PULL_REQUEST=true`
+    )
+  }
+}
+
+function runSmoke({ executable, bridge, mode }) {
+  if (mode === 'off') return
+  if (!runAsNodeEnabled(executable)) {
+    if (mode === 'required') throw new Error('应用关闭了 RunAsNode fuse，无法执行原生桥加载冒烟')
+    console.warn('[erk] 应用关闭了 RunAsNode fuse，已跳过原生桥加载冒烟')
+    return
+  }
+  const result = loadBridgeSmoke({ executable, bridge })
+  console.log(
+    `[erk] 原生桥加载冒烟通过：Electron ${result.electron}（Node ${result.node}，${result.arch}），${result.buildInfo}`
+  )
+}
+
+/** generateAppcast 的目标逐项取自构建清单：被签名、被校验的就是写进应用的那份配置。 */
+export function appcastTarget(plan, manifest, arch, notes) {
+  return {
+    baseName: manifest.baseName,
+    productName: manifest.productName,
+    version: manifest.version,
+    arch,
+    repository: manifest.repository,
+    minimumSystemVersion: manifest.minimumSystemVersion,
+    sparkle: manifest.sparkle,
+    notes,
+    projectDir: plan.projectDir
+  }
+}
+
+/** macOS 构建收尾：校验签名、冒烟加载原生桥、生成 appcast、校验 DMG。 */
+export async function macArtifactsCommand(arch) {
+  if (process.platform !== 'darwin') throw new Error('erk mac-artifacts 只能在 macOS 上运行')
+  const { projectDir, kitConfig, pkg } = await loadContext()
+  const { config } = await loadBuilderConfig(projectDir)
+  const plan = resolvePlan({ builderConfig: config, pkg, kitConfig, projectDir })
+  const manifest = readManifest(plan.outDir, 'darwin', arch)
+  const app = join(manifest.appOutDir, manifest.appName)
+  verifySignature(app)
+  runSmoke({
+    executable: join(app, 'Contents', 'MacOS', manifest.executable),
+    bridge: join(app, 'Contents', 'Resources', 'sparkle', 'bridge.node'),
+    mode: kitConfig.sparkle.loadSmoke
+  })
+  const { body } = readReleaseNotes(plan.version, kitConfig.releaseNotes, {
+    root: projectDir,
+    repository: plan.repository
+  })
+  generateAppcast(plan.outDir, appcastTarget(plan, manifest, arch, body))
+  // electron-builder 的通用 mac 更新清单与 blockmap 不发布，Sparkle 只读 appcast。
+  rmSync(join(plan.outDir, 'latest-mac.yml'), { force: true })
+  for (const file of readdirSync(plan.outDir)) {
+    if (file.endsWith('.blockmap') && file.includes('-mac-')) rmSync(join(plan.outDir, file))
+  }
+  execFileSync('hdiutil', ['verify', join(plan.outDir, plan.artifacts.mac(arch).dmg)], {
+    stdio: 'inherit'
+  })
+  console.log(`[erk] macOS 产物校验完成：${manifest.sparkle.feedUrl}`)
+}
+
+/** 列出需要上传的构建产物，每行一个相对 GitHub 工作区根目录的路径。 */
+export async function artifactListCommand(platform, arch) {
+  const { projectDir, kitConfig, pkg } = await loadContext()
+  const { config } = await loadBuilderConfig(projectDir)
+  const plan = resolvePlan({ builderConfig: config, pkg, kitConfig, projectDir })
+  readManifest(plan.outDir, platform, arch)
+  const files =
+    platform === 'darwin'
+      ? [
+          plan.artifacts.mac(arch).zip,
+          plan.artifacts.mac(arch).dmg,
+          plan.artifacts.mac(arch).appcast,
+          plan.artifacts.notes
+        ]
+      : [
+          plan.artifacts.win(arch).exe,
+          plan.artifacts.win(arch).latest,
+          ...(existsSync(join(plan.outDir, plan.artifacts.win(arch).blockmap))
+            ? [plan.artifacts.win(arch).blockmap]
+            : [])
+        ]
+  files.push(relative(plan.outDir, manifestPath(plan.outDir, platform, arch)))
+  for (const file of files) {
+    if (!statSync(join(plan.outDir, file)).isFile()) throw new Error(`缺少构建产物：${file}`)
+  }
+  // 工作区可能位于符号链接路径下（如 macOS 的 /var），按真实路径求相对路径。
+  const root = realpathSync(resolve(process.env.GITHUB_WORKSPACE || projectDir))
+  const output = `${files.map((file) => relative(root, join(plan.outDir, file))).join('\n')}\n`
+  // 工作流里通过 GITHUB_OUTPUT 取值；本地运行时直接打印。
+  if (process.env.GITHUB_OUTPUT) {
+    appendFileSync(process.env.GITHUB_OUTPUT, `files<<ERK_ARTIFACTS\n${output}ERK_ARTIFACTS\n`)
+  }
+  process.stdout.write(output)
+}
+
+/** 被调用工作流与自己检出的 kit 属于同一个 major，消费方安装的版本必须与之一致。 */
+export function workflowCheckCommand() {
+  const expected = process.env.ERK_WORKFLOW_MAJOR
+  if (!expected) return
+  const major = kitVersion.split('.')[0]
+  if (major !== expected) {
+    throw new Error(
+      `工作流来自 electron-release-kit v${expected}.x，而项目安装的是 ${kitVersion}：请把依赖升到 ${expected}.x，或把工作流引用改为 @v${major}`
+    )
+  }
+  console.log(`[erk] 工作流 v${expected} 与 electron-release-kit ${kitVersion} 匹配`)
+}

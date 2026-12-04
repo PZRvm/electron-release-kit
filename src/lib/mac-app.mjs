@@ -1,0 +1,228 @@
+// 在 electron-builder 的 afterPack 阶段把官方 Sparkle 和原生桥嵌入 .app，并写出构建清单。
+import { execFileSync } from 'node:child_process'
+import { copyFileSync, cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { resolveFeedUrl } from './config.mjs'
+import { patchExecutableUuid } from './mac-uuid.mjs'
+import { writeManifest } from './manifest.mjs'
+import { resolvePlan } from './plan.mjs'
+import {
+  buildBridge,
+  cacheDir,
+  kitVersion,
+  prepareElectronHeaders,
+  prepareSparkleSdk,
+  readInstalledElectron,
+  sparklePin
+} from './sparkle-sdk.mjs'
+import { ED_KEY } from './keys.mjs'
+
+export const ARCH_BY_NUMBER = { 1: 'x64', 3: 'arm64' }
+// 更新策略默认值：只做用户主动检查，不自动检查、下载或安装。可用 sparkle.infoPlist 覆盖。
+const POLICY_KEYS = {
+  SUEnableAutomaticChecks: false,
+  SUAutomaticallyUpdate: false,
+  SUAllowsAutomaticUpdates: false,
+  SUShowReleaseNotes: true,
+  SUEnableJavaScript: false
+}
+
+/** 以消费方的 package.json 和 electron-builder 配置为准确认版本，再汇总成发布计划。 */
+export function buildPlan(context, kitConfig) {
+  const projectDir = context.packager.projectDir || process.cwd()
+  const pkg = JSON.parse(readFileSync(join(projectDir, 'package.json'), 'utf8'))
+  if (context.packager.appInfo.version !== pkg.version) {
+    throw new Error(
+      `应用版本 ${context.packager.appInfo.version} 与 package.json 的 ${pkg.version} 不一致：kit 不支持用 buildVersion 覆盖版本号`
+    )
+  }
+  return resolvePlan({ builderConfig: context.packager.config, pkg, kitConfig, projectDir })
+}
+
+function plistType(value) {
+  if (typeof value === 'boolean') return 'bool'
+  if (Number.isInteger(value)) return 'integer'
+  if (typeof value === 'number') return 'real'
+  return 'string'
+}
+
+function escapePlist(value) {
+  return String(value).replace(/[\\"]/g, (character) => `\\${character}`)
+}
+
+function runPlist(command, info, options = {}) {
+  return execFileSync('/usr/libexec/PlistBuddy', ['-c', command, info], {
+    stdio: 'pipe',
+    encoding: 'utf8',
+    ...options
+  })
+}
+
+function getPlist(info, name) {
+  try {
+    return runPlist(`Print :${name}`, info).trim()
+  } catch {
+    return null
+  }
+}
+
+function setPlist(info, name, type, value) {
+  try {
+    runPlist(`Delete :${name}`, info)
+  } catch (error) {
+    if (!String(error.stderr).includes('Does Not Exist')) throw error
+  }
+  runPlist(`Add :${name} ${type} ${escapePlist(value)}`, info)
+}
+
+function setPlistArray(info, name, values) {
+  try {
+    runPlist(`Delete :${name}`, info)
+  } catch (error) {
+    if (!String(error.stderr).includes('Does Not Exist')) throw error
+  }
+  runPlist(`Add :${name} array`, info)
+  values.forEach((value, index) =>
+    runPlist(`Add :${name}:${index} string ${escapePlist(value)}`, info)
+  )
+}
+
+// 取两个版本号中较高的一个，不低于桥的部署目标。
+function compareVersions(a, b) {
+  const left = String(a || '0')
+    .split('.')
+    .map(Number)
+  const right = String(b).split('.').map(Number)
+  for (let i = 0; i < Math.max(left.length, right.length); i++) {
+    if ((left[i] || 0) !== (right[i] || 0)) return (left[i] || 0) > (right[i] || 0) ? a : b
+  }
+  return b
+}
+
+function baseManifest(context, plan, platform, arch) {
+  const { appInfo, config } = context.packager
+  return {
+    kitVersion,
+    platform,
+    arch,
+    projectDir: plan.projectDir,
+    outDir: context.outDir,
+    appOutDir: context.appOutDir,
+    appName: `${appInfo.productFilename}.app`,
+    executable: appInfo.productFilename,
+    name: plan.name,
+    baseName: plan.baseName,
+    productName: plan.productName,
+    version: plan.version,
+    appId: appInfo.id,
+    repository: plan.repository,
+    signIdentity: config.mac?.identity ?? null
+  }
+}
+
+/** 非 macOS 平台只记录构建信息，供后续的附件汇总和发布说明使用。 */
+export function writePlainManifest(context, kitConfig, platform, arch) {
+  const plan = buildPlan(context, kitConfig)
+  return writeManifest(context.outDir, platform, arch, baseManifest(context, plan, platform, arch))
+}
+
+/**
+ * 写入 Sparkle.framework、原生桥与 Info.plist 键，最后写出构建清单。
+ * 框架和桥都在 electron-builder 的签名步骤之前写入；若 builder 不会签名，这里补一次 ad-hoc 签名。
+ */
+export function embedSparkle(context, { kitConfig, arch, log = console.log }) {
+  const plan = buildPlan(context, kitConfig)
+  const key = process.env.SPARKLE_PUBLIC_ED_KEY
+  if (!ED_KEY.test(key || '')) {
+    throw new Error('缺少有效的 SPARKLE_PUBLIC_ED_KEY（32 字节 Ed25519 公钥的 Base64）')
+  }
+  const feed = resolveFeedUrl({ arch, repository: plan.repository, config: kitConfig })
+  const appName = `${context.packager.appInfo.productFilename}.app`
+  const contents = join(context.appOutDir, appName, 'Contents')
+  const info = join(contents, 'Info.plist')
+
+  const sdkRoot = prepareSparkleSdk({ projectDir: plan.projectDir, log })
+  const includeDir = prepareElectronHeaders(plan.headers, { projectDir: plan.projectDir, log })
+  const electronVersion = readInstalledElectron(plan.projectDir)
+  const bridge = buildBridge({
+    arch,
+    sdkRoot,
+    includeDir,
+    headersVersion: plan.headers.version,
+    // 编译中间产物放在 kit 的缓存目录，不混进输出目录。
+    output: join(cacheDir(plan.projectDir), `bridge-${arch}.node`)
+  })
+  log(
+    `[erk] 原生桥已编译：Electron ${electronVersion}，headers ${plan.headers.version}（${plan.headers.source === 'kit' ? 'kit 钉死' : '项目指定'}），Node-API ${sparklePin.napiVersion}`
+  )
+
+  rmSync(join(contents, 'Frameworks', 'Sparkle.framework'), { recursive: true, force: true })
+  cpSync(join(sdkRoot, 'Sparkle.framework'), join(contents, 'Frameworks', 'Sparkle.framework'), {
+    recursive: true,
+    verbatimSymlinks: true
+  })
+  const resources = join(contents, 'Resources', 'sparkle')
+  mkdirSync(resources, { recursive: true })
+  copyFileSync(bridge, join(resources, 'bridge.node'))
+  copyFileSync(join(sdkRoot, 'LICENSE'), join(resources, 'LICENSE'))
+
+  // 桥的最低系统版本高于 Electron 默认值时抬高 LSMinimumSystemVersion，否则旧系统上无法加载桥。
+  const minimumSystemVersion = compareVersions(
+    getPlist(info, 'LSMinimumSystemVersion'),
+    kitConfig.sparkle.deploymentTarget
+  )
+  const policy = { ...POLICY_KEYS, ...kitConfig.sparkle.infoPlist }
+  setPlist(info, 'LSMinimumSystemVersion', 'string', minimumSystemVersion)
+  setPlist(info, 'SUPublicEDKey', 'string', key)
+  setPlist(info, 'SUFeedURL', 'string', feed.url)
+  for (const [name, value] of Object.entries(policy)) setPlist(info, name, plistType(value), value)
+  if (feed.insecure) {
+    if (!getPlist(info, 'NSAppTransportSecurity'))
+      runPlist('Add :NSAppTransportSecurity dict', info)
+    setPlist(info, 'NSAppTransportSecurity:NSAllowsLocalNetworking', 'bool', 'true')
+  }
+
+  if (kitConfig.sparkle.patchExecutableUUID) {
+    const slices = patchExecutableUuid(
+      join(contents, 'MacOS', context.packager.appInfo.productFilename),
+      context.packager.appInfo.id
+    )
+    log(`[erk] 已为 ${appName} 的 ${slices} 个架构写入独立稳定 UUID`)
+  }
+  const languages = Object.keys(kitConfig.sparkle.localizedDisplayNames)
+  for (const [language, name] of Object.entries(kitConfig.sparkle.localizedDisplayNames)) {
+    const dir = join(contents, 'Resources', `${language}.lproj`)
+    mkdirSync(dir, { recursive: true })
+    writeFileSync(join(dir, 'InfoPlist.strings'), `"CFBundleDisplayName" = "${name}";\n`)
+  }
+  if (languages.length) {
+    setPlistArray(info, 'CFBundleLocalizations', languages)
+    log(`[erk] 已注入 ${languages.length} 组本地化展示名`)
+  }
+
+  if (typeof context.packager.config.mac?.identity !== 'string') {
+    // 改写了主程序并加入了新的原生文件，builder 又不会签名：补一次 ad-hoc 签名保证应用可启动。
+    execFileSync(
+      '/usr/bin/codesign',
+      ['--force', '--deep', '--sign', '-', join(context.appOutDir, appName)],
+      {
+        stdio: 'inherit'
+      }
+    )
+    log(
+      '[erk] mac.identity 未显式配置：已写入 ad-hoc 签名，建议在 electron-builder 配置里设置 mac.identity: "-"'
+    )
+  }
+
+  const manifest = {
+    ...baseManifest(context, plan, 'darwin', arch),
+    electronVersion,
+    headers: plan.headers,
+    napiVersion: sparklePin.napiVersion,
+    deploymentTarget: kitConfig.sparkle.deploymentTarget,
+    minimumSystemVersion,
+    sparkle: { feedUrl: feed.url, publicKey: key, policy }
+  }
+  writeManifest(context.outDir, 'darwin', arch, manifest)
+  return manifest
+}
