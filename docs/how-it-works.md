@@ -1,43 +1,103 @@
-# 工作原理
+# 工作原理与安全设计
 
-## 发布流程的每个阶段
+[返回 README](../README.md) · [配置指南](./configuration.md) · [API 与命令行](./api.md) · [常见问题](./faq.md)
 
-| 阶段       | 做什么                                                                                           | 防的是什么                                                                     |
-| ---------- | ------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------ |
-| 版本门禁   | 在 `npm ci` **之前**运行，只用 Node 内置模块                                                     | 版本问题不必等到构建结束；门禁脚本不需要 `node_modules`                        |
-| 打包       | macOS arm64 / x64、Windows x64 各一个任务                                                        | 由已合并的 PR 触发时固定 `CSC_FOR_PULL_REQUEST=true`，否则 ad-hoc 签名会被跳过 |
-| macOS 收尾 | `codesign --verify --deep --strict`、加载冒烟、官方 `sign_update` 生成 appcast、`hdiutil verify` | 签名失效、桥在目标 Electron 上加载失败、DMG 损坏                               |
-| 汇总       | 逐份校验 appcast、`latest.yml` 的大小与 SHA-512、发布说明一致                                    | 缺架构、错签名、日志不一致、多余文件                                           |
-| 发布       | 草稿 → 上传 → 远程逐个核对大小与 SHA-256 → 才公开                                                | 已发布版本永不覆盖；草稿用分页接口按 `tag_name` 查找                           |
+## 目录
 
-其他约定：
+- [全链路架构](#全链路架构)
+- [发布流程的 5 个阶段](#发布流程的-5-个阶段)
+- [发布产物清单](#发布产物清单)
+- [关键工程与安全约定](#关键工程与安全约定)
+- [本地打包方式](#本地打包方式)
+- [Electron headers 策略](#electron-headers-策略)
 
-- 只传 `--config`，不传 `-c.` 点属性参数（Windows PowerShell 会剥掉 `-c` 前缀）。
-- 不设置任何镜像变量，Electron 下载遵循项目自己的 `.npmrc`。
-- Sparkle 私钥只交给 macOS 的两个构建步骤，Windows 任务拿不到它。
-- 已有 `afterPack` 钩子不用动：kit 的钩子会先执行它，再写入 Sparkle。
-- tag 已存在且指向别的提交时，只有打包输入有变化才要求更新版本；默认把 `**/*.md`、`docs/**`、`.github/**`、`LICENSE` 视为纯文档改动。
+---
 
-## 本地打包
+## 全链路架构
 
-`electron-builder.yml` 不需要改。`erk build` 会自动补上 `afterPack` 钩子、ad-hoc 签名、`dmg + zip` 目标和安装包命名。本地打包时把 `electron-builder` 换成 `erk build`，其余参数原样保留。
+![electron-release-kit 全链路架构](./assets/architecture-overview.png)
 
-如果本地仍要直接运行 `electron-builder`，在它的配置里加 `afterPack: electron-release-kit/after-pack`，再把你自己的钩子写进 `release-kit.config.json` 的 `hooks.afterPack`。
+---
+
+## 发布流程的 5 个阶段
+
+| 阶段                                    | 执行内容                                                                                                 | 解决的风险 / 防线                                                                                          |
+| --------------------------------------- | -------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| **1. 版本门禁** (`erk version`)         | 在 `npm ci` **之前**运行，只依赖 Node 内置模块                                                           | 版本号非法、lockfile 不一致或缺失发布说明时秒级拦截，不必浪费三台构建机时间                                |
+| **2. 三平台并行打包** (`erk build`)     | `macOS arm64`、`macOS x64`、`Windows x64` 各自独立构建                                                   | 合并 PR 触发时固定注入 `CSC_FOR_PULL_REQUEST=true`，防止 `electron-builder` 跳过 ad-hoc 签名               |
+| **3. macOS 收尾** (`erk mac-artifacts`) | `codesign --verify --deep --strict`、原生桥加载冒烟、官方 `sign_update` 生成 `appcast`、`hdiutil verify` | 拦截签名失效、桥在目标 Electron 上无法加载、DMG 镜像损坏                                                   |
+| **4. 汇总交叉校验** (`erk collect`)     | 校验 `appcast-*.xml` 签名与大小、`latest.yml` SHA-512、三平台发布说明一致、无多余文件                    | 防止缺架构、错签名、更新日志不匹配或打包进意外文件                                                         |
+| **5. 原子发布** (`erk publish`)         | 创建草稿 Release → 上传全部附件与 `SHA256SUMS.txt` → 远端逐个核对大小与 SHA-256 → 正式公开               | **已发布版本永不覆盖**；上传中途失败只留下草稿（通过分页接口按 `tag_name` 定位重试），用户端永不看到半成品 |
+
+---
+
+## 发布产物清单
+
+每次正式发布会在 GitHub Release 产出以下标准文件集：
+
+![GitHub Release 标准附件清单](./assets/release-assets-preview.png)
+
+| 平台 / 用途        | 文件名格式                                                                                                            | 校验方式                                                             |
+| ------------------ | --------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------- |
+| macOS 首次安装     | `<baseName>-<version>-mac-arm64.dmg`<br>`<baseName>-<version>-mac-x64.dmg`                                            | `hdiutil verify` 镜像校验 + SHA-256                                  |
+| macOS 自动更新     | `<baseName>-<version>-mac-arm64.zip`<br>`<baseName>-<version>-mac-x64.zip`<br>`appcast-arm64.xml` / `appcast-x64.xml` | 归档 `Info.plist` 逐项核对 + 官方 `sign_update` EdDSA 签名与反向验签 |
+| Windows 安装与更新 | `<baseName>-<version>-win-x64-setup.exe`<br>`latest.yml`<br>`<baseName>-<version>-win-x64-setup.exe.blockmap`（可选） | `latest.yml` 内版本号、文件名、字节数与 SHA-512 全部核对             |
+| 发布说明与校验和   | `release-notes-v<version>.md`<br>`SHA256SUMS.txt`                                                                     | 各平台日志内容一致；远端附件大小与 SHA-256 逐一匹配                  |
+
+---
+
+## 关键工程与安全约定
+
+- **私钥严格隔离**：`SPARKLE_PRIVATE_KEY` 仅注入 macOS 的构建与签名步骤，Windows 任务和版本门禁均无法读取它；调用官方 `sign_update` 时私钥仅通过 `stdin` 传入，不出现在命令行参数或日志中。
+- **不覆盖已发布版本**：如果目标版本 tag 的 Release 已正式公开，发布流程会拒绝覆盖。如果是因网络抖动留下的草稿 Release，重新运行工作流可通过分页列表接口按 `tag_name` 找回并继续对账完成发布。
+- **纯文档改动自动跳过**：当 `package.json` 对应版本 tag 已存在且指向更早的提交时，门禁会检查 git diff；如果只改动了 `**/*.md`、`docs/**`、`.github/**`、`LICENSE`（可在 `releaseInputs` 自定义），则自动跳过构建与发布。
+- **原有 `afterPack` 钩子自动保留**：kit 的钩子会先执行你项目原有的 `afterPack`，确保原有钩子看到的是原始打包产物，之后再嵌入 Sparkle。
+- **跨平台 CLI 参数兼容**：工作流统一使用 `--config` 传参，不使用 `-c.` 点属性写法（Windows PowerShell 会剥掉 `-c` 前缀）。
+- **尊重项目镜像配置**：kit 不覆盖任何 Electron 下载镜像环境变量，完全遵循项目自身的 `.npmrc`。
+
+---
+
+## 本地打包方式
+
+项目的 `electron-builder.yml` **不需要做任何改造**。本地打包时只需把 `electron-builder` 替换为 `erk build`，其余参数原样保留：
+
+```bash
+npx erk build --mac --arm64
+npx erk build --win --x64
+```
+
+`erk build` 会在临时发布配置中自动补全：
+
+- `afterPack` 钩子（并串接你原有的钩子）
+- macOS 无证书时的 ad-hoc 签名（`identity: "-"`）
+- `dmg + zip`（macOS）与标准安装包文件名模板
+
+> 如果本地仍想直接运行 `electron-builder` 而不走 `erk build`，请在其配置中添加 `afterPack: electron-release-kit/after-pack`，并在 `release-kit.config.json` 的 `hooks.afterPack` 中填写你原本的钩子路径。
+
+---
 
 ## Electron headers 策略
 
-桥只用 C 层 Node-API，不碰 V8 或 Node 内部符号，而 Node-API 的 ABI 是稳定的。headers 只在编译期起作用，所以它和消费方运行的 Electron 版本**解耦**：
+原生桥（`native/sparkle/bridge.m`）仅使用 C 层 **Node-API（N-API v8）**，不接触 V8 或 Node.js 内部符号，而 Node-API 的 ABI 是跨版本稳定的。headers 仅在编译期使用，因此它可以和消费方实际运行的 Electron 版本**解耦**。
 
-| `sparkle.headers`                               | 含义                                                                                              |
-| ----------------------------------------------- | ------------------------------------------------------------------------------------------------- |
-| `"kit"`（默认）                                 | 用 [sdk/sparkle.json](../sdk/sparkle.json) 钉死的 headers（含 SHA-256），与你的 Electron 版本无关 |
-| `{ "sha256": "…" }`                             | 版本自动取 `node_modules/electron`，SHA-256 必填                                                  |
-| `{ "version": "…", "sha256": "…", "url": "…" }` | 自己钉死版本与 SHA-256；升级 Electron 后对不上就失败，强制人工复核                                |
+`release-kit.config.json` 中的 `sparkle.headers` 支持三种写法：
 
-任何模式都不允许没有 SHA-256 就下载。三道兜底：
+| 配置值                                           | 含义                                                                                                   | 适用场景                                                                |
+| ------------------------------------------------ | ------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------- |
+| `"kit"`（默认）                                  | 使用 [`sdk/sparkle.json`](../sdk/sparkle.json) 钉死的 headers 与 SHA-256，与你项目的 Electron 版本解耦 | **绝大多数项目推荐**，省去每次升级 Electron 都要查验 SHA-256 的维护成本 |
+| `{ "sha256": "<64位hex>" }`                      | 自动读取 `node_modules/electron` 的版本号，SHA-256 必填                                                | 希望编译期 headers 严格与当前 Electron 版本一致                         |
+| `{ "version": "…", "sha256": "…", "url"?: "…" }` | 手动钉死 headers 版本与 SHA-256（可选自定义下载地址）                                                  | 企业内网镜像或严格版本锁定；升级 Electron 后若不匹配会强制人工复核      |
 
-1. 钩子把 headers 版本和消费方 Electron 版本写进构建清单并打印。
-2. 打包后让成品 `.app` 自己加载 `bridge.node`（加载冒烟），证明桥在真实 Electron 上可用。
-3. kit 自己的 CI 用同一份 headers 在 Electron 33 和 45 上各跑一次加载冒烟。
+### 三重兼容与安全保障
 
-`npx electron-release-kit headers 33.4.11` 下载并打印某个版本的 SHA-256，录入前请与 Electron 官方的 `SHASUMS256.txt` 核对。
+任何模式都**不允许在没有 SHA-256 校验的情况下下载 headers**，并设有三道兜底验证：
+
+1. **构建清单记录**：打包钩子将编译用的 headers 版本与消费方 Electron 版本写入构建清单并打印。
+2. **成品冒烟测试**：打包完成后直接让成品 `.app` 加载 `bridge.node`（`sparkle.loadSmoke`，默认 `warn`），确认桥能在你的真实 Electron 上跑通。
+3. **CI 跨版本回归**：kit 自身的 CI 会在每次提交时使用同一份钉死 headers，在 **Electron 33 与 Electron 45（arm64 + x64）** 上各执行一次加载冒烟测试。
+
+如需查询某个 Electron 版本的 headers SHA-256，可运行以下命令（写入配置前建议再与 Electron 官方的 `SHASUMS256.txt` 核对）：
+
+```bash
+npx electron-release-kit headers 33.4.11
+```

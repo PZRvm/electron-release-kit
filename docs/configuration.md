@@ -1,84 +1,224 @@
-# 配置
+# 配置指南
 
-所有配置都可以省略。`release-kit.config.json` 放在应用目录下，也就是工作流输入 `working-directory` 指向的目录；也支持 `release-kit.config.mjs` 和 `release-kit.config.cjs`。
+[返回 README](../README.md) · [API 与命令行](./api.md) · [工作原理](./how-it-works.md) · [常见问题](./faq.md)
 
-## `release-kit.config.json`
+**零配置即可起步**：在绝大多数项目中，你完全不需要创建任何配置文件，直接按默认约定即可发版。  
+需要自定义行为时，在**应用根目录**（即工作流输入 `working-directory` 指向的目录）放置配置文件即可，支持按以下顺序自动查找：
+
+1. `release-kit.config.mjs`
+2. `release-kit.config.cjs`
+3. `release-kit.config.json`
+
+本地试用或演练时，也可以通过环境变量 `ERK_KIT_CONFIG` 指定另一份配置文件路径（会覆盖上述自动查找）。
+
+## 目录
+
+- [完整配置结构](#完整配置结构)
+- [配置项详解](#配置项详解)
+- [常见场景配置配方](#常见场景配置配方)
+- [工作流输入与机密](#工作流输入与机密)
+
+---
+
+## 完整配置结构
+
+所有字段都可以省略，未填写的字段自动使用以下默认值（未知字段或类型不匹配会直接报错，避免拼写错误被静默忽略）：
 
 ```jsonc
 {
   "releaseNotes": {
-    "file": "changelogs/**/release-notes-v<version>.md", // 模板，必须含 <version>
-    "strict": true, // false：文件缺失时用带发布页链接的说明，不阻断
+    "file": "changelogs/**/release-notes-v<version>.md",
+    "strict": true,
     "maxLength": 12000
   },
   "releaseInputs": {
-    "paths": [], // 打包输入范围；留空表示除 ignore 外的全部文件
+    "paths": [],
     "ignore": ["**/*.md", "docs/**", ".github/**", "LICENSE"]
   },
-  "hooks": { "afterPack": "" }, // 直接运行 electron-builder 时，用它串接你自己的钩子
-  "artifacts": {
-    "baseName": "", // 包名带作用域或大写时，用它指定安装包文件名
-    "allowVersionOverride": false // 允许应用版本与 package.json 不同，仅用于本地试用构建
+  "hooks": {
+    "afterPack": ""
   },
-  "release": { "bodyFooter": "" }, // 自定义 Release 页脚，可用 <version> <commit> <repository>
+  "artifacts": {
+    "baseName": "",
+    "allowVersionOverride": false
+  },
+  "release": {
+    "bodyFooter": ""
+  },
   "sparkle": {
-    "bridge": "", // 项目自己的原生桥源码路径（.m），留空用 kit 的最小桥
+    "bridge": "",
     "deploymentTarget": "13.0",
-    "patchExecutableUUID": true, // 按 appId 派生稳定的 LC_UUID，避免本地网络权限串用
-    "localizedDisplayNames": {}, // 例：{ "zh_CN": "示例应用", "en": "Example App" }
-    "infoPlist": {}, // 追加或覆盖 Info.plist 里的 Sparkle 键
-    "headers": "kit", // 见「工作原理」里的 Electron headers 策略
-    "loadSmoke": "warn", // warn | required | off
-    "allowInsecureFeed": false // 本地联调时允许 SPARKLE_FEED_URL 为非 HTTPS
+    "patchExecutableUUID": true,
+    "localizedDisplayNames": {},
+    "infoPlist": {},
+    "headers": "kit",
+    "loadSmoke": "warn",
+    "allowInsecureFeed": false
   }
 }
 ```
 
-几项常用说明：
+---
 
-- `artifacts.baseName`：包名带作用域或含大写字母、不能直接当文件名时，用它指定安装包文件名。
-- `hooks.afterPack`：只有直接运行 `electron-builder` 时才需要，见[本地打包](./how-it-works.md#本地打包)。
-- `sparkle.headers`：取值见 [Electron headers 策略](./how-it-works.md#electron-headers-策略)。
-- `sparkle.allowInsecureFeed`：只用于[本地联调更新](./faq.md#本地联调更新)。
-- `sparkle.infoPlist`：`SUPublicEDKey`、`SUFeedURL`、`LSMinimumSystemVersion` 由 kit 维护，不能在这里覆盖。
+## 配置项详解
 
-## 使用项目自己的原生桥
+### `releaseNotes` · 发布说明
 
-kit 自带的桥是最小设计：用官方 `SPUStandardUserDriver` 的标准更新窗口，只上报几个关键事件。应用如果需要在安装前做自己的放行或取消，可以实现 `SPUUserDriver`，再把源码路径填进 `sparkle.bridge`。路径相对于应用目录，必须是现成的 `.m` 文件。
+| 字段        | 默认值                                      | 说明                                                                                 |
+| ----------- | ------------------------------------------- | ------------------------------------------------------------------------------------ |
+| `file`      | `changelogs/**/release-notes-v<version>.md` | 更新说明文件路径模板，必须包含 `<version>` 占位符                                    |
+| `strict`    | `true`                                      | `true` 时缺失文件会在版本门禁直接阻断；`false` 时退回为带 Release 页面链接的默认说明 |
+| `maxLength` | `12000`                                     | 发布说明最大字符数（正数），防止过长正文截断或超限                                   |
 
-这时 kit 照样负责下载并校验 Sparkle SDK 与 headers、编译、嵌入 `Sparkle.framework`、写 Info.plist 和签名；编译参数与 kit 自带的桥相同，链接 `Cocoa` 和 `Sparkle` 两个框架。桥会被放到应用的 `Contents/Resources/sparkle/bridge.node`，加载冒烟只验证它能被应用里的 Electron 加载，不检查它导出什么。
+### `releaseInputs` · 触发版本更新的输入范围
 
-## 本地试用构建
+| 字段     | 默认值                                            | 说明                                                                  |
+| -------- | ------------------------------------------------- | --------------------------------------------------------------------- |
+| `paths`  | `[]`                                              | 打包输入路径白名单；留空表示除 `ignore` 外的仓库全部文件              |
+| `ignore` | `["**/*.md", "docs/**", ".github/**", "LICENSE"]` | 仅这些路径发生变更且版本 tag 已存在时，视为纯文档改动，跳过构建与发版 |
 
-需要构造新旧两个版本来演练升级时，通常会用 electron-builder 的 `extraMetadata.version` 写入临时版本号，并把更新源指向本地服务。为此准备一份单独的配置，例如：
+### `artifacts` · 安装包命名与版本策略
+
+| 字段                   | 默认值  | 说明                                                                                                             |
+| ---------------------- | ------- | ---------------------------------------------------------------------------------------------------------------- |
+| `baseName`             | `""`    | 安装包文件名前缀（仅允许字母、数字、`-`、`_`、`.`）。当 `package.json` 的 `name` 带 `@scope/` 或含特殊字符时必填 |
+| `allowVersionOverride` | `false` | 允许实际打包版本号与 `package.json` 不一致（例如用 `extraMetadata.version` 生成测试包），**仅用于本地试用构建**  |
+
+### `hooks` 与 `release`
+
+| 字段                 | 默认值 | 说明                                                                                                         |
+| -------------------- | ------ | ------------------------------------------------------------------------------------------------------------ |
+| `hooks.afterPack`    | `""`   | 仅在直接运行 `electron-builder` 时用于串接项目原有的 `afterPack` 钩子；使用 `erk build` 时自动串接，无需填写 |
+| `release.bodyFooter` | `""`   | 自定义 GitHub Release 正文页脚，支持 `<version>`、`<commit>`、`<repository>` 占位符                          |
+
+### `sparkle` · macOS Sparkle 与原生桥
+
+| 字段                    | 默认值   | 说明                                                                                                                                |
+| ----------------------- | -------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| `bridge`                | `""`     | 自定义 Objective-C 原生桥源码路径（`.m`，相对于应用目录）；留空则使用 kit 内置的最小桥                                              |
+| `deploymentTarget`      | `"13.0"` | macOS 最低支持版本（形如 `13.0`），同步写入编译参数与 `Info.plist`                                                                  |
+| `patchExecutableUUID`   | `true`   | 基于 `appId` 派生稳定的 `LC_UUID`，避免 ad-hoc 签名在版本升级后丢失 macOS 本地网络等权限                                            |
+| `localizedDisplayNames` | `{}`     | 写入应用 `*.lproj/InfoPlist.strings` 的本地化名称，例：`{ "zh_CN": "示例应用", "en": "Example App" }`                               |
+| `infoPlist`             | `{}`     | 追加或覆盖 `Info.plist` 中的键（值支持字符串/布尔/数字）；`SUPublicEDKey`、`SUFeedURL`、`LSMinimumSystemVersion` 为保留键，不能覆盖 |
+| `headers`               | `"kit"`  | 编译原生桥使用的 Electron headers 来源，详见[Electron headers 策略](./how-it-works.md#electron-headers-策略)                        |
+| `loadSmoke`             | `"warn"` | 打包后用成品 `.app` 加载 `bridge.node` 的冒烟策略：`warn` \| `required` \| `off`                                                    |
+| `allowInsecureFeed`     | `false`  | 允许构建期通过 `SPARKLE_FEED_URL` 指定非 HTTPS（如 `http://127.0.0.1`）更新源，仅用于[本地联调更新](./faq.md#本地联调更新完整指南)  |
+
+---
+
+## 常见场景配置配方
+
+### 1. 包名带作用域（如 `@acme/desktop`）
+
+npm scoped 包名不能直接作为安装包文件名，通过 `artifacts.baseName` 指定前缀即可：
 
 ```json
 {
-  "artifacts": { "allowVersionOverride": true },
-  "sparkle": {
-    "allowInsecureFeed": true,
-    "infoPlist": { "MSBSparkleTestBuild": true }
+  "artifacts": {
+    "baseName": "acme-desktop"
   }
 }
 ```
 
-再用环境变量 `ERK_KIT_CONFIG` 指向它，kit 就不读应用目录下的 `release-kit.config.*` 了。`allowVersionOverride` 打开后，构建清单与 appcast 以应用的实际版本号为准；它只应该出现在试用配置里，正式发布仍要求应用版本与 `package.json` 一致。
+### 2. Monorepo 项目
 
-## 工作流输入
+将 `release-kit.config.json` 放在应用子目录（如 `apps/desktop/release-kit.config.json`），并在 `.github/workflows/release.yml` 传入 `working-directory`：
 
-| 输入                                                         | 默认值                                         | 说明                                                 |
-| ------------------------------------------------------------ | ---------------------------------------------- | ---------------------------------------------------- |
-| `build-command`                                              | 必填                                           | 生产构建命令                                         |
-| `sparkle-public-ed-key`                                      | 必填                                           | Sparkle 公钥，不是机密                               |
-| `lint-command`                                               | 空                                             | 构建前的检查命令                                     |
-| `install-command`                                            | `npm ci`                                       | 安装依赖的命令                                       |
-| `node-version` / `node-cache`                                | `22` / `npm`                                   | 传给 `actions/setup-node`，`node-cache` 留空则不缓存 |
-| `working-directory`                                          | `.`                                            | 应用所在目录                                         |
-| `output-directory`                                           | `dist`                                         | electron-builder 的输出目录                          |
-| `head-branch`                                                | 空                                             | 只允许来自该分支的已合并 PR 触发发布                 |
-| `macos-arm64-runner` / `macos-x64-runner` / `windows-runner` | `macos-15` / `macos-15-intel` / `windows-2025` | 运行环境                                             |
-| `dry-run`                                                    | `false`                                        | 只构建并校验，不创建标签和 Release                   |
+```yaml
+with:
+  working-directory: 'apps/desktop'
+  build-command: 'npm run build'
+  sparkle-public-ed-key: ${{ vars.SPARKLE_PUBLIC_ED_KEY }}
+```
 
-机密：`SPARKLE_PRIVATE_KEY`（必填）。
+### 3. 直接运行 `electron-builder` 时串接原有 `afterPack`
 
-发布只认本仓库的已合并 PR；`head-branch` 留空时不限制来源分支。
+平时推荐用 `npx erk build` 打包，它会自动串联你原有配置里的 `afterPack` 钩子。  
+如果本地因故仍需直接执行 `electron-builder`，请按如下方式配置：
+
+1. 在 `electron-builder` 配置中设置 `afterPack: electron-release-kit/after-pack`
+2. 在 `release-kit.config.json` 中填写你原本的钩子路径：
+
+```json
+{
+  "hooks": {
+    "afterPack": "./scripts/my-after-pack.cjs"
+  }
+}
+```
+
+kit 会先执行你自己的钩子，再嵌入 `Sparkle.framework` 并生成构建清单。
+
+### 4. 使用项目自己的原生桥
+
+kit 内置桥采用极简设计：使用官方 `SPUStandardUserDriver` 标准更新窗口，只上报 5 个关键事件。如果应用需要在**安装前做自己的放行或取消控制**，可以实现 `SPUUserDriver` 并在 `sparkle.bridge` 指定源码路径（相对于应用目录的 `.m` 文件）：
+
+```json
+{
+  "sparkle": {
+    "bridge": "./native/custom-sparkle-bridge.m"
+  }
+}
+```
+
+使用自定义桥时，kit 依然负责下载并校验 Sparkle SDK 与 headers、编译（链接 `Cocoa` 与 `Sparkle` 框架）、嵌入 `Sparkle.framework`、写入 `Info.plist` 和签名。桥产物会被放置到 `Contents/Resources/sparkle/bridge.node`，打包后的加载冒烟只验证它能否被成品 Electron 正常加载，不限制导出符号。
+
+### 5. 本地试用构建（演练从旧版升级到新版）
+
+需要临时构造旧版/新版两个安装包并指向本地 HTTP 更新源时，可单独新建一份 `release-kit.trial.json`（勿提交到正式发布配置中）：
+
+```json
+{
+  "artifacts": {
+    "allowVersionOverride": true
+  },
+  "sparkle": {
+    "allowInsecureFeed": true,
+    "infoPlist": {
+      "MSBSparkleTestBuild": true
+    }
+  }
+}
+```
+
+打包时通过环境变量指向这份配置即可：
+
+```bash
+ERK_KIT_CONFIG=./release-kit.trial.json \
+SPARKLE_FEED_URL="http://127.0.0.1:8787/appcast-<arch>.xml" \
+npx erk build --mac --arm64
+```
+
+打开 `allowVersionOverride` 后，构建清单与 appcast 会以应用实际写入的版本号（如 `extraMetadata.version`）为准。
+
+---
+
+## 工作流输入与机密
+
+调用 `PZRvm/electron-release-kit/.github/workflows/release.yml@v1` 时支持以下参数：
+
+### 必填参数与机密
+
+| 名称                    | 类型       | 默认值 | 说明                                                                               |
+| ----------------------- | ---------- | ------ | ---------------------------------------------------------------------------------- |
+| `build-command`         | Input      | 必填   | 产出生产构建的命令，例如 `npm run build`                                           |
+| `sparkle-public-ed-key` | Input      | 必填   | Sparkle EdDSA 公钥（32 字节 Base64），非机密，建议放在仓库 **Variables**           |
+| `SPARKLE_PRIVATE_KEY`   | **Secret** | 必填   | Sparkle EdDSA 私钥（32 字节 seed Base64），放在仓库 **Secrets**，仅注入 macOS 任务 |
+
+### 可选参数
+
+| 输入                 | 默认值             | 说明                                                               |
+| -------------------- | ------------------ | ------------------------------------------------------------------ |
+| `lint-command`       | `""`               | 构建前运行的检查命令（如 `npm run lint`），留空则跳过              |
+| `install-command`    | `"npm ci"`         | 安装依赖的命令（支持替换为 `pnpm install --frozen-lockfile` 等）   |
+| `node-version`       | `"22"`             | 传给 `actions/setup-node` 的 Node.js 版本                          |
+| `node-cache`         | `"npm"`            | 传给 `actions/setup-node` 的缓存类型，留空则不缓存                 |
+| `working-directory`  | `"."`              | 应用所在目录，Monorepo 项目使用                                    |
+| `output-directory`   | `"dist"`           | `electron-builder` 的输出目录                                      |
+| `head-branch`        | `""`               | 只允许来自该分支的已合并 PR 触发发布，留空则不限制来源分支         |
+| `macos-arm64-runner` | `"macos-15"`       | macOS arm64 构建 runner                                            |
+| `macos-x64-runner`   | `"macos-15-intel"` | macOS x64 构建 runner                                              |
+| `windows-runner`     | `"windows-2025"`   | Windows x64 构建 runner                                            |
+| `dry-run`            | `false`            | 只执行版本门禁、三平台构建与产物校验，不创建 tag 和 GitHub Release |
+
+> **触发保护机制**：正式发布仅认**本仓库内部发起并已合并的 PR**（拒绝 Fork PR 触发发布）；`head-branch` 留空时不限制来源分支名称。

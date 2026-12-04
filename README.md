@@ -1,45 +1,59 @@
 # electron-release-kit
 
-[简体中文](./README.md) | [繁體中文](./README.zh-TW.md) | [English](./README.en.md)
+[简体中文](https://github.com/PZRvm/electron-release-kit/blob/main/README.md) · [繁體中文](https://github.com/PZRvm/electron-release-kit/blob/main/README.zh-TW.md) · [English](https://github.com/PZRvm/electron-release-kit/blob/main/README.en.md)
 
-[![npm](https://img.shields.io/npm/v/electron-release-kit)](https://www.npmjs.com/package/electron-release-kit)
-[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](./LICENSE)
+[![npm version](https://img.shields.io/npm/v/electron-release-kit)](https://www.npmjs.com/package/electron-release-kit)
+[![Node.js >= 20](https://img.shields.io/badge/node-%3E%3D20-339933?logo=node.js&logoColor=white)](https://nodejs.org/)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](https://github.com/PZRvm/electron-release-kit/blob/main/LICENSE)
 [![Kit self-test](https://github.com/PZRvm/electron-release-kit/actions/workflows/selftest.yml/badge.svg)](https://github.com/PZRvm/electron-release-kit/actions/workflows/selftest.yml)
 
-让任何基于 `electron-builder` 的 Electron 项目接入自动发版与更新：macOS 不需要 Apple 开发者证书就能用官方 Sparkle 自动更新，Windows 沿用 `electron-updater` 的 NSIS 更新，再由一个 GitHub Actions 工作流完成三目标打包与原子发布。不绑定框架或打包器，TypeScript、JavaScript 都可以。
+**让任何基于 `electron-builder` 的 Electron 应用，10 分钟接入跨平台自动发版与自动更新。**  
+macOS 无需 Apple 开发者证书即可使用官方 Sparkle + EdDSA 自动更新；Windows 继续沿用 `electron-updater`（NSIS）；一个 GitHub Actions 可复用工作流完成三平台并行打包、交叉校验与原子发布。
 
-## 特性
+![electron-release-kit 全链路架构](https://raw.githubusercontent.com/PZRvm/electron-release-kit/main/docs/assets/architecture-overview.png)
 
-- **不需要 Apple 开发者证书。** macOS 的更新包由官方 Sparkle 框架用 EdDSA 签名验证，应用用 ad-hoc 签名即可。
-- **Windows 不用改。** NSIS 安装包和更新继续走 `electron-updater`。
-- **一个工作流，三个目标。** macOS arm64、macOS x64 和 Windows x64 一起构建、一起校验、一起发布。
-- **不覆盖已发布的版本。** 所有附件上传并在远端逐个核对通过后才公开，已发布的版本原样保留。
-- **不绑定框架。** 主进程包装零运行时依赖，React、Vue、Svelte 或纯 HTML 都可以用。
+## 为什么用 electron-release-kit？
 
-## 前提
+| 常见痛点                                            | `electron-release-kit` 的做法                                                                                                 |
+| --------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| **macOS 没买 Apple 开发者证书，无法走官方自动更新** | 嵌入官方 Sparkle 框架并使用 **EdDSA（Ed25519）签名**验证更新包，应用本体只需 ad-hoc 签名（`identity: "-"`）                   |
+| **三平台各自打包，产物命名和清单容易对不上**        | 一个工作流并行构建 `macOS arm64`、`macOS x64`、`Windows x64`，自动生成并核对 `appcast-*.xml` 与 `latest.yml`                  |
+| **CI 中途失败导致 Release 出现半成品或覆盖旧版**    | **原子发布**：先传草稿 Release，全部附件在远端逐一核对大小和 SHA-256 一致后才公开，已发布版本永不覆盖                         |
+| **框架或打包器绑定，接入改造成本高**                | 主进程包装层 **零运行时依赖**，ESM / CommonJS 皆可用，支持 React、Vue、Svelte 或纯 HTML，无需改动原有 `electron-builder` 配置 |
+| **合并只改文档的 PR 却被迫重发一版**                | `npm ci` 前先跑**版本门禁**，若版本 tag 已存在且仅文档改动则自动跳过构建                                                      |
 
-- 项目用 `electron-builder` 打包。
-- `package.json` 的 `version` 是稳定版本号（`X.Y.Z`），GitHub 仓库写在 electron-builder 配置的 `publish` 里，或 `package.json` 的 `repository` 里。
-- 有一个 GitHub 仓库，以及一条产出生产构建的命令。
-- CI 使用 Node.js 20 或更高版本。
+## 接入前提
 
-## 接入
+开始前，请确认你的项目满足以下条件：
 
-### 1. 安装
+- 使用 `electron-builder` 打包，且有一条产出生产构建的命令（如 `npm run build`）。
+- `package.json` 的 `version` 为稳定版本号（`X.Y.Z`）。
+- GitHub 仓库已声明在 `electron-builder` 配置的 `publish` 字段或 `package.json` 的 `repository` 字段中。
+- CI 环境为 Node.js 20 或更高版本。
+
+---
+
+## 5 步快速接入
+
+以下动图演示了前 3 步的终端操作（命令支持 `npx erk` 或完整包名 `npx electron-release-kit`）：
+
+![CLI 快速接入演示](https://raw.githubusercontent.com/PZRvm/electron-release-kit/main/docs/assets/quickstart-cli.gif)
+
+### 第 1 步：安装依赖
 
 ```bash
 npm install -D electron-release-kit
 ```
 
-主进程不经过打包器的项目，改用 `npm install electron-release-kit`，放进 `dependencies`。
+> **注意**：如果你的项目**没有使用打包器处理主进程代码**（直接由 Electron 运行源码），请改用 `npm install electron-release-kit` 将其安装到 `dependencies`，确保安装包里包含 `electron-release-kit/main`。
 
-### 2. 添加发布工作流
+### 第 2 步：一键生成发布工作流
 
 ```bash
-npx electron-release-kit init
+npx erk init
 ```
 
-它会写入 `.github/workflows/release.yml`，内容如下。这个文件只负责调用本仓库的可复用工作流，不想运行命令也可以直接复制：
+它会在仓库中生成 `.github/workflows/release.yml`（只负责调用本仓库的可复用工作流，不想运行命令也可以直接复制）：
 
 <!-- prettier-ignore -->
 ```yaml
@@ -65,26 +79,34 @@ jobs:
       SPARKLE_PRIVATE_KEY: ${{ secrets.SPARKLE_PRIVATE_KEY }}
 ```
 
-可选参数：`--branch` 指定发布分支，`--head-branch` 只允许来自该分支的 PR 触发发布，`--working-directory` 指定 monorepo 里的应用目录，`--build-command` 指定构建命令。加 `--print` 只查看内容，不写入文件。
+常用生成参数（加 `--print` 可先预览不写文件）：
 
 ```bash
-npx electron-release-kit init --branch main --head-branch dev --working-directory apps/desktop --build-command "npm run build"
+# Monorepo 示例：指定应用子目录，且只允许从 dev 分支合并到 main 的 PR 触发发版
+npx erk init --branch main --head-branch dev --working-directory apps/desktop --build-command "npm run build"
 ```
 
-### 3. 生成更新密钥
+### 第 3 步：生成并配置 Sparkle EdDSA 密钥
 
 ```bash
-npx electron-release-kit keys generate --stdout
+npx erk keys generate --stdout
 ```
 
-输出一对密钥。在仓库的 Settings → Secrets and variables → Actions 里：
+命令会打印一对密钥。请打开你的 GitHub 仓库 **Settings → Secrets and variables → Actions**，分别填入对应标签页：
 
-- 公钥填入 **Variable** `SPARKLE_PUBLIC_ED_KEY`
-- 私钥填入 **Secret** `SPARKLE_PRIVATE_KEY`
+- **Variables** 标签页 → 新建 `SPARKLE_PUBLIC_ED_KEY`（填入第 1 行**公钥**，非机密）
+- **Secrets** 标签页 → 新建 `SPARKLE_PRIVATE_KEY`（填入第 2 行**私钥**，严格保密）
 
-私钥请另行备份。已安装的版本只认打包时写入的那把公钥，所以应用的整个生命周期都要用同一对密钥。
+![GitHub Repository Variables 与 Secrets 配置位置](https://raw.githubusercontent.com/PZRvm/electron-release-kit/main/docs/assets/github-secrets-setup.png)
 
-### 4. 在应用里加「检查更新」
+> **重要提醒**：
+>
+> 1. 不要把 `SPARKLE_PUBLIC_ED_KEY` 误填进 Secrets（工作流通过 `vars.SPARKLE_PUBLIC_ED_KEY` 读取）。
+> 2. **请务必离线备份 `SPARKLE_PRIVATE_KEY`**。已安装的应用只信任打包时写入 `Info.plist` 的那把公钥，应用整个生命周期都应沿用同一对密钥。
+
+### 第 4 步：在主进程接入「检查更新」
+
+在 Electron 主进程 `app.whenReady()` 之后初始化 Sparkle 并挂载菜单项（Windows 继续沿用你原有的 `electron-updater` 逻辑）：
 
 ```js
 import { app, Menu } from 'electron'
@@ -94,49 +116,91 @@ app.whenReady().then(() => {
   const sparkle = initSparkle({
     onEvent: (event) => console.log('[sparkle]', event.type)
   })
-  // Sparkle 即将安装并重启：只做同步收尾
+
+  // Sparkle 即将替换应用并重启：只做同步收尾，不要在 before-quit 里无条件 preventDefault()
   sparkle.on('will-install', () => flushState())
 
   Menu.setApplicationMenu(
     Menu.buildFromTemplate([
       {
         label: '帮助',
-        submenu: [{ label: '检查更新', click: () => sparkle.checkForUpdates() }]
+        submenu: [
+          {
+            label: '检查更新',
+            enabled: sparkle.available,
+            click: () => sparkle.checkForUpdates()
+          }
+        ]
       }
     ])
   )
 })
 ```
 
-更新窗口、下载、验证和重启都由 Sparkle 的标准界面完成。
+CommonJS 项目同样支持：`const { initSparkle } = require('electron-release-kit/main')`。  
+更新提示窗口、进度条、下载、EdDSA 验签与重启均由官方 Sparkle 标准界面自动接管；在非 macOS 或未打包的本地开发模式下，`initSparkle()` 会安全返回 `available: false` 而不会抛错。
 
-### 5. 写发布说明并合并
+### 第 5 步：编写更新说明并合并 PR 触发发布
 
-在 `changelogs/release-notes-v<版本号>.md` 写下这个版本的更新说明，例如 `changelogs/release-notes-v1.2.0.md`，然后合并 PR。工作流会在安装依赖之前检查版本，构建三个目标，校验每一份产物，最后发布 GitHub Release。
+1. 根据 `package.json` 的版本号，创建对应的更新日志文件（例如 `1.2.0` 对应 `changelogs/release-notes-v1.2.0.md`）：
 
-用户在应用菜单里检查更新。带 Sparkle 的第一个版本仍需手动安装，之后的版本都通过更新源分发。
+   ```markdown
+   ### 新增功能
 
-## 常用的工作流输入
+   - 支持 macOS 自动检查与后台更新
 
-| 输入                    | 默认值  | 说明                                 |
-| ----------------------- | ------- | ------------------------------------ |
-| `build-command`         | 必填    | 生产构建命令                         |
-| `sparkle-public-ed-key` | 必填    | Sparkle 公钥，不是机密               |
-| `working-directory`     | `.`     | 应用所在目录，monorepo 项目使用      |
-| `head-branch`           | 空      | 只允许来自该分支的已合并 PR 触发发布 |
-| `output-directory`      | `dist`  | electron-builder 的输出目录          |
-| `dry-run`               | `false` | 只构建并校验，不创建标签和 Release   |
+   ### 问题修复
 
-完整列表见[配置](docs/configuration.md#工作流输入)。
+   - 修复首次启动窗口位置偏移的问题
+   ```
 
-## 文档
+2. 提交并合并 PR 到发布分支（默认 `main`），工作流将自动完成**版本门禁 → 三平台并行打包 → 校验与签名 → 原子发布**：
 
-- [配置](docs/configuration.md)：`release-kit.config.json` 与工作流输入
-- [主进程 API 与命令行](docs/api.md)
-- [工作原理](docs/how-it-works.md)：每个阶段防的是什么，以及 Electron headers 策略
-- [常见问题](docs/faq.md)
-- [参与开发](docs/development.md)
+![GitHub Actions 三平台构建与发布流水线实景](https://raw.githubusercontent.com/PZRvm/electron-release-kit/main/docs/assets/github-actions-pipeline.png)
+
+> **关于首次升级**：带有 Sparkle 的**第一个版本**仍需用户手动下载 `.dmg` 安装（以消除未公证应用首次安装的 Gatekeeper 限制），此后所有版本都会通过更新源无缝升级。
+
+---
+
+## 一次发版会产出什么？
+
+每次成功发布会在 GitHub Release 公开 **10 项必需附件**（以及 Windows 可选的 `.blockmap` 增量文件）：
+
+- **macOS 首次安装**：`*-mac-arm64.dmg`、`*-mac-x64.dmg`（均通过 `hdiutil verify` 校验）
+- **macOS 自动更新**：`*-mac-arm64.zip`、`*-mac-x64.zip`、`appcast-arm64.xml`、`appcast-x64.xml`（含 EdDSA 签名）
+- **Windows 安装与更新**：`*-win-x64-setup.exe`、`latest.yml`（SHA-512 一致性校验）、`*.blockmap`（可选）
+- **说明与校验文件**：`release-notes-v<版本号>.md`、`SHA256SUMS.txt`
+
+各附件的详细用途与校验规则见[发布产物清单](https://github.com/PZRvm/electron-release-kit/blob/main/docs/how-it-works.md#发布产物清单)。
+
+---
+
+## 常用工作流输入
+
+| 输入                    | 默认值   | 说明                                                       |
+| ----------------------- | -------- | ---------------------------------------------------------- |
+| `build-command`         | **必填** | 产出生产构建的命令（如 `npm run build`）                   |
+| `sparkle-public-ed-key` | **必填** | Sparkle EdDSA 公钥（填入仓库 Variable，非机密）            |
+| `working-directory`     | `.`      | 应用所在目录，Monorepo 项目使用                            |
+| `head-branch`           | 空       | 只允许来自该分支的已合并 PR 触发发布（空则不限制来源分支） |
+| `output-directory`      | `dist`   | `electron-builder` 的输出目录                              |
+| `lint-command`          | 空       | 构建前执行的检查命令，留空则跳过                           |
+| `dry-run`               | `false`  | 只构建、签名并校验，不创建 git tag 和 Release              |
+
+完整输入项与 `release-kit.config.json` 配置参考见[配置指南](https://github.com/PZRvm/electron-release-kit/blob/main/docs/configuration.md#工作流输入与机密)。
+
+---
+
+## 文档导航
+
+| 文档                                                                                       | 适合阅读的场景                                                             |
+| ------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------- |
+| [配置指南](https://github.com/PZRvm/electron-release-kit/blob/main/docs/configuration.md)  | 需要自定义 `release-kit.config.json`、Monorepo、多语言菜单名或工作流输入   |
+| [主进程 API 与命令行](https://github.com/PZRvm/electron-release-kit/blob/main/docs/api.md) | 了解事件生命周期、`electron-release-kit/sparkle` 底层接口与 `erk` 全部命令 |
+| [工作原理](https://github.com/PZRvm/electron-release-kit/blob/main/docs/how-it-works.md)   | 深入了解 5 阶段流水线防线、安全边界、本地打包与 Electron headers 策略      |
+| [常见问题与本地联调](https://github.com/PZRvm/electron-release-kit/blob/main/docs/faq.md)  | 排查签名/退出/Gatekeeper 问题，或在本地搭建测试更新源联调                  |
+| [参与开发](https://github.com/PZRvm/electron-release-kit/blob/main/docs/development.md)    | 为本工具贡献代码、运行自测套件与了解 npm 发布机制                          |
 
 ## 许可证
 
-MIT
+[MIT](https://github.com/PZRvm/electron-release-kit/blob/main/LICENSE)

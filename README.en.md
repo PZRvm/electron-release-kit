@@ -1,45 +1,57 @@
 # electron-release-kit
 
-[简体中文](./README.md) | [繁體中文](./README.zh-TW.md) | [English](./README.en.md)
+[简体中文](https://github.com/PZRvm/electron-release-kit/blob/main/README.md) · [繁體中文](https://github.com/PZRvm/electron-release-kit/blob/main/README.zh-TW.md) · [English](https://github.com/PZRvm/electron-release-kit/blob/main/README.en.md)
 
-[![npm](https://img.shields.io/npm/v/electron-release-kit)](https://www.npmjs.com/package/electron-release-kit)
-[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](./LICENSE)
+[![npm version](https://img.shields.io/npm/v/electron-release-kit)](https://www.npmjs.com/package/electron-release-kit)
+[![Node.js >= 20](https://img.shields.io/badge/node-%3E%3D20-339933?logo=node.js&logoColor=white)](https://nodejs.org/)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](https://github.com/PZRvm/electron-release-kit/blob/main/LICENSE)
 [![Kit self-test](https://github.com/PZRvm/electron-release-kit/actions/workflows/selftest.yml/badge.svg)](https://github.com/PZRvm/electron-release-kit/actions/workflows/selftest.yml)
 
-Reusable release infrastructure for apps built with `electron-builder`. It adds Sparkle auto-update to macOS without an Apple Developer certificate, keeps NSIS updates on Windows working through `electron-updater`, and ships one GitHub Actions workflow that packages three targets and publishes a GitHub Release atomically. It works with any framework or bundler, in TypeScript or JavaScript.
+**Give any `electron-builder` app cross-platform auto-releases and auto-updates in 10 minutes.**  
+Ship official Sparkle + EdDSA auto-updates on macOS **without an Apple Developer certificate**, keep NSIS updates on Windows via `electron-updater`, and package + validate + publish all three targets atomically from a single reusable GitHub Actions workflow.
 
-## Features
+![electron-release-kit architecture overview](https://raw.githubusercontent.com/PZRvm/electron-release-kit/main/docs/assets/architecture-overview.png)
 
-- **No Apple Developer certificate.** macOS updates are verified by the official Sparkle framework with an EdDSA signature, so the app can be ad-hoc signed.
-- **Windows keeps working as before.** NSIS installers and updates continue to use `electron-updater`.
-- **One workflow, three targets.** macOS arm64, macOS x64 and Windows x64 are built, validated and released together.
-- **Never overwrites a release.** A version goes public only after every asset has been uploaded and verified remotely; an already published version is left untouched.
-- **Framework agnostic.** The main-process wrapper has zero runtime dependencies and works with React, Vue, Svelte or plain HTML.
+## Why electron-release-kit?
 
-## Requirements
+| Pain point                                                   | How `electron-release-kit` solves it                                                                                                                                              |
+| ------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **No Apple Developer certificate for macOS auto-updates**    | Embeds the official Sparkle framework and verifies updates with an **EdDSA (Ed25519) signature**, so the app itself only needs ad-hoc signing (`identity: "-"`)                   |
+| **Three targets built separately with mismatched manifests** | One workflow builds `macOS arm64`, `macOS x64`, and `Windows x64` in parallel, then cross-checks `appcast-*.xml` and `latest.yml`                                                 |
+| **Partial uploads or overwritten releases on CI failure**    | **Atomic publishing**: uploads everything to a draft Release first, verifies remote file sizes and SHA-256 digests, and only then publishes; never overwrites an existing release |
+| **Framework or bundler lock-in**                             | Zero runtime dependencies in the main-process wrapper; works with ESM or CommonJS, React, Vue, Svelte, or plain HTML without touching your `electron-builder` config              |
+| **Doc-only PRs triggering redundant builds**                 | Runs a zero-dependency **version gate** before `npm ci` and skips packaging automatically when the tag already exists and only docs changed                                       |
 
-- The app is packaged with `electron-builder`.
-- `package.json` has a stable `version` (`X.Y.Z`), and the GitHub repository is declared in the `publish` section of the electron-builder configuration or in `repository`.
-- You have a GitHub repository and a command that produces the production build.
+## Prerequisites
+
+- Your app is packaged with `electron-builder` and has a production build command (such as `npm run build`).
+- `package.json` has a stable `version` (`X.Y.Z`).
+- Your GitHub repository is declared in the `publish` section of your `electron-builder` config or in `package.json`'s `repository` field.
 - CI runs on Node.js 20 or later.
 
-## Setup
+---
 
-### 1. Install
+## 5-Step Quickstart
+
+The animation below shows steps 1–3 in the terminal (both `npx erk` and `npx electron-release-kit` work identically):
+
+![CLI quickstart demo](https://raw.githubusercontent.com/PZRvm/electron-release-kit/main/docs/assets/quickstart-cli.gif)
+
+### Step 1: Install
 
 ```bash
 npm install -D electron-release-kit
 ```
 
-If your main process is not bundled, use `npm install electron-release-kit` to put it in `dependencies`.
+> **Note**: If your main process is **not** processed by a bundler, run `npm install electron-release-kit` to add it to `dependencies` so `electron-release-kit/main` is included in the packaged app.
 
-### 2. Add the release workflow
+### Step 2: Generate the release workflow
 
 ```bash
-npx electron-release-kit init
+npx erk init
 ```
 
-It writes `.github/workflows/release.yml` with the content below. The file only calls the reusable workflow from this repository, so you can also copy it by hand:
+This creates `.github/workflows/release.yml`, which calls the reusable workflow hosted in this repository (or copy it manually):
 
 <!-- prettier-ignore -->
 ```yaml
@@ -65,26 +77,34 @@ jobs:
       SPARKLE_PRIVATE_KEY: ${{ secrets.SPARKLE_PRIVATE_KEY }}
 ```
 
-Optional flags: `--branch` for the release branch, `--head-branch` to publish only pull requests merged from that branch, `--working-directory` for monorepos and `--build-command`. Add `--print` to preview the file without writing it.
+Useful options (add `--print` to preview without writing a file):
 
 ```bash
-npx electron-release-kit init --branch main --head-branch dev --working-directory apps/desktop --build-command "npm run build"
+# Monorepo example: target apps/desktop and only publish PRs merged from dev into main
+npx erk init --branch main --head-branch dev --working-directory apps/desktop --build-command "npm run build"
 ```
 
-### 3. Create the update keys
+### Step 3: Generate & configure Sparkle EdDSA keys
 
 ```bash
-npx electron-release-kit keys generate --stdout
+npx erk keys generate --stdout
 ```
 
-It prints a key pair. In your repository, under Settings → Secrets and variables → Actions:
+In your GitHub repository under **Settings → Secrets and variables → Actions**:
 
-- Put the public key in the **Variable** `SPARKLE_PUBLIC_ED_KEY`
-- Put the private key in the **Secret** `SPARKLE_PRIVATE_KEY`
+- **Variables** tab → create `SPARKLE_PUBLIC_ED_KEY` with the **public key** (line 1, not a secret)
+- **Secrets** tab → create `SPARKLE_PRIVATE_KEY` with the **private key** (line 2, keep confidential)
 
-Keep a backup of the private key. Installed versions only trust the public key they were built with, so the same key pair must be used for the whole life of the app.
+![GitHub Repository Variables and Secrets setup](https://raw.githubusercontent.com/PZRvm/electron-release-kit/main/docs/assets/github-secrets-setup.png)
 
-### 4. Add "Check for Updates" to the app
+> **Important**:
+>
+> 1. Do **not** put `SPARKLE_PUBLIC_ED_KEY` under Secrets—the workflow reads `${{ vars.SPARKLE_PUBLIC_ED_KEY }}` from **Variables**.
+> 2. **Back up `SPARKLE_PRIVATE_KEY` offline.** Installed versions only trust the public key baked into `Info.plist` at build time, so you must keep the same key pair for the lifetime of the app.
+
+### Step 4: Wire "Check for Updates" in the main process
+
+Initialize Sparkle after `app.whenReady()` and connect a menu item (Windows continues to use `electron-updater` as before):
 
 ```js
 import { app, Menu } from 'electron'
@@ -94,51 +114,94 @@ app.whenReady().then(() => {
   const sparkle = initSparkle({
     onEvent: (event) => console.log('[sparkle]', event.type)
   })
-  // Sparkle is about to install the update and relaunch: finish synchronously
+
+  // Sparkle is about to install and relaunch: perform synchronous cleanup only;
+  // do not unconditionally call preventDefault() in before-quit.
   sparkle.on('will-install', () => flushState())
 
   Menu.setApplicationMenu(
     Menu.buildFromTemplate([
       {
         label: 'Help',
-        submenu: [{ label: 'Check for Updates', click: () => sparkle.checkForUpdates() }]
+        submenu: [
+          {
+            label: 'Check for Updates',
+            enabled: sparkle.available,
+            click: () => sparkle.checkForUpdates()
+          }
+        ]
       }
     ])
   )
 })
 ```
 
-Sparkle draws the standard update window and handles the download, the verification and the relaunch.
+CommonJS is also supported: `const { initSparkle } = require('electron-release-kit/main')`.  
+Sparkle handles the update UI, download, EdDSA verification, and relaunch automatically. On non-macOS platforms or in unpackaged local dev mode, `initSparkle()` safely returns `available: false` without throwing.
 
-### 5. Write release notes and merge
+### Step 5: Add release notes and merge a PR
 
-Add `changelogs/release-notes-v<version>.md` for the version in `package.json`, for example `changelogs/release-notes-v1.2.0.md`, then merge a pull request. The workflow checks the version before installing dependencies, builds the three targets, validates every artifact and publishes the GitHub Release.
+1. Create `changelogs/release-notes-v<version>.md` matching `package.json` (for example, `changelogs/release-notes-v1.2.0.md`):
 
-Users check for updates from the app menu. The first Sparkle-enabled version still has to be installed by hand; every later version arrives through the update feed.
+   ```markdown
+   ### What's New
+
+   - Added automatic macOS background updates via Sparkle
+
+   ### Bug Fixes
+
+   - Fixed initial window positioning on startup
+   ```
+
+2. Commit and merge a pull request into your release branch (`main` by default). The workflow automatically runs **Version Gate → Three-Target Parallel Build → Validation & Signing → Atomic Release**:
+
+![GitHub Actions three-target build and release pipeline](https://raw.githubusercontent.com/PZRvm/electron-release-kit/main/docs/assets/github-actions-pipeline.png)
+
+> **First-time install note**: Users still need to install the **first Sparkle-enabled `.dmg` by hand** (EdDSA verifies updates, while Gatekeeper still applies on first launch for un-notarized apps). Every later release updates seamlessly through the feed.
+
+---
+
+## What gets published in each Release?
+
+Every successful run publishes **10 required assets** (plus an optional Windows `.blockmap`) to a single GitHub Release:
+
+- **macOS first install**: `*-mac-arm64.dmg`, `*-mac-x64.dmg` (verified with `hdiutil verify`)
+- **macOS auto-update**: `*-mac-arm64.zip`, `*-mac-x64.zip`, `appcast-arm64.xml`, `appcast-x64.xml` (EdDSA signed)
+- **Windows install & update**: `*-win-x64-setup.exe`, `latest.yml` (SHA-512 verified), `*.blockmap` (optional)
+- **Notes & checksums**: `release-notes-v<version>.md`, `SHA256SUMS.txt`
+
+See [Release Assets](https://github.com/PZRvm/electron-release-kit/blob/main/docs/how-it-works.md#发布产物清单) (in Chinese) for details on every file.
+
+---
 
 ## Common workflow inputs
 
-| Input                   | Default  | Description                                           |
-| ----------------------- | -------- | ----------------------------------------------------- |
-| `build-command`         | required | Command that produces the production build            |
-| `sparkle-public-ed-key` | required | Sparkle public key; not a secret                      |
-| `working-directory`     | `.`      | Directory of the app; use it for monorepos            |
-| `head-branch`           | empty    | Publish only pull requests merged from this branch    |
-| `output-directory`      | `dist`   | Output directory of electron-builder                  |
-| `dry-run`               | `false`  | Build and validate only; create no tag and no Release |
+| Input                   | Default      | Description                                                            |
+| ----------------------- | ------------ | ---------------------------------------------------------------------- |
+| `build-command`         | **required** | Command that produces the production build (e.g. `npm run build`)      |
+| `sparkle-public-ed-key` | **required** | Sparkle EdDSA public key (stored in repository Variable, not a secret) |
+| `working-directory`     | `.`          | Directory of the app; use for monorepos                                |
+| `head-branch`           | empty        | Publish only pull requests merged from this branch (empty allows any)  |
+| `output-directory`      | `dist`       | Output directory of `electron-builder`                                 |
+| `lint-command`          | empty        | Optional check command run before building                             |
+| `dry-run`               | `false`      | Build, sign, and validate only; create no git tag or Release           |
 
-See [Configuration](docs/configuration.md) for the full list (in Chinese).
+See [Configuration](https://github.com/PZRvm/electron-release-kit/blob/main/docs/configuration.md#工作流输入与机密) (in Chinese) for the full input list and `release-kit.config.json`.
+
+---
 
 ## Documentation
 
-The guides below are written in Chinese.
+The detailed guides below are written in Simplified Chinese:
 
-- [Configuration](docs/configuration.md): `release-kit.config.json` and workflow inputs
-- [Main-process API and command line](docs/api.md)
-- [How it works](docs/how-it-works.md): what each stage guards against, and the Electron headers strategy
-- [FAQ](docs/faq.md)
-- [Developing the kit](docs/development.md)
+| Guide                                                                                                   | When to read it                                                                                 |
+| ------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| [Configuration](https://github.com/PZRvm/electron-release-kit/blob/main/docs/configuration.md)          | Customizing `release-kit.config.json`, monorepos, localized menu names, or workflow inputs      |
+| [Main-process API & CLI](https://github.com/PZRvm/electron-release-kit/blob/main/docs/api.md)           | Event lifecycle, `electron-release-kit/sparkle` helpers, and full `erk` CLI reference           |
+| [How it works](https://github.com/PZRvm/electron-release-kit/blob/main/docs/how-it-works.md)            | Deep dive into the 5-stage pipeline, security boundaries, local packaging, and Electron headers |
+| [FAQ & Local Debugging](https://github.com/PZRvm/electron-release-kit/blob/main/docs/faq.md)            | Troubleshooting signing, app quit behavior, Gatekeeper, and local update server testing         |
+| [Development & Publishing](https://github.com/PZRvm/electron-release-kit/blob/main/docs/development.md) | Contributing to the kit, CI self-tests, and npm Trusted Publisher release workflow              |
 
 ## License
 
-MIT
+[MIT](https://github.com/PZRvm/electron-release-kit/blob/main/LICENSE)

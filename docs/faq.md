@@ -1,21 +1,120 @@
-# 常见问题
+# 常见问题与本地联调
 
-**安装更新时应用不退出。** 不要在 `before-quit` 里无条件 `preventDefault`。需要保存状态时监听 `will-install` 做同步收尾。kit 自带的桥只提供同步收尾，不能在一次安装开始后取消或延迟它；应用需要自己的放行或取消逻辑时，用[项目自己的原生桥](./configuration.md#使用项目自己的原生桥)。
+[返回 README](../README.md) · [配置指南](./configuration.md) · [API 与命令行](./api.md) · [工作原理](./how-it-works.md)
 
-**第一个 Sparkle 版本要手动安装。** EdDSA 验证的是更新包来源，不能消除未公证应用首次安装时的 Gatekeeper 限制。之后的老版本沿原 feed 升级。
+## 目录
 
-**有 Apple 开发者证书。** 在 `electron-builder` 配置里设置 `mac.identity`，并配置 electron-builder 的证书材料（如 `CSC_LINK`）。kit 只在没有证书材料时才默认 `mac.identity: "-"`。
+- [更新与安装体验](#更新与安装体验)
+- [签名与包名问题](#签名与包名问题)
+- [网络与版本门禁](#网络与版本门禁)
+- [本地联调更新完整指南](#本地联调更新完整指南)
 
-**CI 里 macOS 签名校验失败。** 确认发布由 `erk build` 打包，且不是自己绕过工作流直接调用 `electron-builder`。
+---
 
-**国内网络。** Sparkle 与 headers 从 GitHub 和 Electron 官方地址下载；安装包走项目自己的 `.npmrc` 镜像。
+## 更新与安装体验
 
-## 本地联调更新
+### 1. 安装更新时应用不退出，卡在重启前
 
-构建时设置 `SPARKLE_FEED_URL`（模板里可用 `<arch>`）指向本地 appcast，并在配置里打开 `sparkle.allowInsecureFeed`。要用临时版本号构造新旧两个包时，见[本地试用构建](./configuration.md#本地试用构建)。
+- **原因**：Electron 主进程的 `before-quit` 事件里如果无条件调用了 `event.preventDefault()`（例如常见托盘应用“点关闭只隐藏不退出”的拦截写法），会阻断 Sparkle 发起重启替换。
+- **解决方法**：不要在 `before-quit` 里无条件 `preventDefault()`。需要在更新前保存状态时，监听 `sparkle.on('will-install', () => flushState())` 做同步收尾即可。
 
-示例应用（`examples/plain`）提供三个开关：
+> kit 内置桥采用极简设计，在更新触发安装后不支持取消或延迟。如果应用必须在安装前弹出自定义拦截或延迟确认逻辑，请改用[项目自己的原生桥](./configuration.md#4-使用项目自己的原生桥)。
 
-- `ERK_EXAMPLE_CHECK=1`：启动后自动检查一次更新。
-- `ERK_EXAMPLE_QUIT_ON=downloaded`：下载完成后自动退出，用来演练安装与重启。
-- `ERK_EXAMPLE_EVENT_LOG=<文件>`：把每个事件追加到文件。安装重启时进程会被 Sparkle 结束，终端输出可能丢失。
+### 2. 为什么带 Sparkle 的第一个版本还是需要手动安装？
+
+- **原因**：Sparkle 的 EdDSA 签名验证的是**更新包来源是否可信**，它无法消除 macOS 对**未公证（un-notarized）应用首次下载打开时**的 Gatekeeper 限制。
+- **说明**：用户手动安装第一个包含 Sparkle 的版本后，后续所有新版本都会通过 `appcast` 静默验证并无缝升级。
+
+### 3. 本地开发运行 `electron .` 时点击「检查更新」没反应
+
+- **原因**：未打包的本地开发模式下，`.app/Contents/Resources/sparkle/bridge.node` 不存在，`initSparkle()` 会安全降级，返回 `sparkle.available === false` 且 `sparkle.reason === 'bridge-missing'`。
+- **解决方法**：这是正常设计，避免开发模式报错中断调试。如需真实测试 Sparkle 更新弹窗和升级流程，请按下方[本地联调更新完整指南](#本地联调更新完整指南)打包后运行。
+
+---
+
+## 签名与包名问题
+
+### 4. 我有 Apple 开发者证书，怎么配合本工具使用？
+
+- **解决方法**：在项目的 `electron-builder` 配置里设置 `mac.identity`，并按 `electron-builder` 文档配置证书环境变量（如 `CSC_LINK` 和 `CSC_KEY_PASSWORD`）。kit 只在**未提供证书材料**时才默认使用 `mac.identity: "-"`（ad-hoc 签名）。
+
+### 5. CI 里 macOS 签名校验失败
+
+- **原因**：常见原因是在工作流或脚本里绕过了 `erk build` 直接调用 `electron-builder`，或未正确设置 `CSC_FOR_PULL_REQUEST=true` 导致 PR 触发场景跳过了签名。
+- **解决方法**：确认通过 `.github/workflows/release.yml`（或本地 `npx erk build`）打包，且密钥填写在了正确的仓库标签页（公钥在 **Variables**，私钥在 **Secrets**）。
+
+### 6. 报错：`包名 "@scope/app" 不能用于安装包文件名`
+
+- **原因**：带 `@scope/` 的 npm 包名包含 `/` 等字符，无法直接用于跨平台安装包文件名和 URL。
+- **解决方法**：保持 `package.json` 的 `name` 不变，在 `release-kit.config.json` 中设置 `artifacts.baseName`（仅使用字母、数字、`-`、`_`、`.`）：
+
+```json
+{
+  "artifacts": {
+    "baseName": "my-app"
+  }
+}
+```
+
+---
+
+## 网络与版本门禁
+
+### 7. 国内网络环境如何加速 Electron 下载？
+
+- **说明**：Sparkle 框架与编译期 headers 分别从 GitHub Releases 和 Electron 官方地址下载（可通过 `release-kit.config.json` 的 `sparkle.headers.url` 自定义）；应用依赖安装和 Electron 二进制下载完全遵循项目自己的 `.npmrc` 镜像设置，kit 不会强行覆盖任何镜像变量。
+
+### 8. 只改了 README 或文档，合并 PR 会重复发版吗？
+
+- **不会**。如果 `package.json` 当前版本对应的 tag（如 `v1.2.0`）已存在，版本门禁会比对变更文件：若全部改动都位于 `**/*.md`、`docs/**`、`.github/**`、`LICENSE`（可通过 `releaseInputs` 自定义），门禁会自动跳过打包与发布，工作流直接绿灯通过。
+
+### 9. 版本门禁报错：`package.json 与 package-lock.json 版本不一致`
+
+- **解决方法**：不要只手改 `package.json`，使用 `npm version <新版本> --no-git-tag-version` 同时更新 `package.json` 和 `package-lock.json` 后提交。
+
+---
+
+## 本地联调更新完整指南
+
+不需要推送到 GitHub，你可以在本机启动一个 HTTP 服务，完整演练「旧版本发现更新 → 下载 → EdDSA 验签 → 替换重启 → 新版本启动」全流程：
+
+### 第 1 步：准备试用配置与临时密钥
+
+在项目外或临时目录生成测试用密钥，并新建试用配置文件 `release-kit.trial.json`：
+
+```json
+{
+  "artifacts": { "allowVersionOverride": true },
+  "sparkle": {
+    "allowInsecureFeed": true,
+    "infoPlist": { "MSBSparkleTestBuild": true }
+  }
+}
+```
+
+### 第 2 步：构建旧版本与新版本
+
+通过 `SPARKLE_FEED_URL`（模板支持 `<arch>` 占位符）指向本地 HTTP 服务，并用 `ERK_KIT_CONFIG` 指定试用配置：
+
+```bash
+export ERK_KIT_CONFIG=./release-kit.trial.json
+export SPARKLE_PUBLIC_ED_KEY="<你的测试公钥>"
+export SPARKLE_PRIVATE_KEY="<你的测试私钥>"
+export SPARKLE_FEED_URL="http://127.0.0.1:8787/appcast-<arch>.xml"
+
+# 构建旧版（例如 1.0.0）与新版（例如 1.0.1），打包后用 mac-artifacts 生成 appcast
+npx erk build --mac --arm64 -c.extraMetadata.version=1.0.0
+# 将新版产物与 appcast-arm64.xml 放到本地 HTTP 服务目录并在 8787 端口启动服务
+```
+
+如需在自定义脚本中为打补丁后的测试归档重新签名与生成 `appcast`，可使用 [`electron-release-kit/sparkle`](./api.md#本地试用底层接口electron-release-kitsparkle)。
+
+### 第 3 步：使用示例应用联调开关（可选）
+
+仓库内置的 `examples/plain` 提供了三个环境变量开关，方便自动化观察完整升级事件：
+
+| 环境变量                           | 作用                                                                        |
+| ---------------------------------- | --------------------------------------------------------------------------- |
+| `ERK_EXAMPLE_CHECK=1`              | 应用启动就绪后自动调用 `sparkle.checkForUpdates()`                          |
+| `ERK_EXAMPLE_QUIT_ON=downloaded`   | 收到指定事件（如 `downloaded`）后自动退出，用于演练触发安装与重启           |
+| `ERK_EXAMPLE_EVENT_LOG=<文件路径>` | 将每个 Sparkle 事件同步追加写入文件（因重启时终端输出可能丢失，落盘更可靠） |
