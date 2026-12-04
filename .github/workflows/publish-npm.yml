@@ -1,4 +1,4 @@
-# 推送版本标签时把 npm 包发布到官方源。
+# 推送版本标签时把 npm 包发布到官方源，并把 v<major> 标签指向新版本。
 # 首次发布需要在本机执行 npm login 与 npm publish，之后在 npm 包设置里把本仓库设为 Trusted Publisher，
 # 此后的发布由这个工作流自动完成，不需要保存任何 token。
 name: Publish to npm
@@ -17,7 +17,8 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
-      contents: read
+      # contents: write 只用于把 v<major> 标签指向新版本。
+      contents: write
       # Trusted Publishing 通过 OIDC 换取短期凭证，需要 id-token: write。
       id-token: write
     steps:
@@ -50,3 +51,20 @@ jobs:
           fi
       - run: npm publish
         if: steps.state.outputs.skip != 'true'
+      # v<major>（如 v1）是消费方引用的入口，发布成功后指向新版本；大版本首次发布时创建它。
+      - name: 把主版本标签指向新版本
+        if: steps.state.outputs.skip != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          commit="$(git rev-parse "${GITHUB_SHA}^{commit}")"
+          major="v${TAG#v}"; major="${major%%.*}"
+          if gh api --method PATCH "repos/${GITHUB_REPOSITORY}/git/refs/tags/${major}" \
+               -f sha="$commit" -F force=true --silent; then
+            echo "$major 已指向 $commit"
+          else
+            gh api --method POST "repos/${GITHUB_REPOSITORY}/git/refs" \
+              -f ref="refs/tags/$major" -f sha="$commit" --silent
+            echo "$major 此前不存在，已创建并指向 $commit"
+          fi
