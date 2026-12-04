@@ -51,8 +51,8 @@ const HELP = `electron-release-kit ${kitVersion}
       校验环境里的 Sparkle 公钥与私钥是否匹配
   headers <Electron 版本>
       下载 headers 并打印 SHA-256，供 sparkle.headers.sha256 录入参考
-  native-smoke --arch <arch> --electron <可执行文件>
-      编译原生桥并用指定 Electron 加载（kit 自测用）
+  native-smoke --arch <arch> --electron <可执行文件> [--bridge <源文件>]
+      编译原生桥并用指定 Electron 加载（kit 自测用）；--bridge 指定自定义桥源码
 `
 
 const PLATFORMS = { mac: 'darwin', win: 'win32' }
@@ -125,7 +125,8 @@ async function main() {
         electron: requireValue(
           option(args, '--electron'),
           '请用 --electron 指定 Electron 可执行文件'
-        )
+        ),
+        bridge: option(args, '--bridge')
       })
     default:
       process.stdout.write(HELP)

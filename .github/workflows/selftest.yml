@@ -76,6 +76,11 @@ jobs:
         run: >-
           node cli.mjs native-smoke --arch ${{ matrix.arch }}
           --electron "$RUNNER_TEMP/electron-under-test/node_modules/electron/dist/Electron.app/Contents/MacOS/Electron"
+      # 项目可以用 sparkle.bridge 提供自己的桥源码：只验证能编译、能加载，不按 kit 的接口检查。
+      - name: 编译自定义桥并加载
+        run: >-
+          node cli.mjs native-smoke --arch ${{ matrix.arch }} --bridge test/fixtures/custom-bridge.m
+          --electron "$RUNNER_TEMP/electron-under-test/node_modules/electron/dist/Electron.app/Contents/MacOS/Electron"
       # macOS 收尾路径的回归测试需要系统的 plutil 和官方 sign_update，其余平台自动跳过。
       - name: 全量单元测试
         if: matrix.arch == 'arm64' && matrix.electron == '45'

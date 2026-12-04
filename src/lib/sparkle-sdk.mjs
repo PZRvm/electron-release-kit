@@ -196,17 +196,29 @@ export function runAsNodeEnabled(executable) {
   return state !== 0x30 && state !== 0x72
 }
 
+// kit 自带桥对 JavaScript 暴露的接口；自定义桥的接口由项目自己定义，不按这套检查。
+export const KIT_BRIDGE_EXPORTS = ['init', 'checkForUpdates', 'canCheckForUpdates']
+
 /**
  * 让 Electron 加载 bridge.node，证明用钉死 headers 编译出的桥能在目标的 Electron 上加载。
  * frameworkDir 仅在用裸 Electron 冒烟时需要，用来定位 Sparkle.framework。
+ * requiredExports 传空数组时只验证能加载。
  */
-export function loadBridgeSmoke({ executable, bridge, frameworkDir, timeoutMs = 60000 }) {
+export function loadBridgeSmoke({
+  executable,
+  bridge,
+  frameworkDir,
+  requiredExports = KIT_BRIDGE_EXPORTS,
+  timeoutMs = 60000
+}) {
+  const kitApi = requiredExports.includes('canCheckForUpdates')
   const report = {
     electron: 'process.versions.electron',
     node: 'process.versions.node',
     arch: 'process.arch',
-    buildInfo: 'bridge.buildInfo',
-    canCheckForUpdates: 'bridge.canCheckForUpdates()'
+    ...(kitApi
+      ? { buildInfo: 'bridge.buildInfo', canCheckForUpdates: 'bridge.canCheckForUpdates()' }
+      : {})
   }
   const fields = Object.entries(report)
     .map(([key, expression]) => `${JSON.stringify(key)}: ${expression}`)
@@ -214,7 +226,7 @@ export function loadBridgeSmoke({ executable, bridge, frameworkDir, timeoutMs = 
   const script = [
     "const { createRequire } = require('node:module')",
     `const bridge = createRequire(process.cwd() + '/')(${JSON.stringify(bridge)})`,
-    "for (const name of ['init', 'checkForUpdates', 'canCheckForUpdates']) {",
+    `for (const name of ${JSON.stringify(requiredExports)}) {`,
     "  if (typeof bridge[name] !== 'function') throw new Error('原生桥缺少导出：' + name)",
     '}',
     `process.stdout.write('ERK_BRIDGE ' + JSON.stringify({ ${fields} }) + '\\n')`

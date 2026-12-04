@@ -17,7 +17,7 @@ import { generateAppcast } from './appcast.mjs'
 import { loadBuilderConfig } from './builder-config.mjs'
 import { loadKitConfig } from './config.mjs'
 import { manifestPath, readManifest } from './manifest.mjs'
-import { artifactTemplates, readPackage, resolvePlan } from './plan.mjs'
+import { artifactNames, artifactTemplates, readPackage, resolvePlan } from './plan.mjs'
 import { readReleaseNotes } from './release-notes.mjs'
 import { cacheDir, kitVersion, loadBridgeSmoke, runAsNodeEnabled } from './sparkle-sdk.mjs'
 
@@ -207,16 +207,21 @@ function verifySignature(app) {
   }
 }
 
-function runSmoke({ executable, bridge, mode }) {
+function runSmoke({ executable, bridge, mode, customBridge }) {
   if (mode === 'off') return
   if (!runAsNodeEnabled(executable)) {
     if (mode === 'required') throw new Error('应用关闭了 RunAsNode fuse，无法执行原生桥加载冒烟')
     console.warn('[erk] 应用关闭了 RunAsNode fuse，已跳过原生桥加载冒烟')
     return
   }
-  const result = loadBridgeSmoke({ executable, bridge })
+  // 自定义桥的接口由项目自己定义，只验证它能被应用里的 Electron 加载。
+  const result = loadBridgeSmoke({
+    executable,
+    bridge,
+    requiredExports: customBridge ? [] : undefined
+  })
   console.log(
-    `[erk] 原生桥加载冒烟通过：Electron ${result.electron}（Node ${result.node}，${result.arch}），${result.buildInfo}`
+    `[erk] 原生桥加载冒烟通过：Electron ${result.electron}（Node ${result.node}，${result.arch}），${customBridge ? `自定义桥 ${customBridge}` : result.buildInfo}`
   )
 }
 
@@ -235,19 +240,37 @@ export function appcastTarget(plan, manifest, arch, notes) {
   }
 }
 
+/**
+ * 读取构建清单，并给出与它一致的计划。
+ * 试用构建允许应用版本与 package.json 不同，产物文件名以清单记录的实际版本为准。
+ */
+function loadBuiltPlan(plan, platform, arch) {
+  const manifest = readManifest(plan.outDir, platform, arch)
+  if (manifest.version === plan.version) return { manifest, plan }
+  return {
+    manifest,
+    plan: {
+      ...plan,
+      version: manifest.version,
+      artifacts: artifactNames(manifest.baseName, manifest.version)
+    }
+  }
+}
+
 /** macOS 构建收尾：校验签名、冒烟加载原生桥、生成 appcast、校验 DMG。 */
 export async function macArtifactsCommand(arch) {
   if (process.platform !== 'darwin') throw new Error('erk mac-artifacts 只能在 macOS 上运行')
   const { projectDir, kitConfig, pkg } = await loadContext()
   const { config } = await loadBuilderConfig(projectDir)
   const plan = resolvePlan({ builderConfig: config, pkg, kitConfig, projectDir })
-  const manifest = readManifest(plan.outDir, 'darwin', arch)
+  const { manifest, plan: built } = loadBuiltPlan(plan, 'darwin', arch)
   const app = join(manifest.appOutDir, manifest.appName)
   verifySignature(app)
   runSmoke({
     executable: join(app, 'Contents', 'MacOS', manifest.executable),
     bridge: join(app, 'Contents', 'Resources', 'sparkle', 'bridge.node'),
-    mode: kitConfig.sparkle.loadSmoke
+    mode: kitConfig.sparkle.loadSmoke,
+    customBridge: kitConfig.sparkle.bridge
   })
   const { body } = readReleaseNotes(plan.version, kitConfig.releaseNotes, {
     root: projectDir,
@@ -259,7 +282,7 @@ export async function macArtifactsCommand(arch) {
   for (const file of readdirSync(plan.outDir)) {
     if (file.endsWith('.blockmap') && file.includes('-mac-')) rmSync(join(plan.outDir, file))
   }
-  execFileSync('hdiutil', ['verify', join(plan.outDir, plan.artifacts.mac(arch).dmg)], {
+  execFileSync('hdiutil', ['verify', join(plan.outDir, built.artifacts.mac(arch).dmg)], {
     stdio: 'inherit'
   })
   console.log(`[erk] macOS 产物校验完成：${manifest.sparkle.feedUrl}`)
@@ -270,20 +293,20 @@ export async function artifactListCommand(platform, arch) {
   const { projectDir, kitConfig, pkg } = await loadContext()
   const { config } = await loadBuilderConfig(projectDir)
   const plan = resolvePlan({ builderConfig: config, pkg, kitConfig, projectDir })
-  readManifest(plan.outDir, platform, arch)
+  const { plan: built } = loadBuiltPlan(plan, platform, arch)
   const files =
     platform === 'darwin'
       ? [
-          plan.artifacts.mac(arch).zip,
-          plan.artifacts.mac(arch).dmg,
-          plan.artifacts.mac(arch).appcast,
-          plan.artifacts.notes
+          built.artifacts.mac(arch).zip,
+          built.artifacts.mac(arch).dmg,
+          built.artifacts.mac(arch).appcast,
+          built.artifacts.notes
         ]
       : [
-          plan.artifacts.win(arch).exe,
-          plan.artifacts.win(arch).latest,
-          ...(existsSync(join(plan.outDir, plan.artifacts.win(arch).blockmap))
-            ? [plan.artifacts.win(arch).blockmap]
+          built.artifacts.win(arch).exe,
+          built.artifacts.win(arch).latest,
+          ...(existsSync(join(plan.outDir, built.artifacts.win(arch).blockmap))
+            ? [built.artifacts.win(arch).blockmap]
             : [])
         ]
   files.push(relative(plan.outDir, manifestPath(plan.outDir, platform, arch)))

@@ -75,6 +75,18 @@ test('应用版本与 package.json 不一致时拒绝', async () => {
   await assert.rejects(afterPack(ctx), /不一致/)
 })
 
+test('打开 artifacts.allowVersionOverride 后，清单以应用的实际版本号为准', async () => {
+  const dir = project()
+  json(join(dir, 'release-kit.config.json'), { artifacts: { allowVersionOverride: true } })
+  const ctx = context(dir)
+  ctx.packager.appInfo.version = '90.0.2'
+  await afterPack(ctx)
+  const manifest = JSON.parse(
+    readFileSync(join(dir, 'dist', 'erk-manifest-win32-x64.json'), 'utf8')
+  )
+  assert.equal(manifest.version, '90.0.2')
+})
+
 test('默认导出与 module.exports 是同一个钩子', () => {
   assert.equal(afterPack.default, afterPack)
 })

@@ -157,26 +157,40 @@ export function initCommand(options) {
   return { file, written: true }
 }
 
-/** 编译原生桥并用指定的 Electron 加载，验证钉死的 headers 与目标 Electron 兼容。 */
-export function nativeSmokeCommand({ arch, electron }) {
+/**
+ * 编译原生桥并用指定的 Electron 加载，验证钉死的 headers 与目标 Electron 兼容。
+ * bridge 指向项目自己的桥源码时只验证能加载，不按 kit 的接口检查。
+ */
+export function nativeSmokeCommand({ arch, electron, bridge }) {
   if (process.platform !== 'darwin') throw new Error('native-smoke 只能在 macOS 上运行')
   if (arch !== process.arch)
     throw new Error(`请在 ${arch} 主机上测 ${arch}，当前主机是 ${process.arch}`)
   const sdkRoot = prepareSparkleSdk({ projectDir: kitRoot })
   const headers = resolveElectronHeaders('kit')
   const includeDir = prepareElectronHeaders(headers, { projectDir: kitRoot })
-  const output = join(cacheDir(kitRoot), 'smoke', `bridge-${arch}.node`)
+  const output = join(
+    cacheDir(kitRoot),
+    'smoke',
+    bridge ? `custom-bridge-${arch}.node` : `bridge-${arch}.node`
+  )
   buildBridge({
     arch,
     sdkRoot,
     includeDir,
     headersVersion: headers.version,
     output,
-    extraRpath: sdkRoot
+    extraRpath: sdkRoot,
+    source: bridge ? resolve(bridge) : undefined
   })
-  const result = loadBridgeSmoke({ executable: resolve(electron), bridge: output })
+  const result = loadBridgeSmoke({
+    executable: resolve(electron),
+    bridge: output,
+    requiredExports: bridge ? [] : undefined
+  })
   console.log(
-    `原生桥加载冒烟通过：Electron ${result.electron}（Node ${result.node}，${result.arch}），${result.buildInfo}`
+    bridge
+      ? `自定义桥加载冒烟通过：Electron ${result.electron}（Node ${result.node}，${result.arch}），桥源码 ${bridge}`
+      : `原生桥加载冒烟通过：Electron ${result.electron}（Node ${result.node}，${result.arch}），${result.buildInfo}`
   )
   return result
 }

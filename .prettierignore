@@ -4,3 +4,4 @@ out
 package-lock.json
 examples/plain/package-lock.json
 third_party
+.zcode

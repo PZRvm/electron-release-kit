@@ -4,3 +4,6 @@ out
 .DS_Store
 ._*
 *.log
+
+# 会话工具的本地状态
+.zcode

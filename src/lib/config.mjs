@@ -1,6 +1,6 @@
 // release-kit.config 的读取、默认值与校验。只使用 Node 内置模块。
-import { existsSync, readFileSync } from 'node:fs'
-import { basename, join } from 'node:path'
+import { existsSync, readFileSync, statSync } from 'node:fs'
+import { basename, join, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { sparklePin } from './sparkle-sdk.mjs'
 
@@ -24,9 +24,10 @@ export function defaultConfig() {
     },
     releaseInputs: { paths: [], ignore: [...DEFAULT_RELEASE_INPUTS_IGNORE] },
     hooks: { afterPack: '' },
-    artifacts: { baseName: '' },
+    artifacts: { baseName: '', allowVersionOverride: false },
     release: { bodyFooter: '' },
     sparkle: {
+      bridge: '',
       deploymentTarget: sparklePin.deploymentTarget,
       patchExecutableUUID: true,
       localizedDisplayNames: {},
@@ -67,7 +68,7 @@ function merge(base, extra, path) {
   return extra
 }
 
-function validate(config) {
+function validate(config, projectDir) {
   const { releaseNotes, releaseInputs, hooks, artifacts, release, sparkle } = config
   if (!releaseNotes.file.includes('<version>')) {
     throw new Error('releaseNotes.file 必须包含 <version> 占位符')
@@ -83,6 +84,15 @@ function validate(config) {
   }
   if (artifacts.baseName && !BASE_NAME.test(artifacts.baseName)) {
     throw new Error(`artifacts.baseName 只能使用字母、数字、-、_、.：${artifacts.baseName}`)
+  }
+  if (sparkle.bridge) {
+    // 路径相对于应用目录；构建时直接交给 clang，所以必须是现成的源文件。
+    const source = resolve(projectDir, sparkle.bridge)
+    if (!sparkle.bridge.endsWith('.m') || !existsSync(source) || !statSync(source).isFile()) {
+      throw new Error(
+        `sparkle.bridge 应指向应用目录下存在的 Objective-C 源文件（.m）：${sparkle.bridge}`
+      )
+    }
   }
   if (!/^\d+\.\d+$/.test(sparkle.deploymentTarget)) {
     throw new Error(`sparkle.deploymentTarget 应形如 13.0：${sparkle.deploymentTarget}`)
@@ -125,14 +135,23 @@ async function loadConfigModule(file) {
   return loaded.default !== undefined ? loaded.default : loaded
 }
 
-/** 读取项目根目录下的 release-kit.config.*，不存在时全部使用默认值。 */
+// 试用构建用另一份配置（例如允许版本号覆盖、允许非 HTTPS 的更新源）时，用这个环境变量指定。
+export const KIT_CONFIG_ENV = 'ERK_KIT_CONFIG'
+
+/** 读取项目根目录下的 release-kit.config.*，不存在时全部使用默认值。ERK_KIT_CONFIG 可指定另一份文件。 */
 export async function loadKitConfig(projectDir = process.cwd()) {
-  const file = CONFIG_FILES.map((name) => join(projectDir, name)).find((item) => existsSync(item))
+  let file = CONFIG_FILES.map((name) => join(projectDir, name)).find((item) => existsSync(item))
+  if (process.env[KIT_CONFIG_ENV]) {
+    file = resolve(process.env[KIT_CONFIG_ENV])
+    if (!existsSync(file)) {
+      throw new Error(`${KIT_CONFIG_ENV} 指向的配置文件不存在：${file}`)
+    }
+  }
   if (!file) return { config: defaultConfig(), file: null }
   const loaded = await loadConfigModule(file)
   if (!isPlainObject(loaded)) throw new Error(`${basename(file)} 应导出对象`)
   const config = merge(defaultConfig(), loaded, 'release-kit.config')
-  validate(config)
+  validate(config, projectDir)
   return { config, file }
 }
 

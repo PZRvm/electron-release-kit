@@ -53,12 +53,47 @@ test('未知键、类型错误、保留键和缺失的 SHA-256 都会报错', as
     [{ sparkle: { infoPlist: { SUFeedURL: 'x' } } }, /保留键/],
     [{ sparkle: { headers: { version: '33.0.0' } } }, /sha256 必填/],
     [{ sparkle: { loadSmoke: 'maybe' } }, /loadSmoke/],
-    [{ artifacts: { baseName: '@scope/app' } }, /baseName/]
+    [{ artifacts: { baseName: '@scope/app' } }, /baseName/],
+    [{ artifacts: { allowVersionOverride: 'yes' } }, /应为布尔值/],
+    [{ sparkle: { bridge: 'native/missing.m' } }, /sparkle\.bridge/],
+    [{ sparkle: { bridge: 'package.json' } }, /sparkle\.bridge/]
   ]
   for (const [value, message] of cases) {
     const dir = configDir('release-kit.config.json', value)
     await assert.rejects(loadKitConfig(dir), message)
   }
+})
+
+test('sparkle.bridge 指向项目自己的桥源码，路径相对于应用目录', async () => {
+  const dir = configDir('release-kit.config.json', {
+    sparkle: { bridge: './native/sparkle/bridge.m' }
+  })
+  write(join(dir, 'native/sparkle/bridge.m'), '// bridge\n')
+  const { config } = await loadKitConfig(dir)
+  assert.equal(config.sparkle.bridge, './native/sparkle/bridge.m')
+})
+
+test('ERK_KIT_CONFIG 指定另一份配置文件，用于本地试用构建', async (t) => {
+  const previous = process.env.ERK_KIT_CONFIG
+  t.after(() => {
+    if (previous === undefined) delete process.env.ERK_KIT_CONFIG
+    else process.env.ERK_KIT_CONFIG = previous
+  })
+  const dir = configDir('release-kit.config.json', { releaseNotes: { strict: true } })
+  const trial = join(tempDir('erk-config-'), 'trial.json')
+  json(trial, { artifacts: { allowVersionOverride: true }, sparkle: { allowInsecureFeed: true } })
+
+  process.env.ERK_KIT_CONFIG = trial
+  const { config, file } = await loadKitConfig(dir)
+  assert.equal(file, trial)
+  assert.equal(config.artifacts.allowVersionOverride, true)
+  assert.equal(config.sparkle.allowInsecureFeed, true)
+  assert.equal(config.releaseNotes.strict, true)
+
+  process.env.ERK_KIT_CONFIG = join(dir, 'nowhere.json')
+  await assert.rejects(loadKitConfig(dir), /ERK_KIT_CONFIG/)
+  delete process.env.ERK_KIT_CONFIG
+  assert.equal((await loadKitConfig(dir)).file, join(dir, 'release-kit.config.json'))
 })
 
 test('mjs 与 cjs 配置都能加载', async () => {

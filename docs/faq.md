@@ -1,6 +1,6 @@
 # 常见问题
 
-**安装更新时应用不退出。** 不要在 `before-quit` 里无条件 `preventDefault`。需要保存状态时监听 `will-install` 做同步收尾。
+**安装更新时应用不退出。** 不要在 `before-quit` 里无条件 `preventDefault`。需要保存状态时监听 `will-install` 做同步收尾。kit 自带的桥只提供同步收尾，不能在一次安装开始后取消或延迟它；应用需要自己的放行或取消逻辑时，用[项目自己的原生桥](./configuration.md#使用项目自己的原生桥)。
 
 **第一个 Sparkle 版本要手动安装。** EdDSA 验证的是更新包来源，不能消除未公证应用首次安装时的 Gatekeeper 限制。之后的老版本沿原 feed 升级。
 
@@ -12,7 +12,7 @@
 
 ## 本地联调更新
 
-构建时设置 `SPARKLE_FEED_URL`（模板里可用 `<arch>`）指向本地 appcast，并在配置里打开 `sparkle.allowInsecureFeed`。
+构建时设置 `SPARKLE_FEED_URL`（模板里可用 `<arch>`）指向本地 appcast，并在配置里打开 `sparkle.allowInsecureFeed`。要用临时版本号构造新旧两个包时，见[本地试用构建](./configuration.md#本地试用构建)。
 
 示例应用（`examples/plain`）提供三个开关：
 

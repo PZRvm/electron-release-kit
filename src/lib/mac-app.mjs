@@ -1,7 +1,7 @@
 // 在 electron-builder 的 afterPack 阶段把官方 Sparkle 和原生桥嵌入 .app，并写出构建清单。
 import { execFileSync } from 'node:child_process'
 import { copyFileSync, cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
-import { join } from 'node:path'
+import { join, resolve } from 'node:path'
 import { resolveFeedUrl } from './config.mjs'
 import { patchExecutableUuid } from './mac-uuid.mjs'
 import { writeManifest } from './manifest.mjs'
@@ -31,12 +31,20 @@ const POLICY_KEYS = {
 export function buildPlan(context, kitConfig) {
   const projectDir = context.packager.projectDir || process.cwd()
   const pkg = JSON.parse(readFileSync(join(projectDir, 'package.json'), 'utf8'))
-  if (context.packager.appInfo.version !== pkg.version) {
+  const appVersion = context.packager.appInfo.version
+  if (appVersion !== pkg.version && !kitConfig.artifacts.allowVersionOverride) {
     throw new Error(
-      `应用版本 ${context.packager.appInfo.version} 与 package.json 的 ${pkg.version} 不一致：kit 不支持用 buildVersion 覆盖版本号`
+      `应用版本 ${appVersion} 与 package.json 的 ${pkg.version} 不一致：kit 不支持用 buildVersion 覆盖版本号` +
+        '（本地试用构建可在 release-kit.config.json 设置 artifacts.allowVersionOverride: true）'
     )
   }
-  return resolvePlan({ builderConfig: context.packager.config, pkg, kitConfig, projectDir })
+  // 允许覆盖时以 electron-builder 实际写进应用的版本号为准，清单与 appcast 才能和产物对上。
+  return resolvePlan({
+    builderConfig: context.packager.config,
+    pkg: appVersion === pkg.version ? pkg : { ...pkg, version: appVersion },
+    kitConfig,
+    projectDir
+  })
 }
 
 function plistType(value) {
@@ -144,16 +152,21 @@ export function embedSparkle(context, { kitConfig, arch, log = console.log }) {
   const sdkRoot = prepareSparkleSdk({ projectDir: plan.projectDir, log })
   const includeDir = prepareElectronHeaders(plan.headers, { projectDir: plan.projectDir, log })
   const electronVersion = readInstalledElectron(plan.projectDir)
+  // sparkle.bridge 指向项目自己的桥源码；不配置时用 kit 的最小桥。
+  const customBridge = kitConfig.sparkle.bridge
+    ? resolve(plan.projectDir, kitConfig.sparkle.bridge)
+    : null
   const bridge = buildBridge({
     arch,
     sdkRoot,
     includeDir,
     headersVersion: plan.headers.version,
     // 编译中间产物放在 kit 的缓存目录，不混进输出目录。
-    output: join(cacheDir(plan.projectDir), `bridge-${arch}.node`)
+    output: join(cacheDir(plan.projectDir), `bridge-${arch}.node`),
+    source: customBridge || undefined
   })
   log(
-    `[erk] 原生桥已编译：Electron ${electronVersion}，headers ${plan.headers.version}（${plan.headers.source === 'kit' ? 'kit 钉死' : '项目指定'}），Node-API ${sparklePin.napiVersion}`
+    `[erk] 原生桥已编译：Electron ${electronVersion}，headers ${plan.headers.version}（${plan.headers.source === 'kit' ? 'kit 钉死' : '项目指定'}），Node-API ${sparklePin.napiVersion}${customBridge ? `，桥源码来自 ${kitConfig.sparkle.bridge}` : ''}`
   )
 
   rmSync(join(contents, 'Frameworks', 'Sparkle.framework'), { recursive: true, force: true })
@@ -218,6 +231,8 @@ export function embedSparkle(context, { kitConfig, arch, log = console.log }) {
     ...baseManifest(context, plan, 'darwin', arch),
     electronVersion,
     headers: plan.headers,
+    // 桥的来源：'kit' 或项目提供的桥源码路径。
+    bridge: customBridge ? kitConfig.sparkle.bridge : 'kit',
     napiVersion: sparklePin.napiVersion,
     deploymentTarget: kitConfig.sparkle.deploymentTarget,
     minimumSystemVersion,
