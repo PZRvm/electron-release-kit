@@ -1,6 +1,7 @@
 // 无打包器的 Electron 应用。真实项目直接 import { initSparkle } from 'electron-release-kit/main'；
 // 这里为了不在打包时带上整个 kit 仓库，由构建脚本把同一个模块复制到 out/。
 const { app, BrowserWindow, Menu } = require('electron')
+const { appendFileSync } = require('node:fs')
 const { initSparkle } = require('../out/release-kit-main.cjs')
 
 function createWindow() {
@@ -9,10 +10,17 @@ function createWindow() {
 }
 
 app.whenReady().then(() => {
+  // 本地联调开关 ERK_EXAMPLE_EVENT_LOG=<文件>：把每个事件同步追加到文件。
+  // 安装重启时进程会被 Sparkle 结束，终端输出可能丢失，文件更可靠。
+  const eventLog = process.env.ERK_EXAMPLE_EVENT_LOG
+  const logEvent = (event) => {
+    console.log('[sparkle]', JSON.stringify(event))
+    if (eventLog) appendFileSync(eventLog, `${JSON.stringify(event)}\n`)
+  }
+  logEvent({ type: 'app-start', version: app.getVersion() })
+
   // 必须在 app.whenReady() 之后调用；非 macOS 和未打包的开发模式下返回 false，不做任何事。
-  const sparkle = initSparkle({
-    onEvent: (event) => console.log('[sparkle]', JSON.stringify(event))
-  })
+  const sparkle = initSparkle({ onEvent: logEvent })
   console.log('[sparkle] available:', sparkle.available, 'reason:', sparkle.reason)
   // Sparkle 即将安装并重启应用：只做同步收尾，不要在 before-quit 里阻止退出。
   sparkle.on('will-install', () => console.log('[sparkle] 即将安装更新'))

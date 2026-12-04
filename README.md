@@ -152,6 +152,8 @@ sparkle.available // 是否可用
 sparkle.reason // 不可用的原因：unsupported-platform | bridge-missing | bridge-invalid | init-failed
 ```
 
+`downloaded` 只表示下载完成，此时尚未验签。验签失败会以 `cycle-finished`（`signature: true`）结束，不会进入 `will-install`。
+
 初始化失败不会抛错：应用照常启动，只是没有更新入口，原因同时打印到主进程日志。需要自己控制初始化时机时，用 `createSparkle(options)` 创建，之后调用 `sparkle.init(callback)`。
 
 原生桥只导出 `init`、`checkForUpdates`、`canCheckForUpdates` 三个函数，窗口、下载、验签和替换全部由官方 Sparkle 完成。
@@ -184,7 +186,7 @@ sparkle.reason // 不可用的原因：unsupported-platform | bridge-missing | b
 
 **CI 里 macOS 签名校验失败。** 确认发布由 `erk build` 打包，且不是自己绕过工作流直接调用 `electron-builder`。
 
-**本地联调更新。** 构建时设置 `SPARKLE_FEED_URL`（模板里可用 `<arch>`）指向本地 appcast，并在配置里打开 `sparkle.allowInsecureFeed`。示例应用支持两个开关：`ERK_EXAMPLE_CHECK=1` 启动后自动检查一次更新，`ERK_EXAMPLE_QUIT_ON=downloaded` 下载完成后自动退出以演练安装与重启。
+**本地联调更新。** 构建时设置 `SPARKLE_FEED_URL`（模板里可用 `<arch>`）指向本地 appcast，并在配置里打开 `sparkle.allowInsecureFeed`。示例应用支持两个开关：`ERK_EXAMPLE_CHECK=1` 启动后自动检查一次更新，`ERK_EXAMPLE_QUIT_ON=downloaded` 下载完成后自动退出以演练安装与重启，`ERK_EXAMPLE_EVENT_LOG=<文件>` 把每个事件追加到文件（安装重启时终端输出会丢失）。
 
 **国内网络。** Sparkle 与 headers 从 GitHub 和 Electron 官方地址下载；安装包走项目自己的 `.npmrc` 镜像。
 

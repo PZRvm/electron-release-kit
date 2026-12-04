@@ -1,6 +1,7 @@
 export type SparkleEvent =
   | { type: 'found'; version: string; date: number }
   | { type: 'not-found' }
+  /** 下载完成；此时尚未验签，验签失败不会进入 will-install。 */
   | { type: 'downloaded'; version: string }
   | { type: 'will-install'; version: string }
   | { type: 'cycle-finished'; message?: string; signature?: boolean }
