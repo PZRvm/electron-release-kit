@@ -1,5 +1,7 @@
 # 配置指南
 
+[简体中文](./configuration.md) · [繁體中文](./zh-TW/configuration.md) · [English](./en/configuration.md)
+
 [返回 README](../README.md) · [API 与命令行](./api.md) · [工作原理](./how-it-works.md) · [常见问题](./faq.md)
 
 **零配置即可起步**：在绝大多数项目中，你完全不需要创建任何配置文件，直接按默认约定即可发版。  

@@ -1,5 +1,7 @@
 # 常见问题与本地联调
 
+[简体中文](./faq.md) · [繁體中文](./zh-TW/faq.md) · [English](./en/faq.md)
+
 [返回 README](../README.md) · [配置指南](./configuration.md) · [API 与命令行](./api.md) · [工作原理](./how-it-works.md)
 
 ## 目录

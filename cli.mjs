@@ -12,6 +12,7 @@ import {
   publishCommand,
   versionCommand
 } from './src/lib/flow-release.mjs'
+import { getCliMessages, resolveLocale } from './src/lib/i18n.mjs'
 import { kitVersion } from './src/lib/sparkle-sdk.mjs'
 import {
   headersCommand,
@@ -20,40 +21,6 @@ import {
   keysGenerateCommand,
   nativeSmokeCommand
 } from './src/lib/tools.mjs'
-
-const HELP = `electron-release-kit ${kitVersion}
-
-用法：erk <命令> [参数]
-
-  init [选项]
-      写入调用发布工作流的 .github/workflows/release.yml
-      --branch main  --build-command "npm run build"  --working-directory .
-      --head-branch dev  --print（只打印不写入）
-  version [--dry-run]
-      版本门禁，输出 version / publish（不需要 node_modules）
-  build [electron-builder 参数]
-      用生成的发布配置打包，例如 erk build --mac --arm64
-  mac-artifacts <arm64|x64>
-      macOS 收尾：验签、冒烟加载原生桥、生成 appcast、校验 DMG
-  artifact-list <mac|win> <arch>
-      列出需要上传的构建产物
-  workflow-check
-      校验安装的 kit 与调用它的工作流 major 一致
-  collect <产物目录> <输出目录>
-      汇总并校验三个构建的更新附件
-  checksums <附件目录> [产物目录]
-      只生成 SHA256SUMS.txt
-  publish <附件目录> [产物目录]
-      原子发布 GitHub Release
-  keys generate (--stdout | --out <项目外的文件>)
-      生成 Sparkle EdDSA 密钥对
-  keys check
-      校验环境里的 Sparkle 公钥与私钥是否匹配
-  headers <Electron 版本>
-      下载 headers 并打印 SHA-256，供 sparkle.headers.sha256 录入参考
-  native-smoke --arch <arch> --electron <可执行文件> [--bridge <源文件>]
-      编译原生桥并用指定 Electron 加载（kit 自测用）；--bridge 指定自定义桥源码
-`
 
 const PLATFORMS = { mac: 'darwin', win: 'win32' }
 
@@ -70,7 +37,11 @@ function requireValue(value, message) {
 }
 
 async function main() {
-  const [command, ...args] = process.argv.slice(2)
+  const argv = process.argv.slice(2)
+  const lang = option(argv, '--lang')
+  const first = argv[0]
+  const command = first && !first.startsWith('-') ? first : undefined
+  const args = command ? argv.slice(1) : argv
   switch (command) {
     case 'init':
       return initCommand({
@@ -78,7 +49,8 @@ async function main() {
         buildCommand: option(args, '--build-command') || 'npm run build',
         workingDirectory: option(args, '--working-directory') || '.',
         headBranch: option(args, '--head-branch') || '',
-        print: args.includes('--print')
+        print: args.includes('--print'),
+        lang
       })
     case 'version':
       return versionCommand({ dryRun: args.includes('--dry-run') })
@@ -112,10 +84,11 @@ async function main() {
       if (args[0] === 'generate') {
         return keysGenerateCommand({
           out: option(args, '--out'),
-          stdout: args.includes('--stdout')
+          stdout: args.includes('--stdout'),
+          lang
         })
       }
-      if (args[0] === 'check') return keysCheckCommand()
+      if (args[0] === 'check') return keysCheckCommand({ lang })
       throw new Error('用法：erk keys generate | check')
     case 'headers':
       return headersCommand(requireValue(args[0], '用法：erk headers <Electron 版本>'))
@@ -129,7 +102,7 @@ async function main() {
         bridge: option(args, '--bridge')
       })
     default:
-      process.stdout.write(HELP)
+      process.stdout.write(getCliMessages(resolveLocale(lang)).help(kitVersion))
   }
 }
 

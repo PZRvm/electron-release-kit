@@ -1,0 +1,172 @@
+# 主程序 API 與命令列
+
+[简体中文](../api.md) · [繁體中文](./api.md) · [English](../en/api.md)
+
+[返回 README](../../README.zh-TW.md) · [設定指南](./configuration.md) · [工作原理](./how-it-works.md) · [常見問題](./faq.md)
+
+## 目錄
+
+- [主程序接入（electron-release-kit/main）](#主程序接入electron-release-kitmain)
+- [Sparkle 事件生命週期](#sparkle-事件生命週期)
+- [API 參考](#api-參考)
+- [erk 命令列手冊](#erk-命令列手冊)
+- [本地試用底層介面（electron-release-kit/sparkle）](#本地試用底層介面electron-release-kitsparkle)
+
+---
+
+## 主程序接入（`electron-release-kit/main`）
+
+主程序包裝層**零執行期相依**，同時支援 ESM 與 CommonJS。Windows 繼續沿用你原有的 `electron-updater` 邏輯。
+
+> **安裝位置提示**：主程序不經過打包工具（Webpack / Vite / esbuild）直接執行的專案，請把 `electron-release-kit` 裝在 `dependencies`；主程序會一起打包的專案裝在 `devDependencies` 即可。
+
+### ESM 範例
+
+```js
+import { app, Menu } from 'electron'
+import { initSparkle } from 'electron-release-kit/main'
+
+app.whenReady().then(() => {
+  const sparkle = initSparkle({
+    onEvent: (event) => console.log('[sparkle]', event.type)
+  })
+
+  // Sparkle 即將替換應用程式並重新啟動：只做同步收尾，不要在 before-quit 裡阻止退出
+  sparkle.on('will-install', () => flushState())
+
+  Menu.setApplicationMenu(
+    Menu.buildFromTemplate([
+      {
+        label: '說明',
+        submenu: [
+          {
+            label: '檢查更新',
+            enabled: sparkle.available,
+            click: () => sparkle.checkForUpdates()
+          }
+        ]
+      }
+    ])
+  )
+})
+```
+
+### CommonJS 範例
+
+```js
+const { app, Menu } = require('electron')
+const { initSparkle } = require('electron-release-kit/main')
+```
+
+### 優雅降級
+
+初始化失敗**絕對不會拋出未捕獲例外**：在非 macOS 平台、未打包的本地開發模式、或原生橋載入失敗時，應用程式照常啟動，`sparkle.available` 為 `false`，同時具體原因會記錄在 `sparkle.reason` 並印出至主程序日誌。
+
+---
+
+## Sparkle 事件生命週期
+
+![Sparkle 主程序事件生命週期](../assets/zh-TW/sparkle-event-lifecycle.png)
+
+| 事件名稱         | 載荷欄位                                                            | 觸發時機與注意事項                                                                                |
+| ---------------- | ------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
+| `found`          | `{ type: 'found', version: string, date: number }`                  | 發現新版本，Sparkle 彈出更新提示視窗                                                              |
+| `not-found`      | `{ type: 'not-found' }`                                             | 目前已是最新版本，隨後觸發 `cycle-finished`                                                       |
+| `downloaded`     | `{ type: 'downloaded', version: string }`                           | 更新檔下載完成。**⚠️ 此時尚未驗簽**，驗簽失敗會直接進入 `cycle-finished`，不會觸發 `will-install` |
+| `will-install`   | `{ type: 'will-install', version: string }`                         | EdDSA 驗簽通過，Sparkle 即將替換應用程式並重新啟動。請在此做**同步收尾**（如寫入狀態檔）          |
+| `cycle-finished` | `{ type: 'cycle-finished', message?: string, signature?: boolean }` | 本次更新檢查會話結束；若 `signature: true` 表示 EdDSA 驗簽失敗遭拒絕                              |
+
+---
+
+## API 參考
+
+完整 TypeScript 型別定義見套件內 [`src/main/index.d.ts`](../../src/main/index.d.ts)。
+
+### 入口函式
+
+| 函式                      | 說明                                                                                            |
+| ------------------------- | ----------------------------------------------------------------------------------------------- |
+| `initSparkle(options?)`   | 建立並立即初始化 Sparkle 實例，回傳 `Sparkle` 物件。必須在 `app.whenReady()` 之後、主執行緒呼叫 |
+| `createSparkle(options?)` | 只建立不初始化；需要自行控制初始化時機時使用，之後手動呼叫 `sparkle.init(onEvent?)`             |
+
+### `SparkleOptions`
+
+- `onEvent?: (event: SparkleEvent) => void`：監聽所有更新事件（也可以之後透過 `sparkle.on()` 訂閱）。
+- `bridgePath?: () => string`：自訂橋檔案路徑（預設 `process.resourcesPath/sparkle/bridge.node`）。
+- `load?: (bridgePath: string) => unknown` / `platform?: string`：主要用於測試注入。
+
+### `Sparkle` 實例方法與屬性
+
+| 成員                           | 型別 / 回傳值 | 說明                                                                                                                                                        |
+| ------------------------------ | ------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `sparkle.available`            | `boolean`     | 原生橋是否已就緒                                                                                                                                            |
+| `sparkle.reason`               | `string`      | 不可用原因：`unsupported-platform`（非 macOS）、`bridge-missing`（開發模式無橋檔案）、`bridge-invalid`（橋匯出介面不完整）、`init-failed`（載入或啟動失敗） |
+| `sparkle.init(onEvent?)`       | `boolean`     | 手動啟動 Sparkle；重複呼叫無副作用                                                                                                                          |
+| `sparkle.checkForUpdates()`    | `boolean`     | 彈出官方標準更新視窗。不可用或上一個會話尚未結束時忽略本次呼叫並回傳 `false`                                                                                |
+| `sparkle.canCheckForUpdates()` | `boolean`     | 更新器是否已就緒且可發起新檢查（適合程式化觸發前輪詢判斷或控制選單置灰）                                                                                    |
+| `sparkle.on(type, listener)`   | `() => void`  | 依事件類型訂閱，回傳取消訂閱的函式                                                                                                                          |
+
+> 原生橋只匯出 `init`、`checkForUpdates`、`canCheckForUpdates` 三個底層函式，更新介面、下載、驗簽與替換重啟皆由官方 `Sparkle.framework` 完成。
+
+---
+
+## `erk` 命令列手冊
+
+安裝後提供兩個完全等價的 CLI 入口：`npx erk <指令>` 和 `npx electron-release-kit <指令>`。
+
+**多語言支援（`zh-CN` / `zh-TW` / `en`）**：`init`、`keys generate`、`keys check` 與說明頁面皆支援透過 `--lang <zh-CN|zh-TW|en>`、環境變數 `ERK_LANG` 指定語言，或自動偵測系統 `LC_ALL` / `LC_MESSAGES` / `LANG`（預設回退 `zh-CN`）。
+
+### 日常使用指令
+
+| 指令             | 說明                                                                                            | 範例                                                        |
+| ---------------- | ----------------------------------------------------------------------------------------------- | ----------------------------------------------------------- |
+| `init [選項]`    | 在 `.github/workflows/release.yml` 產生發布工作流程入口；加 `--print` 只預覽不寫檔              | `npx erk init --lang zh-TW --branch main --head-branch dev` |
+| `keys generate`  | 產生一對 Sparkle EdDSA 金鑰（`--stdout` 列印到終端機，`--out <路徑>` 儲存私鑰到**專案目錄外**） | `npx erk keys generate --stdout --lang zh-TW`               |
+| `keys check`     | 檢查環境變數 `SPARKLE_PUBLIC_ED_KEY` 與 `SPARKLE_PRIVATE_KEY` 格式正確且配對                    | `npx erk keys check --lang zh-TW`                           |
+| `build [參數]`   | 使用產生的發布設定呼叫 `electron-builder`，原樣透傳參數                                         | `npx erk build --mac --arm64`                               |
+| `headers <版本>` | 下載指定版本 Electron headers 並印出 SHA-256，供設定 `sparkle.headers.sha256` 參考              | `npx erk headers 33.4.11`                                   |
+
+`init` 支援的選用參數：`--branch`（發布分支，預設 `main`）、`--head-branch`（限制來源 PR 分支）、`--working-directory`（Monorepo 子目錄，預設 `.`）、`--build-command`（建置指令，預設 `npm run build`）、`--lang`（輸出語言：`zh-CN` / `zh-TW` / `en`）、`--print`。
+
+### 工作流程內部與自測指令
+
+以下指令主要在 GitHub Actions 可複用工作流程及儲存庫自測中使用，一般無須手動執行：
+
+| 指令                                                               | 作用                                                                             |
+| ------------------------------------------------------------------ | -------------------------------------------------------------------------------- |
+| `version [--dry-run]`                                              | 版本門禁，在 `npm ci` 前執行（僅相依 Node 內建模組），輸出 `version` / `publish` |
+| `workflow-check`                                                   | 檢查專案安裝的 `electron-release-kit` 與呼叫工作流程的 major 版本一致            |
+| `mac-artifacts <arm64\|x64>`                                       | macOS 收尾：程式碼驗簽、原生橋載入冒煙、產生 `appcast-*.xml`、驗證 DMG           |
+| `artifact-list <mac\|win> <arch>`                                  | 輸出本平台須上傳的建置產物清單                                                   |
+| `collect <產物目錄> <輸出目錄>`                                    | 彙總三平台產物並交叉驗證一致性                                                   |
+| `checksums <附件目錄> [產物目錄]`                                  | 僅產生 `SHA256SUMS.txt`（用於 `dry-run` 模式）                                   |
+| `publish <附件目錄> [產物目錄]`                                    | 原子發布 GitHub Release                                                          |
+| `native-smoke --arch <arch> --electron <路徑> [--bridge <原始碼>]` | 在指定 Electron 執行檔上編譯並冒煙載入原生橋（支援 `--bridge` 測試自訂橋）       |
+
+---
+
+## 本地試用底層介面（`electron-release-kit/sparkle`）
+
+如果你的專案自己編寫本地升級演練工具（例如給打過補丁的測試包重新簽章、產生本地 `appcast` 並驗證壓縮檔），可以直接匯入 kit 提供的底層 ESM 助手（**正式發布不需要**）：
+
+```js
+import {
+  prepareSparkleSdk,
+  signArchive,
+  renderAppcast,
+  releaseUrls,
+  validateArchive,
+  validateAppcast
+} from 'electron-release-kit/sparkle'
+```
+
+| 匯出函式                                         | 說明                                                                                         |
+| ------------------------------------------------ | -------------------------------------------------------------------------------------------- |
+| `prepareSparkleSdk({ projectDir, log? })`        | 下載並驗證 `sdk/sparkle.json` 釘死的 Sparkle SDK，回傳解壓縮目錄                             |
+| `signArchive(file, sdkRoot)`                     | 呼叫官方 `sign_update` 給更新 ZIP 簽章（私鑰從環境變數 `SPARKLE_PRIVATE_KEY` 經 stdin 傳入） |
+| `renderAppcast(input)`                           | 渲染 kit 約定的單版本 `appcast` XML 字串                                                     |
+| `releaseUrls(repository)`                        | 回傳 GitHub Release 的 `feed(arch)`、`download(version)` 與 `releases` URL                   |
+| `validateArchive(file, expected)`                | 驗證更新 ZIP 內的 `Info.plist` 與主程序架構等是否與目標逐項一致                              |
+| `validateAppcast(directory, expected, options?)` | 逐字重建比對 `appcast`，並驗證壓縮檔大小與 EdDSA 簽章                                        |
+
+該子路徑僅提供 ES Module 匯入，完整型別定義見套件內 [`src/sparkle/index.d.ts`](../../src/sparkle/index.d.ts)。

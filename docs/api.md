@@ -1,5 +1,7 @@
 # 主进程 API 与命令行
 
+[简体中文](./api.md) · [繁體中文](./zh-TW/api.md) · [English](./en/api.md)
+
 [返回 README](../README.md) · [配置指南](./configuration.md) · [工作原理](./how-it-works.md) · [常见问题](./faq.md)
 
 ## 目录
@@ -112,17 +114,19 @@ const { initSparkle } = require('electron-release-kit/main')
 
 安装后提供两个完全等价的 CLI 入口：`npx erk <命令>` 和 `npx electron-release-kit <命令>`。
 
+**多语言支持（`zh-CN` / `zh-TW` / `en`）**：`init`、`keys generate`、`keys check` 与帮助页面均支持通过 `--lang <zh-CN|zh-TW|en>`、环境变量 `ERK_LANG` 指定语言，或自动检测系统 `LC_ALL` / `LC_MESSAGES` / `LANG`（默认回退 `zh-CN`）。
+
 ### 日常使用命令
 
-| 命令             | 说明                                                                                          | 示例                                                                            |
-| ---------------- | --------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------- |
-| `init [选项]`    | 在 `.github/workflows/release.yml` 生成发布工作流入口；加 `--print` 只预览不写文件            | `npx erk init --branch main --head-branch dev --working-directory apps/desktop` |
-| `keys generate`  | 生成一对 Sparkle EdDSA 密钥（`--stdout` 打印到终端，`--out <路径>` 保存私钥到**项目目录外**） | `npx erk keys generate --stdout`                                                |
-| `keys check`     | 校验环境变量 `SPARKLE_PUBLIC_ED_KEY` 与 `SPARKLE_PRIVATE_KEY` 格式正确且配对                  | `npx erk keys check`                                                            |
-| `build [参数]`   | 使用生成的发布配置调用 `electron-builder`，原样透传参数                                       | `npx erk build --mac --arm64`                                                   |
-| `headers <版本>` | 下载指定版本 Electron headers 并打印 SHA-256，供配置 `sparkle.headers.sha256` 参考            | `npx erk headers 33.4.11`                                                       |
+| 命令             | 说明                                                                                          | 示例                                                        |
+| ---------------- | --------------------------------------------------------------------------------------------- | ----------------------------------------------------------- |
+| `init [选项]`    | 在 `.github/workflows/release.yml` 生成发布工作流入口；加 `--print` 只预览不写文件            | `npx erk init --lang zh-CN --branch main --head-branch dev` |
+| `keys generate`  | 生成一对 Sparkle EdDSA 密钥（`--stdout` 打印到终端，`--out <路径>` 保存私钥到**项目目录外**） | `npx erk keys generate --stdout`                            |
+| `keys check`     | 校验环境变量 `SPARKLE_PUBLIC_ED_KEY` 与 `SPARKLE_PRIVATE_KEY` 格式正确且配对                  | `npx erk keys check`                                        |
+| `build [参数]`   | 使用生成的发布配置调用 `electron-builder`，原样透传参数                                       | `npx erk build --mac --arm64`                               |
+| `headers <版本>` | 下载指定版本 Electron headers 并打印 SHA-256，供配置 `sparkle.headers.sha256` 参考            | `npx erk headers 33.4.11`                                   |
 
-`init` 支持的可选参数：`--branch`（发布分支，默认 `main`）、`--head-branch`（限制来源 PR 分支）、`--working-directory`（Monorepo 子目录，默认 `.`）、`--build-command`（构建命令，默认 `npm run build`）、`--print`。
+`init` 支持的可选参数：`--branch`（发布分支，默认 `main`）、`--head-branch`（限制来源 PR 分支）、`--working-directory`（Monorepo 子目录，默认 `.`）、`--build-command`（构建命令，默认 `npm run build`）、`--lang`（输出语言：`zh-CN` / `zh-TW` / `en`）、`--print`。
 
 ### 工作流内部与自测命令
 

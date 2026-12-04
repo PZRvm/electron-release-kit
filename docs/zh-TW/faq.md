@@ -1,0 +1,122 @@
+# 常見問題與本地聯調
+
+[简体中文](../faq.md) · [繁體中文](./faq.md) · [English](../en/faq.md)
+
+[返回 README](../../README.zh-TW.md) · [設定指南](./configuration.md) · [API 與命令列](./api.md) · [工作原理](./how-it-works.md)
+
+## 目錄
+
+- [更新與安裝體驗](#更新與安裝體驗)
+- [簽章與套件名稱問題](#簽章與套件名稱問題)
+- [網路與版本門禁](#網路與版本門禁)
+- [本地聯調更新完整指南](#本地聯調更新完整指南)
+
+---
+
+## 更新與安裝體驗
+
+### 1. 安裝更新時應用程式不退出，卡在重啟前
+
+- **原因**：Electron 主程序的 `before-quit` 事件裡如果無條件呼叫了 `event.preventDefault()`（例如常見系統匣應用「點關閉只隱藏不退出」的攔截寫法），會阻斷 Sparkle 發起重啟替換。
+- **解決方法**：不要在 `before-quit` 裡無條件 `preventDefault()`。需要在更新前保存狀態時，監聽 `sparkle.on('will-install', () => flushState())` 做同步收尾即可。
+
+> kit 內建橋採用極簡設計，在更新觸發安裝後不支援取消或延遲。如果應用程式必須在安裝前彈出自訂攔截或延遲確認邏輯，請改用[專案自己的原生橋](./configuration.md#4-使用專案自己的原生橋)。
+
+### 2. 為什麼帶 Sparkle 的第一個版本還是需要手動安裝？
+
+- **原因**：Sparkle 的 EdDSA 簽章驗證的是**更新檔來源是否可信**，它無法消除 macOS 對**未公證（un-notarized）應用程式首次下載開啟時**的 Gatekeeper 限制。
+- **說明**：使用者手動安裝第一個包含 Sparkle 的版本後，後續所有新版本都會透過 `appcast` 靜默驗證並無縫升級。
+
+### 3. 本地開發執行 `electron .` 時點擊「檢查更新」沒反應
+
+- **原因**：未打包的本地開發模式下，`.app/Contents/Resources/sparkle/bridge.node` 不存在，`initSparkle()` 會安全降級，回傳 `sparkle.available === false` 且 `sparkle.reason === 'bridge-missing'`。
+- **解決方法**：這是正常設計，避免開發模式報錯中斷除錯。如需真實測試 Sparkle 更新視窗與升級流程，請依下方[本地聯調更新完整指南](#本地聯調更新完整指南)打包後執行。
+
+---
+
+## 簽章與套件名稱問題
+
+### 4. 我有 Apple 開發者憑證，怎麼配合本工具使用？
+
+- **解決方法**：在專案的 `electron-builder` 設定裡設定 `mac.identity`，並依 `electron-builder` 文件設定憑證環境變數（如 `CSC_LINK` 和 `CSC_KEY_PASSWORD`）。kit 只在**未提供憑證材料**時才預設使用 `mac.identity: "-"`（ad-hoc 簽章）。
+
+### 5. CI 裡 macOS 簽章驗證失敗
+
+- **原因**：常見原因是在工作流程或腳本裡繞過了 `erk build` 直接呼叫 `electron-builder`，或未正確設定 `CSC_FOR_PULL_REQUEST=true` 導致 PR 觸發場景跳過了簽章。
+- **解決方法**：確認透過 `.github/workflows/release.yml`（或本地 `npx erk build`）打包，且金鑰填寫在了正確的儲存庫分頁（公鑰在 **Variables**，私鑰在 **Secrets**）。
+
+### 6. 報錯：`包名 "@scope/app" 不能用于安装包文件名`
+
+- **原因**：帶 `@scope/` 的 npm 套件名稱包含 `/` 等字元，無法直接用於跨平台安裝檔檔名和 URL。
+- **解決方法**：保持 `package.json` 的 `name` 不變，在 `release-kit.config.json` 中設定 `artifacts.baseName`（僅使用字母、數字、`-`、`_`、`.`）：
+
+```json
+{
+  "artifacts": {
+    "baseName": "my-app"
+  }
+}
+```
+
+---
+
+## 網路與版本門禁
+
+### 7. 網路環境需要走自訂鏡像時如何加速 Electron 下載？
+
+- **說明**：Sparkle 框架與編譯期 headers 分別從 GitHub Releases 和 Electron 官方位址下載（可透過 `release-kit.config.json` 的 `sparkle.headers.url` 自訂）；應用程式相依套件安裝與 Electron 執行檔下載完全遵循專案自己的 `.npmrc` 鏡像設定，kit 不會強行覆蓋任何鏡像變數。
+
+### 8. 只改了 README 或文件，合併 PR 會重複發布嗎？
+
+- **不會**。如果 `package.json` 目前版本對應的 tag（如 `v1.2.0`）已存在，版本門禁會比對異動檔案：若全部異動都位於 `**/*.md`、`docs/**`、`.github/**`、`LICENSE`（可透過 `releaseInputs` 自訂），門禁會自動跳過打包與發布，工作流程直接綠燈通過。
+
+### 9. 版本門禁報錯：`package.json 与 package-lock.json 版本不一致`
+
+- **解決方法**：不要只手改 `package.json`，請使用 `npm version <新版本> --no-git-tag-version` 同時更新 `package.json` 和 `package-lock.json` 後提交。
+
+---
+
+## 本地聯調更新完整指南
+
+不需要推送到 GitHub，你可以在本機啟動一個 HTTP 服務，完整演練「舊版本發現更新 → 下載 → EdDSA 驗簽 → 替換重啟 → 新版本啟動」全流程：
+
+### 第 1 步：準備試用設定與暫時金鑰
+
+在專案外或暫存目錄產生測試用金鑰，並新增試用設定檔 `release-kit.trial.json`：
+
+```json
+{
+  "artifacts": { "allowVersionOverride": true },
+  "sparkle": {
+    "allowInsecureFeed": true,
+    "infoPlist": { "MSBSparkleTestBuild": true }
+  }
+}
+```
+
+### 第 2 步：建置舊版本與新版本
+
+透過 `SPARKLE_FEED_URL`（範本支援 `<arch>` 佔位符）指向本地 HTTP 服務，並用 `ERK_KIT_CONFIG` 指定試用設定：
+
+```bash
+export ERK_KIT_CONFIG=./release-kit.trial.json
+export SPARKLE_PUBLIC_ED_KEY="<你的測試公鑰>"
+export SPARKLE_PRIVATE_KEY="<你的測試私鑰>"
+export SPARKLE_FEED_URL="http://127.0.0.1:8787/appcast-<arch>.xml"
+
+# 建置舊版（例如 1.0.0）與新版（例如 1.0.1），打包後用 mac-artifacts 產生 appcast
+npx erk build --mac --arm64 -c.extraMetadata.version=1.0.0
+# 將新版產物與 appcast-arm64.xml 放到本地 HTTP 服務目錄並在 8787 連接埠啟動服務
+```
+
+如需在自訂腳本中為打過補丁的測試壓縮檔重新簽章與產生 `appcast`，可使用 [`electron-release-kit/sparkle`](./api.md#本地試用底層介面electron-release-kitsparkle)。
+
+### 第 3 步：使用範例應用程式聯調開關（選用）
+
+儲存庫內建的 `examples/plain` 提供了三個環境變數開關，方便自動化觀察完整升級事件：
+
+| 環境變數                           | 作用                                                                              |
+| ---------------------------------- | --------------------------------------------------------------------------------- |
+| `ERK_EXAMPLE_CHECK=1`              | 應用程式啟動就緒後自動呼叫 `sparkle.checkForUpdates()`                            |
+| `ERK_EXAMPLE_QUIT_ON=downloaded`   | 收到指定事件（如 `downloaded`）後自動退出，用於演練觸發安裝與重啟                 |
+| `ERK_EXAMPLE_EVENT_LOG=<檔案路徑>` | 將每個 Sparkle 事件同步追加寫入檔案（因重啟時終端機輸出可能遺失，寫入檔案更可靠） |

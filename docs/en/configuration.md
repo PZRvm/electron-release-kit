@@ -1,0 +1,226 @@
+# Configuration Guide
+
+[简体中文](../configuration.md) · [繁體中文](../zh-TW/configuration.md) · [English](./configuration.md)
+
+[Back to README](../../README.en.md) · [API & CLI](./api.md) · [How It Works](./how-it-works.md) · [FAQ](./faq.md)
+
+**Zero-config by default**: In most projects you don't need a config file at all—standard defaults work out of the box.  
+When you want to customize behavior, place a config file in your **app root directory** (the directory pointed to by workflow input `working-directory`). Files are resolved in this order:
+
+1. `release-kit.config.mjs`
+2. `release-kit.config.cjs`
+3. `release-kit.config.json`
+
+For local trial builds or dry-runs, you can also point `ERK_KIT_CONFIG` to an alternate config file (overriding the automatic lookup above).
+
+## Table of Contents
+
+- [Full Configuration Schema](#full-configuration-schema)
+- [Field Reference](#field-reference)
+- [Common Configuration Recipes](#common-configuration-recipes)
+- [Workflow Inputs & Secrets](#workflow-inputs--secrets)
+
+---
+
+## Full Configuration Schema
+
+Every field is optional and falls back to the defaults below. Unknown keys or mismatched types throw immediately so typos are never silently ignored:
+
+```jsonc
+{
+  "releaseNotes": {
+    "file": "changelogs/**/release-notes-v<version>.md",
+    "strict": true,
+    "maxLength": 12000
+  },
+  "releaseInputs": {
+    "paths": [],
+    "ignore": ["**/*.md", "docs/**", ".github/**", "LICENSE"]
+  },
+  "hooks": {
+    "afterPack": ""
+  },
+  "artifacts": {
+    "baseName": "",
+    "allowVersionOverride": false
+  },
+  "release": {
+    "bodyFooter": ""
+  },
+  "sparkle": {
+    "bridge": "",
+    "deploymentTarget": "13.0",
+    "patchExecutableUUID": true,
+    "localizedDisplayNames": {},
+    "infoPlist": {},
+    "headers": "kit",
+    "loadSmoke": "warn",
+    "allowInsecureFeed": false
+  }
+}
+```
+
+---
+
+## Field Reference
+
+### `releaseNotes` · Release Notes
+
+| Field       | Default                                     | Description                                                                                                                       |
+| ----------- | ------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| `file`      | `changelogs/**/release-notes-v<version>.md` | Path template for changelog files; must contain the `<version>` placeholder                                                       |
+| `strict`    | `true`                                      | When `true`, missing notes fail fast at the version gate; when `false`, falls back to a default note linking to the Releases page |
+| `maxLength` | `12000`                                     | Maximum allowed length of release notes (positive integer)                                                                        |
+
+### `releaseInputs` · Version Bump Input Scope
+
+| Field    | Default                                           | Description                                                                                     |
+| -------- | ------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| `paths`  | `[]`                                              | Allowlist of packaging input paths; empty means all tracked files except `ignore`               |
+| `ignore` | `["**/*.md", "docs/**", ".github/**", "LICENSE"]` | If the version tag already exists and only these paths changed, the build & release are skipped |
+
+### `artifacts` · Naming & Version Overrides
+
+| Field                  | Default | Description                                                                                                                                    |
+| ---------------------- | ------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| `baseName`             | `""`    | Filename prefix for installers (letters, digits, `-`, `_`, `.` only). Required when `package.json` `name` uses `@scope/` or special characters |
+| `allowVersionOverride` | `false` | Allows packaged app version to differ from `package.json` (e.g. via `extraMetadata.version`); **for local trial builds only**                  |
+
+### `hooks` & `release`
+
+| Field                | Default | Description                                                                                                          |
+| -------------------- | ------- | -------------------------------------------------------------------------------------------------------------------- |
+| `hooks.afterPack`    | `""`    | Chains your own `afterPack` hook only when invoking `electron-builder` directly; `erk build` chains it automatically |
+| `release.bodyFooter` | `""`    | Custom GitHub Release body footer; supports `<version>`, `<commit>`, and `<repository>` placeholders                 |
+
+### `sparkle` · macOS Sparkle & Native Bridge
+
+| Field                   | Default  | Description                                                                                                                                           |
+| ----------------------- | -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `bridge`                | `""`     | Path to a custom Objective-C bridge source file (`.m`, relative to the app dir); empty uses the kit's minimal bridge                                  |
+| `deploymentTarget`      | `"13.0"` | Minimum macOS version (e.g. `13.0`), written to both clang flags and `Info.plist`                                                                     |
+| `patchExecutableUUID`   | `true`   | Derives a deterministic `LC_UUID` from `appId` so ad-hoc signed updates preserve macOS Local Network permissions                                      |
+| `localizedDisplayNames` | `{}`     | Writes localized app names into `*.lproj/InfoPlist.strings`, e.g. `{ "en": "Example App", "zh_CN": "示例应用" }`                                      |
+| `infoPlist`             | `{}`     | Adds or overrides Sparkle `Info.plist` keys (string/boolean/number); `SUPublicEDKey`, `SUFeedURL`, and `LSMinimumSystemVersion` are reserved          |
+| `headers`               | `"kit"`  | Electron headers strategy for compiling the native bridge; see [Electron Headers Strategy](./how-it-works.md#electron-headers-strategy)               |
+| `loadSmoke`             | `"warn"` | Post-pack bridge load test on the built `.app`: `warn` \| `required` \| `off`                                                                         |
+| `allowInsecureFeed`     | `false`  | Allows non-HTTPS `SPARKLE_FEED_URL` (e.g. `http://127.0.0.1`) at build time; only for [Local Update Debugging](./faq.md#local-update-debugging-guide) |
+
+---
+
+## Common Configuration Recipes
+
+### 1. Scoped npm Package Names (e.g. `@acme/desktop`)
+
+Scoped package names cannot be used directly in installer filenames. Set `artifacts.baseName`:
+
+```json
+{
+  "artifacts": {
+    "baseName": "acme-desktop"
+  }
+}
+```
+
+### 2. Monorepo Projects
+
+Place `release-kit.config.json` inside your app subdirectory (e.g. `apps/desktop/release-kit.config.json`) and pass `working-directory` in `.github/workflows/release.yml`:
+
+```yaml
+with:
+  working-directory: 'apps/desktop'
+  build-command: 'npm run build'
+  sparkle-public-ed-key: ${{ vars.SPARKLE_PUBLIC_ED_KEY }}
+```
+
+### 3. Chaining an Existing `afterPack` Hook with Direct `electron-builder`
+
+Prefer `npx erk build` locally—it automatically chains your existing `afterPack` hook.  
+If you must invoke `electron-builder` directly:
+
+1. Set `afterPack: electron-release-kit/after-pack` in your `electron-builder` config
+2. Point `hooks.afterPack` in `release-kit.config.json` to your own hook:
+
+```json
+{
+  "hooks": {
+    "afterPack": "./scripts/my-after-pack.cjs"
+  }
+}
+```
+
+The kit executes your hook first, then embeds `Sparkle.framework` and writes the build manifest.
+
+### 4. Using a Custom Native Bridge
+
+The built-in bridge is intentionally minimal: it uses Sparkle's standard `SPUStandardUserDriver` window and emits 5 key events. If your app needs custom approval or cancellation before installation, implement `SPUUserDriver` and point `sparkle.bridge` to your `.m` file (relative to the app directory):
+
+```json
+{
+  "sparkle": {
+    "bridge": "./native/custom-sparkle-bridge.m"
+  }
+}
+```
+
+The kit still downloads and verifies the Sparkle SDK & headers, compiles and links `Cocoa` + `Sparkle`, embeds `Sparkle.framework`, updates `Info.plist`, and signs the bundle. The compiled binary is placed at `Contents/Resources/sparkle/bridge.node`, and post-pack smoke testing only checks that Electron can load it.
+
+### 5. Local Trial Builds (Testing Upgrade from Old to New)
+
+To build two temporary versions pointing at a local HTTP update server, create a separate config file such as `release-kit.trial.json` (do not commit to production):
+
+```json
+{
+  "artifacts": {
+    "allowVersionOverride": true
+  },
+  "sparkle": {
+    "allowInsecureFeed": true,
+    "infoPlist": {
+      "MSBSparkleTestBuild": true
+    }
+  }
+}
+```
+
+Point `ERK_KIT_CONFIG` to it during packaging:
+
+```bash
+ERK_KIT_CONFIG=./release-kit.trial.json \
+SPARKLE_FEED_URL="http://127.0.0.1:8787/appcast-<arch>.xml" \
+npx erk build --mac --arm64
+```
+
+When `allowVersionOverride` is enabled, manifests and appcasts use the app's actual version (e.g. via `extraMetadata.version`).
+
+---
+
+## Workflow Inputs & Secrets
+
+The reusable workflow `PZRvm/electron-release-kit/.github/workflows/release.yml@v1` accepts:
+
+### Required Inputs & Secrets
+
+| Name                    | Type       | Default      | Description                                                                             |
+| ----------------------- | ---------- | ------------ | --------------------------------------------------------------------------------------- |
+| `build-command`         | Input      | **required** | Production build command, e.g. `npm run build`                                          |
+| `sparkle-public-ed-key` | Input      | **required** | Sparkle EdDSA public key (32-byte Base64); store in repository **Variables**            |
+| `SPARKLE_PRIVATE_KEY`   | **Secret** | **required** | Sparkle EdDSA private key (32-byte seed Base64); store in **Secrets** (macOS jobs only) |
+
+### Optional Inputs
+
+| Input                | Default            | Description                                                                              |
+| -------------------- | ------------------ | ---------------------------------------------------------------------------------------- |
+| `lint-command`       | `""`               | Check command run before building (e.g. `npm run lint`); skipped if empty                |
+| `install-command`    | `"npm ci"`         | Dependency install command (can be replaced with `pnpm install --frozen-lockfile`, etc.) |
+| `node-version`       | `"22"`             | Node.js version passed to `actions/setup-node`                                           |
+| `node-cache`         | `"npm"`            | Cache mode passed to `actions/setup-node`; empty disables caching                        |
+| `working-directory`  | `"."`              | Directory of the Electron app (for monorepos)                                            |
+| `output-directory`   | `"dist"`           | Output directory of `electron-builder`                                                   |
+| `head-branch`        | `""`               | Only publish PRs merged from this source branch; empty allows any branch                 |
+| `macos-arm64-runner` | `"macos-15"`       | Runner for macOS arm64 builds                                                            |
+| `macos-x64-runner`   | `"macos-15-intel"` | Runner for macOS x64 builds                                                              |
+| `windows-runner`     | `"windows-2025"`   | Runner for Windows x64 builds                                                            |
+| `dry-run`            | `false`            | Build, sign, and validate only; create no git tag or GitHub Release                      |
+
+> **Trigger guard**: Production releases only run on **merged PRs from the same repository** (fork PRs are blocked); leaving `head-branch` empty allows PRs from any branch in the repo.

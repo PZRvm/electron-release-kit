@@ -79,11 +79,11 @@ jobs:
       SPARKLE_PRIVATE_KEY: ${{ secrets.SPARKLE_PRIVATE_KEY }}
 ```
 
-常用生成参数（加 `--print` 可先预览不写文件）：
+常用生成参数（支持 `--lang zh-CN|zh-TW|en` 切换输出语言，默认自动识别系统区域或环境变量 `ERK_LANG`；加 `--print` 可先预览不写文件）：
 
 ```bash
 # Monorepo 示例：指定应用子目录，且只允许从 dev 分支合并到 main 的 PR 触发发版
-npx erk init --branch main --head-branch dev --working-directory apps/desktop --build-command "npm run build"
+npx erk init --lang zh-CN --branch main --head-branch dev --working-directory apps/desktop --build-command "npm run build"
 ```
 
 ### 第 3 步：生成并配置 Sparkle EdDSA 密钥

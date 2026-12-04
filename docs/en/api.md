@@ -1,0 +1,172 @@
+# Main-Process API & CLI Reference
+
+[简体中文](../api.md) · [繁體中文](../zh-TW/api.md) · [English](./api.md)
+
+[Back to README](../../README.en.md) · [Configuration](./configuration.md) · [How It Works](./how-it-works.md) · [FAQ](./faq.md)
+
+## Table of Contents
+
+- [Main-Process Integration (electron-release-kit/main)](#main-process-integration-electron-release-kitmain)
+- [Sparkle Event Lifecycle](#sparkle-event-lifecycle)
+- [API Reference](#api-reference)
+- [erk CLI Reference](#erk-cli-reference)
+- [Low-Level Helpers for Trial Tooling (electron-release-kit/sparkle)](#low-level-helpers-for-trial-tooling-electron-release-kitsparkle)
+
+---
+
+## Main-Process Integration (`electron-release-kit/main`)
+
+The main-process wrapper has **zero runtime dependencies** and works with both ESM and CommonJS. Windows continues to use `electron-updater` as usual.
+
+> **Where to install**: If your main process is **not** bundled (Webpack / Vite / esbuild), install `electron-release-kit` in `dependencies`; if your main process is bundled, `devDependencies` is sufficient.
+
+### ESM Example
+
+```js
+import { app, Menu } from 'electron'
+import { initSparkle } from 'electron-release-kit/main'
+
+app.whenReady().then(() => {
+  const sparkle = initSparkle({
+    onEvent: (event) => console.log('[sparkle]', event.type)
+  })
+
+  // Sparkle is about to replace the app and relaunch: perform synchronous cleanup only
+  sparkle.on('will-install', () => flushState())
+
+  Menu.setApplicationMenu(
+    Menu.buildFromTemplate([
+      {
+        label: 'Help',
+        submenu: [
+          {
+            label: 'Check for Updates',
+            enabled: sparkle.available,
+            click: () => sparkle.checkForUpdates()
+          }
+        ]
+      }
+    ])
+  )
+})
+```
+
+### CommonJS Example
+
+```js
+const { app, Menu } = require('electron')
+const { initSparkle } = require('electron-release-kit/main')
+```
+
+### Graceful Degradation
+
+Initialization failures **never throw uncaught exceptions**: on non-macOS platforms, in unpackaged local dev mode, or if the native bridge fails to load, the app launches normally with `sparkle.available === false` and logs the reason (`sparkle.reason`).
+
+---
+
+## Sparkle Event Lifecycle
+
+![Sparkle Main-Process Event Lifecycle](../assets/en/sparkle-event-lifecycle.png)
+
+| Event            | Payload                                                             | Timing & Notes                                                                                                             |
+| ---------------- | ------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| `found`          | `{ type: 'found', version: string, date: number }`                  | A new version is available; Sparkle displays its prompt                                                                    |
+| `not-found`      | `{ type: 'not-found' }`                                             | Already on the latest version; transitions to `cycle-finished`                                                             |
+| `downloaded`     | `{ type: 'downloaded', version: string }`                           | Download finished. **⚠️ Not verified yet**—signature failures transition to `cycle-finished` and never emit `will-install` |
+| `will-install`   | `{ type: 'will-install', version: string }`                         | EdDSA verification succeeded and Sparkle is about to relaunch. Run **synchronous** cleanup here (e.g. flushing state)      |
+| `cycle-finished` | `{ type: 'cycle-finished', message?: string, signature?: boolean }` | Update session ended; `signature: true` indicates EdDSA verification failed                                                |
+
+---
+
+## API Reference
+
+Full TypeScript declarations live in [`src/main/index.d.ts`](../../src/main/index.d.ts).
+
+### Entry Functions
+
+| Function                  | Description                                                                                                         |
+| ------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| `initSparkle(options?)`   | Creates and immediately initializes a `Sparkle` instance. Must be called on the main thread after `app.whenReady()` |
+| `createSparkle(options?)` | Creates a `Sparkle` instance without initializing; call `sparkle.init(onEvent?)` when ready                         |
+
+### `SparkleOptions`
+
+- `onEvent?: (event: SparkleEvent) => void` — Listener invoked for every update event (you can also subscribe later via `sparkle.on()`).
+- `bridgePath?: () => string` — Override path to `bridge.node` (defaults to `process.resourcesPath/sparkle/bridge.node`).
+- `load?: (bridgePath: string) => unknown` / `platform?: string` — Primarily for test injection.
+
+### `Sparkle` Instance
+
+| Member                         | Type / Return | Description                                                                                                                                                                       |
+| ------------------------------ | ------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `sparkle.available`            | `boolean`     | `true` when the native bridge is ready                                                                                                                                            |
+| `sparkle.reason`               | `string`      | Reason when unavailable: `unsupported-platform` (non-macOS), `bridge-missing` (unpackaged dev mode), `bridge-invalid` (incomplete exports), or `init-failed` (load/start failure) |
+| `sparkle.init(onEvent?)`       | `boolean`     | Initializes Sparkle manually; subsequent calls are no-ops                                                                                                                         |
+| `sparkle.checkForUpdates()`    | `boolean`     | Opens the standard Sparkle update UI. Ignored (returns `false`) if unavailable or an update cycle is already active                                                               |
+| `sparkle.canCheckForUpdates()` | `boolean`     | Returns `true` when Sparkle is ready to start a new check (useful for polling or disabling menu items)                                                                            |
+| `sparkle.on(type, listener)`   | `() => void`  | Subscribes to a specific event type and returns an unsubscribe function                                                                                                           |
+
+> The native bridge only exports `init`, `checkForUpdates`, and `canCheckForUpdates`; UI, download, EdDSA verification, and app replacement are all handled by official `Sparkle.framework`.
+
+---
+
+## `erk` CLI Reference
+
+Installing the package exposes two identical CLI commands: `npx erk <command>` and `npx electron-release-kit <command>`.
+
+**Trilingual CLI (`zh-CN` / `zh-TW` / `en`)**: `init`, `keys generate`, `keys check`, and help output support `--lang <zh-CN|zh-TW|en>`, the `ERK_LANG` environment variable, and automatic detection from `LC_ALL` / `LC_MESSAGES` / `LANG` (falling back to `zh-CN`).
+
+### Everyday Commands
+
+| Command             | Description                                                                                                    | Example                                                  |
+| ------------------- | -------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------- |
+| `init [options]`    | Writes `.github/workflows/release.yml`; pass `--print` to preview without writing                              | `npx erk init --lang en --branch main --head-branch dev` |
+| `keys generate`     | Generates a Sparkle EdDSA key pair (`--stdout` prints both, `--out <path>` writes private key outside project) | `npx erk keys generate --stdout --lang en`               |
+| `keys check`        | Verifies that `SPARKLE_PUBLIC_ED_KEY` and `SPARKLE_PRIVATE_KEY` are valid and match                            | `npx erk keys check --lang en`                           |
+| `build [args]`      | Invokes `electron-builder` with the generated release config, forwarding all flags                             | `npx erk build --mac --arm64`                            |
+| `headers <version>` | Downloads Electron headers and prints SHA-256 for `sparkle.headers.sha256`                                     | `npx erk headers 33.4.11`                                |
+
+Options for `init`: `--branch` (default `main`), `--head-branch` (restrict source PR branch), `--working-directory` (default `.`), `--build-command` (default `npm run build`), `--lang <zh-CN|zh-TW|en>`, `--print`.
+
+### Workflow-Internal & Self-Test Commands
+
+These commands are invoked inside the reusable GitHub Actions workflow and CI self-tests:
+
+| Command                                                          | Purpose                                                                                                |
+| ---------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| `version [--dry-run]`                                            | Version gate run before `npm ci` (Node built-ins only); outputs `version` and `publish`                |
+| `workflow-check`                                                 | Verifies the installed `electron-release-kit` major version matches the calling workflow               |
+| `mac-artifacts <arm64\|x64>`                                     | macOS finalization: `codesign` verify, bridge load smoke, `appcast-*.xml` generation, `hdiutil verify` |
+| `artifact-list <mac\|win> <arch>`                                | Lists build artifacts to upload for the target                                                         |
+| `collect <artifacts-dir> <output-dir>`                           | Collects and cross-validates all three target builds                                                   |
+| `checksums <assets-dir> [artifacts-dir]`                         | Generates `SHA256SUMS.txt` only (used in `dry-run` mode)                                               |
+| `publish <assets-dir> [artifacts-dir]`                           | Atomically publishes the GitHub Release                                                                |
+| `native-smoke --arch <arch> --electron <path> [--bridge <file>]` | Compiles the native bridge and load-smokes it in the specified Electron binary                         |
+
+---
+
+## Low-Level Helpers for Trial Tooling (`electron-release-kit/sparkle`)
+
+For local upgrade testing scripts (re-signing patched builds, rendering local `appcast` files, and validating archives), import the ESM helpers below (**not needed for production CI releases**):
+
+```js
+import {
+  prepareSparkleSdk,
+  signArchive,
+  renderAppcast,
+  releaseUrls,
+  validateArchive,
+  validateAppcast
+} from 'electron-release-kit/sparkle'
+```
+
+| Export                                           | Description                                                                                              |
+| ------------------------------------------------ | -------------------------------------------------------------------------------------------------------- |
+| `prepareSparkleSdk({ projectDir, log? })`        | Downloads and verifies the pinned Sparkle SDK from `sdk/sparkle.json`, returning its extracted directory |
+| `signArchive(file, sdkRoot)`                     | Signs an update ZIP with official `sign_update` (reads `SPARKLE_PRIVATE_KEY` via stdin)                  |
+| `renderAppcast(input)`                           | Renders the single-version `appcast` XML expected by the kit                                             |
+| `releaseUrls(repository)`                        | Returns GitHub Release `feed(arch)`, `download(version)`, and `releases` URLs                            |
+| `validateArchive(file, expected)`                | Validates `Info.plist` and main binary architecture inside an update ZIP                                 |
+| `validateAppcast(directory, expected, options?)` | Byte-for-byte compares `appcast` XML and verifies archive size & EdDSA signature                         |
+
+This subpath is ESM-only. Full type declarations are in [`src/sparkle/index.d.ts`](../../src/sparkle/index.d.ts).

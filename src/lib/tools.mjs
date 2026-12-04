@@ -2,6 +2,7 @@
 import { execFileSync } from 'node:child_process'
 import { existsSync, mkdirSync, realpathSync, writeFileSync } from 'node:fs'
 import { basename, dirname, join, relative, resolve } from 'node:path'
+import { getCliMessages, resolveLocale } from './i18n.mjs'
 import { generateSparkleKeys, validateSigningKeys } from './keys.mjs'
 import {
   STABLE_VERSION,
@@ -30,31 +31,29 @@ function isInside(parent, file) {
 }
 
 /** 生成一对 Sparkle 密钥。私钥默认写入项目目录之外，避免误提交。 */
-export function keysGenerateCommand({ out, stdout }) {
+export function keysGenerateCommand({ out, stdout, lang }) {
+  const messages = getCliMessages(resolveLocale(lang)).keys
   if (!stdout && !out) {
-    throw new Error('请用 --out <项目外的文件路径> 指定私钥保存位置，或用 --stdout 直接打印')
+    throw new Error(messages.needOutOrStdout)
   }
   const keys = generateSparkleKeys()
-  const publicKeyLine = `公钥（填入仓库 Variable SPARKLE_PUBLIC_ED_KEY）：\n${keys.publicKey}`
+  const publicKeyLine = `${messages.publicKeyLabel}\n${keys.publicKey}`
   if (stdout) {
-    process.stdout.write(
-      `${publicKeyLine}\n\n私钥（填入仓库 Secret SPARKLE_PRIVATE_KEY）：\n${keys.privateKey}\n`
-    )
+    process.stdout.write(`${publicKeyLine}\n\n${messages.privateKeyLabel}\n${keys.privateKey}\n`)
     return { file: null, publicKey: keys.publicKey }
   }
   const file = resolve(out)
-  if (isInside(resolve(process.cwd()), file)) throw new Error(`私钥不能放在项目目录内：${file}`)
+  if (isInside(resolve(process.cwd()), file)) throw new Error(messages.insideProject(file))
   mkdirSync(dirname(file), { recursive: true })
   writeFileSync(file, `${keys.privateKey}\n`, { mode: 0o600 })
-  console.log(
-    `${publicKeyLine}\n\n私钥已写入 ${file}，请把文件内容填入仓库 Secret SPARKLE_PRIVATE_KEY 并妥善备份。`
-  )
+  console.log(`${publicKeyLine}\n\n${messages.privateKeyWritten(file)}`)
   return { file, publicKey: keys.publicKey }
 }
 
-export function keysCheckCommand() {
+export function keysCheckCommand({ lang } = {}) {
+  const messages = getCliMessages(resolveLocale(lang)).keys
   validateSigningKeys()
-  console.log('SPARKLE_PUBLIC_ED_KEY 与 SPARKLE_PRIVATE_KEY 格式正确且相互匹配')
+  console.log(messages.keysMatched)
 }
 
 /** 下载指定版本的 Electron headers 并打印 SHA-256，供 sparkle.headers.sha256 录入时参考。 */
@@ -84,11 +83,13 @@ export function renderWorkflow({
   branch,
   buildCommand,
   workingDirectory,
-  headBranch
+  headBranch,
+  lang
 }) {
+  const messages = getCliMessages(resolveLocale(lang))
   const quote = (value) => JSON.stringify(value)
   const lines = [
-    `# 由 electron-release-kit ${kitVersion} 生成。完整发布流程在 https://github.com/${repository}，本文件只是调用入口。`,
+    messages.workflowHeader(kitVersion, repository),
     'name: Release',
     '',
     'on:',
@@ -121,6 +122,8 @@ export function renderWorkflow({
 }
 
 export function initCommand(options) {
+  const locale = resolveLocale(options.lang)
+  const messages = getCliMessages(locale)
   const match = kitPkg.repository.url.match(/github\.com\/([\w.-]+\/[\w.-]+?)(?:\.git)?$/)
   if (!match) throw new Error('kit 的 package.json 缺少 GitHub 仓库地址')
   const content = renderWorkflow({
@@ -129,32 +132,23 @@ export function initCommand(options) {
     branch: options.branch,
     buildCommand: options.buildCommand,
     workingDirectory: options.workingDirectory,
-    headBranch: options.headBranch
+    headBranch: options.headBranch,
+    lang: locale
   })
   const file = join(process.cwd(), '.github', 'workflows', 'release.yml')
   if (options.print) {
     process.stdout.write(content)
-    return { file, written: false }
+    return { file, written: false, locale }
   }
   if (existsSync(file)) {
-    throw new Error(
-      `${relative(process.cwd(), file)} 已存在，未覆盖；要查看将写入的内容请加 --print`
-    )
+    throw new Error(messages.initExists(relative(process.cwd(), file)))
   }
   mkdirSync(dirname(file), { recursive: true })
   writeFileSync(file, content)
-  console.log(`已写入 ${relative(process.cwd(), file)}\n`)
-  console.log('剩余的手动步骤：')
-  console.log('1. 安装依赖（若尚未安装）：npm i -D electron-release-kit')
-  console.log("2. 主进程接入更新入口：import { initSparkle } from 'electron-release-kit/main'")
-  console.log('3. GitHub 仓库 Settings → Secrets and variables → Actions：')
-  console.log(
-    '   Variable SPARKLE_PUBLIC_ED_KEY，Secret SPARKLE_PRIVATE_KEY（生成密钥：npx erk keys generate --stdout）'
-  )
-  console.log(
-    '4. 发布说明：默认读取 changelogs/**/release-notes-v<版本号>.md，可在 release-kit.config.json 调整'
-  )
-  return { file, written: true }
+  for (const line of messages.initDone(relative(process.cwd(), file))) {
+    console.log(line)
+  }
+  return { file, written: true, locale }
 }
 
 /**

@@ -1,0 +1,101 @@
+# 參與開發與發版維護
+
+[简体中文](../development.md) · [繁體中文](./development.md) · [English](../en/development.md)
+
+[返回 README](../../README.zh-TW.md) · [設定指南](./configuration.md) · [API 與命令列](./api.md) · [工作原理](./how-it-works.md)
+
+## 目錄
+
+- [儲存庫結構](#儲存庫結構)
+- [本地開發與自測](#本地開發與自測)
+- [CI 自測體系](#ci-自測體系)
+- [發布新版本（維護者指南）](#發布新版本維護者指南)
+- [範例應用程式](#範例應用程式)
+
+---
+
+## 儲存庫結構
+
+```text
+electron-release-kit/
+├── cli.mjs                  # erk / electron-release-kit 命令列入口
+├── sdk/sparkle.json         # 釘死的 Sparkle SDK 與預設 Electron headers 版本及 SHA-256
+├── native/sparkle/bridge.m  # macOS Objective-C 原生橋原始碼（Node-API v8）
+├── src/
+│   ├── main/                # electron-release-kit/main 主程序零相依包裝層與型別定義
+│   ├── sparkle/             # electron-release-kit/sparkle 底層簽章 / 驗證介面與型別定義
+│   ├── hooks/               # electron-builder afterPack 鉤子入口
+│   └── lib/                 # 版本門禁、打包設定、appcast、原子發布、i18n 等核心模組
+├── examples/plain/          # 無打包工具最小 Electron 範例（同時用於 CI 全流程演練）
+├── test/                    # Node 原生 test runner 單元測試與回歸測試
+└── .github/workflows/       # release.yml（可複用發布流）、selftest.yml、publish-npm.yml
+```
+
+---
+
+## 本地開發與自測
+
+本儲存庫基於 Node.js >= 20，直接使用 Node 內建測試框架，無需額外安裝測試執行期：
+
+| 指令                     | 說明                                                                                          |
+| ------------------------ | --------------------------------------------------------------------------------------------- |
+| `npm test`               | 執行全部單元測試（macOS 收尾真實簽章與 `plutil` 驗證測試僅在 macOS 上執行，其餘平台自動跳過） |
+| `npm run format`         | 使用 Prettier 格式化全部檔案                                                                  |
+| `npm run format:check`   | 檢查程式碼與文件格式是否符合 `.prettierrc`                                                    |
+| `npm run lint:workflows` | 使用 `actionlint` 靜態檢查 `.github/workflows/*.yml`                                          |
+
+---
+
+## CI 自測體系
+
+儲存庫的 [Kit self-test](../../.github/workflows/selftest.yml) 工作流程在每次推送到 `main` 或發起 PR 時自動執行完整驗證（無需預先設定任何 Secrets）：
+
+![Kit self-test CI 流水線實景](../assets/zh-TW/github-actions-pipeline.png)
+
+1. **單元測試與靜態檢查**：執行 `npm test`、`npm run format:check` 與 `actionlint`。
+2. **原生橋跨版本冒煙（4 矩陣）**：用 `sdk/sparkle.json` 釘死的同一份 headers 編譯內建橋與自訂測試橋（`test/fixtures/custom-bridge.m`），分別在 **Electron 33 與 Electron 45（macOS arm64 + x64）** 上執行真實載入驗證。
+3. **一次性金鑰 + 全流程 `dry-run` 演練**：現場產生一次性 Sparkle EdDSA 金鑰對，以 `examples/plain` 為目標跑通 `release.yml` 的版本門禁、三平台建置與產物彙總驗證（演練模式不建立 tag 與 GitHub Release）。
+
+---
+
+## 發布新版本（維護者指南）
+
+### 1. 常規發布步驟
+
+1. 更新版本號並同步 lockfile，合併 PR 到 `main`：
+
+   ```bash
+   npm version <版本號> --no-git-tag-version
+   ```
+
+2. 推送對應版本的 Git 標籤觸發自動發布：
+
+   ```bash
+   git tag -a v1.1.2 -m "electron-release-kit 1.1.2"
+   git push origin v1.1.2
+   ```
+
+3. 推送標籤後，[Publish to npm](../../.github/workflows/publish-npm.yml) 工作流程會自動執行：
+   - 驗證標籤名稱與 `package.json` 版本號一致；
+   - 執行完整測試 `npm test`；
+   - 透過 OIDC Trusted Publisher 發布到 npm（若該版本已存在則安全跳過，重複推標籤不報錯）；
+   - 自動將主版本標籤（如 `v1`）強制指向新版本提交，保證消費方引用的 `@v1` 始終對應最新小版本。
+
+### 2. npm Trusted Publisher、2FA 與暫存區注意事項
+
+> **Trusted Publishing 設定要點**：
+>
+> - 自動發布依賴 npm 的 OIDC Trusted Publisher，在 npm 套件設定 **Settings → Trusted publishing** 中設定：`PZRvm`、`electron-release-kit`、`publish-npm.yml`，並**勾選允許 `npm publish`**（不勾選時僅允許暫存發布）。
+> - npm 儲存設定時不驗證有效性；新建設定必須在 **2 天內**成功完成一次發布才算生效，否則會過期並需要刪除重建。
+
+> **首次發布與暫存發布（Staged Packages）**：
+>
+> - 首次發布只能在本機執行 `npm login` 與 `npm publish`。
+> - npm 要求發布者帳號開啟兩步驗證（2FA），未開啟時會回傳 `403`。
+> - 如果發布後在 npm 頁面上只看到佔位版本 `0.0.0-stage`，說明進入了 npm 暫存區，需要由維護者在 npmjs.com 的 **Staged Packages** 頁面點擊 **Approve**，或執行 `npm stage approve <stage-id>` 後才會正式公開。
+
+---
+
+## 範例應用程式
+
+[`examples/plain`](../../examples/plain) 是一個不依賴前端打包工具的純 HTML 最小 Electron 應用程式，既用於展示主程序 `initSparkle()` 的接入方式，也作為 `selftest.yml` 中 `release.yml` 全鏈路演練的真實建置對象。

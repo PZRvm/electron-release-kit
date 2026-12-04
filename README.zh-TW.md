@@ -10,7 +10,7 @@
 **讓任何基於 `electron-builder` 的 Electron 應用程式，10 分鐘接入跨平台自動發布與自動更新。**  
 macOS 不需要 Apple 開發者憑證即可使用官方 Sparkle + EdDSA 自動更新；Windows 繼續沿用 `electron-updater`（NSIS）；一個 GitHub Actions 可複用工作流程完成三平台平行打包、交叉驗證與原子發布。
 
-![electron-release-kit 全鏈路架構](https://raw.githubusercontent.com/PZRvm/electron-release-kit/main/docs/assets/architecture-overview.png)
+![electron-release-kit 全鏈路架構](https://raw.githubusercontent.com/PZRvm/electron-release-kit/main/docs/assets/zh-TW/architecture-overview.png)
 
 ## 為什麼使用 electron-release-kit？
 
@@ -37,7 +37,7 @@ macOS 不需要 Apple 開發者憑證即可使用官方 Sparkle + EdDSA 自動�
 
 以下動圖示範了前 3 步的終端機操作（指令支援 `npx erk` 或完整套件名稱 `npx electron-release-kit`）：
 
-![CLI 快速接入示範](https://raw.githubusercontent.com/PZRvm/electron-release-kit/main/docs/assets/quickstart-cli.gif)
+![CLI 快速接入示範](https://raw.githubusercontent.com/PZRvm/electron-release-kit/main/docs/assets/zh-TW/quickstart-cli.gif)
 
 ### 第 1 步：安裝相依套件
 
@@ -50,8 +50,10 @@ npm install -D electron-release-kit
 ### 第 2 步：一鍵產生發布工作流程
 
 ```bash
-npx erk init
+npx erk init --lang zh-TW
 ```
+
+> CLI 會自動偵測系統語系或 `ERK_LANG`，亦可明確傳入 `--lang zh-CN|zh-TW|en` 切換輸出語言。
 
 它會在儲存庫寫入 `.github/workflows/release.yml`（只負責呼叫本儲存庫的可複用工作流程，不想執行指令也可以直接複製）：
 
@@ -83,7 +85,7 @@ jobs:
 
 ```bash
 # Monorepo 範例：指定應用程式子目錄，且只允許從 dev 分支合併到 main 的 PR 觸發發布
-npx erk init --branch main --head-branch dev --working-directory apps/desktop --build-command "npm run build"
+npx erk init --lang zh-TW --branch main --head-branch dev --working-directory apps/desktop --build-command "npm run build"
 ```
 
 ### 第 3 步：產生並設定 Sparkle EdDSA 金鑰
@@ -97,7 +99,7 @@ npx erk keys generate --stdout
 - **Variables** 分頁 → 新增 `SPARKLE_PUBLIC_ED_KEY`（填入第 1 行**公鑰**，非機密）
 - **Secrets** 分頁 → 新增 `SPARKLE_PRIVATE_KEY`（填入第 2 行**私鑰**，嚴格保密）
 
-![GitHub Repository Variables 與 Secrets 設定位置](https://raw.githubusercontent.com/PZRvm/electron-release-kit/main/docs/assets/github-secrets-setup.png)
+![GitHub Repository Variables 與 Secrets 設定位置](https://raw.githubusercontent.com/PZRvm/electron-release-kit/main/docs/assets/zh-TW/github-secrets-setup.png)
 
 > **重要提醒**：
 >
@@ -156,7 +158,7 @@ CommonJS 專案同樣支援：`const { initSparkle } = require('electron-release
 
 2. 提交並合併 PR 到發布分支（預設 `main`），工作流程將自動完成**版本門禁 → 三平台平行打包 → 驗證與簽章 → 原子發布**：
 
-![GitHub Actions 三平台建置與發布流水線實景](https://raw.githubusercontent.com/PZRvm/electron-release-kit/main/docs/assets/github-actions-pipeline.png)
+![GitHub Actions 三平台建置與發布流水線實景](https://raw.githubusercontent.com/PZRvm/electron-release-kit/main/docs/assets/zh-TW/github-actions-pipeline.png)
 
 > **關於首次升級**：帶有 Sparkle 的**第一個版本**仍須由使用者手動下載 `.dmg` 安裝（以消除未公證應用程式首次安裝時的 Gatekeeper 限制），此後所有版本都會透過更新來源無縫升級。
 
@@ -171,7 +173,7 @@ CommonJS 專案同樣支援：`const { initSparkle } = require('electron-release
 - **Windows 安裝與更新**：`*-win-x64-setup.exe`、`latest.yml`（SHA-512 一致性驗證）、`*.blockmap`（選用）
 - **說明與驗證檔**：`release-notes-v<版本號>.md`、`SHA256SUMS.txt`
 
-各附件的詳細用途與驗證規則見[發布產物清單](https://github.com/PZRvm/electron-release-kit/blob/main/docs/how-it-works.md#发布产物清单)（簡體中文）。
+各附件的詳細用途與驗證規則見[發布產物清單](https://github.com/PZRvm/electron-release-kit/blob/main/docs/zh-TW/how-it-works.md#發布產物清單)。
 
 ---
 
@@ -187,21 +189,19 @@ CommonJS 專案同樣支援：`const { initSparkle } = require('electron-release
 | `lint-command`          | 空       | 建置前執行的檢查指令，留空則跳過                           |
 | `dry-run`               | `false`  | 只建置、簽章並驗證，不建立 git tag 和 Release              |
 
-完整輸入項目與 `release-kit.config.json` 設定參考見[設定指南](https://github.com/PZRvm/electron-release-kit/blob/main/docs/configuration.md#工作流输入与机密)（簡體中文）。
+完整輸入項目與 `release-kit.config.json` 設定參考見[設定指南](https://github.com/PZRvm/electron-release-kit/blob/main/docs/zh-TW/configuration.md#工作流程輸入與機密)。
 
 ---
 
 ## 文件導覽
 
-以下指南以簡體中文撰寫：
-
-| 文件                                                                                       | 適合閱讀的場景                                                             |
-| ------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------- |
-| [設定指南](https://github.com/PZRvm/electron-release-kit/blob/main/docs/configuration.md)  | 需要自訂 `release-kit.config.json`、Monorepo、多語系選單名稱或工作流程輸入 |
-| [主程序 API 與命令列](https://github.com/PZRvm/electron-release-kit/blob/main/docs/api.md) | 了解事件生命週期、`electron-release-kit/sparkle` 底層介面與 `erk` 全部指令 |
-| [工作原理](https://github.com/PZRvm/electron-release-kit/blob/main/docs/how-it-works.md)   | 深入了解 5 階段流水線防線、安全邊界、本地打包與 Electron headers 策略      |
-| [常見問題與本地聯調](https://github.com/PZRvm/electron-release-kit/blob/main/docs/faq.md)  | 排查簽章 / 結束 / Gatekeeper 問題，或在本地搭建測試更新來源聯調            |
-| [參與開發](https://github.com/PZRvm/electron-release-kit/blob/main/docs/development.md)    | 為本工具貢獻程式碼、執行自測套件與了解 npm 發布機制                        |
+| 文件                                                                                             | 適合閱讀的場景                                                             |
+| ------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------- |
+| [設定指南](https://github.com/PZRvm/electron-release-kit/blob/main/docs/zh-TW/configuration.md)  | 需要自訂 `release-kit.config.json`、Monorepo、多語系選單名稱或工作流程輸入 |
+| [主程序 API 與命令列](https://github.com/PZRvm/electron-release-kit/blob/main/docs/zh-TW/api.md) | 了解事件生命週期、`electron-release-kit/sparkle` 底層介面與 `erk` 全部指令 |
+| [工作原理](https://github.com/PZRvm/electron-release-kit/blob/main/docs/zh-TW/how-it-works.md)   | 深入了解 5 階段流水線防線、安全邊界、本地打包與 Electron headers 策略      |
+| [常見問題與本地聯調](https://github.com/PZRvm/electron-release-kit/blob/main/docs/zh-TW/faq.md)  | 排查簽章 / 結束 / Gatekeeper 問題，或在本地搭建測試更新來源聯調            |
+| [參與開發](https://github.com/PZRvm/electron-release-kit/blob/main/docs/zh-TW/development.md)    | 為本工具貢獻程式碼、執行自測套件與了解 npm 發布機制                        |
 
 ## 授權
 

@@ -1,5 +1,7 @@
 # 参与开发与发版维护
 
+[简体中文](./development.md) · [繁體中文](./zh-TW/development.md) · [English](./en/development.md)
+
 [返回 README](../README.md) · [配置指南](./configuration.md) · [API 与命令行](./api.md) · [工作原理](./how-it-works.md)
 
 ## 目录
@@ -23,7 +25,7 @@ electron-release-kit/
 │   ├── main/                # electron-release-kit/main 主进程零依赖包装层与类型定义
 │   ├── sparkle/             # electron-release-kit/sparkle 底层签名/校验接口与类型定义
 │   ├── hooks/               # electron-builder afterPack 钩子入口
-│   └── lib/                 # 版本门禁、打包配置、appcast、原子发布等核心模块
+│   └── lib/                 # 版本门禁、打包配置、appcast、原子发布、i18n 等核心模块
 ├── examples/plain/          # 无打包器最小 Electron 示例（同时用于 CI 全流程演练）
 ├── test/                    # Node 原生 test runner 单元测试与回归测试
 └── .github/workflows/       # release.yml（可复用发布流）、selftest.yml、publish-npm.yml
