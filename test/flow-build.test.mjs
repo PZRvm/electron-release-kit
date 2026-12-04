@@ -44,6 +44,26 @@ test('发布配置补全签名、目标、命名、更新日志与钩子', () =>
   assert.equal(release.chain, undefined)
 })
 
+test('artifactName 用 ${name} 写法时与约定等价，不告警', (t) => {
+  const warnings = []
+  const original = console.warn
+  console.warn = (message) => warnings.push(message)
+  t.after(() => {
+    console.warn = original
+  })
+  const template = '${name}-${version}-mac-${arch}.${ext}'
+  const { config } = applyReleaseDefaults(
+    { mac: { artifactName: template }, dmg: { artifactName: template } },
+    plan(),
+    '日志'
+  )
+  assert.deepEqual(warnings, [])
+  assert.equal(config.mac.artifactName, 'demo-app-${version}-mac-${arch}.${ext}')
+  // 展开后的文件名确实相同。
+  const expand = (value) => value.replace('${name}', 'demo-app').replace('${version}', '1.2.3')
+  assert.equal(expand(template), expand(config.mac.artifactName))
+})
+
 test('保留显式配置的证书，已有的钩子被串接，文件名按约定覆盖', () => {
   const identity = 'Developer ID Application: Example'
   const release = applyReleaseDefaults(

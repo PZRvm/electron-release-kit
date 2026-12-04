@@ -71,12 +71,15 @@ export function applyReleaseDefaults(config, plan, notes) {
   if (mac.identity === '-' && mac.hardenedRuntime === undefined) mac.hardenedRuntime = false
   mac.target = withTarget(mac.target, ['dmg', 'zip'])
   win.target = withTarget(win.target, ['nsis'])
+  // 消费方常用 ${name} 写模板，它与 kit 用具体包名写出的模板展开后完全相同，不算不一致。
+  const sameNaming = (template, expected) =>
+    template === expected || template.replaceAll('${name}', plan.baseName) === expected
   for (const [object, expected] of [
     [mac, templates.mac],
     [dmg, templates.mac],
     [nsis, templates.win]
   ]) {
-    if (object.artifactName !== undefined && object.artifactName !== expected) {
+    if (object.artifactName !== undefined && !sameNaming(object.artifactName, expected)) {
       console.warn(`[erk] artifactName 与 kit 的文件名约定不一致，已按约定覆盖：${expected}`)
     }
     object.artifactName = expected
