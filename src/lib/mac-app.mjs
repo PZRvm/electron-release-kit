@@ -88,7 +88,7 @@ function setPlistArray(info, name, values) {
 }
 
 // 取两个版本号中较高的一个，不低于桥的部署目标。
-function compareVersions(a, b) {
+function maxVersion(a, b) {
   const left = String(a || '0')
     .split('.')
     .map(Number)
@@ -167,7 +167,7 @@ export function embedSparkle(context, { kitConfig, arch, log = console.log }) {
   copyFileSync(join(sdkRoot, 'LICENSE'), join(resources, 'LICENSE'))
 
   // 桥的最低系统版本高于 Electron 默认值时抬高 LSMinimumSystemVersion，否则旧系统上无法加载桥。
-  const minimumSystemVersion = compareVersions(
+  const minimumSystemVersion = maxVersion(
     getPlist(info, 'LSMinimumSystemVersion'),
     kitConfig.sparkle.deploymentTarget
   )

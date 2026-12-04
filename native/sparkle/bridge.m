@@ -124,15 +124,6 @@ static napi_value initialize(napi_env env, napi_callback_info info) {
     napi_throw_error(env, NULL, "electron-release-kit: Sparkle 桥必须在主线程初始化");
     return NULL;
   }
-  if (argc > 0) {
-    napi_valuetype type;
-    napi_typeof(env, argv[0], &type);
-    if (type == napi_function) {
-      napi_create_reference(env, argv[0], 1, &eventCallback);
-      eventEnv = env;
-      napi_add_env_cleanup_hook(env, releaseCallback, NULL);
-    }
-  }
   userDriver = [[SPUStandardUserDriver alloc] initWithHostBundle:NSBundle.mainBundle delegate:nil];
   updaterDelegate = [UpdaterDelegate new];
   updater = [[SPUUpdater alloc] initWithHostBundle:NSBundle.mainBundle
@@ -146,6 +137,15 @@ static napi_value initialize(napi_env env, napi_callback_info info) {
     updaterDelegate = nil;
     napi_throw_error(env, NULL, error.localizedDescription.UTF8String);
     return NULL;
+  }
+  if (argc > 0) {
+    napi_valuetype type;
+    napi_typeof(env, argv[0], &type);
+    if (type == napi_function) {
+      napi_create_reference(env, argv[0], 1, &eventCallback);
+      eventEnv = env;
+      napi_add_env_cleanup_hook(env, releaseCallback, NULL);
+    }
   }
   napi_get_undefined(env, &result);
   return result;

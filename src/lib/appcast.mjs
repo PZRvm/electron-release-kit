@@ -9,7 +9,6 @@ import { artifactNames } from './plan.mjs'
 import { ARCHS, prepareSparkleSdk, STABLE_VERSION } from './sparkle-sdk.mjs'
 
 const requireKit = createRequire(import.meta.url)
-const MAX_NOTES = 12000
 
 export function releaseUrls(repository) {
   const base = `https://github.com/${repository.owner}/${repository.repo}`
@@ -157,7 +156,10 @@ export function generateAppcast(outDir, expected) {
   const archive = join(outDir, names.mac(expected.arch).zip)
   validateArchive(archive, expected)
   const signature = signArchive(archive, sdkRoot)
-  if (!expected.notes?.trim() || expected.notes.length > MAX_NOTES) {
+  if (
+    !expected.notes?.trim() ||
+    (expected.maxNotesLength && expected.notes.length > expected.maxNotesLength)
+  ) {
     throw new Error('版本更新日志为空或过长')
   }
   writeFileSync(join(outDir, names.notes), expected.notes)

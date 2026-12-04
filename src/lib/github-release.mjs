@@ -1,7 +1,7 @@
 // 原子发布 GitHub Release：不覆盖已发布版本，草稿内全部附件远程对账一致后才公开。
 import { execFileSync, spawnSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
-import { lstatSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { lstatSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { setTimeout } from 'node:timers/promises'
 import { fill } from './config.mjs'
@@ -162,7 +162,7 @@ export async function publishRelease({
   for (const asset of assets) {
     await retry(() => gh('release', 'upload', tag, asset.path, '--repo', repo, '--clobber'))
   }
-  await retry(() => {
+  const draft = await retry(() => {
     // 草稿不在 /releases/tags/{tag} 暴露，查询不到按可重试错误处理。
     const current = getReleaseByTag(api, base, tag)
     if (!current) throw new Error('Release 记录查询不到，保留草稿')
@@ -178,10 +178,10 @@ export async function publishRelease({
         throw new Error(`远程附件校验失败，保留草稿：${asset.name}`)
       }
     }
+    return current
   })
   // checkVersion 已保证本版本不低于全部已有 tag，此处发布即取 Latest，
   // 避免较早版本后完成时把 Latest 倒退。
-  const draft = getReleaseByTag(api, base, tag)
   gh(
     'api',
     '--method',

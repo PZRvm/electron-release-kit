@@ -3,6 +3,7 @@ import { existsSync, readFileSync, statSync } from 'node:fs'
 import { basename, extname, join, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { createRequire } from 'node:module'
+import { isPlainObject } from './config.mjs'
 
 const requireKit = createRequire(import.meta.url)
 // 与 electron-builder 自己的搜索顺序一致；.mjs 只有显式传入 --config 时才会被它读取。
@@ -17,10 +18,6 @@ const CANDIDATES = [
   'electron-builder.ts'
 ]
 const UNSUPPORTED = ['.json5', '.toml', '.ts']
-
-function isPlainObject(value) {
-  return value !== null && typeof value === 'object' && !Array.isArray(value)
-}
 
 /** JS 模块配置统一用 require 读取，与 electron-builder 自己的加载方式一致。 */
 export function requireConfigModule(file) {

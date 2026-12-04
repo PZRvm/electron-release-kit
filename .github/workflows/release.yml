@@ -221,5 +221,5 @@ jobs:
           GH_TOKEN: ${{ github.token }}
       - name: 演练模式：只生成校验和，不创建标签和 Release
         if: ${{ inputs.dry-run }}
-        run: node node_modules/electron-release-kit/cli.mjs checksums "${{ inputs.output-directory }}/release-assets"
+        run: node node_modules/electron-release-kit/cli.mjs checksums "${{ inputs.output-directory }}/release-assets" "${{ inputs.output-directory }}/update-artifacts"
         working-directory: ${{ inputs.working-directory }}

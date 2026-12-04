@@ -96,8 +96,8 @@ export async function collectCommand(input, output) {
 }
 
 /** 只生成 SHA256SUMS.txt，不创建标签和 Release；用于发布流程演练。 */
-export async function checksumsCommand(directory) {
-  const { files } = await validateReleaseAssets(resolve(directory))
+export async function checksumsCommand(directory, artifactsDir) {
+  const { files } = await validateReleaseAssets(resolve(directory), artifactsDir)
   const assets = collectAssets(resolve(directory), files)
   console.log(`[erk] 已生成 SHA256SUMS.txt，共 ${assets.length} 个附件（演练模式，未发布）`)
 }

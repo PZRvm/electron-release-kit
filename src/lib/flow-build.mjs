@@ -148,11 +148,7 @@ export function writeChain(dir, loaded, projectDir) {
       ? resolve(projectDir, original)
       : createRequire(join(projectDir, 'package.json')).resolve(original)
     if (realpathSync(resolved) === KIT_HOOK) return null
-    writeFileSync(
-      file,
-      `'use strict'\nconst hook = require(${JSON.stringify(resolved)})\nmodule.exports.default = hook.default || hook\n`
-    )
-    return file
+    return resolved
   }
   if (loaded.format !== 'js')
     throw new Error('afterPack 为函数时，electron-builder 配置必须是 JS 模块')

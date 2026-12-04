@@ -134,3 +134,13 @@ test('消费方已经指向 kit 自己的钩子时不再串接', async () => {
   const loaded = await loadBuilderConfig(dir)
   assert.equal(writeChain(join(dir, '.cache'), loaded, dir), null)
 })
+
+test('ESM 格式的 afterPack 路径原样串接，不被 require 包装破坏', async () => {
+  const dir = tempDir()
+  write(join(dir, 'electron-builder.yml'), 'appId: com.esm\nafterPack: ./mine.mjs\n')
+  write(join(dir, 'mine.mjs'), 'export default async function mine() {}\n')
+  const loaded = await loadBuilderConfig(dir)
+  const chain = writeChain(join(dir, '.cache'), loaded, dir)
+  assert.equal(chain, join(dir, 'mine.mjs'))
+  assert.equal(typeof (await import(pathToFileURL(chain).href)).default, 'function')
+})

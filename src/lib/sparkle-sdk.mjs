@@ -7,9 +7,10 @@ import { basename, dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 export const kitRoot = resolve(fileURLToPath(new URL('.', import.meta.url)), '..', '..')
-export const kitVersion = JSON.parse(
+export const kitPkg = JSON.parse(
   readFileSync(new URL('../../package.json', import.meta.url), 'utf8')
-).version
+)
+export const kitVersion = kitPkg.version
 export const sparklePin = JSON.parse(
   readFileSync(new URL('../../sdk/sparkle.json', import.meta.url), 'utf8')
 )

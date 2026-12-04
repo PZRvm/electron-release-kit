@@ -41,7 +41,7 @@ const HELP = `electron-release-kit ${kitVersion}
       校验安装的 kit 与调用它的工作流 major 一致
   collect <产物目录> <输出目录>
       汇总并校验三个构建的更新附件
-  checksums <附件目录>
+  checksums <附件目录> [产物目录]
       只生成 SHA256SUMS.txt
   publish <附件目录> [产物目录]
       原子发布 GitHub Release
@@ -99,7 +99,10 @@ async function main() {
         requireValue(args[1], '用法：erk collect <产物目录> <输出目录>')
       )
     case 'checksums':
-      return checksumsCommand(requireValue(args[0], '用法：erk checksums <附件目录>'))
+      return checksumsCommand(
+        requireValue(args[0], '用法：erk checksums <附件目录> [产物目录]'),
+        args[1]
+      )
     case 'publish':
       return publishCommand(
         requireValue(args[0], '用法：erk publish <附件目录> [产物目录]'),

@@ -1,6 +1,6 @@
 // erk keys / headers / init / native-smoke：接入与自测用的辅助命令。
 import { execFileSync } from 'node:child_process'
-import { existsSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, realpathSync, writeFileSync } from 'node:fs'
 import { basename, dirname, join, relative, resolve } from 'node:path'
 import { generateSparkleKeys, validateSigningKeys } from './keys.mjs'
 import {
@@ -8,6 +8,7 @@ import {
   buildBridge,
   cacheDir,
   electronHeadersUrl,
+  kitPkg,
   kitRoot,
   kitVersion,
   loadBridgeSmoke,
@@ -120,8 +121,7 @@ export function renderWorkflow({
 }
 
 export function initCommand(options) {
-  const pkg = JSON.parse(readFileSync(new URL('../../package.json', import.meta.url), 'utf8'))
-  const match = pkg.repository.url.match(/github\.com\/([\w.-]+\/[\w.-]+?)(?:\.git)?$/)
+  const match = kitPkg.repository.url.match(/github\.com\/([\w.-]+\/[\w.-]+?)(?:\.git)?$/)
   if (!match) throw new Error('kit 的 package.json 缺少 GitHub 仓库地址')
   const content = renderWorkflow({
     repository: match[1],
