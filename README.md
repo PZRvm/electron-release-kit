@@ -48,10 +48,10 @@ npm install -D electron-release-kit
 ### Step 2: Generate the release workflow
 
 ```bash
-npx erk init --lang en
+npx erk init
 ```
 
-> The CLI automatically detects your system locale or `ERK_LANG`, and accepts `--lang zh-CN|zh-TW|en` to switch output language explicitly.
+> Running `npx erk init` in an interactive terminal prompts you to choose **English / 简体中文 / 繁體中文**. You can also pass `--lang zh-CN|zh-TW|en` or set `ERK_LANG` to skip the prompt (or let it auto-detect your system locale in CI/scripts).
 
 This creates `.github/workflows/release.yml`, which calls the reusable workflow hosted in this repository (or copy it manually):
 

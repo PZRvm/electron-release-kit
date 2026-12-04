@@ -53,6 +53,8 @@ npm install -D electron-release-kit
 npx erk init
 ```
 
+> 在交互式终端直接运行 `npx erk init` 时，会提示你选择 **English / 简体中文 / 繁體中文**；也可以显式传入 `--lang zh-CN|zh-TW|en` 或设置 `ERK_LANG` 跳过交互（脚本/CI 环境会自动识别系统区域）。
+
 它会在仓库中生成 `.github/workflows/release.yml`（只负责调用本仓库的可复用工作流，不想运行命令也可以直接复制）：
 
 <!-- prettier-ignore -->

@@ -114,7 +114,7 @@ const { initSparkle } = require('electron-release-kit/main')
 
 安装后提供两个完全等价的 CLI 入口：`npx erk <命令>` 和 `npx electron-release-kit <命令>`。
 
-**多语言支持（`zh-CN` / `zh-TW` / `en`）**：`init`、`keys generate`、`keys check` 与帮助页面均支持通过 `--lang <zh-CN|zh-TW|en>`、环境变量 `ERK_LANG` 指定语言，或自动检测系统 `LC_ALL` / `LC_MESSAGES` / `LANG`（默认回退 `zh-CN`）。
+**多语言支持（`zh-CN` / `zh-TW` / `en`）**：在交互式终端直接运行 `npx erk init` 时，会先提供语言选择提示（`1) English` / `2) 简体中文` / `3) 繁體中文`）；在脚本或非交互模式下，`init`、`keys generate`、`keys check` 与帮助页面均支持通过 `--lang <zh-CN|zh-TW|en>`、环境变量 `ERK_LANG` 指定语言，或自动检测系统 `LC_ALL` / `LC_MESSAGES` / `LANG`（默认回退 `zh-CN`）。
 
 ### 日常使用命令
 

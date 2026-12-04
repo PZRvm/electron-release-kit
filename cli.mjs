@@ -12,7 +12,7 @@ import {
   publishCommand,
   versionCommand
 } from './src/lib/flow-release.mjs'
-import { getCliMessages, resolveLocale } from './src/lib/i18n.mjs'
+import { getCliMessages, promptLocale, resolveLocale } from './src/lib/i18n.mjs'
 import { kitVersion } from './src/lib/sparkle-sdk.mjs'
 import {
   headersCommand,
@@ -43,15 +43,20 @@ async function main() {
   const command = first && !first.startsWith('-') ? first : undefined
   const args = command ? argv.slice(1) : argv
   switch (command) {
-    case 'init':
+    case 'init': {
+      const print = args.includes('--print')
+      const interactive =
+        !lang && !process.env.ERK_LANG && !print && process.stdin.isTTY && process.stdout.isTTY
+      const initLang = interactive ? await promptLocale() : lang
       return initCommand({
         branch: option(args, '--branch') || 'main',
         buildCommand: option(args, '--build-command') || 'npm run build',
         workingDirectory: option(args, '--working-directory') || '.',
         headBranch: option(args, '--head-branch') || '',
-        print: args.includes('--print'),
-        lang
+        print,
+        lang: initLang
       })
+    }
     case 'version':
       return versionCommand({ dryRun: args.includes('--dry-run') })
     case 'build':

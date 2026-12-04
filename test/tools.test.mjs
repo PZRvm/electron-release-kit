@@ -2,8 +2,9 @@ import assert from 'node:assert/strict'
 import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { createRequire } from 'node:module'
+import { PassThrough } from 'node:stream'
 import { test } from 'node:test'
-import { resolveLocale } from '../src/lib/i18n.mjs'
+import { parseLocaleChoice, promptLocale, resolveLocale } from '../src/lib/i18n.mjs'
 import { generateSparkleKeys } from '../src/lib/keys.mjs'
 import { kitVersion } from '../src/lib/sparkle-sdk.mjs'
 import {
@@ -175,6 +176,42 @@ test('init 与 keys 命令兼容 简体中文 / 繁體中文 / English', () => {
       else process.env.SPARKLE_PRIVATE_KEY = prevPriv
     }
   }
+})
+
+test('parseLocaleChoice 与 promptLocale 支持序号选择、默认值、重试与 EOF 回退', async () => {
+  assert.equal(parseLocaleChoice('1', 'zh-CN'), 'en')
+  assert.equal(parseLocaleChoice('2', 'en'), 'zh-CN')
+  assert.equal(parseLocaleChoice('3', 'en'), 'zh-TW')
+  assert.equal(parseLocaleChoice('', 'zh-TW'), 'zh-TW')
+  assert.equal(parseLocaleChoice('tw', 'en'), 'zh-TW')
+  assert.equal(parseLocaleChoice('invalid', 'en'), null)
+
+  const runPrompt = async (lines, env = { LANG: 'zh_CN.UTF-8' }) => {
+    const input = new PassThrough()
+    const output = new PassThrough()
+    let text = ''
+    output.on('data', (chunk) => {
+      text += chunk.toString('utf8')
+    })
+    const promise = promptLocale({ input, output, env })
+    for (const line of lines) input.write(`${line}\n`)
+    input.end()
+    const picked = await promise
+    return { picked, text }
+  }
+
+  const first = await runPrompt(['1'])
+  assert.equal(first.picked, 'en')
+  assert.match(first.text, /1\) English \(en\)/)
+  assert.match(first.text, /2\) 简体中文 \(zh-CN\)/)
+  assert.match(first.text, /3\) 繁體中文 \(zh-TW\)/)
+
+  const retried = await runPrompt(['9', '3'])
+  assert.equal(retried.picked, 'zh-TW')
+  assert.match(retried.text, /Please enter 1, 2, or 3/)
+
+  const eof = await runPrompt([], { LANG: 'en_US.UTF-8' })
+  assert.equal(eof.picked, 'en')
 })
 
 function capture(run) {

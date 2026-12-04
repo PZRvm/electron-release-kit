@@ -114,7 +114,7 @@ Full TypeScript declarations live in [`src/main/index.d.ts`](../../src/main/inde
 
 Installing the package exposes two identical CLI commands: `npx erk <command>` and `npx electron-release-kit <command>`.
 
-**Trilingual CLI (`zh-CN` / `zh-TW` / `en`)**: `init`, `keys generate`, `keys check`, and help output support `--lang <zh-CN|zh-TW|en>`, the `ERK_LANG` environment variable, and automatic detection from `LC_ALL` / `LC_MESSAGES` / `LANG` (falling back to `zh-CN`).
+**Trilingual CLI (`zh-CN` / `zh-TW` / `en`)**: Running `npx erk init` in an interactive terminal prompts you to pick `1) English`, `2) 简体中文`, or `3) 繁體中文`. In non-interactive mode (or to skip the prompt), `init`, `keys generate`, `keys check`, and help output accept `--lang <zh-CN|zh-TW|en>`, the `ERK_LANG` environment variable, or fall back to `LC_ALL` / `LC_MESSAGES` / `LANG` (defaulting to `zh-CN`).
 
 ### Everyday Commands
 

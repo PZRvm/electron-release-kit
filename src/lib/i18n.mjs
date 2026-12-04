@@ -1,6 +1,14 @@
 // CLI 国际化支持：简体中文（zh-CN）、繁體中文（zh-TW）与 English（en）。
 // 只使用 Node 内置特性，可在 npm ci 之前运行。
+import { createInterface } from 'node:readline'
+
 export const SUPPORTED_LOCALES = ['zh-CN', 'zh-TW', 'en']
+
+export const LOCALE_CHOICES = [
+  { index: '1', locale: 'en', label: 'English (en)' },
+  { index: '2', locale: 'zh-CN', label: '简体中文 (zh-CN)' },
+  { index: '3', locale: 'zh-TW', label: '繁體中文 (zh-TW)' }
+]
 
 /** 将用户输入或系统 locale 规范化为支持的语言代码；无法识别时返回 null。 */
 export function normalizeLocale(value) {
@@ -249,4 +257,43 @@ Global options: --lang <zh-CN|zh-TW|en> (also honors ERK_LANG or system LANG)
 
 export function getCliMessages(locale) {
   return MESSAGES[locale] || MESSAGES['zh-CN']
+}
+
+/** 解析交互式语言选择：支持序号 1/2/3、空输入回退默认值或直接输入语言代码。 */
+export function parseLocaleChoice(raw, fallback = 'zh-CN') {
+  const trimmed = String(raw ?? '').trim()
+  if (!trimmed) return fallback
+  const byIndex = LOCALE_CHOICES.find((item) => item.index === trimmed)
+  if (byIndex) return byIndex.locale
+  return normalizeLocale(trimmed)
+}
+
+/** 在交互式终端中提示用户选择输出语言，EOF 时安全回退默认语言。 */
+export async function promptLocale({
+  input = process.stdin,
+  output = process.stdout,
+  env = process.env
+} = {}) {
+  const fallback = resolveLocale(undefined, env)
+  const fallbackChoice =
+    LOCALE_CHOICES.find((item) => item.locale === fallback) || LOCALE_CHOICES[0]
+  output.write('? Select language / 选择语言 / 選擇語言:\n')
+  for (const choice of LOCALE_CHOICES) {
+    output.write(`  ${choice.index}) ${choice.label}\n`)
+  }
+  const ask = () =>
+    output.write(`Choose [1-3] (Enter = ${fallbackChoice.index} ${fallbackChoice.label}): `)
+  const rl = createInterface({ input, output })
+  try {
+    ask()
+    for await (const answer of rl) {
+      const picked = parseLocaleChoice(answer, fallback)
+      if (picked) return picked
+      output.write('Please enter 1, 2, or 3 / 请输入 1、2 或 3 / 請輸入 1、2 或 3\n')
+      ask()
+    }
+    return fallback
+  } finally {
+    rl.close()
+  }
 }

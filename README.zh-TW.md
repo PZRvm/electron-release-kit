@@ -50,10 +50,10 @@ npm install -D electron-release-kit
 ### 第 2 步：一鍵產生發布工作流程
 
 ```bash
-npx erk init --lang zh-TW
+npx erk init
 ```
 
-> CLI 會自動偵測系統語系或 `ERK_LANG`，亦可明確傳入 `--lang zh-CN|zh-TW|en` 切換輸出語言。
+> 在互動式終端機直接執行 `npx erk init` 時，會提示你選擇 **English / 简体中文 / 繁體中文**；亦可明確傳入 `--lang zh-CN|zh-TW|en` 或設定 `ERK_LANG` 跳過互動（腳本 / CI 環境會自動偵測系統語系）。
 
 它會在儲存庫寫入 `.github/workflows/release.yml`（只負責呼叫本儲存庫的可複用工作流程，不想執行指令也可以直接複製）：
 
