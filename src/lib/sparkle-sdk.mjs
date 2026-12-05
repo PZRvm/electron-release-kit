@@ -36,6 +36,7 @@ function obtain(file, source, log) {
   mkdirSync(dirname(file), { recursive: true })
   const pending = `${file}.download`
   rmSync(pending, { force: true })
+  // curl 按 1s、2s、4s… 退避重试，5 次可扛住约 30 秒的网络抖动（如 runner 上短暂的 DNS 故障）。
   execFileSync(
     'curl',
     [
@@ -49,7 +50,7 @@ function obtain(file, source, log) {
       '--speed-time',
       '30',
       '--retry',
-      '2',
+      '5',
       '-o',
       pending,
       source.url
