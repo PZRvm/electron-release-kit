@@ -98,17 +98,20 @@ jobs:
       kit_major: ${{ steps.version.outputs.kit_major }}
       matrix: ${{ steps.matrix.outputs.matrix }}
     steps:
+      # 正式发布检出合并进发布分支的那个提交；演练检出触发它的最新提交。
+      # 演练不用 merge_commit_sha：刚推送后事件携带的往往是上一次的合并结果，会让演练测到旧代码。
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ github.event.pull_request.merge_commit_sha || github.ref }}
+          ref: ${{ inputs.dry-run && github.event.pull_request.head.sha || github.event.pull_request.merge_commit_sha || github.ref }}
           fetch-depth: 0
           persist-credentials: false
       # 门禁必须先于 npm ci，此时消费方还没有 node_modules：把 kit 自己检出到工作区内的独立目录运行。
       # job.workflow_repository / job.workflow_sha 指向被调用工作流所在的仓库与提交（GitHub 文档给出的写法）。
+      # 演练且工作流就在本仓库时同样检出最新提交，理由同上。
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: ${{ job.workflow_repository }}
-          ref: ${{ job.workflow_sha }}
+          ref: ${{ inputs.dry-run && github.event.pull_request.head.repo.full_name == job.workflow_repository && github.event.pull_request.head.sha || job.workflow_sha }}
           path: .release-kit-src
           persist-credentials: false
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
@@ -173,7 +176,7 @@ jobs:
       - run: git config --global core.autocrlf false
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ github.event.pull_request.merge_commit_sha || github.ref }}
+          ref: ${{ inputs.dry-run && github.event.pull_request.head.sha || github.event.pull_request.merge_commit_sha || github.ref }}
           persist-credentials: false
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
@@ -240,7 +243,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ github.event.pull_request.merge_commit_sha || github.ref }}
+          ref: ${{ inputs.dry-run && github.event.pull_request.head.sha || github.event.pull_request.merge_commit_sha || github.ref }}
           fetch-depth: 0
           persist-credentials: false
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
