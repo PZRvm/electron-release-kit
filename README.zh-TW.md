@@ -175,7 +175,7 @@ CommonJS 專案同樣支援：`const { initSparkle } = require('electron-release
 
 各附件的詳細用途與驗證規則見[發布產物清單](https://github.com/PZRvm/electron-release-kit/blob/main/docs/zh-TW/how-it-works.md#發布產物清單)。
 
-宣告可選目標後會多出對應附件。`win-arm64` 增加 `*-win-arm64-setup.exe` 及其 `.blockmap`：兩個 Windows 安裝包共用一份 `latest.yml`（`x64` 排在前面），`electron-updater` 依裝置架構選擇安裝包。`linux-x64` / `linux-arm64` 增加 `*-linux-x86_64.AppImage` / `*-linux-arm64.AppImage`，以及各自的 `latest-linux.yml` / `latest-linux-arm64.yml`；Linux 上的自動更新與 Windows 一樣由 `electron-updater` 完成，使用 AppImage 格式。
+宣告可選目標後會多出對應附件。`win-arm64` 增加 `*-win-arm64-setup.exe` 及其 `.blockmap`：兩個 Windows 安裝包共用一份 `latest.yml`（`x64` 排在前面），`electron-updater` 依裝置架構選擇安裝包。`linux-x64` / `linux-arm64` 增加 `*-linux-x86_64.AppImage` / `*-linux-arm64.AppImage`，以及各自的 `latest-linux.yml` / `latest-linux-arm64.yml`；Linux 上的自動更新與 Windows 一樣由 `electron-updater` 完成，使用 AppImage 格式。`win-arm64` 要求應用裡的 `electron-updater` 為 6.6.4 及以上版本。
 
 ## 選擇發布哪些平台
 

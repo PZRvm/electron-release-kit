@@ -27,7 +27,7 @@ export const TARGETS = [
 const REQUIRED_TARGETS = ['mac-arm64', 'win-x64']
 // 不写 targets 时只构建这三个。Windows arm64 与 Linux 必须显式声明，
 // 已有项目升级 kit 后发布的内容不会自己变多。
-export const DEFAULT_TARGETS = ['mac-arm64', 'mac-x64', 'win-x64']
+const DEFAULT_TARGETS = ['mac-arm64', 'mac-x64', 'win-x64']
 
 /** 不配置 targets 时发布的三个目标，按固定顺序给出。 */
 export function defaultTargets() {

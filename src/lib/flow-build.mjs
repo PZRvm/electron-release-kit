@@ -5,6 +5,7 @@ import {
   existsSync,
   mkdirSync,
   readdirSync,
+  readFileSync,
   realpathSync,
   rmSync,
   statSync,
@@ -20,6 +21,7 @@ import { manifestPath, readManifest } from './manifest.mjs'
 import {
   artifactNames,
   artifactTemplates,
+  installerOf,
   readPackage,
   resolvePlan,
   targetArtifacts
@@ -52,14 +54,25 @@ function splitArgs(args) {
   return { explicit, forward }
 }
 
+// electron-builder 的 target 可以写成字符串，也可以写成 { target, arch } 对象。
+const targetNames = (target) =>
+  target === undefined
+    ? []
+    : (Array.isArray(target) ? target : [target]).map((item) =>
+        typeof item === 'string' ? item : item?.target
+      )
+
 function withTarget(target, required) {
   const list = target === undefined ? [] : Array.isArray(target) ? [...target] : [target]
-  const names = list.map((item) => (typeof item === 'string' ? item : item?.target))
+  const names = targetNames(target)
   for (const name of required) {
     if (!names.includes(name)) list.push(name)
   }
   return list
 }
+
+// electron-builder 的平台级 releaseInfo 会整体取代顶层配置：消费方设了它时，更新日志要写进去。
+const withNotes = (info, notes) => ({ ...info, releaseNotes: notes })
 
 /** 正式发布所需的配置补全：ad-hoc 签名、dmg + zip / nsis / AppImage 目标、安装包命名、更新日志与 afterPack 钩子。 */
 export function applyReleaseDefaults(config, plan, notes) {
@@ -68,7 +81,11 @@ export function applyReleaseDefaults(config, plan, notes) {
   const nsis = { ...(config.nsis || {}) }
   const dmg = { ...(config.dmg || {}) }
   const linux = { ...(config.linux || {}) }
-  const releaseInfo = { ...(config.releaseInfo || {}) }
+  const appImage = { ...(config.appImage || {}) }
+  const releaseInfo = withNotes(config.releaseInfo || {}, notes)
+  for (const platform of [mac, win, linux]) {
+    if (platform.releaseInfo) platform.releaseInfo = withNotes(platform.releaseInfo, notes)
+  }
   const templates = artifactTemplates(plan.baseName)
   // 没有证书材料时默认做 ad-hoc 签名；提供了证书则交给 electron-builder 自动发现。
   const signingMaterial = ['CSC_LINK', 'WIN_CSC_LINK', 'CSC_KEY_PASSWORD', 'CSC_NAME'].some(
@@ -79,7 +96,14 @@ export function applyReleaseDefaults(config, plan, notes) {
   mac.target = withTarget(mac.target, ['dmg', 'zip'])
   win.target = withTarget(win.target, ['nsis'])
   // Linux 只发 AppImage：它是 electron-updater 在 Linux 上能自动更新的格式，也是唯一跨发行版的单文件。
-  linux.target = withTarget(linux.target, ['AppImage'])
+  // 其它 Linux 目标进不了发布附件，还会一起写进更新清单，所以直接按约定覆盖，不留给后面的汇总去报错。
+  const others = targetNames(linux.target).filter((name) => name !== 'AppImage')
+  if (others.length) {
+    console.warn(
+      `[erk] Linux 只发布 AppImage，已忽略 electron-builder 配置里的其它目标：${others.join('、')}`
+    )
+  }
+  linux.target = ['AppImage']
   // 消费方常用 ${name} 写模板，它与 kit 用具体包名写出的模板展开后完全相同，不算不一致。
   const sameNaming = (template, expected) =>
     template === expected || template.replaceAll('${name}', plan.baseName) === expected
@@ -87,14 +111,15 @@ export function applyReleaseDefaults(config, plan, notes) {
     [mac, templates.mac],
     [dmg, templates.mac],
     [nsis, templates.win],
-    [linux, templates.linux]
+    [linux, templates.linux],
+    // 目标级配置的优先级高于平台级：不覆盖的话，消费方给 appImage 设的名字会盖过约定。
+    [appImage, templates.linux]
   ]) {
     if (object.artifactName !== undefined && !sameNaming(object.artifactName, expected)) {
       console.warn(`[erk] artifactName 与 kit 的文件名约定不一致，已按约定覆盖：${expected}`)
     }
     object.artifactName = expected
   }
-  releaseInfo.releaseNotes = notes
   return {
     config: {
       ...config,
@@ -103,6 +128,7 @@ export function applyReleaseDefaults(config, plan, notes) {
       nsis,
       dmg,
       linux,
+      appImage,
       releaseInfo,
       afterPack: KIT_HOOK_SPECIFIER
     },
@@ -119,6 +145,7 @@ const overrideExpression = (base, release) =>
     `  nsis: ${JSON.stringify(release.nsis)},`,
     `  dmg: ${JSON.stringify(release.dmg)},`,
     `  linux: ${JSON.stringify(release.linux)},`,
+    `  appImage: ${JSON.stringify(release.appImage)},`,
     `  releaseInfo: ${JSON.stringify(release.releaseInfo)},`,
     `  afterPack: ${JSON.stringify(KIT_HOOK_SPECIFIER)}`,
     '}'
@@ -194,6 +221,10 @@ export async function buildCommand(args) {
       if (!process.env[key]) throw new Error(`正式 macOS 构建缺少 ${key}`)
     }
   }
+  // Windows 的各架构共用一份 latest.yml，ARM 设备装哪个安装包由应用里的 electron-updater 决定。
+  if (forward.includes('--arm64') && forward.some((arg) => /^--(win|windows)(=|$)/.test(arg))) {
+    assertWindowsArm64Updater(plan, projectDir)
+  }
   const release = applyReleaseDefaults(loaded.config, plan, body)
   const dir = join(cacheDir(projectDir), 'config')
   const generated = writeGeneratedConfig({ dir, loaded, release: release.config })
@@ -210,6 +241,43 @@ export async function buildCommand(args) {
       env: chain ? { ...process.env, ERK_CHAINED_AFTER_PACK: chain } : process.env
     }
   )
+}
+
+/**
+ * electron-updater 从 6.6.4 起才按设备架构在共用的 latest.yml 里选安装包；更早的版本总是取第一个，
+ * ARM 设备会装成 x64。它挑的是“文件名里含当前架构的第一个”，所以 x64 必须排在最前，
+ * 包名里也不能出现 arm64，否则 x64 的安装包同样会被 ARM 设备选中。
+ * 应用没有安装 electron-updater 时不管：更新由应用自己负责。
+ */
+export function assertWindowsArm64Updater(plan, projectDir) {
+  if (/arm64/i.test(plan.baseName)) {
+    throw new Error(
+      `包名 ${plan.baseName} 里含有 arm64：electron-updater 靠文件名里的架构名选安装包，x64 的安装包也会被 ARM 设备选中。请在 release-kit.config.json 里用 artifacts.baseName 换一个包名`
+    )
+  }
+  let version
+  try {
+    const entry = createRequire(join(projectDir, 'package.json')).resolve('electron-updater')
+    const marker = entry.match(/node_modules[\\/]electron-updater[\\/]/)
+    if (!marker) return
+    const pkg = join(
+      entry.slice(0, marker.index),
+      'node_modules',
+      'electron-updater',
+      'package.json'
+    )
+    version = JSON.parse(readFileSync(pkg, 'utf8')).version
+  } catch {
+    return
+  }
+  const current = String(version).split('.').map(Number)
+  const minimum = [6, 6, 4]
+  const firstDiff = current.findIndex((part, index) => part !== minimum[index])
+  if (firstDiff !== -1 && current[firstDiff] < minimum[firstDiff]) {
+    throw new Error(
+      `Windows arm64 的自动更新需要 electron-updater 6.6.4 或更高版本，当前是 ${version}：更早的版本在 ARM 设备上会装成 x64 安装包`
+    )
+  }
 }
 
 function verifySignature(app) {
@@ -310,7 +378,7 @@ export async function artifactListCommand(platform, arch) {
   const plan = resolvePlan({ builderConfig: config, pkg, kitConfig, projectDir })
   const { plan: built } = loadBuiltPlan(plan, platform, arch)
   const artifacts = targetArtifacts(built.artifacts, { platform, arch })
-  const installer = artifacts.exe ?? artifacts.appImage
+  const installer = installerOf(artifacts)
   const files =
     platform === 'darwin'
       ? [artifacts.zip, artifacts.dmg, artifacts.appcast, built.artifacts.notes]

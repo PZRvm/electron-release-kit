@@ -56,6 +56,11 @@ export function targetArtifacts(names, target) {
   return names[ARTIFACT_PLATFORM[target.platform]](target.arch)
 }
 
+/** Windows 与 Linux 的安装包：更新清单指向的文件。macOS 没有这一项。 */
+export function installerOf(artifacts) {
+  return artifacts.exe ?? artifacts.appImage
+}
+
 export function resolvePlan({
   builderConfig = {},
   pkg,

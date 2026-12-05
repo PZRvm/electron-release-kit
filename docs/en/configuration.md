@@ -220,8 +220,8 @@ List them in `targets`. Targets that are not listed are neither built nor publis
 }
 ```
 
-- **Linux ships AppImage only**: it is the format `electron-updater` can auto-update on Linux and the one that works across distributions. Do not declare other Linux targets in your `electron-builder` config — they would be built but cannot become release assets.
-- **Update manifests**: both Windows installers share one `latest.yml` (x64 listed first), and `electron-updater` picks the entry for the device architecture. Each Linux architecture has its own manifest (`latest-linux.yml`, `latest-linux-arm64.yml`).
+- **Linux ships AppImage only**: it is the format `electron-updater` can auto-update on Linux and the one that works across distributions. Other Linux targets in your `electron-builder` config are ignored, with a warning at build time.
+- **Update manifests**: both Windows installers share one `latest.yml` (x64 listed first), and `electron-updater` picks the entry for the device architecture. Your app needs `electron-updater` 6.6.4 or later: older versions install the x64 package on ARM devices, so `erk build --win --arm64` fails with a clear error. Each Linux architecture has its own manifest (`latest-linux.yml`, `latest-linux-arm64.yml`).
 - **Prefer the static runtime for Linux**: add `toolsets: { appimage: "1.0.3" }` to your `electron-builder` config. The resulting AppImage does not depend on FUSE2 and starts directly on Ubuntu 24.04+, Fedora, and Arch.
 - **Auto-update**: both Windows and Linux rely on `electron-updater` inside your app; the kit only produces the installers and manifests, and `initSparkle()` keeps reporting unavailable on these platforms.
 - **Runners**: the three new targets default to the GitHub-hosted `windows-11-arm`, `ubuntu-24.04`, and `ubuntu-24.04-arm` runners — free for public repositories and billed at the matching rates for private ones.
@@ -242,22 +242,22 @@ The reusable workflow `PZRvm/electron-release-kit/.github/workflows/release.yml@
 
 ### Optional Inputs
 
-| Input                  | Default              | Description                                                                                |
-| ---------------------- | -------------------- | ------------------------------------------------------------------------------------------ |
-| `lint-command`         | `""`                 | Check command run before building (e.g. `npm run lint`); skipped if empty                  |
-| `install-command`      | `"npm ci"`           | Dependency install command (can be replaced with `pnpm install --frozen-lockfile`, etc.)   |
-| `node-version`         | `"22"`               | Node.js version passed to `actions/setup-node`                                             |
-| `node-cache`           | `"npm"`              | Cache mode passed to `actions/setup-node`; empty disables caching                          |
-| `working-directory`    | `"."`                | Directory of the Electron app (for monorepos)                                              |
-| `output-directory`     | `"dist"`             | Output directory of `electron-builder`                                                     |
-| `head-branch`          | `""`                 | Only publish PRs merged from this source branch; empty allows any branch                   |
-| `macos-arm64-runner`   | `"macos-15"`         | Runner for macOS arm64 builds                                                              |
-| `macos-x64-runner`     | `"macos-15-intel"`   | Runner for macOS x64 builds; skipped when `targets` omits `mac-x64` or this is left empty  |
-| `windows-runner`       | `"windows-2025"`     | Runner for Windows x64 builds                                                              |
-| `windows-arm64-runner` | `"windows-11-arm"`   | Runner for Windows arm64 builds; skipped when `targets` omits `win-arm64` or this is empty |
-| `linux-x64-runner`     | `"ubuntu-24.04"`     | Runner for Linux x64 builds; skipped when `targets` omits `linux-x64` or this is empty     |
-| `linux-arm64-runner`   | `"ubuntu-24.04-arm"` | Runner for Linux arm64 builds; skipped when `targets` omits `linux-arm64` or this is empty |
-| `dry-run`              | `false`              | Build, sign, and validate only; create no git tag or GitHub Release                        |
+| Input                  | Default              | Description                                                                                                                  |
+| ---------------------- | -------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| `lint-command`         | `""`                 | Check command run before building (e.g. `npm run lint`); skipped if empty                                                    |
+| `install-command`      | `"npm ci"`           | Dependency install command (can be replaced with `pnpm install --frozen-lockfile`, etc.)                                     |
+| `node-version`         | `"22"`               | Node.js version passed to `actions/setup-node`                                                                               |
+| `node-cache`           | `"npm"`              | Cache mode passed to `actions/setup-node`; empty disables caching                                                            |
+| `working-directory`    | `"."`                | Directory of the Electron app (for monorepos)                                                                                |
+| `output-directory`     | `"dist"`             | Output directory of `electron-builder`                                                                                       |
+| `head-branch`          | `""`                 | Only publish PRs merged from this source branch; empty allows any branch                                                     |
+| `macos-arm64-runner`   | `"macos-15"`         | Runner for macOS arm64 builds                                                                                                |
+| `macos-x64-runner`     | `"macos-15-intel"`   | Runner for macOS x64 builds; skipped when `targets` omits `mac-x64`; left empty while declared, the version gate fails       |
+| `windows-runner`       | `"windows-2025"`     | Runner for Windows x64 builds                                                                                                |
+| `windows-arm64-runner` | `"windows-11-arm"`   | Runner for Windows arm64 builds; skipped when `targets` omits `win-arm64`; left empty while declared, the version gate fails |
+| `linux-x64-runner`     | `"ubuntu-24.04"`     | Runner for Linux x64 builds; skipped when `targets` omits `linux-x64`; left empty while declared, the version gate fails     |
+| `linux-arm64-runner`   | `"ubuntu-24.04-arm"` | Runner for Linux arm64 builds; skipped when `targets` omits `linux-arm64`; left empty while declared, the version gate fails |
+| `dry-run`              | `false`              | Build, sign, and validate only; create no git tag or GitHub Release                                                          |
 
 > **Shell**: `install-command`, `lint-command`, and `build-command` all run in `bash` (Git Bash on Windows runners), so one syntax works on every platform and `VAR=value command` passes environment variables to a single command.
 
