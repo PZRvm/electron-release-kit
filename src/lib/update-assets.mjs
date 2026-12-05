@@ -16,7 +16,8 @@ import { isManifest, manifestName, readManifest } from './manifest.mjs'
 import { artifactNames, targetArtifacts } from './plan.mjs'
 
 const requireKit = createRequire(import.meta.url)
-const yaml = requireKit('js-yaml')
+// js-yaml 到真正读写清单时才加载：version 等门禁命令在 npm ci 之前运行，那时还没有第三方包。
+const yaml = () => requireKit('js-yaml')
 
 export const installerPrefix = 'installer-'
 
@@ -56,7 +57,7 @@ export function channelFiles(names, targets) {
  * 版本、文件列表、大小与 SHA-512、更新日志。files 是清单里应当出现的文件名，顺序即声明顺序。
  */
 export function validateChannelYml(directory, { file, files, version, notes }) {
-  const data = yaml.load(readFileSync(join(directory, file), 'utf8'))
+  const data = yaml().load(readFileSync(join(directory, file), 'utf8'))
   const urls = Array.isArray(data?.files) ? data.files.map((entry) => entry?.url) : []
   if (
     data?.version !== version ||
@@ -242,7 +243,7 @@ export function prepareUpdateAssets(input, output, plan, notes, targets = defaul
     const { file, data } = windows[0]
     writeFileSync(
       join(output, file),
-      yaml.dump(
+      yaml().dump(
         { ...data, files: windows.flatMap((channel) => channel.data.files) },
         { lineWidth: -1 }
       )

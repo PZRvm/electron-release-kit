@@ -1,9 +1,11 @@
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
+import { execFileSync } from 'node:child_process'
+import { cpSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { test } from 'node:test'
 import { defaultConfig } from '../src/lib/config.mjs'
 import { versionCommand } from '../src/lib/flow-release.mjs'
+import { kitRoot } from '../src/lib/sparkle-sdk.mjs'
 import { checkVersion } from '../src/lib/version-gate.mjs'
 import { commitAll, gitIn, initRepo, json, tempDir, write } from './helpers.mjs'
 
@@ -27,6 +29,22 @@ test('没有标签时需要发布', () => {
   assert.equal(result.version, '1.0.0')
   assert.equal(result.baseName, 'demo-app')
   assert.deepEqual(result.targets, ['mac-arm64', 'mac-x64', 'win-x64'])
+})
+
+// 工作流在 npm ci 之前运行版本门禁，自测的密钥任务也不安装依赖。
+// 把 CLI 复制到没有 node_modules 的目录里执行：任何在模块加载阶段就引入第三方包的改动都会在这里暴露。
+test('version 与 keys 不依赖已安装的第三方包，可以在 npm ci 之前运行', () => {
+  const kit = tempDir('erk-kit-')
+  for (const item of ['cli.mjs', 'package.json', 'sdk', 'src']) {
+    cpSync(join(kitRoot, item), join(kit, item), { recursive: true })
+  }
+  const run = (...args) =>
+    execFileSync(process.execPath, [join(kit, 'cli.mjs'), ...args], {
+      cwd: project(),
+      encoding: 'utf8'
+    })
+  assert.match(run('version', '--dry-run'), /发布版本：v1\.0\.0/)
+  assert.match(run('keys', 'generate', '--stdout'), /^[A-Za-z0-9+/]{43}=$/m)
 })
 
 test('版本门禁按配置输出各发布目标的开关，工作流据此跳过未声明的目标', async (t) => {
