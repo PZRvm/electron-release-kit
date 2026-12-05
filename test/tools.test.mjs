@@ -271,6 +271,21 @@ test('可复用工作流声明了必需输入与机密，权限只降不升', ()
   assert.equal(inputs['windows-arm64-runner'].default, 'windows-11-arm')
   assert.equal(inputs['linux-x64-runner'].default, 'ubuntu-24.04')
   assert.equal(inputs['linux-arm64-runner'].default, 'ubuntu-24.04-arm')
+  // 演练必须检出最新提交：事件里的 merge_commit_sha 在刚推送后往往还是上一次的合并结果，
+  // 用它会让演练测到旧代码。正式发布不受影响，仍然检出合并提交。
+  const refs = []
+  const walk = (node) => {
+    if (!node || typeof node !== 'object') return
+    if (typeof node.uses === 'string' && node.uses.startsWith('actions/checkout@')) {
+      refs.push(node.with.ref)
+    }
+    for (const value of Object.values(node)) walk(value)
+  }
+  walk(parsed.jobs)
+  assert.equal(refs.length, 4)
+  for (const ref of refs) {
+    assert.match(ref, /inputs\.dry-run && .*github\.event\.pull_request\.head\.sha/)
+  }
 })
 
 test('发布到 npm 的工作流只被版本标签触发', () => {
