@@ -167,7 +167,7 @@ test('Linux 的每个架构各有一份更新清单', (t) => {
   process.env.SPARKLE_PUBLIC_ED_KEY = fixture.keys.publicKey
   const { assets, manifests } = prepare(fixture, NOTES, WITH_LINUX)
   for (const file of [
-    'demo-app-1.2.3-linux-x64.AppImage',
+    'demo-app-1.2.3-linux-x86_64.AppImage',
     'latest-linux.yml',
     'demo-app-1.2.3-linux-arm64.AppImage',
     'latest-linux-arm64.yml'

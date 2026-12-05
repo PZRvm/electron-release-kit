@@ -39,14 +39,14 @@ Every production release publishes the following standardized asset set to GitHu
 
 ![GitHub Release standard assets](../assets/en/release-assets-preview.png)
 
-| Platform / Purpose                | Filename Pattern                                                                                                         | Verification                                                                                 |
-| --------------------------------- | ------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------- |
-| macOS First Install               | `<baseName>-<version>-mac-arm64.dmg`<br>`<baseName>-<version>-mac-x64.dmg`                                               | `hdiutil verify` + SHA-256                                                                   |
-| macOS Auto-Update                 | `<baseName>-<version>-mac-arm64.zip`<br>`<baseName>-<version>-mac-x64.zip`<br>`appcast-arm64.xml` / `appcast-x64.xml`    | `Info.plist` exact match + `sign_update` EdDSA signature & reverse verify                    |
-| Windows Install & Update          | `<baseName>-<version>-win-x64-setup.exe`<br>`latest.yml`<br>`<baseName>-<version>-win-x64-setup.exe.blockmap` (optional) | Version, filename, byte size, and SHA-512 verified in `latest.yml`                           |
-| Windows arm64 (optional)          | `<baseName>-<version>-win-arm64-setup.exe`<br>`<baseName>-<version>-win-arm64-setup.exe.blockmap` (optional)             | Shares `latest.yml` with x64; `electron-updater` picks the entry for the device architecture |
-| Linux Install & Update (optional) | `<baseName>-<version>-linux-<arch>.AppImage`<br>`latest-linux.yml` (x64) / `latest-linux-arm64.yml` (arm64)              | Version, filename, and SHA-512 verified; one manifest per architecture                       |
-| Notes & Checksums                 | `release-notes-v<version>.md`<br>`SHA256SUMS.txt`                                                                        | Identical notes across platforms; remote asset size & SHA-256 verified                       |
+| Platform / Purpose                | Filename Pattern                                                                                                                                           | Verification                                                                                 |
+| --------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
+| macOS First Install               | `<baseName>-<version>-mac-arm64.dmg`<br>`<baseName>-<version>-mac-x64.dmg`                                                                                 | `hdiutil verify` + SHA-256                                                                   |
+| macOS Auto-Update                 | `<baseName>-<version>-mac-arm64.zip`<br>`<baseName>-<version>-mac-x64.zip`<br>`appcast-arm64.xml` / `appcast-x64.xml`                                      | `Info.plist` exact match + `sign_update` EdDSA signature & reverse verify                    |
+| Windows Install & Update          | `<baseName>-<version>-win-x64-setup.exe`<br>`latest.yml`<br>`<baseName>-<version>-win-x64-setup.exe.blockmap` (optional)                                   | Version, filename, byte size, and SHA-512 verified in `latest.yml`                           |
+| Windows arm64 (optional)          | `<baseName>-<version>-win-arm64-setup.exe`<br>`<baseName>-<version>-win-arm64-setup.exe.blockmap` (optional)                                               | Shares `latest.yml` with x64; `electron-updater` picks the entry for the device architecture |
+| Linux Install & Update (optional) | `<baseName>-<version>-linux-x86_64.AppImage`<br>`<baseName>-<version>-linux-arm64.AppImage`<br>`latest-linux.yml` (x64) / `latest-linux-arm64.yml` (arm64) | Version, filename, and SHA-512 verified; one manifest per architecture                       |
+| Notes & Checksums                 | `release-notes-v<version>.md`<br>`SHA256SUMS.txt`                                                                                                          | Identical notes across platforms; remote asset size & SHA-256 verified                       |
 
 ---
 
