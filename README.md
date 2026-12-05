@@ -165,7 +165,7 @@ Sparkle handles the update UI, download, EdDSA verification, and relaunch automa
 
 ## What gets published in each Release?
 
-Every successful run publishes **10 required assets** (plus an optional Windows `.blockmap`) to a single GitHub Release:
+Every successful run publishes **10 required assets** with the default three targets (plus an optional Windows `.blockmap`) to a single GitHub Release — 7 of them without the Intel Mac build:
 
 - **macOS first install**: `*-mac-arm64.dmg`, `*-mac-x64.dmg` (verified with `hdiutil verify`)
 - **macOS auto-update**: `*-mac-arm64.zip`, `*-mac-x64.zip`, `appcast-arm64.xml`, `appcast-x64.xml` (EdDSA signed)
@@ -173,6 +173,28 @@ Every successful run publishes **10 required assets** (plus an optional Windows 
 - **Notes & checksums**: `release-notes-v<version>.md`, `SHA256SUMS.txt`
 
 See [Release Assets](https://github.com/PZRvm/electron-release-kit/blob/main/docs/en/how-it-works.md#release-assets) for details on every file.
+
+## Choose which platforms to release
+
+Each app decides this in its own `release-kit.config.json` (app root); nothing changes in this repository. Without a `targets` key, all three targets are built and published. To ship only macOS Apple Silicon and Windows x64, list the targets you want:
+
+```json
+{
+  "targets": ["mac-arm64", "win-x64"]
+}
+```
+
+The workflow then starts no Intel build job, and `collect` / `publish` validate only the listed targets. A build for a target that is not listed fails the run instead of being published silently.
+
+| What you want to publish          | Supported                 |
+| --------------------------------- | ------------------------- |
+| All three targets (default)       | ✅                        |
+| macOS Apple Silicon + Windows x64 | ✅                        |
+| Apple Silicon or Windows missing  | ❌ both are required      |
+| Windows only, or macOS only       | ❌                        |
+| Linux                             | ❌ not handled by the kit |
+
+`targets` requires electron-release-kit 1.2.0 or later; older versions reject the key as unknown. See [Configuration](https://github.com/PZRvm/electron-release-kit/blob/main/docs/en/configuration.md#full-configuration-schema) for the full reference.
 
 ---
 
