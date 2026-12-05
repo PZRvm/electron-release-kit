@@ -166,7 +166,7 @@ CommonJS 專案同樣支援：`const { initSparkle } = require('electron-release
 
 ## 一次發布會產出什麼？
 
-每次成功發布會在 GitHub Release 公開 **10 項必需附件**（以及 Windows 選用的 `.blockmap` 增量檔案）：
+每次成功發布會在 GitHub Release 公開 **10 項必需附件**（預設三個平台全發；不發 Intel Mac 時為 7 項），以及 Windows 選用的 `.blockmap` 增量檔案：
 
 - **macOS 首次安裝**：`*-mac-arm64.dmg`、`*-mac-x64.dmg`（均通過 `hdiutil verify` 驗證）
 - **macOS 自動更新**：`*-mac-arm64.zip`、`*-mac-x64.zip`、`appcast-arm64.xml`、`appcast-x64.xml`（含 EdDSA 簽章）
@@ -174,6 +174,28 @@ CommonJS 專案同樣支援：`const { initSparkle } = require('electron-release
 - **說明與驗證檔**：`release-notes-v<版本號>.md`、`SHA256SUMS.txt`
 
 各附件的詳細用途與驗證規則見[發布產物清單](https://github.com/PZRvm/electron-release-kit/blob/main/docs/zh-TW/how-it-works.md#發布產物清單)。
+
+## 選擇發布哪些平台
+
+每個應用程式在自己的 `release-kit.config.json`（應用程式根目錄）裡決定，本儲存庫不需要為任何專案改動。不寫 `targets` 就三個平台全發。只發 macOS Apple Silicon 與 Windows x64 時這樣寫：
+
+```json
+{
+  "targets": ["mac-arm64", "win-x64"]
+}
+```
+
+工作流程不再啟動 Intel 建置任務，`collect` 與 `publish` 也只驗證列出的目標；產物裡出現沒列出的目標會直接報錯，不會被悄悄發布。
+
+| 想發布的內容                      | 是否支援                |
+| --------------------------------- | ----------------------- |
+| 三個平台全發（預設）              | ✅                      |
+| macOS Apple Silicon + Windows x64 | ✅                      |
+| 缺 Apple Silicon 或缺 Windows     | ❌ 兩者都是必選項       |
+| 只發 Windows，或只發 macOS        | ❌                      |
+| 加 Linux                          | ❌ kit 目前不處理 Linux |
+
+`targets` 需要 electron-release-kit 1.2.0 及以上版本，舊版本會把它當作未知設定項報錯。完整說明見[設定指南](https://github.com/PZRvm/electron-release-kit/blob/main/docs/zh-TW/configuration.md#完整設定結構)。
 
 ---
 
