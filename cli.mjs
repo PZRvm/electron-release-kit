@@ -22,7 +22,7 @@ import {
   nativeSmokeCommand
 } from './src/lib/tools.mjs'
 
-const PLATFORMS = { mac: 'darwin', win: 'win32' }
+const PLATFORMS = { mac: 'darwin', win: 'win32', linux: 'linux' }
 
 function option(args, name) {
   const index = args.indexOf(name)
@@ -65,7 +65,7 @@ async function main() {
       return macArtifactsCommand(requireValue(args[0], '用法：erk mac-artifacts <arm64|x64>'))
     case 'artifact-list': {
       const platform = PLATFORMS[args[0]]
-      if (!platform || !args[1]) throw new Error('用法：erk artifact-list <mac|win> <arch>')
+      if (!platform || !args[1]) throw new Error('用法：erk artifact-list <mac|win|linux> <arch>')
       return artifactListCommand(platform, args[1])
     }
     case 'workflow-check':

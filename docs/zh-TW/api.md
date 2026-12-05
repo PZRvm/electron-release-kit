@@ -137,7 +137,7 @@ const { initSparkle } = require('electron-release-kit/main')
 | `version [--dry-run]`                                              | 版本門禁，在 `npm ci` 前執行（僅相依 Node 內建模組），輸出 `version` / `publish` |
 | `workflow-check`                                                   | 檢查專案安裝的 `electron-release-kit` 與呼叫工作流程的 major 版本一致            |
 | `mac-artifacts <arm64\|x64>`                                       | macOS 收尾：程式碼驗簽、原生橋載入冒煙、產生 `appcast-*.xml`、驗證 DMG           |
-| `artifact-list <mac\|win> <arch>`                                  | 輸出本平台須上傳的建置產物清單                                                   |
+| `artifact-list <mac\|win\|linux> <arch>`                           | 輸出本平台須上傳的建置產物清單                                                   |
 | `collect <產物目錄> <輸出目錄>`                                    | 彙總各發布目標的產物並交叉驗證一致性                                             |
 | `checksums <附件目錄> [產物目錄]`                                  | 僅產生 `SHA256SUMS.txt`（用於 `dry-run` 模式）                                   |
 | `publish <附件目錄> [產物目錄]`                                    | 原子發布 GitHub Release                                                          |

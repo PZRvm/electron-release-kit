@@ -17,7 +17,13 @@ import { generateAppcast } from './appcast.mjs'
 import { loadBuilderConfig } from './builder-config.mjs'
 import { loadKitConfig } from './config.mjs'
 import { manifestPath, readManifest } from './manifest.mjs'
-import { artifactNames, artifactTemplates, readPackage, resolvePlan } from './plan.mjs'
+import {
+  artifactNames,
+  artifactTemplates,
+  readPackage,
+  resolvePlan,
+  targetArtifacts
+} from './plan.mjs'
 import { readReleaseNotes } from './release-notes.mjs'
 import { cacheDir, kitVersion, loadBridgeSmoke, runAsNodeEnabled } from './sparkle-sdk.mjs'
 
@@ -55,12 +61,13 @@ function withTarget(target, required) {
   return list
 }
 
-/** 正式发布所需的配置补全：ad-hoc 签名、dmg + zip 目标、安装包命名、更新日志与 afterPack 钩子。 */
+/** 正式发布所需的配置补全：ad-hoc 签名、dmg + zip / nsis / AppImage 目标、安装包命名、更新日志与 afterPack 钩子。 */
 export function applyReleaseDefaults(config, plan, notes) {
   const mac = { ...(config.mac || {}) }
   const win = { ...(config.win || {}) }
   const nsis = { ...(config.nsis || {}) }
   const dmg = { ...(config.dmg || {}) }
+  const linux = { ...(config.linux || {}) }
   const releaseInfo = { ...(config.releaseInfo || {}) }
   const templates = artifactTemplates(plan.baseName)
   // 没有证书材料时默认做 ad-hoc 签名；提供了证书则交给 electron-builder 自动发现。
@@ -71,13 +78,16 @@ export function applyReleaseDefaults(config, plan, notes) {
   if (mac.identity === '-' && mac.hardenedRuntime === undefined) mac.hardenedRuntime = false
   mac.target = withTarget(mac.target, ['dmg', 'zip'])
   win.target = withTarget(win.target, ['nsis'])
+  // Linux 只发 AppImage：它是 electron-updater 在 Linux 上能自动更新的格式，也是唯一跨发行版的单文件。
+  linux.target = withTarget(linux.target, ['AppImage'])
   // 消费方常用 ${name} 写模板，它与 kit 用具体包名写出的模板展开后完全相同，不算不一致。
   const sameNaming = (template, expected) =>
     template === expected || template.replaceAll('${name}', plan.baseName) === expected
   for (const [object, expected] of [
     [mac, templates.mac],
     [dmg, templates.mac],
-    [nsis, templates.win]
+    [nsis, templates.win],
+    [linux, templates.linux]
   ]) {
     if (object.artifactName !== undefined && !sameNaming(object.artifactName, expected)) {
       console.warn(`[erk] artifactName 与 kit 的文件名约定不一致，已按约定覆盖：${expected}`)
@@ -92,6 +102,7 @@ export function applyReleaseDefaults(config, plan, notes) {
       win,
       nsis,
       dmg,
+      linux,
       releaseInfo,
       afterPack: KIT_HOOK_SPECIFIER
     },
@@ -107,6 +118,7 @@ const overrideExpression = (base, release) =>
     `  win: ${JSON.stringify(release.win)},`,
     `  nsis: ${JSON.stringify(release.nsis)},`,
     `  dmg: ${JSON.stringify(release.dmg)},`,
+    `  linux: ${JSON.stringify(release.linux)},`,
     `  releaseInfo: ${JSON.stringify(release.releaseInfo)},`,
     `  afterPack: ${JSON.stringify(KIT_HOOK_SPECIFIER)}`,
     '}'
@@ -297,20 +309,15 @@ export async function artifactListCommand(platform, arch) {
   const { config } = await loadBuilderConfig(projectDir)
   const plan = resolvePlan({ builderConfig: config, pkg, kitConfig, projectDir })
   const { plan: built } = loadBuiltPlan(plan, platform, arch)
+  const artifacts = targetArtifacts(built.artifacts, { platform, arch })
+  const installer = artifacts.exe ?? artifacts.appImage
   const files =
     platform === 'darwin'
-      ? [
-          built.artifacts.mac(arch).zip,
-          built.artifacts.mac(arch).dmg,
-          built.artifacts.mac(arch).appcast,
-          built.artifacts.notes
-        ]
+      ? [artifacts.zip, artifacts.dmg, artifacts.appcast, built.artifacts.notes]
       : [
-          built.artifacts.win(arch).exe,
-          built.artifacts.win(arch).latest,
-          ...(existsSync(join(plan.outDir, built.artifacts.win(arch).blockmap))
-            ? [built.artifacts.win(arch).blockmap]
-            : [])
+          installer,
+          artifacts.latest,
+          ...(existsSync(join(plan.outDir, artifacts.blockmap)) ? [artifacts.blockmap] : [])
         ]
   files.push(relative(plan.outDir, manifestPath(plan.outDir, platform, arch)))
   for (const file of files) {

@@ -1,4 +1,4 @@
-# 可复用的发布流程：版本门禁、三平台打包、更新附件校验、原子发布。
+# 可复用的发布流程：版本门禁、多平台打包、更新附件校验、原子发布。
 # 消费方用 jobs.<job>.uses 调用，入口文件由 `npx electron-release-kit init` 生成。
 name: Release
 
@@ -48,6 +48,16 @@ on:
         type: string
       windows-runner:
         default: 'windows-2025'
+        type: string
+      # 以下三个目标要在 release-kit.config 的 targets 里声明才会构建；runner 留空则跳过该目标。
+      windows-arm64-runner:
+        default: 'windows-11-arm'
+        type: string
+      linux-x64-runner:
+        default: 'ubuntu-24.04'
+        type: string
+      linux-arm64-runner:
+        default: 'ubuntu-24.04-arm'
         type: string
       dry-run:
         description: 只构建并校验，不创建标签和 Release
@@ -115,15 +125,24 @@ jobs:
           BUILD_MAC_ARM64: ${{ steps.version.outputs.build_mac_arm64 }}
           BUILD_MAC_X64: ${{ steps.version.outputs.build_mac_x64 }}
           BUILD_WIN_X64: ${{ steps.version.outputs.build_win_x64 }}
+          BUILD_WIN_ARM64: ${{ steps.version.outputs.build_win_arm64 }}
+          BUILD_LINUX_X64: ${{ steps.version.outputs.build_linux_x64 }}
+          BUILD_LINUX_ARM64: ${{ steps.version.outputs.build_linux_arm64 }}
           RUNNER_MAC_ARM64: ${{ inputs.macos-arm64-runner }}
           RUNNER_MAC_X64: ${{ inputs.macos-x64-runner }}
           RUNNER_WIN_X64: ${{ inputs.windows-runner }}
+          RUNNER_WIN_ARM64: ${{ inputs.windows-arm64-runner }}
+          RUNNER_LINUX_X64: ${{ inputs.linux-x64-runner }}
+          RUNNER_LINUX_ARM64: ${{ inputs.linux-arm64-runner }}
         run: |
           node <<'NODE' >> "$GITHUB_OUTPUT"
           const targets = {
             'mac-arm64': ['mac', 'arm64', process.env.RUNNER_MAC_ARM64],
             'mac-x64': ['mac', 'x64', process.env.RUNNER_MAC_X64],
-            'win-x64': ['win', 'x64', process.env.RUNNER_WIN_X64]
+            'win-x64': ['win', 'x64', process.env.RUNNER_WIN_X64],
+            'win-arm64': ['win', 'arm64', process.env.RUNNER_WIN_ARM64],
+            'linux-x64': ['linux', 'x64', process.env.RUNNER_LINUX_X64],
+            'linux-arm64': ['linux', 'arm64', process.env.RUNNER_LINUX_ARM64]
           }
           const include = []
           for (const [id, [platform, arch, os]] of Object.entries(targets)) {
@@ -175,14 +194,14 @@ jobs:
       - name: 生产构建
         run: ${{ inputs.build-command }}
         working-directory: ${{ inputs.working-directory }}
-      # 私钥只交给 macOS 的构建任务；Windows 不需要，也不应该拿到它。
+      # 私钥只交给 macOS 的构建任务；Windows 与 Linux 不需要，也不应该拿到它。
       - name: 生成安装包（macOS）
         if: runner.os == 'macOS'
         run: node node_modules/electron-release-kit/cli.mjs build --${{ matrix.platform }} --${{ matrix.arch }} --publish never
         working-directory: ${{ inputs.working-directory }}
         env:
           SPARKLE_PRIVATE_KEY: ${{ secrets.SPARKLE_PRIVATE_KEY }}
-      - name: 生成安装包（Windows）
+      - name: 生成安装包（Windows / Linux）
         if: runner.os != 'macOS'
         run: node node_modules/electron-release-kit/cli.mjs build --${{ matrix.platform }} --${{ matrix.arch }} --publish never
         working-directory: ${{ inputs.working-directory }}

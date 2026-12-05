@@ -92,12 +92,12 @@ const MESSAGES = {
       用生成的发布配置打包，例如 erk build --mac --arm64
   mac-artifacts <arm64|x64>
       macOS 收尾：验签、冒烟加载原生桥、生成 appcast、校验 DMG
-  artifact-list <mac|win> <arch>
+  artifact-list <mac|win|linux> <arch>
       列出需要上传的构建产物
   workflow-check
       校验安装的 kit 与调用它的工作流 major 一致
   collect <产物目录> <输出目录>
-      汇总并校验三个构建的更新附件
+      汇总并校验各发布目标的更新附件
   checksums <附件目录> [产物目录]
       只生成 SHA256SUMS.txt
   publish <附件目录> [产物目录]
@@ -150,12 +150,12 @@ const MESSAGES = {
       使用產生的發布設定打包，例如 erk build --mac --arm64
   mac-artifacts <arm64|x64>
       macOS 收尾：驗簽、冒煙載入原生橋、產生 appcast、驗證 DMG
-  artifact-list <mac|win> <arch>
+  artifact-list <mac|win|linux> <arch>
       列出需要上傳的建置產物
   workflow-check
       檢查安裝的 kit 與呼叫它的工作流程 major 版本一致
   collect <產物目錄> <輸出目錄>
-      彙總並驗證三個建置的更新附件
+      彙總並驗證各發布目標的更新附件
   checksums <附件目錄> [產物目錄]
       僅產生 SHA256SUMS.txt
   publish <附件目錄> [產物目錄]
@@ -208,12 +208,12 @@ Usage: erk <command> [options]
       Package using the generated release config, e.g. erk build --mac --arm64
   mac-artifacts <arm64|x64>
       macOS finalize: verify signature, load-smoke native bridge, generate appcast, verify DMG
-  artifact-list <mac|win> <arch>
+  artifact-list <mac|win|linux> <arch>
       List build artifacts to upload
   workflow-check
       Verify installed kit major version matches the calling workflow
   collect <artifacts-dir> <output-dir>
-      Collect and validate update assets across all three targets
+      Collect and validate update assets across all declared targets
   checksums <assets-dir> [artifacts-dir]
       Generate SHA256SUMS.txt only
   publish <assets-dir> [artifacts-dir]

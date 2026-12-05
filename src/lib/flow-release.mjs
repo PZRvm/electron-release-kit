@@ -15,7 +15,10 @@ import { kitVersion } from './sparkle-sdk.mjs'
 const PLATFORM_LABELS = {
   'darwin-arm64': 'macOS Apple Silicon（arm64）',
   'darwin-x64': 'macOS Intel（x64）',
-  'win32-x64': 'Windows x64'
+  'win32-x64': 'Windows x64',
+  'win32-arm64': 'Windows ARM64（arm64）',
+  'linux-x64': 'Linux x64（AppImage）',
+  'linux-arm64': 'Linux arm64（AppImage）'
 }
 
 /** 版本门禁：输出 version、base_name、publish、kit_major 与各目标的开关，供后续任务使用。 */

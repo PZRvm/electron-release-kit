@@ -54,7 +54,8 @@ electron-release-kit/
 
 1. **单元测试与静态检查**：运行 `npm test`、`npm run format:check` 与 `actionlint`。
 2. **原生桥跨版本冒烟（4 矩阵）**：用 `sdk/sparkle.json` 钉死的同一份 headers 编译内置桥与自定义测试桥（`test/fixtures/custom-bridge.m`），分别在 **Electron 33 与 Electron 45（macOS arm64 + x64）** 上执行真实加载验证。
-3. **一次性密钥 + 全流程 `dry-run` 演练**：现场生成一次性 Sparkle EdDSA 密钥对，以 `examples/plain` 为目标跑通 `release.yml` 的版本门禁、三平台构建与产物汇总校验（演练模式不创建 tag 与 GitHub Release）。
+3. **一次性密钥 + 全流程 `dry-run` 演练**：现场生成一次性 Sparkle EdDSA 密钥对，以 `examples/plain`（声明了全部六个目标）为目标跑通 `release.yml` 的版本门禁、各目标构建与产物汇总校验（演练模式不创建 tag 与 GitHub Release）。
+4. **安装包启动冒烟**：把演练产出的 Windows（x64 / arm64）与 Linux AppImage（x64 / arm64）下载到对应架构的 runner 上，静默安装或直接启动；应用按 `ERK_EXAMPLE_QUIT_AFTER_MS` 自动正常退出即视为通过，用来代替手头没有的实体机。
 
 ---
 

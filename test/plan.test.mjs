@@ -2,7 +2,13 @@ import assert from 'node:assert/strict'
 import { join } from 'node:path'
 import { createRequire } from 'node:module'
 import { test } from 'node:test'
-import { artifactNames, artifactTemplates, readPackage, resolvePlan } from '../src/lib/plan.mjs'
+import {
+  artifactNames,
+  artifactTemplates,
+  readPackage,
+  resolvePlan,
+  targetArtifacts
+} from '../src/lib/plan.mjs'
 import { defaultConfig } from '../src/lib/config.mjs'
 import { json, tempDir } from './helpers.mjs'
 
@@ -135,7 +141,40 @@ test('artifactNames 与 artifactTemplates 展开后一致', () => {
     expand(templates.win, { version: '1.2.3', arch: 'x64', ext: 'exe' }),
     names.win('x64').exe
   )
+  assert.equal(
+    expand(templates.win, { version: '1.2.3', arch: 'arm64', ext: 'exe' }),
+    names.win('arm64').exe
+  )
+  assert.equal(
+    expand(templates.linux, { version: '1.2.3', arch: 'arm64', ext: 'AppImage' }),
+    names.linux('arm64').appImage
+  )
   assert.equal(names.notes, 'release-notes-v1.2.3.md')
+})
+
+test('更新清单的文件名：Windows 各架构共用一份，Linux 各架构各有一份', () => {
+  const names = artifactNames('demo-app', '1.2.3')
+  assert.equal(names.win('x64').latest, 'latest.yml')
+  assert.equal(names.win('arm64').latest, 'latest.yml')
+  // electron-updater 在 Linux 上按架构读清单，x64 的文件名不带架构。
+  assert.equal(names.linux('x64').latest, 'latest-linux.yml')
+  assert.equal(names.linux('arm64').latest, 'latest-linux-arm64.yml')
+})
+
+test('targetArtifacts 按目标给出对应平台的文件名', () => {
+  const names = artifactNames('demo-app', '1.2.3')
+  assert.equal(
+    targetArtifacts(names, { platform: 'win32', arch: 'arm64' }).exe,
+    names.win('arm64').exe
+  )
+  assert.equal(
+    targetArtifacts(names, { platform: 'linux', arch: 'x64' }).appImage,
+    names.linux('x64').appImage
+  )
+  assert.equal(
+    targetArtifacts(names, { platform: 'darwin', arch: 'x64' }).zip,
+    names.mac('x64').zip
+  )
 })
 
 test('resolvePlan 汇总发布计划并拒绝不能用作文件名的包名', () => {

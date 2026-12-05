@@ -18,14 +18,25 @@ export const SMOKE_MODES = ['warn', 'required', 'off']
 export const TARGETS = [
   { id: 'mac-arm64', platform: 'darwin', arch: 'arm64' },
   { id: 'mac-x64', platform: 'darwin', arch: 'x64' },
-  { id: 'win-x64', platform: 'win32', arch: 'x64' }
+  { id: 'win-x64', platform: 'win32', arch: 'x64' },
+  { id: 'win-arm64', platform: 'win32', arch: 'arm64' },
+  { id: 'linux-x64', platform: 'linux', arch: 'x64' },
+  { id: 'linux-arm64', platform: 'linux', arch: 'arm64' }
 ]
-// 只有 macOS Intel 包可以不发：不少应用首期只支持 Apple Silicon。
+// Apple Silicon 与 Windows x64 必须发布：kit 不支持只发其中一个平台。
 const REQUIRED_TARGETS = ['mac-arm64', 'win-x64']
+// 不写 targets 时只构建这三个。Windows arm64 与 Linux 必须显式声明，
+// 已有项目升级 kit 后发布的内容不会自己变多。
+export const DEFAULT_TARGETS = ['mac-arm64', 'mac-x64', 'win-x64']
+
+/** 不配置 targets 时发布的三个目标，按固定顺序给出。 */
+export function defaultTargets() {
+  return TARGETS.filter((target) => DEFAULT_TARGETS.includes(target.id))
+}
 
 export function defaultConfig() {
   return {
-    targets: TARGETS.map((target) => target.id),
+    targets: [...DEFAULT_TARGETS],
     releaseNotes: {
       file: 'changelogs/**/release-notes-v<version>.md',
       strict: true,
@@ -90,9 +101,12 @@ function validate(config, projectDir) {
   if (new Set(config.targets).size !== config.targets.length) {
     throw new Error('targets 不能重复')
   }
+  const optional = TARGETS.filter((target) => !REQUIRED_TARGETS.includes(target.id))
   for (const id of REQUIRED_TARGETS) {
     if (!config.targets.includes(id)) {
-      throw new Error(`targets 必须包含 ${id}，只有 mac-x64 可以省略`)
+      throw new Error(
+        `targets 必须包含 ${id}，可以省略的只有 ${optional.map((target) => target.id).join(' / ')}`
+      )
     }
   }
   for (const [label, list] of [

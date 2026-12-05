@@ -9,7 +9,8 @@
     "build": "node scripts/build.mjs",
     "start": "npm run build && electron .",
     "dist:mac": "npm run build && erk build --mac",
-    "dist:win": "npm run build && erk build --win"
+    "dist:win": "npm run build && erk build --win",
+    "dist:linux": "npm run build && erk build --linux"
   },
   "devDependencies": {
     "electron": "45.3.0",

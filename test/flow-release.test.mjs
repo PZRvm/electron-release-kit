@@ -2,17 +2,23 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { test } from 'node:test'
-import { TARGETS } from '../src/lib/config.mjs'
 import { checksumsCommand, publishCommand } from '../src/lib/flow-release.mjs'
 import { prepareUpdateAssets } from '../src/lib/update-assets.mjs'
-import { NOTES, TWO_TARGETS, buildFixture, plan } from './fixtures/release-assets.mjs'
+import {
+  ALL_TARGETS,
+  BASE_TARGETS,
+  NOTES,
+  TWO_TARGETS,
+  buildFixture,
+  plan
+} from './fixtures/release-assets.mjs'
 import { commitAll, gitIn, initRepo, json, tempDir, write } from './helpers.mjs'
 
 /**
  * 一个能执行发布命令的项目：git 仓库、打包配置、发布说明，以及 collect 之后的两个目录
  * （各目标的产物目录与汇总后的附件目录）。当前工作目录切到项目里，测试结束后切回。
  */
-function releaseProject(t, targets = TARGETS) {
+function releaseProject(t, targets = BASE_TARGETS) {
   const cwd = process.cwd()
   const dir = tempDir('erk-publish-')
   initRepo(dir)
@@ -25,10 +31,8 @@ function releaseProject(t, targets = TARGETS) {
   write(join(dir, 'changelogs', 'release-notes-v1.2.3.md'), NOTES)
   const commit = commitAll(dir, 'app 1.2.3')
 
-  // Intel 包按需生成：只发两个目标时产物目录里不能有它。
-  const fixture = buildFixture({
-    archs: targets.some((target) => target.id === 'mac-x64') ? ['arm64', 'x64'] : ['arm64']
-  })
+  // 只为声明的目标生成产物：没声明的目标不能出现在产物目录里。
+  const fixture = buildFixture({ targets })
   process.env.SPARKLE_PUBLIC_ED_KEY = fixture.keys.publicKey
   const assets = join(dir, 'dist', 'release-assets')
   prepareUpdateAssets(fixture.root, assets, plan, NOTES, targets)
@@ -77,6 +81,18 @@ test('只声明两个目标时 publish 同样可用，正文只列出发布的�
   await publishCommand(assets, artifacts, { publish: fakePublish(calls) })
   assert.match(calls[0].body, /安装包：macOS Apple Silicon（arm64）、Windows x64。/)
   assert.equal(calls[0].files.length, 7)
+})
+
+test('声明 Windows arm64 与 Linux 后，正文与附件都包含新目标', async (t) => {
+  const { assets, artifacts } = releaseProject(t, ALL_TARGETS)
+  const calls = []
+  await publishCommand(assets, artifacts, { publish: fakePublish(calls) })
+  assert.match(
+    calls[0].body,
+    /安装包：macOS Apple Silicon（arm64）、macOS Intel（x64）、Windows x64、Windows ARM64（arm64）、Linux x64（AppImage）、Linux arm64（AppImage）。/
+  )
+  assert.equal(calls[0].files.length, 16)
+  assert.ok(calls[0].files.includes('latest-linux-arm64.yml'))
 })
 
 test('演练模式走同一段发布准备：只生成校验和', async (t) => {

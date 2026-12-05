@@ -39,6 +39,10 @@ app.whenReady().then(() => {
     ])
   )
   createWindow()
+  // CI 冒烟开关 ERK_EXAMPLE_QUIT_AFTER_MS=<毫秒>：启动后到点自动正常退出，用来确认安装包能启动。
+  if (process.env.ERK_EXAMPLE_QUIT_AFTER_MS) {
+    setTimeout(() => app.quit(), Number(process.env.ERK_EXAMPLE_QUIT_AFTER_MS))
+  }
 
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow()

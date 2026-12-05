@@ -68,6 +68,17 @@ test('不支持的架构直接报错', async () => {
   await assert.rejects(afterPack(context(project(), { arch: 2 })), /arm64 \/ x64/)
 })
 
+test('Linux 打包：只写构建清单，不嵌入 Sparkle', async () => {
+  const dir = project()
+  await afterPack(context(dir, { arch: 3, electronPlatformName: 'linux' }))
+  const manifest = JSON.parse(
+    readFileSync(join(dir, 'dist', 'erk-manifest-linux-arm64.json'), 'utf8')
+  )
+  assert.equal(manifest.platform, 'linux')
+  assert.equal(manifest.arch, 'arm64')
+  assert.equal(manifest.baseName, 'demo-app')
+})
+
 test('应用版本与 package.json 不一致时拒绝', async () => {
   const dir = project()
   const ctx = context(dir)

@@ -1,10 +1,13 @@
-# 示例的 electron-builder 配置。afterPack、安装包命名、dmg + zip 目标由 erk build 自动补全。
+# 示例的 electron-builder 配置。afterPack、安装包命名、dmg + zip / nsis / AppImage 目标由 erk build 自动补全。
 appId: com.pzrvm.erk-example
 productName: ERK Example
 files:
   - src/**
   - out/**
   - index.html
+# Linux：用不依赖 FUSE2 的静态运行时打 AppImage，在 Ubuntu 24.04+、Fedora、Arch 上可以直接启动。
+toolsets:
+  appimage: '1.0.3'
 mac:
   # 免费路线：ad-hoc 签名，不需要 Apple 开发者证书
   identity: '-'

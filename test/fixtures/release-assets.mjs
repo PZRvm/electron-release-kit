@@ -1,11 +1,14 @@
-// 测试共用的一次发布产物：各目标的构建目录、签过名的 appcast、latest.yml 与构建清单。
+// 测试共用的一次发布产物：各目标的构建目录、签过名的 appcast、更新清单与构建清单。
 // 文件名与真实产物一致；collect、checksums、publish 相关的测试都从这里起步。
 import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { createRequire } from 'node:module'
 import { releaseUrls, renderAppcast } from '../../src/lib/appcast.mjs'
-import { resolveTargets } from '../../src/lib/config.mjs'
+import { TARGETS, defaultTargets, resolveTargets } from '../../src/lib/config.mjs'
+import { manifestName } from '../../src/lib/manifest.mjs'
+import { artifactNames, targetArtifacts } from '../../src/lib/plan.mjs'
+import { installerFolder } from '../../src/lib/update-assets.mjs'
 import { json, makeKeys, randomFile, signEd25519, tempDir, write } from '../helpers.mjs'
 
 const require = createRequire(import.meta.url)
@@ -21,8 +24,12 @@ export const plan = {
   repository,
   deploymentTarget: '13.0'
 }
+// 不配置 targets 时发布的三个目标。
+export const BASE_TARGETS = defaultTargets()
 // 只发 Apple Silicon 与 Windows 的项目，例如暂不支持 Intel Mac 的应用。
 export const TWO_TARGETS = resolveTargets({ targets: ['mac-arm64', 'win-x64'] })
+// 声明了全部目标的项目。
+export const ALL_TARGETS = resolveTargets({ targets: TARGETS.map((target) => target.id) })
 
 export function sha512(file) {
   return createHash('sha512').update(readFileSync(file)).digest('base64')
@@ -32,11 +39,45 @@ export function signFile(keys, file) {
   return signEd25519(keys.privateKey, readFileSync(file))
 }
 
-/** 构建各目标的产物目录；archs 缺省为全部 macOS 架构，返回 { root, keys }。 */
+/**
+ * electron-builder 为每个 Windows / Linux 构建各写一份更新清单，files 只含自己的安装包。
+ * Linux 的 AppImage 把 blockmap 内嵌在文件里，旁边没有 .blockmap；旧版 electron-builder 不写 size。
+ */
+function writeInstallerFolder(root, target, { notes = NOTES, size, blockmap }) {
+  const dir = join(root, installerFolder(target))
+  const artifacts = targetArtifacts(artifactNames(plan.baseName, plan.version), target)
+  const installer = artifacts.exe ?? artifacts.appImage
+  const digest = sha512(randomFile(join(dir, installer), 800))
+  const entry = { url: installer, sha512: digest }
+  if (size) entry.size = 800
+  write(
+    join(dir, artifacts.latest),
+    yaml.dump({
+      version: plan.version,
+      files: [entry],
+      path: installer,
+      sha512: digest,
+      releaseDate: 'Fri, 04 Dec 2026 00:00:00 GMT',
+      releaseNotes: notes
+    })
+  )
+  if (blockmap) randomFile(join(dir, artifacts.blockmap), 10)
+  json(join(dir, manifestName(target.platform, target.arch)), {
+    baseName: plan.baseName,
+    version: plan.version,
+    repository
+  })
+}
+
+/**
+ * 按 targets 生成各目标的产物目录，缺省是不配置 targets 时发布的三个目标，返回 { root, keys }。
+ * macNotes / winNotes / linuxNotes 用来制造各平台更新日志不一致的情况。
+ */
 export function buildFixture(options = {}) {
+  const targets = options.targets || BASE_TARGETS
   const root = tempDir('erk-assets-')
   const keys = options.keys || makeKeys()
-  for (const arch of options.archs || ['arm64', 'x64']) {
+  for (const { arch } of targets.filter((target) => target.platform === 'darwin')) {
     const dir = join(root, `installer-mac-${arch}`)
     const zip = randomFile(join(dir, `demo-app-1.2.3-mac-${arch}.zip`), 1000)
     randomFile(join(dir, `demo-app-1.2.3-mac-${arch}.dmg`), 500)
@@ -65,25 +106,14 @@ export function buildFixture(options = {}) {
       sparkle: { feedUrl }
     })
   }
-  const win = join(root, 'installer-win-x64')
-  const exe = randomFile(join(win, 'demo-app-1.2.3-win-x64-setup.exe'), 800)
-  randomFile(join(win, 'demo-app-1.2.3-win-x64-setup.exe.blockmap'), 10)
-  const digest = sha512(exe)
-  write(
-    join(win, 'latest.yml'),
-    yaml.dump({
-      version: plan.version,
-      files: [{ url: 'demo-app-1.2.3-win-x64-setup.exe', sha512: digest, size: 800 }],
-      path: 'demo-app-1.2.3-win-x64-setup.exe',
-      sha512: digest,
-      releaseDate: 'Fri, 04 Dec 2026 00:00:00 GMT',
-      releaseNotes: options.winNotes || NOTES
+  for (const target of targets) {
+    if (target.platform === 'darwin') continue
+    const windows = target.platform === 'win32'
+    writeInstallerFolder(root, target, {
+      notes: (windows ? options.winNotes : options.linuxNotes) || NOTES,
+      size: windows || options.linuxSize,
+      blockmap: windows || options.linuxBlockmap
     })
-  )
-  json(join(win, 'erk-manifest-win32-x64.json'), {
-    baseName: plan.baseName,
-    version: plan.version,
-    repository
-  })
+  }
   return { root, keys }
 }

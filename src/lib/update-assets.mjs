@@ -1,34 +1,69 @@
 // 各平台更新附件的校验与汇总：缺架构、错签名、日志不一致、额外文件都算失败。
 import { createHash } from 'node:crypto'
-import { copyFileSync, lstatSync, mkdirSync, readFileSync, readdirSync } from 'node:fs'
+import {
+  copyFileSync,
+  lstatSync,
+  mkdirSync,
+  readFileSync,
+  readdirSync,
+  writeFileSync
+} from 'node:fs'
 import { basename, join } from 'node:path'
 import { createRequire } from 'node:module'
 import { validateAppcast } from './appcast.mjs'
-import { TARGETS } from './config.mjs'
+import { defaultTargets } from './config.mjs'
 import { isManifest, manifestName, readManifest } from './manifest.mjs'
-import { artifactNames } from './plan.mjs'
+import { artifactNames, targetArtifacts } from './plan.mjs'
 
 const requireKit = createRequire(import.meta.url)
+const yaml = requireKit('js-yaml')
 
 export const installerPrefix = 'installer-'
 
+// 产物目录与工作流上传的 artifact 同名，平台部分用 mac / win / linux。
+const FOLDER_PLATFORM = { darwin: 'mac', win32: 'win', linux: 'linux' }
+
+// Windows 与 Linux 的安装包：更新清单指向的文件。
+const installerOf = (artifacts) => artifacts.exe ?? artifacts.appImage
+
 export function installerFolder(target) {
-  return `${installerPrefix}${target.platform === 'darwin' ? 'mac' : 'win'}-${target.arch}`
+  return `${installerPrefix}${FOLDER_PLATFORM[target.platform]}-${target.arch}`
 }
 
-/** 校验 electron-updater 的 latest.yml：版本、文件名、大小与 SHA-512、更新日志。 */
-export function validateLatestYml(directory, { version, baseName, notes }) {
-  const names = artifactNames(baseName, version)
-  const data = requireKit('js-yaml').load(
-    readFileSync(join(directory, names.win('x64').latest), 'utf8')
-  )
+/**
+ * electron-updater 读取的更新清单，按声明目标给出每份清单里应当出现的文件。
+ * Windows 的各架构共用一份 latest.yml；Linux 的各架构各有一份。
+ */
+export function channelFiles(names, targets) {
+  const files = []
+  const windows = targets.filter((target) => target.platform === 'win32')
+  if (windows.length) {
+    files.push({
+      file: names.win('x64').latest,
+      files: windows.map((target) => targetArtifacts(names, target).exe)
+    })
+  }
+  for (const target of targets) {
+    if (target.platform !== 'linux') continue
+    const artifacts = targetArtifacts(names, target)
+    files.push({ file: artifacts.latest, files: [artifacts.appImage] })
+  }
+  return files
+}
+
+/**
+ * 校验 electron-updater 的更新清单（Windows 的 latest.yml、Linux 的 latest-linux*.yml）：
+ * 版本、文件列表、大小与 SHA-512、更新日志。files 是清单里应当出现的文件名，顺序即声明顺序。
+ */
+export function validateChannelYml(directory, { file, files, version, notes }) {
+  const data = yaml.load(readFileSync(join(directory, file), 'utf8'))
+  const urls = Array.isArray(data?.files) ? data.files.map((entry) => entry?.url) : []
   if (
     data?.version !== version ||
-    !Array.isArray(data.files) ||
-    data.files.length !== 1 ||
-    data.files[0].url !== names.win('x64').exe
+    urls.length !== files.length ||
+    urls.some((url, index) => url !== files[index])
   ) {
-    throw new Error('Windows 更新清单的版本或文件错误：latest.yml')
+    throw new Error(`更新清单的版本或文件错误：${file}`)
   }
   for (const entry of data.files) {
     if (
@@ -41,7 +76,13 @@ export function validateLatestYml(directory, { version, baseName, notes }) {
     const path = join(directory, entry.url)
     const stat = lstatSync(path)
     const hash = createHash('sha512').update(readFileSync(path)).digest('base64')
-    if (!stat.isFile() || stat.size === 0 || stat.size !== entry.size || hash !== entry.sha512) {
+    // 旧版 electron-builder 写的清单不带 size；有它时必须与文件一致。
+    if (
+      !stat.isFile() ||
+      stat.size === 0 ||
+      (entry.size !== undefined && stat.size !== entry.size) ||
+      hash !== entry.sha512
+    ) {
       throw new Error(`更新附件大小或 SHA-512 不符：${entry.url}`)
     }
   }
@@ -49,9 +90,9 @@ export function validateLatestYml(directory, { version, baseName, notes }) {
     data.path &&
     !data.files.some((entry) => entry.url === data.path && entry.sha512 === data.sha512)
   ) {
-    throw new Error('latest.yml 的兼容字段与 files 不一致')
+    throw new Error(`${file} 的兼容字段与 files 不一致`)
   }
-  if (data.releaseNotes !== notes) throw new Error('latest.yml 的更新日志与发布说明不一致')
+  if (data.releaseNotes !== notes) throw new Error(`${file} 的更新日志与发布说明不一致`)
   return data
 }
 
@@ -59,9 +100,15 @@ export function validateLatestYml(directory, { version, baseName, notes }) {
  * 校验汇总目录恰好是一份完整的发布附件：声明的每个目标都在，没声明的目标不出现。
  * appcasts 按架构给出构建时实际写入的最低系统版本，缺省取发布计划。
  */
-export function validateUpdateAssets(directory, { plan, notes, appcasts = {}, targets = TARGETS }) {
+export function validateUpdateAssets(
+  directory,
+  { plan, notes, appcasts = {}, targets = defaultTargets() }
+) {
   const names = artifactNames(plan.baseName, plan.version)
-  validateLatestYml(directory, { version: plan.version, baseName: plan.baseName, notes })
+  const channels = channelFiles(names, targets)
+  for (const channel of channels) {
+    validateChannelYml(directory, { ...channel, version: plan.version, notes })
+  }
   const stored = readFileSync(join(directory, names.notes), 'utf8')
   if (stored !== notes) throw new Error('release-notes 附件与发布说明不一致')
   const macArchs = targets.flatMap((target) => (target.platform === 'darwin' ? [target.arch] : []))
@@ -81,11 +128,17 @@ export function validateUpdateAssets(directory, { plan, notes, appcasts = {}, ta
       names.mac(arch).zip,
       names.mac(arch).appcast
     ]),
-    names.win('x64').exe,
-    names.win('x64').latest,
+    ...targets.flatMap((target) => {
+      const artifacts = targetArtifacts(names, target)
+      return artifacts.exe ? [artifacts.exe] : artifacts.appImage ? [artifacts.appImage] : []
+    }),
+    ...channels.map((channel) => channel.file),
     names.notes
   ]
-  const optional = [names.win('x64').blockmap]
+  const optional = targets.flatMap((target) => {
+    const artifacts = targetArtifacts(names, target)
+    return artifacts.blockmap ? [artifacts.blockmap] : []
+  })
   for (const file of required) {
     const stat = lstatSync(join(directory, file))
     if (!stat.isFile() || stat.size === 0) throw new Error(`附件为空：${file}`)
@@ -97,7 +150,7 @@ export function validateUpdateAssets(directory, { plan, notes, appcasts = {}, ta
 }
 
 /** artifact 按平台与架构分目录；每份 feed 先验签，重复的发布说明必须正文完全一致。 */
-export function prepareUpdateAssets(input, output, plan, notes, targets = TARGETS) {
+export function prepareUpdateAssets(input, output, plan, notes, targets = defaultTargets()) {
   mkdirSync(output, { recursive: true })
   const names = artifactNames(plan.baseName, plan.version)
   const folders = targets.map(installerFolder)
@@ -110,6 +163,7 @@ export function prepareUpdateAssets(input, output, plan, notes, targets = TARGET
     }
   }
   const manifests = {}
+  const channels = []
   for (const target of targets) {
     const folder = installerFolder(target)
     const directory = join(input, folder)
@@ -123,20 +177,28 @@ export function prepareUpdateAssets(input, output, plan, notes, targets = TARGET
       throw new Error(`构建清单与当前仓库配置不一致：${folder}`)
     }
     manifests[`${target.platform}-${target.arch}`] = manifest
-    const isMac = target.platform === 'darwin'
-    const allowed = isMac
-      ? [
-          names.mac(target.arch).zip,
-          names.mac(target.arch).dmg,
-          names.mac(target.arch).appcast,
-          names.notes
-        ]
-      : [names.win('x64').exe, names.win('x64').blockmap, names.win('x64').latest]
+    const artifacts = targetArtifacts(names, target)
+    const installer = installerOf(artifacts)
+    const allowed = installer
+      ? [installer, artifacts.latest, artifacts.blockmap]
+      : [artifacts.zip, artifacts.dmg, artifacts.appcast, names.notes]
     for (const asset of allowed.filter((file) => !file.endsWith('.blockmap'))) {
       if (!lstatSync(join(directory, asset)).isFile())
         throw new Error(`缺少普通附件：${folder}/${asset}`)
     }
-    if (isMac) {
+    if (installer) {
+      // 每个 Windows / Linux 构建各写一份只含自己安装包的更新清单。
+      channels.push({
+        target,
+        file: artifacts.latest,
+        data: validateChannelYml(directory, {
+          file: artifacts.latest,
+          files: [installer],
+          version: plan.version,
+          notes
+        })
+      })
+    } else {
       validateAppcast(directory, {
         baseName: plan.baseName,
         productName: plan.productName,
@@ -148,8 +210,6 @@ export function prepareUpdateAssets(input, output, plan, notes, targets = TARGET
       if (readFileSync(join(directory, names.notes), 'utf8') !== notes) {
         throw new Error(`各平台更新日志不一致：${folder}/${names.notes}`)
       }
-    } else {
-      validateLatestYml(directory, { version: plan.version, baseName: plan.baseName, notes })
     }
     const existing = readdirSync(output)
     for (const asset of readdirSync(directory)) {
@@ -164,7 +224,9 @@ export function prepareUpdateAssets(input, output, plan, notes, targets = TARGET
       if (!allowed.includes(asset)) throw new Error(`意外 artifact：${folder}/${asset}`)
       const source = join(directory, asset)
       if (!lstatSync(source).isFile()) throw new Error(`附件不是普通文件：${asset}`)
-      // 发布说明由两个 mac 构建各带一份，内容一致时只保留一份。
+      // Windows 的各架构清单等所有目标处理完后合并成一份。
+      if (target.platform === 'win32' && asset === artifacts.latest) continue
+      // 发布说明由各 mac 构建各带一份，内容一致时只保留一份。
       if (existing.includes(asset)) {
         if (asset === names.notes && readFileSync(source).equals(readFileSync(join(output, asset))))
           continue
@@ -172,6 +234,19 @@ export function prepareUpdateAssets(input, output, plan, notes, targets = TARGET
       }
       copyFileSync(source, join(output, asset))
     }
+  }
+  // Windows 的各架构共用一份 latest.yml：分开构建时每个架构只写自己那一条，这里合并。
+  // electron-updater 取 files 里文件名含当前架构的第一个，找不到则取 files[0]，所以 x64 排最前。
+  const windows = channels.filter((channel) => channel.target.platform === 'win32')
+  if (windows.length) {
+    const { file, data } = windows[0]
+    writeFileSync(
+      join(output, file),
+      yaml.dump(
+        { ...data, files: windows.flatMap((channel) => channel.data.files) },
+        { lineWidth: -1 }
+      )
+    )
   }
   const appcasts = {}
   for (const { platform, arch } of targets) {

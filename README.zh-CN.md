@@ -8,19 +8,19 @@
 [![Kit self-test](https://github.com/PZRvm/electron-release-kit/actions/workflows/selftest.yml/badge.svg)](https://github.com/PZRvm/electron-release-kit/actions/workflows/selftest.yml)
 
 **让任何基于 `electron-builder` 的 Electron 应用，10 分钟接入跨平台自动发版与自动更新。**  
-macOS 无需 Apple 开发者证书即可使用官方 Sparkle + EdDSA 自动更新；Windows 继续沿用 `electron-updater`（NSIS）；一个 GitHub Actions 可复用工作流完成三平台并行打包、交叉校验与原子发布。
+macOS 无需 Apple 开发者证书即可使用官方 Sparkle + EdDSA 自动更新；Windows 继续沿用 `electron-updater`（NSIS）；一个 GitHub Actions 可复用工作流完成多平台并行打包、交叉校验与原子发布；Windows arm64 与 Linux（AppImage）为可选目标。
 
 ![electron-release-kit 全链路架构](https://raw.githubusercontent.com/PZRvm/electron-release-kit/main/docs/assets/architecture-overview.png)
 
 ## 为什么用 electron-release-kit？
 
-| 常见痛点                                            | `electron-release-kit` 的做法                                                                                                 |
-| --------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
-| **macOS 没买 Apple 开发者证书，无法走官方自动更新** | 嵌入官方 Sparkle 框架并使用 **EdDSA（Ed25519）签名**验证更新包，应用本体只需 ad-hoc 签名（`identity: "-"`）                   |
-| **三平台各自打包，产物命名和清单容易对不上**        | 一个工作流并行构建 `macOS arm64`、`macOS x64`、`Windows x64`，自动生成并核对 `appcast-*.xml` 与 `latest.yml`                  |
-| **CI 中途失败导致 Release 出现半成品或覆盖旧版**    | **原子发布**：先传草稿 Release，全部附件在远端逐一核对大小和 SHA-256 一致后才公开，已发布版本永不覆盖                         |
-| **框架或打包器绑定，接入改造成本高**                | 主进程包装层 **零运行时依赖**，ESM / CommonJS 皆可用，支持 React、Vue、Svelte 或纯 HTML，无需改动原有 `electron-builder` 配置 |
-| **合并只改文档的 PR 却被迫重发一版**                | `npm ci` 前先跑**版本门禁**，若版本 tag 已存在且仅文档改动则自动跳过构建                                                      |
+| 常见痛点                                            | `electron-release-kit` 的做法                                                                                                                |
+| --------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| **macOS 没买 Apple 开发者证书，无法走官方自动更新** | 嵌入官方 Sparkle 框架并使用 **EdDSA（Ed25519）签名**验证更新包，应用本体只需 ad-hoc 签名（`identity: "-"`）                                  |
+| **三平台各自打包，产物命名和清单容易对不上**        | 一个工作流并行构建 `macOS arm64`、`macOS x64`、`Windows x64`（可选 Windows arm64 与 Linux），自动生成并核对 `appcast-*.xml` 与 `latest*.yml` |
+| **CI 中途失败导致 Release 出现半成品或覆盖旧版**    | **原子发布**：先传草稿 Release，全部附件在远端逐一核对大小和 SHA-256 一致后才公开，已发布版本永不覆盖                                        |
+| **框架或打包器绑定，接入改造成本高**                | 主进程包装层 **零运行时依赖**，ESM / CommonJS 皆可用，支持 React、Vue、Svelte 或纯 HTML，无需改动原有 `electron-builder` 配置                |
+| **合并只改文档的 PR 却被迫重发一版**                | `npm ci` 前先跑**版本门禁**，若版本 tag 已存在且仅文档改动则自动跳过构建                                                                     |
 
 ## 接入前提
 
@@ -108,7 +108,7 @@ npx erk keys generate --stdout
 
 ### 第 4 步：在主进程接入「检查更新」
 
-在 Electron 主进程 `app.whenReady()` 之后初始化 Sparkle 并挂载菜单项（Windows 继续沿用你原有的 `electron-updater` 逻辑）：
+在 Electron 主进程 `app.whenReady()` 之后初始化 Sparkle 并挂载菜单项（Windows 与 Linux 继续沿用你原有的 `electron-updater` 逻辑）：
 
 ```js
 import { app, Menu } from 'electron'
@@ -175,9 +175,11 @@ CommonJS 项目同样支持：`const { initSparkle } = require('electron-release
 
 各附件的详细用途与校验规则见[发布产物清单](https://github.com/PZRvm/electron-release-kit/blob/main/docs/how-it-works.md#发布产物清单)。
 
+声明可选目标后会多出对应附件。`win-arm64` 增加 `*-win-arm64-setup.exe` 及其 `.blockmap`：两个 Windows 安装包共用一份 `latest.yml`（`x64` 排在前面），`electron-updater` 按设备架构选择安装包。`linux-x64` / `linux-arm64` 增加 `*-linux-<arch>.AppImage`，以及各自的 `latest-linux.yml` / `latest-linux-arm64.yml`；Linux 上的自动更新与 Windows 一样由 `electron-updater` 完成，使用 AppImage 格式。
+
 ## 选择发布哪些平台
 
-每个应用在自己的 `release-kit.config.json`（应用根目录）里决定，本仓库不需要为任何项目改动。不写 `targets` 就三个平台全发。只发 macOS Apple Silicon 与 Windows x64 时这样写：
+每个应用在自己的 `release-kit.config.json`（应用根目录）里决定，本仓库不需要为任何项目改动。不写 `targets` 就发原有的三个平台。只发 macOS Apple Silicon 与 Windows x64 时这样写：
 
 ```json
 {
@@ -187,15 +189,25 @@ CommonJS 项目同样支持：`const { initSparkle } = require('electron-release
 
 工作流不再启动 Intel 构建任务，`collect` 与 `publish` 也只校验列出的目标；产物里出现没列出的目标会直接报错，不会被悄悄发布。
 
-| 想发布的内容                      | 是否支持                |
-| --------------------------------- | ----------------------- |
-| 三个平台全发（默认）              | ✅                      |
-| macOS Apple Silicon + Windows x64 | ✅                      |
-| 缺 Apple Silicon 或缺 Windows     | ❌ 两者都是必选项       |
-| 只发 Windows，或只发 macOS        | ❌                      |
-| 加 Linux                          | ❌ kit 目前不处理 Linux |
+Windows arm64 与 Linux 默认不构建，写上才会发布：
 
-`targets` 需要 electron-release-kit 1.2.0 及以上版本，旧版本会把它当作未知配置项报错。完整说明见[配置指南](https://github.com/PZRvm/electron-release-kit/blob/main/docs/configuration.md#完整配置结构)。
+```json
+{
+  "targets": ["mac-arm64", "mac-x64", "win-x64", "win-arm64", "linux-x64", "linux-arm64"]
+}
+```
+
+| 想发布的内容                                          | 是否支持          |
+| ----------------------------------------------------- | ----------------- |
+| 原有的三个平台（macOS arm64、macOS x64、Windows x64） | ✅                |
+| macOS Apple Silicon + Windows x64                     | ✅                |
+| 加 Windows arm64（可选）                              | ✅                |
+| 加 Linux AppImage，x64 / arm64（可选）                | ✅                |
+| 缺 Apple Silicon 或缺 Windows x64                     | ❌ 两者都是必选项 |
+| 只发 Windows，或只发 macOS                            | ❌                |
+| 其它 Linux 包格式（deb、rpm、snap、Flatpak）          | ❌ 只发 AppImage  |
+
+`targets` 需要 electron-release-kit 1.2.0 及以上版本；`win-arm64` 与 Linux 目标需要 1.3.0 及以上版本，旧版本会把它当作未知配置项报错。完整说明见[配置指南](https://github.com/PZRvm/electron-release-kit/blob/main/docs/configuration.md#完整配置结构)。
 
 ---
 
