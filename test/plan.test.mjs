@@ -149,6 +149,11 @@ test('artifactNames 与 artifactTemplates 展开后一致', () => {
     expand(templates.linux, { version: '1.2.3', arch: 'arm64', ext: 'AppImage' }),
     names.linux('arm64').appImage
   )
+  // electron-builder 在 Linux x64 上把 ${arch} 展开为 x86_64。
+  assert.equal(
+    expand(templates.linux, { version: '1.2.3', arch: 'x86_64', ext: 'AppImage' }),
+    names.linux('x64').appImage
+  )
   assert.equal(names.notes, 'release-notes-v1.2.3.md')
 })
 

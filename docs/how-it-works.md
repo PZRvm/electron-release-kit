@@ -39,14 +39,14 @@
 
 ![GitHub Release 标准附件清单](./assets/release-assets-preview.png)
 
-| 平台 / 用途              | 文件名格式                                                                                                            | 校验方式                                                             |
-| ------------------------ | --------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------- |
-| macOS 首次安装           | `<baseName>-<version>-mac-arm64.dmg`<br>`<baseName>-<version>-mac-x64.dmg`                                            | `hdiutil verify` 镜像校验 + SHA-256                                  |
-| macOS 自动更新           | `<baseName>-<version>-mac-arm64.zip`<br>`<baseName>-<version>-mac-x64.zip`<br>`appcast-arm64.xml` / `appcast-x64.xml` | 归档 `Info.plist` 逐项核对 + 官方 `sign_update` EdDSA 签名与反向验签 |
-| Windows 安装与更新       | `<baseName>-<version>-win-x64-setup.exe`<br>`latest.yml`<br>`<baseName>-<version>-win-x64-setup.exe.blockmap`（可选） | `latest.yml` 内版本号、文件名、字节数与 SHA-512 全部核对             |
-| Windows arm64（可选）    | `<baseName>-<version>-win-arm64-setup.exe`<br>`<baseName>-<version>-win-arm64-setup.exe.blockmap`（可选）             | 与 x64 共用 `latest.yml`，`electron-updater` 按设备架构选择安装包    |
-| Linux 安装与更新（可选） | `<baseName>-<version>-linux-<arch>.AppImage`<br>`latest-linux.yml`（x64）/ `latest-linux-arm64.yml`（arm64）          | 清单内版本号、文件名与 SHA-512 全部核对；每个架构一份清单            |
-| 发布说明与校验和         | `release-notes-v<version>.md`<br>`SHA256SUMS.txt`                                                                     | 各平台日志内容一致；远端附件大小与 SHA-256 逐一匹配                  |
+| 平台 / 用途              | 文件名格式                                                                                                                                                  | 校验方式                                                             |
+| ------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------- |
+| macOS 首次安装           | `<baseName>-<version>-mac-arm64.dmg`<br>`<baseName>-<version>-mac-x64.dmg`                                                                                  | `hdiutil verify` 镜像校验 + SHA-256                                  |
+| macOS 自动更新           | `<baseName>-<version>-mac-arm64.zip`<br>`<baseName>-<version>-mac-x64.zip`<br>`appcast-arm64.xml` / `appcast-x64.xml`                                       | 归档 `Info.plist` 逐项核对 + 官方 `sign_update` EdDSA 签名与反向验签 |
+| Windows 安装与更新       | `<baseName>-<version>-win-x64-setup.exe`<br>`latest.yml`<br>`<baseName>-<version>-win-x64-setup.exe.blockmap`（可选）                                       | `latest.yml` 内版本号、文件名、字节数与 SHA-512 全部核对             |
+| Windows arm64（可选）    | `<baseName>-<version>-win-arm64-setup.exe`<br>`<baseName>-<version>-win-arm64-setup.exe.blockmap`（可选）                                                   | 与 x64 共用 `latest.yml`，`electron-updater` 按设备架构选择安装包    |
+| Linux 安装与更新（可选） | `<baseName>-<version>-linux-x86_64.AppImage`<br>`<baseName>-<version>-linux-arm64.AppImage`<br>`latest-linux.yml`（x64）/ `latest-linux-arm64.yml`（arm64） | 清单内版本号、文件名与 SHA-512 全部核对；每个架构一份清单            |
+| 发布说明与校验和         | `release-notes-v<version>.md`<br>`SHA256SUMS.txt`                                                                                                           | 各平台日志内容一致；远端附件大小与 SHA-256 逐一匹配                  |
 
 ---
 

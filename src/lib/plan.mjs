@@ -14,6 +14,9 @@ export function readPackage(projectDir = process.cwd()) {
   return pkg
 }
 
+// electron-builder 的 ${arch} 在 Linux x64 上展开为 x86_64，arm64 不变；文件名沿用它的写法。
+const LINUX_ARCH = { x64: 'x86_64', arm64: 'arm64' }
+
 /** 安装包与更新清单的文件名约定。 */
 export function artifactNames(baseName, version) {
   return {
@@ -27,10 +30,10 @@ export function artifactNames(baseName, version) {
       blockmap: `${baseName}-${version}-win-${arch}-setup.exe.blockmap`,
       latest: 'latest.yml'
     }),
-    // electron-updater 在 Linux 上按架构读各自的清单，x64 的文件名不带架构。
+    // electron-updater 在 Linux 上按架构读各自的清单，x64 的清单文件名不带架构。
     linux: (arch) => ({
-      appImage: `${baseName}-${version}-linux-${arch}.AppImage`,
-      blockmap: `${baseName}-${version}-linux-${arch}.AppImage.blockmap`,
+      appImage: `${baseName}-${version}-linux-${LINUX_ARCH[arch]}.AppImage`,
+      blockmap: `${baseName}-${version}-linux-${LINUX_ARCH[arch]}.AppImage.blockmap`,
       latest: arch === 'x64' ? 'latest-linux.yml' : `latest-linux-${arch}.yml`
     }),
     notes: `release-notes-v${version}.md`

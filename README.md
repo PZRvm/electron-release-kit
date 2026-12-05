@@ -174,7 +174,7 @@ Every successful run publishes **10 required assets** with the default three tar
 
 See [Release Assets](https://github.com/PZRvm/electron-release-kit/blob/main/docs/en/how-it-works.md#release-assets) for details on every file.
 
-Declare the optional targets to publish more. `win-arm64` adds `*-win-arm64-setup.exe` and its `.blockmap`; both Windows installers share one `latest.yml` (x64 listed first), and `electron-updater` picks the entry for the device architecture. `linux-x64` / `linux-arm64` add `*-linux-<arch>.AppImage` plus `latest-linux.yml` / `latest-linux-arm64.yml`; auto-update on Linux uses `electron-updater` with AppImage, the same as on Windows.
+Declare the optional targets to publish more. `win-arm64` adds `*-win-arm64-setup.exe` and its `.blockmap`; both Windows installers share one `latest.yml` (x64 listed first), and `electron-updater` picks the entry for the device architecture. `linux-x64` / `linux-arm64` add `*-linux-x86_64.AppImage` / `*-linux-arm64.AppImage` plus `latest-linux.yml` / `latest-linux-arm64.yml`; auto-update on Linux uses `electron-updater` with AppImage, the same as on Windows.
 
 ## Choose which platforms to release
 

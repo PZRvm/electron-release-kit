@@ -180,8 +180,13 @@ jobs:
         shell: bash
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends xvfb libnss3 libatk-bridge2.0-0t64 libgtk-3-0t64 \
-            libgbm1 libasound2t64 libxss1
+          sudo apt-get install -y --no-install-recommends xvfb
+          # Electron 运行需要的系统库。逐个安装：某个包名在某个架构上不存在时只告警，是否缺库由后面的启动结果说话。
+          for pkg in libnss3 libatk-bridge2.0-0t64 libgtk-3-0t64 libgbm1 libasound2t64 libxss1 \
+            libcups2t64 libxkbcommon0 libxcomposite1 libxdamage1 libxfixes3 libxrandr2 \
+            libpango-1.0-0t64 libcairo2 libatk1.0-0t64 libatspi2.0-0t64 libglib2.0-0t64; do
+            sudo apt-get install -y --no-install-recommends "$pkg" || echo "::warning::未能安装 $pkg"
+          done
           appimage=$(ls artifacts/*.AppImage)
           chmod +x "$appimage"
           timeout 90s xvfb-run -a "$appimage" --no-sandbox --disable-gpu
