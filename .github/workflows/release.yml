@@ -49,7 +49,7 @@ on:
       windows-runner:
         default: 'windows-2025'
         type: string
-      # 以下三个目标要在 release-kit.config 的 targets 里声明才会构建；runner 留空则跳过该目标。
+      # 以下三个目标要在 release-kit.config 的 targets 里声明才会构建；声明了就必须有 runner。
       windows-arm64-runner:
         default: 'windows-11-arm'
         type: string
@@ -149,9 +149,12 @@ jobs:
           }
           const include = []
           for (const [id, [platform, arch, os]] of Object.entries(targets)) {
-            const enabled =
-              process.env[`BUILD_${id.replaceAll('-', '_').toUpperCase()}`] === 'true'
-            if (enabled && os) include.push({ platform, arch, os })
+            if (process.env[`BUILD_${id.replaceAll('-', '_').toUpperCase()}`] !== 'true') continue
+            // 声明了目标却没有 runner：现在就报错，不让其余目标白跑一遍、再到汇总时才失败。
+            if (!os) {
+              throw new Error(`targets 声明了 ${id}，但它的 runner 输入为空：请填写对应的 runner，或从 targets 里去掉它`)
+            }
+            include.push({ platform, arch, os })
           }
           if (!include.length) throw new Error('没有可构建的发布目标：请检查 targets 与 runner 输入')
           console.log(`matrix=${JSON.stringify({ include })}`)

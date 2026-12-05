@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { spawnSync } from 'node:child_process'
 import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { createRequire } from 'node:module'
@@ -299,4 +300,41 @@ test('自测工作流用演练模式调用发布流程', () => {
   const parsed = yaml.load(readFileSync(join('.github', 'workflows', 'selftest.yml'), 'utf8'))
   assert.equal(parsed.jobs.release.with['dry-run'], true)
   assert.equal(parsed.jobs.release.uses, './.github/workflows/release.yml')
+})
+
+// 构建矩阵的脚本写在工作流里，这里取出来单独执行，验证“声明了目标就必须有 runner”。
+test('构建矩阵：声明的目标必须有 runner，否则在版本门禁就报错', () => {
+  const parsed = yaml.load(readFileSync(join('.github', 'workflows', 'release.yml'), 'utf8'))
+  const script = parsed.jobs.prepare.steps
+    .find((step) => step.id === 'matrix')
+    .run.match(/node <<'NODE'.*\n([\s\S]*?)\n\s*NODE/)[1]
+  const matrix = (builds, runners = {}) => {
+    const env = Object.fromEntries(
+      Object.entries(process.env).filter(([key]) => !/^(BUILD|RUNNER)_/.test(key))
+    )
+    for (const [id, enabled] of Object.entries(builds)) {
+      env[`BUILD_${id.replaceAll('-', '_').toUpperCase()}`] = String(enabled)
+    }
+    return spawnSync(process.execPath, ['-e', script], {
+      env: { ...env, ...runners },
+      encoding: 'utf8'
+    })
+  }
+  const runners = {
+    RUNNER_MAC_ARM64: 'macos-15',
+    RUNNER_MAC_X64: 'macos-15-intel',
+    RUNNER_WIN_X64: 'windows-2025'
+  }
+  const built = matrix({ 'mac-arm64': true, 'mac-x64': false, 'win-x64': true }, runners)
+  assert.equal(built.status, 0, built.stderr)
+  assert.deepEqual(JSON.parse(built.stdout.trim().slice('matrix='.length)), {
+    include: [
+      { platform: 'mac', arch: 'arm64', os: 'macos-15' },
+      { platform: 'win', arch: 'x64', os: 'windows-2025' }
+    ]
+  })
+  // 声明了 win-arm64 却没给 runner：现在就报错，而不是跳过它、等其余目标跑完再在汇总时失败。
+  const blank = matrix({ 'mac-arm64': true, 'win-x64': true, 'win-arm64': true }, runners)
+  assert.notEqual(blank.status, 0)
+  assert.match(blank.stderr, /targets 声明了 win-arm64/)
 })

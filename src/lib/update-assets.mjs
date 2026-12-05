@@ -13,7 +13,7 @@ import { createRequire } from 'node:module'
 import { validateAppcast } from './appcast.mjs'
 import { defaultTargets } from './config.mjs'
 import { isManifest, manifestName, readManifest } from './manifest.mjs'
-import { artifactNames, targetArtifacts } from './plan.mjs'
+import { artifactNames, installerOf, targetArtifacts } from './plan.mjs'
 
 const requireKit = createRequire(import.meta.url)
 // js-yaml 到真正读写清单时才加载：version 等门禁命令在 npm ci 之前运行，那时还没有第三方包。
@@ -24,9 +24,6 @@ export const installerPrefix = 'installer-'
 // 产物目录与工作流上传的 artifact 同名，平台部分用 mac / win / linux。
 const FOLDER_PLATFORM = { darwin: 'mac', win32: 'win', linux: 'linux' }
 
-// Windows 与 Linux 的安装包：更新清单指向的文件。
-const installerOf = (artifacts) => artifacts.exe ?? artifacts.appImage
-
 export function installerFolder(target) {
   return `${installerPrefix}${FOLDER_PLATFORM[target.platform]}-${target.arch}`
 }
@@ -35,19 +32,19 @@ export function installerFolder(target) {
  * electron-updater 读取的更新清单，按声明目标给出每份清单里应当出现的文件。
  * Windows 的各架构共用一份 latest.yml；Linux 的各架构各有一份。
  */
-export function channelFiles(names, targets) {
+function channelFiles(names, targets) {
   const files = []
   const windows = targets.filter((target) => target.platform === 'win32')
   if (windows.length) {
     files.push({
       file: names.win('x64').latest,
-      files: windows.map((target) => targetArtifacts(names, target).exe)
+      files: windows.map((target) => installerOf(targetArtifacts(names, target)))
     })
   }
   for (const target of targets) {
     if (target.platform !== 'linux') continue
     const artifacts = targetArtifacts(names, target)
-    files.push({ file: artifacts.latest, files: [artifacts.appImage] })
+    files.push({ file: artifacts.latest, files: [installerOf(artifacts)] })
   }
   return files
 }
@@ -130,8 +127,8 @@ export function validateUpdateAssets(
       names.mac(arch).appcast
     ]),
     ...targets.flatMap((target) => {
-      const artifacts = targetArtifacts(names, target)
-      return artifacts.exe ? [artifacts.exe] : artifacts.appImage ? [artifacts.appImage] : []
+      const installer = installerOf(targetArtifacts(names, target))
+      return installer ? [installer] : []
     }),
     ...channels.map((channel) => channel.file),
     names.notes

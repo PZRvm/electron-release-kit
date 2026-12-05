@@ -9,12 +9,13 @@ import { defaultConfig } from '../src/lib/config.mjs'
 import {
   KIT_HOOK_SPECIFIER,
   applyReleaseDefaults,
+  assertWindowsArm64Updater,
   writeChain,
   writeGeneratedConfig
 } from '../src/lib/flow-build.mjs'
 import { resolvePlan } from '../src/lib/plan.mjs'
 import { kitRoot } from '../src/lib/sparkle-sdk.mjs'
-import { tempDir, write } from './helpers.mjs'
+import { json, tempDir, write } from './helpers.mjs'
 
 const require = createRequire(import.meta.url)
 
@@ -72,7 +73,6 @@ test('保留显式配置的证书，已有的钩子被串接，文件名按约�
   const release = applyReleaseDefaults(
     {
       mac: { identity, target: ['zip'], artifactName: 'custom.${ext}' },
-      linux: { target: ['deb'] },
       afterPack: './mine.cjs'
     },
     plan(),
@@ -82,7 +82,6 @@ test('保留显式配置的证书，已有的钩子被串接，文件名按约�
   assert.equal(release.config.mac.hardenedRuntime, undefined)
   assert.deepEqual(release.config.mac.target, ['zip', 'dmg'])
   assert.equal(release.config.mac.artifactName, 'demo-app-${version}-mac-${arch}.${ext}')
-  assert.deepEqual(release.config.linux.target, ['deb', 'AppImage'])
   assert.equal(release.chain, './mine.cjs')
 })
 
@@ -171,4 +170,61 @@ test('ESM 格式的 afterPack 路径原样串接，不被 require 包装破坏',
   const chain = writeChain(join(dir, '.cache'), loaded, dir)
   assert.equal(chain, join(dir, 'mine.mjs'))
   assert.equal(typeof (await import(pathToFileURL(chain).href)).default, 'function')
+})
+
+test('Linux 的其它目标被忽略并提示；appImage 的命名与平台级 releaseInfo 按约定补全', (t) => {
+  const warnings = []
+  const original = console.warn
+  console.warn = (message) => warnings.push(message)
+  t.after(() => {
+    console.warn = original
+  })
+  const { config } = applyReleaseDefaults(
+    {
+      linux: { target: ['deb', { target: 'rpm' }], releaseInfo: { releaseName: 'v1' } },
+      appImage: { artifactName: 'custom.${ext}' },
+      win: { releaseInfo: { releaseName: 'v1' } }
+    },
+    plan(),
+    '日志'
+  )
+  // 其它 Linux 目标进不了发布附件，不留给后面的汇总去报错。
+  assert.deepEqual(config.linux.target, ['AppImage'])
+  assert.match(warnings.join('\n'), /已忽略.*deb、rpm/)
+  // 目标级配置的优先级高于平台级，两处都要按约定命名。
+  assert.equal(config.appImage.artifactName, 'demo-app-${version}-linux-${arch}.${ext}')
+  // electron-builder 的平台级 releaseInfo 会整体取代顶层配置，更新日志要写进去。
+  assert.equal(config.releaseInfo.releaseNotes, '日志')
+  assert.equal(config.linux.releaseInfo.releaseNotes, '日志')
+  assert.equal(config.linux.releaseInfo.releaseName, 'v1')
+  assert.equal(config.win.releaseInfo.releaseNotes, '日志')
+  assert.equal(config.win.releaseInfo.releaseName, 'v1')
+})
+
+test('Windows arm64 构建要求 electron-updater 6.6.4 及以上，且包名里不能有 arm64', () => {
+  const dir = tempDir()
+  write(join(dir, 'package.json'), '{"name":"demo-app","version":"1.2.3"}\n')
+  // 应用没有安装 electron-updater：更新由应用自己负责，kit 不介入。
+  assert.doesNotThrow(() => assertWindowsArm64Updater(plan(dir), dir))
+  const install = (version) => {
+    const root = join(dir, 'node_modules', 'electron-updater')
+    json(join(root, 'package.json'), { name: 'electron-updater', version, main: 'index.js' })
+    write(join(root, 'index.js'), 'module.exports = {}\n')
+  }
+  // 更早的版本在 ARM 设备上会装成 x64 安装包。
+  install('6.6.3')
+  assert.throws(() => assertWindowsArm64Updater(plan(dir), dir), /6\.6\.4.*6\.6\.3/)
+  install('6.6.4')
+  assert.doesNotThrow(() => assertWindowsArm64Updater(plan(dir), dir))
+  install('7.0.0-alpha.1')
+  assert.doesNotThrow(() => assertWindowsArm64Updater(plan(dir), dir))
+  // electron-updater 挑的是文件名里含 arm64 的第一个：包名里有它时，x64 的安装包也会被选中。
+  const named = resolvePlan({
+    builderConfig: {},
+    pkg: { name: 'arm64-tool', version: '1.2.3' },
+    kitConfig: defaultConfig(),
+    projectDir: dir,
+    env: { GITHUB_REPOSITORY: 'octo/app' }
+  })
+  assert.throws(() => assertWindowsArm64Updater(named, dir), /含有 arm64/)
 })
