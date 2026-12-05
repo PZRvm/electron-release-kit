@@ -98,16 +98,12 @@ export async function collectCommand(input, output) {
   }
 }
 
-/** 只生成 SHA256SUMS.txt，不创建标签和 Release；用于发布流程演练。 */
-export async function checksumsCommand(directory, artifactsDir) {
-  const { files } = await validateReleaseAssets(resolve(directory), artifactsDir)
-  const assets = collectAssets(resolve(directory), files)
-  console.log(`[erk] 已生成 SHA256SUMS.txt，共 ${assets.length} 个附件（演练模式，未发布）`)
-}
-
-/** 原子发布：建标签、建草稿、上传并逐个对账，全部一致后才公开。 */
-export async function publishCommand(directory, artifactsDir) {
-  const { plan, body, files, kitConfig } = await validateReleaseAssets(
+/**
+ * 发布前的全部准备：校验附件、定位提交、生成 Release 正文。
+ * 演练与正式发布共用这一段，发布路径上的错误才会在演练里提前暴露。
+ */
+async function preparePublish(directory, artifactsDir) {
+  const { plan, body, files, kitConfig, targets } = await validateReleaseAssets(
     resolve(directory),
     artifactsDir
   )
@@ -121,7 +117,23 @@ export async function publishCommand(directory, artifactsDir) {
     platforms: targets.map((target) => PLATFORM_LABELS[`${target.platform}-${target.arch}`]),
     footer: kitConfig.release.bodyFooter
   })
-  return publishRelease({
+  return { plan, files, commit, releaseBody }
+}
+
+/** 只生成 SHA256SUMS.txt，不创建标签和 Release；用于发布流程演练。 */
+export async function checksumsCommand(directory, artifactsDir) {
+  const { files } = await preparePublish(resolve(directory), artifactsDir)
+  const assets = collectAssets(resolve(directory), files)
+  console.log(`[erk] 已生成 SHA256SUMS.txt，共 ${assets.length} 个附件（演练模式，未发布）`)
+}
+
+/** 原子发布：建标签、建草稿、上传并逐个对账，全部一致后才公开。publish 只在测试里替换。 */
+export async function publishCommand(directory, artifactsDir, { publish = publishRelease } = {}) {
+  const { plan, files, commit, releaseBody } = await preparePublish(
+    resolve(directory),
+    artifactsDir
+  )
+  return publish({
     directory: resolve(directory),
     files,
     repository: plan.repository,
