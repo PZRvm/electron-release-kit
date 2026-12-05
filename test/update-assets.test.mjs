@@ -1,95 +1,20 @@
 import assert from 'node:assert/strict'
-import { createHash, randomBytes } from 'node:crypto'
+import { randomBytes } from 'node:crypto'
 import { join } from 'node:path'
 import { createRequire } from 'node:module'
 import { readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { test } from 'node:test'
-import { releaseUrls, renderAppcast } from '../src/lib/appcast.mjs'
-import { TARGETS, resolveTargets } from '../src/lib/config.mjs'
+import { TARGETS } from '../src/lib/config.mjs'
 import {
   prepareUpdateAssets,
   validateLatestYml,
   validateUpdateAssets
 } from '../src/lib/update-assets.mjs'
-import { json, makeKeys, randomFile, signEd25519, tempDir, write } from './helpers.mjs'
+import { NOTES, TWO_TARGETS, buildFixture, plan, repository } from './fixtures/release-assets.mjs'
+import { json, write } from './helpers.mjs'
 
 const require = createRequire(import.meta.url)
 const yaml = require('js-yaml')
-const repository = { owner: 'octo', repo: 'app' }
-const NOTES = '## 改进\n- 修复若干问题'
-const plan = {
-  baseName: 'demo-app',
-  productName: 'Demo App',
-  version: '1.2.3',
-  repository,
-  deploymentTarget: '13.0'
-}
-// 只发 Apple Silicon 与 Windows 的项目，例如暂不支持 Intel Mac 的应用。
-const TWO_TARGETS = resolveTargets({ targets: ['mac-arm64', 'win-x64'] })
-
-function sha512(file) {
-  return createHash('sha512').update(readFileSync(file)).digest('base64')
-}
-
-/** 构建各目标的产物目录，内容与真实产物同名；archs 缺省为全部 macOS 架构。 */
-function buildFixture(options = {}) {
-  const root = tempDir('erk-assets-')
-  const keys = options.keys || makeKeys()
-  for (const arch of options.archs || ['arm64', 'x64']) {
-    const dir = join(root, `installer-mac-${arch}`)
-    const zip = randomFile(join(dir, `demo-app-1.2.3-mac-${arch}.zip`), 1000)
-    randomFile(join(dir, `demo-app-1.2.3-mac-${arch}.dmg`), 500)
-    const feedUrl = options.feedUrl ? options.feedUrl(arch) : releaseUrls(repository).feed(arch)
-    write(
-      join(dir, `appcast-${arch}.xml`),
-      renderAppcast({
-        baseName: plan.baseName,
-        productName: plan.productName,
-        version: plan.version,
-        arch,
-        repository,
-        minimumSystemVersion: '13.0',
-        feedUrl,
-        length: 1000,
-        signature: signFile(keys, zip),
-        date: 'Fri, 04 Dec 2026 00:00:00 GMT'
-      })
-    )
-    write(join(dir, 'release-notes-v1.2.3.md'), options.macNotes || NOTES)
-    json(join(dir, `erk-manifest-darwin-${arch}.json`), {
-      baseName: plan.baseName,
-      version: plan.version,
-      repository,
-      minimumSystemVersion: '13.0',
-      sparkle: { feedUrl }
-    })
-  }
-  const win = join(root, 'installer-win-x64')
-  const exe = randomFile(join(win, 'demo-app-1.2.3-win-x64-setup.exe'), 800)
-  randomFile(join(win, 'demo-app-1.2.3-win-x64-setup.exe.blockmap'), 10)
-  const digest = sha512(exe)
-  write(
-    join(win, 'latest.yml'),
-    yaml.dump({
-      version: plan.version,
-      files: [{ url: 'demo-app-1.2.3-win-x64-setup.exe', sha512: digest, size: 800 }],
-      path: 'demo-app-1.2.3-win-x64-setup.exe',
-      sha512: digest,
-      releaseDate: 'Fri, 04 Dec 2026 00:00:00 GMT',
-      releaseNotes: options.winNotes || NOTES
-    })
-  )
-  json(join(win, 'erk-manifest-win32-x64.json'), {
-    baseName: plan.baseName,
-    version: plan.version,
-    repository
-  })
-  return { root, keys }
-}
-
-function signFile(keys, file) {
-  return signEd25519(keys.privateKey, readFileSync(file))
-}
 
 function prepare(fixture, notes = NOTES, targets = TARGETS) {
   const output = join(fixture.root, 'release-assets')
