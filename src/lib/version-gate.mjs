@@ -2,7 +2,7 @@
 // 只使用 Node 内置模块，可在 npm ci 之前运行。
 import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { BASE_NAME } from './config.mjs'
+import { BASE_NAME, resolveTargets } from './config.mjs'
 import { git } from './github-release.mjs'
 import { readReleaseNotes } from './release-notes.mjs'
 import { STABLE_VERSION } from './sparkle-sdk.mjs'
@@ -18,7 +18,7 @@ function compareVersions(a, b) {
 
 /**
  * dryRun 供发布流程演练使用：跳过与 tag 相关的判断，其余校验照常。
- * 返回 { version, baseName, publish, reason }。
+ * 返回 { version, baseName, publish, targets, reason }。
  */
 export function checkVersion({ config, cwd = process.cwd(), dryRun = false }) {
   const pkg = JSON.parse(readFileSync(join(cwd, 'package.json'), 'utf8'))
@@ -73,5 +73,11 @@ export function checkVersion({ config, cwd = process.cwd(), dryRun = false }) {
       }
     }
   }
-  return { version, baseName, publish, reason }
+  return {
+    version,
+    baseName,
+    publish,
+    targets: resolveTargets(config).map((target) => target.id),
+    reason
+  }
 }

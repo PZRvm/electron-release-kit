@@ -5,8 +5,8 @@ import { createRequire } from 'node:module'
 import { readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { test } from 'node:test'
 import { releaseUrls, renderAppcast } from '../src/lib/appcast.mjs'
+import { TARGETS, resolveTargets } from '../src/lib/config.mjs'
 import {
-  TARGETS,
   prepareUpdateAssets,
   validateLatestYml,
   validateUpdateAssets
@@ -24,16 +24,18 @@ const plan = {
   repository,
   deploymentTarget: '13.0'
 }
+// 只发 Apple Silicon 与 Windows 的项目，例如暂不支持 Intel Mac 的应用。
+const TWO_TARGETS = resolveTargets({ targets: ['mac-arm64', 'win-x64'] })
 
 function sha512(file) {
   return createHash('sha512').update(readFileSync(file)).digest('base64')
 }
 
-/** 构造三个构建目录，内容与真实产物同名。 */
+/** 构建各目标的产物目录，内容与真实产物同名；archs 缺省为全部 macOS 架构。 */
 function buildFixture(options = {}) {
   const root = tempDir('erk-assets-')
   const keys = options.keys || makeKeys()
-  for (const arch of ['arm64', 'x64']) {
+  for (const arch of options.archs || ['arm64', 'x64']) {
     const dir = join(root, `installer-mac-${arch}`)
     const zip = randomFile(join(dir, `demo-app-1.2.3-mac-${arch}.zip`), 1000)
     randomFile(join(dir, `demo-app-1.2.3-mac-${arch}.dmg`), 500)
@@ -89,11 +91,61 @@ function signFile(keys, file) {
   return signEd25519(keys.privateKey, readFileSync(file))
 }
 
-function prepare(fixture, notes = NOTES) {
+function prepare(fixture, notes = NOTES, targets = TARGETS) {
   const output = join(fixture.root, 'release-assets')
-  const result = prepareUpdateAssets(fixture.root, output, plan, notes)
+  const result = prepareUpdateAssets(fixture.root, output, plan, notes, targets)
   return { ...result, output }
 }
+
+const withKeys = async (t, run) => {
+  const fixture = buildFixture()
+  process.env.SPARKLE_PUBLIC_ED_KEY = fixture.keys.publicKey
+  t.after(() => delete process.env.SPARKLE_PUBLIC_ED_KEY)
+  return run(fixture)
+}
+
+test('只声明两个目标时，没有 Intel 包也能汇总成一份完整的附件集', async (t) => {
+  await withKeys(t, (fixture) => {
+    rmSync(join(fixture.root, 'installer-mac-x64'), { recursive: true })
+    const { assets, manifests, output } = prepare(fixture, NOTES, TWO_TARGETS)
+    assert.deepEqual([...assets].sort(), [
+      'appcast-arm64.xml',
+      'demo-app-1.2.3-mac-arm64.dmg',
+      'demo-app-1.2.3-mac-arm64.zip',
+      'demo-app-1.2.3-win-x64-setup.exe',
+      'demo-app-1.2.3-win-x64-setup.exe.blockmap',
+      'latest.yml',
+      'release-notes-v1.2.3.md'
+    ])
+    assert.deepEqual(readdirSync(output).sort(), [...assets].sort())
+    assert.deepEqual(Object.keys(manifests).sort(), ['darwin-arm64', 'win32-x64'])
+  })
+})
+
+test('没声明的目标即使构建过也不能悄悄发布', async (t) => {
+  await withKeys(t, (fixture) => {
+    assert.throws(() => prepare(fixture, NOTES, TWO_TARGETS), /发布目标之外的构建/)
+  })
+})
+
+test('声明了三个目标却缺 Intel 包时拒绝', async (t) => {
+  await withKeys(t, (fixture) => {
+    rmSync(join(fixture.root, 'installer-mac-x64'), { recursive: true })
+    assert.throws(() => prepare(fixture), /缺少构建清单.*mac-x64/)
+  })
+})
+
+test('汇总目录里出现未声明目标的附件时拒绝', async (t) => {
+  await withKeys(t, (fixture) => {
+    rmSync(join(fixture.root, 'installer-mac-x64'), { recursive: true })
+    const { output } = prepare(fixture, NOTES, TWO_TARGETS)
+    write(join(output, 'appcast-x64.xml'), '<rss/>')
+    assert.throws(
+      () => validateUpdateAssets(output, { plan, notes: NOTES, targets: TWO_TARGETS }),
+      /意外文件/
+    )
+  })
+})
 
 test('三个构建的产物被汇总为一份完整的附件集', (t) => {
   t.after(() => delete process.env.SPARKLE_PUBLIC_ED_KEY)

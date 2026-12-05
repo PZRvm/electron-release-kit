@@ -61,6 +61,12 @@ on:
 permissions:
   contents: read
 
+# 所有 run 步骤统一用 bash（Windows runner 上是 Git Bash）：install / lint / build 命令只写一种语法，
+# 也能用 VAR=value cmd 的形式给单条命令传环境变量。
+defaults:
+  run:
+    shell: bash
+
 # 被调用方的 github.workflow 是调用方的名字，并发组只用 PR 号和运行号。
 concurrency:
   group: release-pr-${{ github.event.pull_request.number || github.run_id }}
@@ -80,6 +86,7 @@ jobs:
       version: ${{ steps.version.outputs.version }}
       publish: ${{ steps.version.outputs.publish }}
       kit_major: ${{ steps.version.outputs.kit_major }}
+      matrix: ${{ steps.matrix.outputs.matrix }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -101,6 +108,32 @@ jobs:
       - id: version
         working-directory: ${{ inputs.working-directory }}
         run: node "${{ github.workspace }}/.release-kit-src/cli.mjs" version ${{ inputs.dry-run && '--dry-run' || '' }}
+      # 版本门禁按 release-kit.config 的 targets 给出每个目标的开关；这里把启用的目标连同 runner 拼成构建矩阵，
+      # 没声明的目标不占 runner。任务级 if 不能引用 matrix，所以只能用动态矩阵来表达“跳过”。
+      - id: matrix
+        env:
+          BUILD_MAC_ARM64: ${{ steps.version.outputs.build_mac_arm64 }}
+          BUILD_MAC_X64: ${{ steps.version.outputs.build_mac_x64 }}
+          BUILD_WIN_X64: ${{ steps.version.outputs.build_win_x64 }}
+          RUNNER_MAC_ARM64: ${{ inputs.macos-arm64-runner }}
+          RUNNER_MAC_X64: ${{ inputs.macos-x64-runner }}
+          RUNNER_WIN_X64: ${{ inputs.windows-runner }}
+        run: |
+          node <<'NODE' >> "$GITHUB_OUTPUT"
+          const targets = {
+            'mac-arm64': ['mac', 'arm64', process.env.RUNNER_MAC_ARM64],
+            'mac-x64': ['mac', 'x64', process.env.RUNNER_MAC_X64],
+            'win-x64': ['win', 'x64', process.env.RUNNER_WIN_X64]
+          }
+          const include = []
+          for (const [id, [platform, arch, os]] of Object.entries(targets)) {
+            const enabled =
+              process.env[`BUILD_${id.replaceAll('-', '_').toUpperCase()}`] === 'true'
+            if (enabled && os) include.push({ platform, arch, os })
+          }
+          if (!include.length) throw new Error('没有可构建的发布目标：请检查 targets 与 runner 输入')
+          console.log(`matrix=${JSON.stringify({ include })}`)
+          NODE
 
   build:
     name: 构建 ${{ matrix.platform }}-${{ matrix.arch }}
@@ -108,17 +141,7 @@ jobs:
     if: needs.prepare.outputs.publish == 'true'
     strategy:
       fail-fast: false
-      matrix:
-        include:
-          - platform: mac
-            arch: arm64
-            os: ${{ inputs.macos-arm64-runner }}
-          - platform: mac
-            arch: x64
-            os: ${{ inputs.macos-x64-runner }}
-          - platform: win
-            arch: x64
-            os: ${{ inputs.windows-runner }}
+      matrix: ${{ fromJSON(needs.prepare.outputs.matrix) }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 35
     env:
@@ -127,6 +150,8 @@ jobs:
       CSC_FOR_PULL_REQUEST: 'true'
       SPARKLE_PUBLIC_ED_KEY: ${{ inputs.sparkle-public-ed-key }}
     steps:
+      # Windows runner 的 git 默认把 LF 改写成 CRLF；打包必须用仓库里的原始行尾。
+      - run: git config --global core.autocrlf false
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.event.pull_request.merge_commit_sha || github.ref }}

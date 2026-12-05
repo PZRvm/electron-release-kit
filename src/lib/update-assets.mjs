@@ -4,20 +4,16 @@ import { copyFileSync, lstatSync, mkdirSync, readFileSync, readdirSync } from 'n
 import { basename, join } from 'node:path'
 import { createRequire } from 'node:module'
 import { validateAppcast } from './appcast.mjs'
+import { TARGETS } from './config.mjs'
 import { isManifest, manifestName, readManifest } from './manifest.mjs'
 import { artifactNames } from './plan.mjs'
 
 const requireKit = createRequire(import.meta.url)
 
-// 一次发布必须齐全的构建目标：macOS 两个架构加 Windows x64。
-export const TARGETS = [
-  { platform: 'darwin', arch: 'arm64' },
-  { platform: 'darwin', arch: 'x64' },
-  { platform: 'win32', arch: 'x64' }
-]
+export const installerPrefix = 'installer-'
 
 export function installerFolder(target) {
-  return `installer-${target.platform === 'darwin' ? 'mac' : 'win'}-${target.arch}`
+  return `${installerPrefix}${target.platform === 'darwin' ? 'mac' : 'win'}-${target.arch}`
 }
 
 /** 校验 electron-updater 的 latest.yml：版本、文件名、大小与 SHA-512、更新日志。 */
@@ -60,15 +56,16 @@ export function validateLatestYml(directory, { version, baseName, notes }) {
 }
 
 /**
- * 校验汇总目录恰好是一份完整的发布附件。
+ * 校验汇总目录恰好是一份完整的发布附件：声明的每个目标都在，没声明的目标不出现。
  * appcasts 按架构给出构建时实际写入的最低系统版本，缺省取发布计划。
  */
-export function validateUpdateAssets(directory, { plan, notes, appcasts = {} }) {
+export function validateUpdateAssets(directory, { plan, notes, appcasts = {}, targets = TARGETS }) {
   const names = artifactNames(plan.baseName, plan.version)
   validateLatestYml(directory, { version: plan.version, baseName: plan.baseName, notes })
   const stored = readFileSync(join(directory, names.notes), 'utf8')
   if (stored !== notes) throw new Error('release-notes 附件与发布说明不一致')
-  for (const arch of ['arm64', 'x64']) {
+  const macArchs = targets.flatMap((target) => (target.platform === 'darwin' ? [target.arch] : []))
+  for (const arch of macArchs) {
     validateAppcast(directory, {
       baseName: plan.baseName,
       productName: plan.productName,
@@ -79,14 +76,13 @@ export function validateUpdateAssets(directory, { plan, notes, appcasts = {} }) 
     })
   }
   const required = [
-    names.mac('arm64').dmg,
-    names.mac('x64').dmg,
-    names.mac('arm64').zip,
-    names.mac('x64').zip,
+    ...macArchs.flatMap((arch) => [
+      names.mac(arch).dmg,
+      names.mac(arch).zip,
+      names.mac(arch).appcast
+    ]),
     names.win('x64').exe,
     names.win('x64').latest,
-    names.mac('arm64').appcast,
-    names.mac('x64').appcast,
     names.notes
   ]
   const optional = [names.win('x64').blockmap]
@@ -101,11 +97,20 @@ export function validateUpdateAssets(directory, { plan, notes, appcasts = {} }) 
 }
 
 /** artifact 按平台与架构分目录；每份 feed 先验签，重复的发布说明必须正文完全一致。 */
-export function prepareUpdateAssets(input, output, plan, notes) {
+export function prepareUpdateAssets(input, output, plan, notes, targets = TARGETS) {
   mkdirSync(output, { recursive: true })
   const names = artifactNames(plan.baseName, plan.version)
+  const folders = targets.map(installerFolder)
+  // 没声明的目标即使构建过也不发布，更不能悄悄混进这次发布。
+  for (const entry of readdirSync(input)) {
+    if (entry.startsWith(installerPrefix) && !folders.includes(entry)) {
+      throw new Error(
+        `产物目录含发布目标之外的构建：${entry}（需要发布就在 release-kit.config.json 的 targets 里声明它）`
+      )
+    }
+  }
   const manifests = {}
-  for (const target of TARGETS) {
+  for (const target of targets) {
     const folder = installerFolder(target)
     const directory = join(input, folder)
     const manifest = readManifest(directory, target.platform, target.arch)
@@ -168,13 +173,10 @@ export function prepareUpdateAssets(input, output, plan, notes) {
       copyFileSync(source, join(output, asset))
     }
   }
-  const assets = validateUpdateAssets(output, {
-    plan,
-    notes,
-    appcasts: {
-      arm64: { minimumSystemVersion: manifests['darwin-arm64'].minimumSystemVersion },
-      x64: { minimumSystemVersion: manifests['darwin-x64'].minimumSystemVersion }
-    }
-  })
+  const appcasts = {}
+  for (const { platform, arch } of targets) {
+    if (platform === 'darwin') appcasts[arch] = manifests[`darwin-${arch}`]
+  }
+  const assets = validateUpdateAssets(output, { plan, notes, appcasts, targets })
   return { assets, manifests }
 }

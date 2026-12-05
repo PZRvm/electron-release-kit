@@ -14,9 +14,18 @@ export const DEFAULT_RELEASE_INPUTS_IGNORE = ['**/*.md', 'docs/**', '.github/**'
 // 可直接用于安装包文件名的包名：不带作用域、URL 安全。
 export const BASE_NAME = /^[A-Za-z0-9][A-Za-z0-9._-]*$/
 export const SMOKE_MODES = ['warn', 'required', 'off']
+// 一次发布可以包含的构建目标。release-kit.config 的 targets 从中选取，顺序固定。
+export const TARGETS = [
+  { id: 'mac-arm64', platform: 'darwin', arch: 'arm64' },
+  { id: 'mac-x64', platform: 'darwin', arch: 'x64' },
+  { id: 'win-x64', platform: 'win32', arch: 'x64' }
+]
+// 只有 macOS Intel 包可以不发：不少应用首期只支持 Apple Silicon。
+const REQUIRED_TARGETS = ['mac-arm64', 'win-x64']
 
 export function defaultConfig() {
   return {
+    targets: TARGETS.map((target) => target.id),
     releaseNotes: {
       file: 'changelogs/**/release-notes-v<version>.md',
       strict: true,
@@ -74,6 +83,18 @@ function validate(config, projectDir) {
     throw new Error('releaseNotes.file 必须包含 <version> 占位符')
   }
   if (!(releaseNotes.maxLength > 0)) throw new Error('releaseNotes.maxLength 应为正数')
+  const known = TARGETS.map((target) => target.id)
+  if (!Array.isArray(config.targets) || !config.targets.every((id) => known.includes(id))) {
+    throw new Error(`targets 只能是 ${known.join(' / ')} 的组合`)
+  }
+  if (new Set(config.targets).size !== config.targets.length) {
+    throw new Error('targets 不能重复')
+  }
+  for (const id of REQUIRED_TARGETS) {
+    if (!config.targets.includes(id)) {
+      throw new Error(`targets 必须包含 ${id}，只有 mac-x64 可以省略`)
+    }
+  }
   for (const [label, list] of [
     ['releaseInputs.paths', releaseInputs.paths],
     ['releaseInputs.ignore', releaseInputs.ignore]
@@ -153,6 +174,11 @@ export async function loadKitConfig(projectDir = process.cwd()) {
   const config = merge(defaultConfig(), loaded, 'release-kit.config')
   validate(config, projectDir)
   return { config, file }
+}
+
+/** 配置声明的发布目标，按固定顺序给出对应的平台与架构。 */
+export function resolveTargets(config) {
+  return TARGETS.filter((target) => config.targets.includes(target.id))
 }
 
 /** 替换 <key> 占位符，遇到未知占位符直接报错。 */

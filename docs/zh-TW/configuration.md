@@ -28,6 +28,7 @@
 
 ```jsonc
 {
+  "targets": ["mac-arm64", "mac-x64", "win-x64"],
   "releaseNotes": {
     "file": "changelogs/**/release-notes-v<version>.md",
     "strict": true,
@@ -63,6 +64,12 @@
 ---
 
 ## 設定項詳解
+
+### `targets` · 發布目標
+
+| 欄位      | 預設值                                | 說明                                                                                                             |
+| --------- | ------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| `targets` | `["mac-arm64", "mac-x64", "win-x64"]` | 本次發布要建置的目標。必須包含 `mac-arm64` 與 `win-x64`；尚不支援 Intel Mac 的應用可以去掉 `mac-x64`（見配方 6） |
 
 ### `releaseNotes` · 發布說明
 
@@ -193,6 +200,16 @@ npx erk build --mac --arm64
 
 開啟 `allowVersionOverride` 後，建置清單與 appcast 會以應用程式實際寫入的版本號（如 `extraMetadata.version`）為準。
 
+### 6. 尚不支援 Intel Mac：只發 Apple Silicon 與 Windows
+
+去掉 `mac-x64` 後，工作流程不再啟動 Intel 建置任務，`collect` 與 `publish` 也只按宣告的目標驗證。產物目錄裡如果出現未宣告目標的建置，會直接報錯而不是被悄悄發布。
+
+```json
+{
+  "targets": ["mac-arm64", "win-x64"]
+}
+```
+
 ---
 
 ## 工作流程輸入與機密
@@ -219,8 +236,10 @@ npx erk build --mac --arm64
 | `output-directory`   | `"dist"`           | `electron-builder` 的輸出目錄                                        |
 | `head-branch`        | `""`               | 只允許來自該分支的已合併 PR 觸發發布，留空則不限制來源分支           |
 | `macos-arm64-runner` | `"macos-15"`       | macOS arm64 建置 runner                                              |
-| `macos-x64-runner`   | `"macos-15-intel"` | macOS x64 建置 runner                                                |
+| `macos-x64-runner`   | `"macos-15-intel"` | macOS x64 建置 runner；`targets` 未包含 `mac-x64` 或此處留空時不建置 |
 | `windows-runner`     | `"windows-2025"`   | Windows x64 建置 runner                                              |
 | `dry-run`            | `false`            | 只執行版本門禁、三平台建置與產物驗證，不建立 tag 和 GitHub Release   |
+
+> **指令的執行環境**：`install-command`、`lint-command`、`build-command` 都在 `bash` 中執行（Windows runner 上是 Git Bash），跨平台只需寫一種語法，也可以用 `VAR=value command` 給單條指令傳環境變數。
 
 > **觸發保護機制**：正式發布僅認**本儲存庫內部發起並已合併的 PR**（拒絕 Fork PR 觸發發布）；`head-branch` 留空時不限制來源分支名稱。
