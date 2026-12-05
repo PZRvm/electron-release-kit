@@ -3,17 +3,12 @@
 import { appendFileSync, existsSync, readFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { loadBuilderConfig } from './builder-config.mjs'
-import { loadKitConfig } from './config.mjs'
+import { TARGETS, loadKitConfig, resolveTargets } from './config.mjs'
 import { collectAssets, git, publishRelease, renderReleaseBody } from './github-release.mjs'
 import { manifestPath } from './manifest.mjs'
 import { readPackage, resolvePlan } from './plan.mjs'
 import { readReleaseNotes } from './release-notes.mjs'
-import {
-  installerFolder,
-  prepareUpdateAssets,
-  TARGETS,
-  validateUpdateAssets
-} from './update-assets.mjs'
+import { installerFolder, prepareUpdateAssets, validateUpdateAssets } from './update-assets.mjs'
 import { checkVersion } from './version-gate.mjs'
 import { kitVersion } from './sparkle-sdk.mjs'
 
@@ -23,7 +18,7 @@ const PLATFORM_LABELS = {
   'win32-x64': 'Windows x64'
 }
 
-/** 版本门禁：输出 version、base_name、publish、kit_major 供后续任务使用。 */
+/** 版本门禁：输出 version、base_name、publish、kit_major 与各目标的开关，供后续任务使用。 */
 export async function versionCommand({ dryRun = false } = {}) {
   const { config } = await loadKitConfig(process.cwd())
   const result = checkVersion({ config, dryRun })
@@ -33,6 +28,13 @@ export async function versionCommand({ dryRun = false } = {}) {
       process.env.GITHUB_OUTPUT,
       `version=${result.version}\nbase_name=${result.baseName}\npublish=${result.publish}\nkit_major=${kitMajor}\nreason=${result.reason}\n`
     )
+    // 工作流据此跳过未声明目标的构建任务。
+    for (const { id } of TARGETS) {
+      appendFileSync(
+        process.env.GITHUB_OUTPUT,
+        `build_${id.replaceAll('-', '_')}=${result.targets.includes(id)}\n`
+      )
+    }
   }
   console.log(result.reason)
   if (process.env.GITHUB_STEP_SUMMARY)
@@ -54,13 +56,13 @@ async function loadReleaseContext() {
     root: projectDir,
     repository: plan.repository
   })
-  return { projectDir, kitConfig, plan, body }
+  return { projectDir, kitConfig, plan, body, targets: resolveTargets(kitConfig) }
 }
 
 // appcast 的最低系统版本以各构建写下的清单为准。
-function appcastsFrom(artifactsDir, plan) {
+function appcastsFrom(artifactsDir, plan, targets) {
   const appcasts = {}
-  for (const target of TARGETS) {
+  for (const target of targets) {
     if (target.platform !== 'darwin') continue
     const folder = join(artifactsDir, installerFolder(target))
     const file = manifestPath(folder, target.platform, target.arch)
@@ -73,19 +75,20 @@ function appcastsFrom(artifactsDir, plan) {
 
 async function validateReleaseAssets(directory, artifactsDir) {
   const context = await loadReleaseContext()
-  const { plan, body } = context
+  const { plan, body, targets } = context
   const files = validateUpdateAssets(directory, {
     plan,
     notes: body,
-    appcasts: artifactsDir ? appcastsFrom(resolve(artifactsDir), plan) : {}
+    targets,
+    appcasts: artifactsDir ? appcastsFrom(resolve(artifactsDir), plan, targets) : {}
   })
   return { ...context, files }
 }
 
-/** 汇总三个构建的产物：逐份验签后放进同一个目录，再做一次完整性校验。 */
+/** 汇总各构建目标的产物：逐份验签后放进同一个目录，再做一次完整性校验。 */
 export async function collectCommand(input, output) {
-  const { plan, body } = await loadReleaseContext()
-  const { assets } = prepareUpdateAssets(resolve(input), resolve(output), plan, body)
+  const { plan, body, targets } = await loadReleaseContext()
+  const { assets } = prepareUpdateAssets(resolve(input), resolve(output), plan, body, targets)
   console.log(`[erk] 已汇总并校验 ${assets.length} 个附件：${output}`)
   if (process.env.GITHUB_STEP_SUMMARY) {
     appendFileSync(
@@ -115,7 +118,7 @@ export async function publishCommand(directory, artifactsDir) {
     version: plan.version,
     repository: plan.repository,
     commit,
-    platforms: TARGETS.map((target) => PLATFORM_LABELS[`${target.platform}-${target.arch}`]),
+    platforms: targets.map((target) => PLATFORM_LABELS[`${target.platform}-${target.arch}`]),
     footer: kitConfig.release.bodyFooter
   })
   return publishRelease({

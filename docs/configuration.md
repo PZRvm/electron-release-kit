@@ -28,6 +28,7 @@
 
 ```jsonc
 {
+  "targets": ["mac-arm64", "mac-x64", "win-x64"],
   "releaseNotes": {
     "file": "changelogs/**/release-notes-v<version>.md",
     "strict": true,
@@ -63,6 +64,12 @@
 ---
 
 ## 配置项详解
+
+### `targets` · 发布目标
+
+| 字段      | 默认值                                | 说明                                                                                                             |
+| --------- | ------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| `targets` | `["mac-arm64", "mac-x64", "win-x64"]` | 本次发布要构建的目标。必须包含 `mac-arm64` 与 `win-x64`；暂不支持 Intel Mac 的应用可以去掉 `mac-x64`（见配方 6） |
 
 ### `releaseNotes` · 发布说明
 
@@ -193,6 +200,16 @@ npx erk build --mac --arm64
 
 打开 `allowVersionOverride` 后，构建清单与 appcast 会以应用实际写入的版本号（如 `extraMetadata.version`）为准。
 
+### 6. 暂不支持 Intel Mac：只发 Apple Silicon 与 Windows
+
+去掉 `mac-x64` 后，工作流不再启动 Intel 构建任务，`collect` 与 `publish` 也只按声明的目标校验。产物目录里如果出现未声明目标的构建，会直接报错而不是被悄悄发布。
+
+```json
+{
+  "targets": ["mac-arm64", "win-x64"]
+}
+```
+
 ---
 
 ## 工作流输入与机密
@@ -209,18 +226,20 @@ npx erk build --mac --arm64
 
 ### 可选参数
 
-| 输入                 | 默认值             | 说明                                                               |
-| -------------------- | ------------------ | ------------------------------------------------------------------ |
-| `lint-command`       | `""`               | 构建前运行的检查命令（如 `npm run lint`），留空则跳过              |
-| `install-command`    | `"npm ci"`         | 安装依赖的命令（支持替换为 `pnpm install --frozen-lockfile` 等）   |
-| `node-version`       | `"22"`             | 传给 `actions/setup-node` 的 Node.js 版本                          |
-| `node-cache`         | `"npm"`            | 传给 `actions/setup-node` 的缓存类型，留空则不缓存                 |
-| `working-directory`  | `"."`              | 应用所在目录，Monorepo 项目使用                                    |
-| `output-directory`   | `"dist"`           | `electron-builder` 的输出目录                                      |
-| `head-branch`        | `""`               | 只允许来自该分支的已合并 PR 触发发布，留空则不限制来源分支         |
-| `macos-arm64-runner` | `"macos-15"`       | macOS arm64 构建 runner                                            |
-| `macos-x64-runner`   | `"macos-15-intel"` | macOS x64 构建 runner                                              |
-| `windows-runner`     | `"windows-2025"`   | Windows x64 构建 runner                                            |
-| `dry-run`            | `false`            | 只执行版本门禁、三平台构建与产物校验，不创建 tag 和 GitHub Release |
+| 输入                 | 默认值             | 说明                                                                 |
+| -------------------- | ------------------ | -------------------------------------------------------------------- |
+| `lint-command`       | `""`               | 构建前运行的检查命令（如 `npm run lint`），留空则跳过                |
+| `install-command`    | `"npm ci"`         | 安装依赖的命令（支持替换为 `pnpm install --frozen-lockfile` 等）     |
+| `node-version`       | `"22"`             | 传给 `actions/setup-node` 的 Node.js 版本                            |
+| `node-cache`         | `"npm"`            | 传给 `actions/setup-node` 的缓存类型，留空则不缓存                   |
+| `working-directory`  | `"."`              | 应用所在目录，Monorepo 项目使用                                      |
+| `output-directory`   | `"dist"`           | `electron-builder` 的输出目录                                        |
+| `head-branch`        | `""`               | 只允许来自该分支的已合并 PR 触发发布，留空则不限制来源分支           |
+| `macos-arm64-runner` | `"macos-15"`       | macOS arm64 构建 runner                                              |
+| `macos-x64-runner`   | `"macos-15-intel"` | macOS x64 构建 runner；`targets` 未包含 `mac-x64` 或此处留空时不构建 |
+| `windows-runner`     | `"windows-2025"`   | Windows x64 构建 runner                                              |
+| `dry-run`            | `false`            | 只执行版本门禁、三平台构建与产物校验，不创建 tag 和 GitHub Release   |
+
+> **命令的执行环境**：`install-command`、`lint-command`、`build-command` 都在 `bash` 中执行（Windows runner 上是 Git Bash），跨平台只需写一种语法，也可以用 `VAR=value command` 给单条命令传环境变量。
 
 > **触发保护机制**：正式发布仅认**本仓库内部发起并已合并的 PR**（拒绝 Fork PR 触发发布）；`head-branch` 留空时不限制来源分支名称。

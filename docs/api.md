@@ -138,7 +138,7 @@ const { initSparkle } = require('electron-release-kit/main')
 | `workflow-check`                                                   | 校验项目安装的 `electron-release-kit` 与调用工作流的 major 版本一致              |
 | `mac-artifacts <arm64\|x64>`                                       | macOS 收尾：代码验签、原生桥加载冒烟、生成 `appcast-*.xml`、校验 DMG             |
 | `artifact-list <mac\|win> <arch>`                                  | 输出本平台需上传的构建产物列表                                                   |
-| `collect <产物目录> <输出目录>`                                    | 汇总三平台产物并交叉校验一致性                                                   |
+| `collect <产物目录> <输出目录>`                                    | 汇总各发布目标的产物并交叉校验一致性                                             |
 | `checksums <附件目录> [产物目录]`                                  | 仅生成 `SHA256SUMS.txt`（用于 `dry-run` 模式）                                   |
 | `publish <附件目录> [产物目录]`                                    | 原子发布 GitHub Release                                                          |
 | `native-smoke --arch <arch> --electron <路径> [--bridge <源文件>]` | 在指定 Electron 二进制上编译并冒烟加载原生桥（支持 `--bridge` 测试自定义桥）     |

@@ -138,7 +138,7 @@ These commands are invoked inside the reusable GitHub Actions workflow and CI se
 | `workflow-check`                                                 | Verifies the installed `electron-release-kit` major version matches the calling workflow               |
 | `mac-artifacts <arm64\|x64>`                                     | macOS finalization: `codesign` verify, bridge load smoke, `appcast-*.xml` generation, `hdiutil verify` |
 | `artifact-list <mac\|win> <arch>`                                | Lists build artifacts to upload for the target                                                         |
-| `collect <artifacts-dir> <output-dir>`                           | Collects and cross-validates all three target builds                                                   |
+| `collect <artifacts-dir> <output-dir>`                           | Collects and cross-validates every declared target build                                               |
 | `checksums <assets-dir> [artifacts-dir]`                         | Generates `SHA256SUMS.txt` only (used in `dry-run` mode)                                               |
 | `publish <assets-dir> [artifacts-dir]`                           | Atomically publishes the GitHub Release                                                                |
 | `native-smoke --arch <arch> --electron <path> [--bridge <file>]` | Compiles the native bridge and load-smokes it in the specified Electron binary                         |

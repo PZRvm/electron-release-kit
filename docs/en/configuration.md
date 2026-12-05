@@ -28,6 +28,7 @@ Every field is optional and falls back to the defaults below. Unknown keys or mi
 
 ```jsonc
 {
+  "targets": ["mac-arm64", "mac-x64", "win-x64"],
   "releaseNotes": {
     "file": "changelogs/**/release-notes-v<version>.md",
     "strict": true,
@@ -63,6 +64,12 @@ Every field is optional and falls back to the defaults below. Unknown keys or mi
 ---
 
 ## Field Reference
+
+### `targets` · Release Targets
+
+| Field     | Default                               | Description                                                                                                                            |
+| --------- | ------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| `targets` | `["mac-arm64", "mac-x64", "win-x64"]` | Targets to build for this release. `mac-arm64` and `win-x64` are required; drop `mac-x64` if Intel Macs are unsupported (see Recipe 6) |
 
 ### `releaseNotes` · Release Notes
 
@@ -193,6 +200,16 @@ npx erk build --mac --arm64
 
 When `allowVersionOverride` is enabled, manifests and appcasts use the app's actual version (e.g. via `extraMetadata.version`).
 
+### 6. No Intel Mac Support: Ship Apple Silicon and Windows Only
+
+Without `mac-x64`, the workflow never starts an Intel build job, and `collect` / `publish` validate only the declared targets. A build for an undeclared target found in the artifacts directory fails the run instead of being published silently.
+
+```json
+{
+  "targets": ["mac-arm64", "win-x64"]
+}
+```
+
 ---
 
 ## Workflow Inputs & Secrets
@@ -209,18 +226,20 @@ The reusable workflow `PZRvm/electron-release-kit/.github/workflows/release.yml@
 
 ### Optional Inputs
 
-| Input                | Default            | Description                                                                              |
-| -------------------- | ------------------ | ---------------------------------------------------------------------------------------- |
-| `lint-command`       | `""`               | Check command run before building (e.g. `npm run lint`); skipped if empty                |
-| `install-command`    | `"npm ci"`         | Dependency install command (can be replaced with `pnpm install --frozen-lockfile`, etc.) |
-| `node-version`       | `"22"`             | Node.js version passed to `actions/setup-node`                                           |
-| `node-cache`         | `"npm"`            | Cache mode passed to `actions/setup-node`; empty disables caching                        |
-| `working-directory`  | `"."`              | Directory of the Electron app (for monorepos)                                            |
-| `output-directory`   | `"dist"`           | Output directory of `electron-builder`                                                   |
-| `head-branch`        | `""`               | Only publish PRs merged from this source branch; empty allows any branch                 |
-| `macos-arm64-runner` | `"macos-15"`       | Runner for macOS arm64 builds                                                            |
-| `macos-x64-runner`   | `"macos-15-intel"` | Runner for macOS x64 builds                                                              |
-| `windows-runner`     | `"windows-2025"`   | Runner for Windows x64 builds                                                            |
-| `dry-run`            | `false`            | Build, sign, and validate only; create no git tag or GitHub Release                      |
+| Input                | Default            | Description                                                                               |
+| -------------------- | ------------------ | ----------------------------------------------------------------------------------------- |
+| `lint-command`       | `""`               | Check command run before building (e.g. `npm run lint`); skipped if empty                 |
+| `install-command`    | `"npm ci"`         | Dependency install command (can be replaced with `pnpm install --frozen-lockfile`, etc.)  |
+| `node-version`       | `"22"`             | Node.js version passed to `actions/setup-node`                                            |
+| `node-cache`         | `"npm"`            | Cache mode passed to `actions/setup-node`; empty disables caching                         |
+| `working-directory`  | `"."`              | Directory of the Electron app (for monorepos)                                             |
+| `output-directory`   | `"dist"`           | Output directory of `electron-builder`                                                    |
+| `head-branch`        | `""`               | Only publish PRs merged from this source branch; empty allows any branch                  |
+| `macos-arm64-runner` | `"macos-15"`       | Runner for macOS arm64 builds                                                             |
+| `macos-x64-runner`   | `"macos-15-intel"` | Runner for macOS x64 builds; skipped when `targets` omits `mac-x64` or this is left empty |
+| `windows-runner`     | `"windows-2025"`   | Runner for Windows x64 builds                                                             |
+| `dry-run`            | `false`            | Build, sign, and validate only; create no git tag or GitHub Release                       |
+
+> **Shell**: `install-command`, `lint-command`, and `build-command` all run in `bash` (Git Bash on Windows runners), so one syntax works on every platform and `VAR=value command` passes environment variables to a single command.
 
 > **Trigger guard**: Production releases only run on **merged PRs from the same repository** (fork PRs are blocked); leaving `head-branch` empty allows PRs from any branch in the repo.

@@ -3,11 +3,13 @@ import { test } from 'node:test'
 import { join } from 'node:path'
 import {
   CONFIG_FILES,
+  TARGETS,
   defaultConfig,
   fill,
   loadKitConfig,
   resolveFeedUrl,
-  resolveRepository
+  resolveRepository,
+  resolveTargets
 } from '../src/lib/config.mjs'
 import { json, tempDir, write } from './helpers.mjs'
 
@@ -56,12 +58,31 @@ test('未知键、类型错误、保留键和缺失的 SHA-256 都会报错', as
     [{ artifacts: { baseName: '@scope/app' } }, /baseName/],
     [{ artifacts: { allowVersionOverride: 'yes' } }, /应为布尔值/],
     [{ sparkle: { bridge: 'native/missing.m' } }, /sparkle\.bridge/],
-    [{ sparkle: { bridge: 'package.json' } }, /sparkle\.bridge/]
+    [{ sparkle: { bridge: 'package.json' } }, /sparkle\.bridge/],
+    [{ targets: 'mac-arm64' }, /targets 应为数组/],
+    [{ targets: ['mac-arm64', 'linux-x64', 'win-x64'] }, /targets 只能是/],
+    [{ targets: ['mac-arm64', 'mac-arm64', 'win-x64'] }, /不能重复/],
+    [{ targets: ['mac-arm64', 'mac-x64'] }, /必须包含 win-x64/],
+    [{ targets: ['win-x64'] }, /必须包含 mac-arm64/]
   ]
   for (const [value, message] of cases) {
     const dir = configDir('release-kit.config.json', value)
     await assert.rejects(loadKitConfig(dir), message)
   }
+})
+
+test('targets 默认三项齐全；省略 mac-x64 后按固定顺序解析出平台与架构', async () => {
+  assert.deepEqual(defaultConfig().targets, ['mac-arm64', 'mac-x64', 'win-x64'])
+  const dir = configDir('release-kit.config.json', { targets: ['win-x64', 'mac-arm64'] })
+  const { config } = await loadKitConfig(dir)
+  assert.deepEqual(resolveTargets(config), [
+    { id: 'mac-arm64', platform: 'darwin', arch: 'arm64' },
+    { id: 'win-x64', platform: 'win32', arch: 'x64' }
+  ])
+  assert.deepEqual(
+    resolveTargets(defaultConfig()).map((target) => target.id),
+    TARGETS.map((target) => target.id)
+  )
 })
 
 test('sparkle.bridge 指向项目自己的桥源码，路径相对于应用目录', async () => {

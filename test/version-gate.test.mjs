@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { test } from 'node:test'
 import { defaultConfig } from '../src/lib/config.mjs'
+import { versionCommand } from '../src/lib/flow-release.mjs'
 import { checkVersion } from '../src/lib/version-gate.mjs'
 import { commitAll, gitIn, initRepo, json, tempDir, write } from './helpers.mjs'
 
@@ -24,6 +26,36 @@ test('没有标签时需要发布', () => {
   assert.equal(result.publish, true)
   assert.equal(result.version, '1.0.0')
   assert.equal(result.baseName, 'demo-app')
+  assert.deepEqual(result.targets, ['mac-arm64', 'mac-x64', 'win-x64'])
+})
+
+test('版本门禁按配置输出各发布目标的开关，工作流据此跳过未声明的目标', async (t) => {
+  const cwd = process.cwd()
+  const dir = project()
+  json(join(dir, 'release-kit.config.json'), { targets: ['mac-arm64', 'win-x64'] })
+  const output = join(tempDir('erk-gate-out-'), 'output')
+  process.chdir(dir)
+  process.env.GITHUB_OUTPUT = output
+  t.after(() => {
+    process.chdir(cwd)
+    delete process.env.GITHUB_OUTPUT
+  })
+  await versionCommand()
+  const fields = Object.fromEntries(
+    readFileSync(output, 'utf8')
+      .trim()
+      .split('\n')
+      .map((line) => {
+        const index = line.indexOf('=')
+        return [line.slice(0, index), line.slice(index + 1)]
+      })
+  )
+  assert.equal(fields.version, '1.0.0')
+  assert.equal(fields.publish, 'true')
+  assert.match(fields.kit_major, /^\d+$/)
+  assert.equal(fields.build_mac_arm64, 'true')
+  assert.equal(fields.build_mac_x64, 'false')
+  assert.equal(fields.build_win_x64, 'true')
 })
 
 test('标签指向当前提交时允许重试发布', () => {
