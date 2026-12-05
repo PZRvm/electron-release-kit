@@ -54,7 +54,8 @@ Requires Node.js >= 20 and uses Node's built-in test runner:
 
 1. **Unit tests & static checks**: Runs `npm test`, `npm run format:check`, and `actionlint`.
 2. **4-matrix native bridge smoke tests**: Compiles both the built-in bridge and `test/fixtures/custom-bridge.m` using the pinned headers in `sdk/sparkle.json`, then load-tests them in **Electron 33 and Electron 45 (macOS arm64 + x64)**.
-3. **Ephemeral keys + end-to-end `dry-run` release**: Generates throwaway Sparkle EdDSA keys on the fly and runs `release.yml` end-to-end against `examples/plain` (without creating tags or GitHub Releases).
+3. **Ephemeral keys + end-to-end `dry-run` release**: Generates throwaway Sparkle EdDSA keys on the fly and runs `release.yml` end-to-end against `examples/plain` with all six targets declared (without creating tags or GitHub Releases).
+4. **Installer launch smoke**: Downloads the Windows (x64 / arm64) and Linux AppImage (x64 / arm64) installers from the rehearsal onto runners of the matching architecture, installs them silently or launches them directly, and expects the app to exit cleanly on its own via `ERK_EXAMPLE_QUIT_AFTER_MS` — a stand-in for physical test machines.
 
 ---
 

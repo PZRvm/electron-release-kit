@@ -23,13 +23,13 @@
 
 ## 5-Stage Release Pipeline
 
-| Stage                                           | What it does                                                                                               | What it prevents                                                                                                                                                                                        |
-| ----------------------------------------------- | ---------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **1. Version Gate** (`erk version`)             | Runs **before** `npm ci` using Node built-in modules only                                                  | Fails fast on invalid versions, lockfile mismatches, or missing release notes without wasting runner minutes                                                                                            |
-| **2. Parallel 3-Target Build** (`erk build`)    | Separate jobs for each target in `targets` (by default `macOS arm64`, `macOS x64`, and `Windows x64`)      | Sets `CSC_FOR_PULL_REQUEST=true` so `electron-builder` never skips ad-hoc signing on merged PR triggers; disables git autocrlf before checkout so packaging uses the repository's original line endings |
-| **3. macOS Finalization** (`erk mac-artifacts`) | `codesign --verify --deep --strict`, bridge load smoke, `sign_update` → `appcast`, `hdiutil verify`        | Catches broken signatures, bridge load incompatibilities, and corrupted DMGs before upload                                                                                                              |
-| **4. Cross-Target Collection** (`erk collect`)  | Validates `appcast-*.xml` signatures & sizes, `latest.yml` SHA-512, matching release notes, no extra files | Prevents missing architectures, mismatched keys, inconsistent notes, or stray files                                                                                                                     |
-| **5. Atomic Publish** (`erk publish`)           | Creates draft Release → uploads all assets + `SHA256SUMS.txt` → verifies remote size & SHA-256 → publishes | **Never overwrites published releases**; interrupted uploads leave only a draft (resumable via paginated tag lookup)                                                                                    |
+| Stage                                            | What it does                                                                                                                                       | What it prevents                                                                                                                                                                                        |
+| ------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **1. Version Gate** (`erk version`)              | Runs **before** `npm ci` using Node built-in modules only                                                                                          | Fails fast on invalid versions, lockfile mismatches, or missing release notes without wasting runner minutes                                                                                            |
+| **2. Parallel Multi-Target Build** (`erk build`) | Separate jobs for each target in `targets` (by default `macOS arm64`, `macOS x64`, and `Windows x64`; optional Windows arm64 and Linux AppImage)   | Sets `CSC_FOR_PULL_REQUEST=true` so `electron-builder` never skips ad-hoc signing on merged PR triggers; disables git autocrlf before checkout so packaging uses the repository's original line endings |
+| **3. macOS Finalization** (`erk mac-artifacts`)  | `codesign --verify --deep --strict`, bridge load smoke, `sign_update` → `appcast`, `hdiutil verify`                                                | Catches broken signatures, bridge load incompatibilities, and corrupted DMGs before upload                                                                                                              |
+| **4. Cross-Target Collection** (`erk collect`)   | Validates `appcast-*.xml` signatures & sizes, `latest*.yml` SHA-512, matching release notes, no extra files; merges the per-arch Windows manifests | Prevents missing architectures, mismatched keys, inconsistent notes, or stray files                                                                                                                     |
+| **5. Atomic Publish** (`erk publish`)            | Creates draft Release → uploads all assets + `SHA256SUMS.txt` → verifies remote size & SHA-256 → publishes                                         | **Never overwrites published releases**; interrupted uploads leave only a draft (resumable via paginated tag lookup)                                                                                    |
 
 ---
 
@@ -39,18 +39,20 @@ Every production release publishes the following standardized asset set to GitHu
 
 ![GitHub Release standard assets](../assets/en/release-assets-preview.png)
 
-| Platform / Purpose       | Filename Pattern                                                                                                         | Verification                                                              |
-| ------------------------ | ------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------- |
-| macOS First Install      | `<baseName>-<version>-mac-arm64.dmg`<br>`<baseName>-<version>-mac-x64.dmg`                                               | `hdiutil verify` + SHA-256                                                |
-| macOS Auto-Update        | `<baseName>-<version>-mac-arm64.zip`<br>`<baseName>-<version>-mac-x64.zip`<br>`appcast-arm64.xml` / `appcast-x64.xml`    | `Info.plist` exact match + `sign_update` EdDSA signature & reverse verify |
-| Windows Install & Update | `<baseName>-<version>-win-x64-setup.exe`<br>`latest.yml`<br>`<baseName>-<version>-win-x64-setup.exe.blockmap` (optional) | Version, filename, byte size, and SHA-512 verified in `latest.yml`        |
-| Notes & Checksums        | `release-notes-v<version>.md`<br>`SHA256SUMS.txt`                                                                        | Identical notes across platforms; remote asset size & SHA-256 verified    |
+| Platform / Purpose                | Filename Pattern                                                                                                         | Verification                                                                                 |
+| --------------------------------- | ------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------- |
+| macOS First Install               | `<baseName>-<version>-mac-arm64.dmg`<br>`<baseName>-<version>-mac-x64.dmg`                                               | `hdiutil verify` + SHA-256                                                                   |
+| macOS Auto-Update                 | `<baseName>-<version>-mac-arm64.zip`<br>`<baseName>-<version>-mac-x64.zip`<br>`appcast-arm64.xml` / `appcast-x64.xml`    | `Info.plist` exact match + `sign_update` EdDSA signature & reverse verify                    |
+| Windows Install & Update          | `<baseName>-<version>-win-x64-setup.exe`<br>`latest.yml`<br>`<baseName>-<version>-win-x64-setup.exe.blockmap` (optional) | Version, filename, byte size, and SHA-512 verified in `latest.yml`                           |
+| Windows arm64 (optional)          | `<baseName>-<version>-win-arm64-setup.exe`<br>`<baseName>-<version>-win-arm64-setup.exe.blockmap` (optional)             | Shares `latest.yml` with x64; `electron-updater` picks the entry for the device architecture |
+| Linux Install & Update (optional) | `<baseName>-<version>-linux-<arch>.AppImage`<br>`latest-linux.yml` (x64) / `latest-linux-arm64.yml` (arm64)              | Version, filename, and SHA-512 verified; one manifest per architecture                       |
+| Notes & Checksums                 | `release-notes-v<version>.md`<br>`SHA256SUMS.txt`                                                                        | Identical notes across platforms; remote asset size & SHA-256 verified                       |
 
 ---
 
 ## Security Boundaries & Conventions
 
-- **Strict private key isolation**: `SPARKLE_PRIVATE_KEY` is only passed to the macOS build and signing steps—Windows jobs and the version gate never have access to it. When calling `sign_update`, the key is passed via `stdin` only.
+- **Strict private key isolation**: `SPARKLE_PRIVATE_KEY` is only passed to the macOS build and signing steps—Windows and Linux jobs and the version gate never have access to it. When calling `sign_update`, the key is passed via `stdin` only.
 - **Immutable published releases**: Once a Release is published for a tag, it is never overwritten. If an upload fails mid-way, the draft Release is located via the paginated Releases list API by `tag_name` on retry.
 - **Doc-only PRs skip packaging**: When the tag for `package.json`'s version already exists on an earlier commit, the gate checks `git diff`; if only `**/*.md`, `docs/**`, `.github/**`, or `LICENSE` changed (configurable via `releaseInputs`), packaging and release are skipped.
 - **Existing `afterPack` hooks preserved**: The kit's hook runs your existing `afterPack` hook first on the raw build output before embedding Sparkle.
@@ -66,6 +68,7 @@ No changes are needed in `electron-builder.yml`. Simply swap `electron-builder` 
 ```bash
 npx erk build --mac --arm64
 npx erk build --win --x64
+npx erk build --linux --x64   # run on Linux, or on macOS / Windows through Docker
 ```
 
 `erk build` automatically supplies a temporary release config with:

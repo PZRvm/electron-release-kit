@@ -8,7 +8,7 @@
 [![Kit self-test](https://github.com/PZRvm/electron-release-kit/actions/workflows/selftest.yml/badge.svg)](https://github.com/PZRvm/electron-release-kit/actions/workflows/selftest.yml)
 
 **Give any `electron-builder` app cross-platform auto-releases and auto-updates in 10 minutes.**  
-Ship official Sparkle + EdDSA auto-updates on macOS **without an Apple Developer certificate**, keep NSIS updates on Windows via `electron-updater`, and package + validate + publish all three targets atomically from a single reusable GitHub Actions workflow.
+Ship official Sparkle + EdDSA auto-updates on macOS **without an Apple Developer certificate**, keep NSIS updates on Windows via `electron-updater`, and package + validate + publish every declared target atomically from a single reusable GitHub Actions workflow. Windows arm64 and Linux (AppImage) are available as optional targets.
 
 ![electron-release-kit architecture overview](https://raw.githubusercontent.com/PZRvm/electron-release-kit/main/docs/assets/en/architecture-overview.png)
 
@@ -17,7 +17,7 @@ Ship official Sparkle + EdDSA auto-updates on macOS **without an Apple Developer
 | Pain point                                                   | How `electron-release-kit` solves it                                                                                                                                              |
 | ------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **No Apple Developer certificate for macOS auto-updates**    | Embeds the official Sparkle framework and verifies updates with an **EdDSA (Ed25519) signature**, so the app itself only needs ad-hoc signing (`identity: "-"`)                   |
-| **Three targets built separately with mismatched manifests** | One workflow builds `macOS arm64`, `macOS x64`, and `Windows x64` in parallel, then cross-checks `appcast-*.xml` and `latest.yml`                                                 |
+| **Three targets built separately with mismatched manifests** | One workflow builds `macOS arm64`, `macOS x64`, and `Windows x64` in parallel (plus optional Windows arm64 and Linux), then cross-checks `appcast-*.xml` and `latest*.yml`        |
 | **Partial uploads or overwritten releases on CI failure**    | **Atomic publishing**: uploads everything to a draft Release first, verifies remote file sizes and SHA-256 digests, and only then publishes; never overwrites an existing release |
 | **Framework or bundler lock-in**                             | Zero runtime dependencies in the main-process wrapper; works with ESM or CommonJS, React, Vue, Svelte, or plain HTML without touching your `electron-builder` config              |
 | **Doc-only PRs triggering redundant builds**                 | Runs a zero-dependency **version gate** before `npm ci` and skips packaging automatically when the tag already exists and only docs changed                                       |
@@ -106,7 +106,7 @@ In your GitHub repository under **Settings → Secrets and variables → Actions
 
 ### Step 4: Wire "Check for Updates" in the main process
 
-Initialize Sparkle after `app.whenReady()` and connect a menu item (Windows continues to use `electron-updater` as before):
+Initialize Sparkle after `app.whenReady()` and connect a menu item (Windows and Linux continue to use `electron-updater` as before):
 
 ```js
 import { app, Menu } from 'electron'
@@ -174,9 +174,11 @@ Every successful run publishes **10 required assets** with the default three tar
 
 See [Release Assets](https://github.com/PZRvm/electron-release-kit/blob/main/docs/en/how-it-works.md#release-assets) for details on every file.
 
+Declare the optional targets to publish more. `win-arm64` adds `*-win-arm64-setup.exe` and its `.blockmap`; both Windows installers share one `latest.yml` (x64 listed first), and `electron-updater` picks the entry for the device architecture. `linux-x64` / `linux-arm64` add `*-linux-<arch>.AppImage` plus `latest-linux.yml` / `latest-linux-arm64.yml`; auto-update on Linux uses `electron-updater` with AppImage, the same as on Windows.
+
 ## Choose which platforms to release
 
-Each app decides this in its own `release-kit.config.json` (app root); nothing changes in this repository. Without a `targets` key, all three targets are built and published. To ship only macOS Apple Silicon and Windows x64, list the targets you want:
+Each app decides this in its own `release-kit.config.json` (app root); nothing changes in this repository. Without a `targets` key, the original three targets are built and published. To ship only macOS Apple Silicon and Windows x64, list the targets you want:
 
 ```json
 {
@@ -186,15 +188,25 @@ Each app decides this in its own `release-kit.config.json` (app root); nothing c
 
 The workflow then starts no Intel build job, and `collect` / `publish` validate only the listed targets. A build for a target that is not listed fails the run instead of being published silently.
 
-| What you want to publish          | Supported                 |
-| --------------------------------- | ------------------------- |
-| All three targets (default)       | ✅                        |
-| macOS Apple Silicon + Windows x64 | ✅                        |
-| Apple Silicon or Windows missing  | ❌ both are required      |
-| Windows only, or macOS only       | ❌                        |
-| Linux                             | ❌ not handled by the kit |
+Windows arm64 and Linux are opt-in: list them to build and publish them.
 
-`targets` requires electron-release-kit 1.2.0 or later; older versions reject the key as unknown. See [Configuration](https://github.com/PZRvm/electron-release-kit/blob/main/docs/en/configuration.md#full-configuration-schema) for the full reference.
+```json
+{
+  "targets": ["mac-arm64", "mac-x64", "win-x64", "win-arm64", "linux-x64", "linux-arm64"]
+}
+```
+
+| What you want to publish                                        | Supported            |
+| --------------------------------------------------------------- | -------------------- |
+| The three default targets (macOS arm64, macOS x64, Windows x64) | ✅                   |
+| macOS Apple Silicon + Windows x64                               | ✅                   |
+| Windows arm64 (optional)                                        | ✅                   |
+| Linux AppImage for x64 / arm64 (optional)                       | ✅                   |
+| Apple Silicon or Windows x64 missing                            | ❌ both are required |
+| Windows only, or macOS only                                     | ❌                   |
+| Other Linux package formats (deb, rpm, snap, Flatpak)           | ❌ AppImage only     |
+
+`targets` requires electron-release-kit 1.2.0 or later; `win-arm64` and the Linux targets require 1.3.0 or later. Older versions reject unknown keys. See [Configuration](https://github.com/PZRvm/electron-release-kit/blob/main/docs/en/configuration.md#full-configuration-schema) for the full reference.
 
 ---
 

@@ -4,19 +4,27 @@ import { join } from 'node:path'
 import { createRequire } from 'node:module'
 import { readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { test } from 'node:test'
-import { TARGETS } from '../src/lib/config.mjs'
+import { resolveTargets } from '../src/lib/config.mjs'
 import {
   prepareUpdateAssets,
-  validateLatestYml,
+  validateChannelYml,
   validateUpdateAssets
 } from '../src/lib/update-assets.mjs'
-import { NOTES, TWO_TARGETS, buildFixture, plan, repository } from './fixtures/release-assets.mjs'
+import {
+  ALL_TARGETS,
+  BASE_TARGETS,
+  NOTES,
+  TWO_TARGETS,
+  buildFixture,
+  plan,
+  repository
+} from './fixtures/release-assets.mjs'
 import { json, write } from './helpers.mjs'
 
 const require = createRequire(import.meta.url)
 const yaml = require('js-yaml')
 
-function prepare(fixture, notes = NOTES, targets = TARGETS) {
+function prepare(fixture, notes = NOTES, targets = BASE_TARGETS) {
   const output = join(fixture.root, 'release-assets')
   const result = prepareUpdateAssets(fixture.root, output, plan, notes, targets)
   return { ...result, output }
@@ -90,7 +98,7 @@ test('三个构建的产物被汇总为一份完整的附件集', (t) => {
     'release-notes-v1.2.3.md'
   ])
   assert.deepEqual(readdirSync(output).sort(), [...assets].sort())
-  assert.equal(Object.keys(manifests).length, TARGETS.length)
+  assert.equal(Object.keys(manifests).length, BASE_TARGETS.length)
 })
 
 test('缺少 blockmap 时也能通过', (t) => {
@@ -101,12 +109,99 @@ test('缺少 blockmap 时也能通过', (t) => {
   assert.equal(prepare(fixture).assets.length, 9)
 })
 
+const X64_EXE = 'demo-app-1.2.3-win-x64-setup.exe'
+const ARM64_EXE = 'demo-app-1.2.3-win-arm64-setup.exe'
+const TWO_WINDOWS = resolveTargets({
+  targets: ['win-arm64', 'mac-x64', 'win-x64', 'mac-arm64']
+})
+
+// electron-updater 在 files 里取文件名含当前架构的第一个，找不到则取第一个，所以 x64 必须排在前面。
+test('Windows 两个架构的更新清单合并成一份，x64 排在最前', (t) => {
+  t.after(() => delete process.env.SPARKLE_PUBLIC_ED_KEY)
+  const fixture = buildFixture({ targets: TWO_WINDOWS })
+  process.env.SPARKLE_PUBLIC_ED_KEY = fixture.keys.publicKey
+  const { assets, output } = prepare(fixture, NOTES, TWO_WINDOWS)
+  const data = yaml.load(readFileSync(join(output, 'latest.yml'), 'utf8'))
+  assert.deepEqual(
+    data.files.map((entry) => entry.url),
+    [X64_EXE, ARM64_EXE]
+  )
+  assert.equal(data.path, X64_EXE)
+  assert.equal(data.sha512, data.files[0].sha512)
+  assert.equal(data.releaseNotes, NOTES)
+  assert.equal(assets.filter((file) => file === 'latest.yml').length, 1)
+  assert.ok(assets.includes(ARM64_EXE))
+})
+
+test('Windows arm64 的安装包被改动时拒绝', (t) => {
+  t.after(() => delete process.env.SPARKLE_PUBLIC_ED_KEY)
+  const fixture = buildFixture({ targets: TWO_WINDOWS })
+  process.env.SPARKLE_PUBLIC_ED_KEY = fixture.keys.publicKey
+  writeFileSync(join(fixture.root, 'installer-win-arm64', ARM64_EXE), randomBytes(800))
+  assert.throws(() => prepare(fixture, NOTES, TWO_WINDOWS), /SHA-512.*arm64/)
+})
+
+test('汇总后的 Windows 清单多出未声明架构时拒绝', (t) => {
+  t.after(() => delete process.env.SPARKLE_PUBLIC_ED_KEY)
+  const fixture = buildFixture()
+  process.env.SPARKLE_PUBLIC_ED_KEY = fixture.keys.publicKey
+  const { output } = prepare(fixture)
+  const data = yaml.load(readFileSync(join(output, 'latest.yml'), 'utf8'))
+  writeFileSync(
+    join(output, 'latest.yml'),
+    yaml.dump({ ...data, files: [data.files[0], { url: ARM64_EXE, sha512: 'x' }] })
+  )
+  assert.throws(
+    () => validateUpdateAssets(output, { plan, notes: NOTES }),
+    /更新清单的版本或文件错误/
+  )
+})
+
+const WITH_LINUX = resolveTargets({
+  targets: ['linux-arm64', 'win-x64', 'linux-x64', 'mac-arm64']
+})
+
+test('Linux 的每个架构各有一份更新清单', (t) => {
+  t.after(() => delete process.env.SPARKLE_PUBLIC_ED_KEY)
+  const fixture = buildFixture({ targets: WITH_LINUX })
+  process.env.SPARKLE_PUBLIC_ED_KEY = fixture.keys.publicKey
+  const { assets, manifests } = prepare(fixture, NOTES, WITH_LINUX)
+  for (const file of [
+    'demo-app-1.2.3-linux-x64.AppImage',
+    'latest-linux.yml',
+    'demo-app-1.2.3-linux-arm64.AppImage',
+    'latest-linux-arm64.yml'
+  ]) {
+    assert.ok(assets.includes(file), `缺少 ${file}`)
+  }
+  assert.deepEqual(Object.keys(manifests).sort(), [
+    'darwin-arm64',
+    'linux-arm64',
+    'linux-x64',
+    'win32-x64'
+  ])
+})
+
+test('声明全部目标时汇总为一份完整的附件集', (t) => {
+  t.after(() => delete process.env.SPARKLE_PUBLIC_ED_KEY)
+  const fixture = buildFixture({ targets: ALL_TARGETS })
+  process.env.SPARKLE_PUBLIC_ED_KEY = fixture.keys.publicKey
+  const { assets, manifests, output } = prepare(fixture, NOTES, ALL_TARGETS)
+  assert.equal(assets.length, 16)
+  assert.deepEqual(readdirSync(output).sort(), [...assets].sort())
+  assert.equal(Object.keys(manifests).length, ALL_TARGETS.length)
+})
+
 test('各平台更新日志不一致时拒绝', (t) => {
   t.after(() => delete process.env.SPARKLE_PUBLIC_ED_KEY)
-  for (const options of [{ macNotes: '另一个版本' }, { winNotes: '另一个版本' }]) {
+  for (const options of [
+    { macNotes: '另一个版本' },
+    { winNotes: '另一个版本' },
+    { targets: WITH_LINUX, linuxNotes: '另一个版本' }
+  ]) {
     const fixture = buildFixture(options)
     process.env.SPARKLE_PUBLIC_ED_KEY = fixture.keys.publicKey
-    assert.throws(() => prepare(fixture), /日志|发布说明/)
+    assert.throws(() => prepare(fixture, NOTES, options.targets || BASE_TARGETS), /日志|发布说明/)
   }
 })
 
@@ -167,14 +262,19 @@ test('构建清单记录的最低系统版本参与 appcast 校验', (t) => {
   })
 })
 
-test('validateLatestYml 拒绝 URL 带路径或查询串的清单', (t) => {
+test('validateChannelYml 拒绝 URL 带路径或查询串的清单', () => {
   const fixture = buildFixture()
   const win = join(fixture.root, 'installer-win-x64')
   const data = yaml.load(readFileSync(join(win, 'latest.yml'), 'utf8'))
   for (const url of ['../x.exe', 'x.exe?v=1', 'sub/x.exe']) {
     write(join(win, 'latest.yml'), yaml.dump({ ...data, files: [{ ...data.files[0], url }] }))
     assert.throws(() =>
-      validateLatestYml(win, { version: plan.version, baseName: plan.baseName, notes: NOTES })
+      validateChannelYml(win, {
+        file: 'latest.yml',
+        files: [X64_EXE],
+        version: plan.version,
+        notes: NOTES
+      })
     )
   }
 })

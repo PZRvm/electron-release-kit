@@ -60,7 +60,7 @@ test('未知键、类型错误、保留键和缺失的 SHA-256 都会报错', as
     [{ sparkle: { bridge: 'native/missing.m' } }, /sparkle\.bridge/],
     [{ sparkle: { bridge: 'package.json' } }, /sparkle\.bridge/],
     [{ targets: 'mac-arm64' }, /targets 应为数组/],
-    [{ targets: ['mac-arm64', 'linux-x64', 'win-x64'] }, /targets 只能是/],
+    [{ targets: ['mac-arm64', 'freebsd-x64', 'win-x64'] }, /targets 只能是/],
     [{ targets: ['mac-arm64', 'mac-arm64', 'win-x64'] }, /不能重复/],
     [{ targets: ['mac-arm64', 'mac-x64'] }, /必须包含 win-x64/],
     [{ targets: ['win-x64'] }, /必须包含 mac-arm64/]
@@ -71,7 +71,7 @@ test('未知键、类型错误、保留键和缺失的 SHA-256 都会报错', as
   }
 })
 
-test('targets 默认三项齐全；省略 mac-x64 后按固定顺序解析出平台与架构', async () => {
+test('targets 默认是原有三项；可选目标要显式声明，解析结果按固定顺序', async () => {
   assert.deepEqual(defaultConfig().targets, ['mac-arm64', 'mac-x64', 'win-x64'])
   const dir = configDir('release-kit.config.json', { targets: ['win-x64', 'mac-arm64'] })
   const { config } = await loadKitConfig(dir)
@@ -81,7 +81,17 @@ test('targets 默认三项齐全；省略 mac-x64 后按固定顺序解析出平
   ])
   assert.deepEqual(
     resolveTargets(defaultConfig()).map((target) => target.id),
-    TARGETS.map((target) => target.id)
+    ['mac-arm64', 'mac-x64', 'win-x64']
+  )
+
+  // Windows arm64 与 Linux 是可选目标，声明顺序不影响解析结果。
+  const extra = configDir('release-kit.config.json', {
+    targets: ['linux-arm64', 'mac-arm64', 'win-arm64', 'linux-x64', 'win-x64']
+  })
+  const { config: full } = await loadKitConfig(extra)
+  assert.deepEqual(
+    resolveTargets(full),
+    TARGETS.filter((target) => target.id !== 'mac-x64')
   )
 })
 

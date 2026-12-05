@@ -27,6 +27,12 @@ export function artifactNames(baseName, version) {
       blockmap: `${baseName}-${version}-win-${arch}-setup.exe.blockmap`,
       latest: 'latest.yml'
     }),
+    // electron-updater 在 Linux 上按架构读各自的清单，x64 的文件名不带架构。
+    linux: (arch) => ({
+      appImage: `${baseName}-${version}-linux-${arch}.AppImage`,
+      blockmap: `${baseName}-${version}-linux-${arch}.AppImage.blockmap`,
+      latest: arch === 'x64' ? 'latest-linux.yml' : `latest-linux-${arch}.yml`
+    }),
     notes: `release-notes-v${version}.md`
   }
 }
@@ -35,8 +41,16 @@ export function artifactNames(baseName, version) {
 export function artifactTemplates(baseName) {
   return {
     mac: `${baseName}-\${version}-mac-\${arch}.\${ext}`,
-    win: `${baseName}-\${version}-win-\${arch}-setup.\${ext}`
+    win: `${baseName}-\${version}-win-\${arch}-setup.\${ext}`,
+    linux: `${baseName}-\${version}-linux-\${arch}.\${ext}`
   }
+}
+
+const ARTIFACT_PLATFORM = { darwin: 'mac', win32: 'win', linux: 'linux' }
+
+/** 某个目标在 artifactNames 里对应的那一组文件：mac 是 zip / dmg / appcast，其余平台是安装包与更新清单。 */
+export function targetArtifacts(names, target) {
+  return names[ARTIFACT_PLATFORM[target.platform]](target.arch)
 }
 
 export function resolvePlan({

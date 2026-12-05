@@ -267,6 +267,10 @@ test('可复用工作流声明了必需输入与机密，权限只降不升', ()
   // 私钥只出现在 macOS 的两个步骤里。
   const usesSecret = (job) => JSON.stringify(job).includes('secrets.SPARKLE_PRIVATE_KEY')
   assert.equal(usesSecret(parsed.jobs.prepare), false)
+  // 可选目标各有默认 runner：公开仓库可以直接使用，不配置也能构建。
+  assert.equal(inputs['windows-arm64-runner'].default, 'windows-11-arm')
+  assert.equal(inputs['linux-x64-runner'].default, 'ubuntu-24.04')
+  assert.equal(inputs['linux-arm64-runner'].default, 'ubuntu-24.04-arm')
 })
 
 test('发布到 npm 的工作流只被版本标签触发', () => {

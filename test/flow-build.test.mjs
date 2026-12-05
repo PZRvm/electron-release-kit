@@ -36,9 +36,12 @@ test('发布配置补全签名、目标、命名、更新日志与钩子', () =>
   assert.equal(config.mac.hardenedRuntime, false)
   assert.deepEqual(config.mac.target, ['dmg', 'zip'])
   assert.deepEqual(config.win.target, ['nsis'])
+  // Linux 只发 AppImage：electron-updater 在 Linux 上能自动更新、也跨发行版的格式。
+  assert.deepEqual(config.linux.target, ['AppImage'])
   assert.equal(config.mac.artifactName, 'demo-app-${version}-mac-${arch}.${ext}')
   assert.equal(config.dmg.artifactName, config.mac.artifactName)
   assert.equal(config.nsis.artifactName, 'demo-app-${version}-win-${arch}-setup.${ext}')
+  assert.equal(config.linux.artifactName, 'demo-app-${version}-linux-${arch}.${ext}')
   assert.equal(config.releaseInfo.releaseNotes, '日志')
   assert.equal(config.afterPack, KIT_HOOK_SPECIFIER)
   assert.equal(release.chain, undefined)
@@ -67,7 +70,11 @@ test('artifactName 用 ${name} 写法时与约定等价，不告警', (t) => {
 test('保留显式配置的证书，已有的钩子被串接，文件名按约定覆盖', () => {
   const identity = 'Developer ID Application: Example'
   const release = applyReleaseDefaults(
-    { mac: { identity, target: ['zip'], artifactName: 'custom.${ext}' }, afterPack: './mine.cjs' },
+    {
+      mac: { identity, target: ['zip'], artifactName: 'custom.${ext}' },
+      linux: { target: ['deb'] },
+      afterPack: './mine.cjs'
+    },
     plan(),
     '日志'
   )
@@ -75,6 +82,7 @@ test('保留显式配置的证书，已有的钩子被串接，文件名按约�
   assert.equal(release.config.mac.hardenedRuntime, undefined)
   assert.deepEqual(release.config.mac.target, ['zip', 'dmg'])
   assert.equal(release.config.mac.artifactName, 'demo-app-${version}-mac-${arch}.${ext}')
+  assert.deepEqual(release.config.linux.target, ['deb', 'AppImage'])
   assert.equal(release.chain, './mine.cjs')
 })
 

@@ -1,4 +1,4 @@
-# kit 自测：单元测试、原生桥在各 Electron 版本上的加载冒烟、发布流程演练（不发布）。
+# kit 自测：单元测试、原生桥在各 Electron 版本上的加载冒烟、发布流程演练（不发布）、安装包启动冒烟。
 name: Kit self-test
 
 on:
@@ -126,3 +126,62 @@ jobs:
       dry-run: true
     secrets:
       SPARKLE_PRIVATE_KEY: ${{ needs.keys.outputs.private }}
+
+  # 演练产出的安装包在真实的 Windows / Linux 上装一遍、启动一次，代替手头没有的实体机。
+  # macOS 的启动与原生桥加载已在构建任务的收尾步骤里验证，这里不再重复。
+  smoke:
+    name: 安装包启动冒烟（${{ matrix.platform }}-${{ matrix.arch }}）
+    needs: release
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-2025
+            platform: win
+            arch: x64
+          - os: windows-11-arm
+            platform: win
+            arch: arm64
+          - os: ubuntu-24.04
+            platform: linux
+            arch: x64
+          - os: ubuntu-24.04-arm
+            platform: linux
+            arch: arm64
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    env:
+      # 示例应用启动后到这个时间自动正常退出：以 0 退出就说明安装包能装、能启动。
+      ERK_EXAMPLE_QUIT_AFTER_MS: '8000'
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: installer-${{ matrix.platform }}-${{ matrix.arch }}
+          path: artifacts
+      # electron-builder 的默认安装包支持静默安装；/D 指定安装目录，它必须是最后一个参数且不能加引号。
+      - name: 静默安装并启动（Windows）
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $installer = (Get-ChildItem artifacts -Filter *-setup.exe | Select-Object -First 1).FullName
+          $target = Join-Path $env:RUNNER_TEMP erk-smoke
+          Start-Process -Wait -FilePath $installer -ArgumentList "/S /D=$target"
+          $app = Get-ChildItem $target -Filter 'ERK Example.exe' -Recurse | Select-Object -First 1
+          if (-not $app) { throw "安装目录里没有找到应用：$target" }
+          $process = Start-Process -FilePath $app.FullName -PassThru
+          if (-not $process.WaitForExit(90000)) {
+            Stop-Process -Id $process.Id -Force
+            throw '应用没有在限定时间内退出'
+          }
+          if ($process.ExitCode -ne 0) { throw "应用退出码：$($process.ExitCode)" }
+      # CI 上没有可用的沙箱，应用带 --no-sandbox 启动；用户日常使用不需要这个参数。
+      - name: 启动 AppImage（Linux）
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends xvfb libnss3 libatk-bridge2.0-0t64 libgtk-3-0t64 \
+            libgbm1 libasound2t64 libxss1
+          appimage=$(ls artifacts/*.AppImage)
+          chmod +x "$appimage"
+          timeout 90s xvfb-run -a "$appimage" --no-sandbox --disable-gpu

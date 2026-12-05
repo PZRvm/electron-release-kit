@@ -56,6 +56,31 @@ test('版本门禁按配置输出各发布目标的开关，工作流据此跳�
   assert.equal(fields.build_mac_arm64, 'true')
   assert.equal(fields.build_mac_x64, 'false')
   assert.equal(fields.build_win_x64, 'true')
+  // 可选目标没声明时开关为 false，工作流据此不为它占用 runner。
+  assert.equal(fields.build_win_arm64, 'false')
+  assert.equal(fields.build_linux_x64, 'false')
+  assert.equal(fields.build_linux_arm64, 'false')
+})
+
+test('声明了 Windows arm64 与 Linux 时，版本门禁打开对应的开关', async (t) => {
+  const cwd = process.cwd()
+  const dir = project()
+  json(join(dir, 'release-kit.config.json'), {
+    targets: ['mac-arm64', 'win-x64', 'win-arm64', 'linux-x64', 'linux-arm64']
+  })
+  const output = join(tempDir('erk-gate-out-'), 'output')
+  process.chdir(dir)
+  process.env.GITHUB_OUTPUT = output
+  t.after(() => {
+    process.chdir(cwd)
+    delete process.env.GITHUB_OUTPUT
+  })
+  await versionCommand()
+  const text = readFileSync(output, 'utf8')
+  assert.match(text, /build_win_arm64=true/)
+  assert.match(text, /build_linux_x64=true/)
+  assert.match(text, /build_linux_arm64=true/)
+  assert.match(text, /build_mac_x64=false/)
 })
 
 test('标签指向当前提交时允许重试发布', () => {
