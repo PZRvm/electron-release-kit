@@ -91,6 +91,10 @@ jobs:
     name: 生成演练用的一次性密钥
     runs-on: ubuntu-24.04
     timeout-minutes: 5
+    permissions:
+      contents: read
+      # 重跑会重新生成密钥，需要删掉本次运行里旧尝试留下的安装包。
+      actions: write
     outputs:
       public: ${{ steps.keys.outputs.public }}
       private: ${{ steps.keys.outputs.private }}
@@ -102,6 +106,18 @@ jobs:
         with:
           node-version: '22'
           package-manager-cache: false
+      # 重跑后密钥会变，上一次尝试留下的 macOS 安装包就验不过新密钥的签名；
+      # 而 download-artifact 遇到同名的新旧产物时可能挑中旧的，所以先把旧产物删掉。
+      # 令牌只读时（例如来自 fork 的 PR）删不掉，只告警，交给后面的校验去拦。
+      - name: 清理本次运行里旧尝试留下的安装包
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          list="repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/artifacts?per_page=100"
+          for id in $(gh api "$list" --paginate --jq '.artifacts[] | select(.name | startswith("installer-")) | .id'); do
+            gh api -X DELETE "repos/$GITHUB_REPOSITORY/actions/artifacts/$id" \
+              || echo "::warning::无法删除旧产物 $id（令牌可能没有写权限）"
+          done
       - id: keys
         run: |
           node cli.mjs keys generate --stdout > "$RUNNER_TEMP/keys.txt"
