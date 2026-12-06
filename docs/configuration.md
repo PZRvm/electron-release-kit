@@ -95,10 +95,12 @@
 
 ### `hooks` 与 `release`
 
-| 字段                 | 默认值 | 说明                                                                                                         |
-| -------------------- | ------ | ------------------------------------------------------------------------------------------------------------ |
-| `hooks.afterPack`    | `""`   | 仅在直接运行 `electron-builder` 时用于串接项目原有的 `afterPack` 钩子；使用 `erk build` 时自动串接，无需填写 |
-| `release.bodyFooter` | `""`   | 自定义 GitHub Release 正文页脚，支持 `<version>`、`<commit>`、`<repository>` 占位符                          |
+| 字段                                      | 默认值  | 说明                                                                                                                                                           |
+| ----------------------------------------- | ------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `hooks.afterPack`                         | `""`    | 仅在直接运行 `electron-builder` 时用于串接项目原有的 `afterPack` 钩子；使用 `erk build` 时自动串接，无需填写                                                   |
+| `release.bodyFooter`                      | `""`    | 自定义 GitHub Release 正文页脚，支持 `<version>`、`<commit>`、`<repository>` 占位符                                                                            |
+| `release.allowRaisedMinimumSystemVersion` | `false` | 确认提高 macOS 的最低系统版本。比上一版高时被拒绝：旧系统上的用户从此看不到更新                                                                                |
+| `release.allowDroppedTargets`             | `false` | 确认停发某个架构。上一版发布过、这次不再发布的目标会被拒绝：那个架构上已安装的用户固定读取 Latest Release 上的更新清单，清单消失后只会得到 404，再也收不到更新 |
 
 ### `sparkle` · macOS Sparkle 与原生桥
 
@@ -260,6 +262,17 @@ npx erk build --mac --arm64
 | `SPARKLE_PRIVATE_KEY`   | **Secret** | 空     | Sparkle EdDSA 私钥（32 字节 seed Base64），放在仓库 **Secrets**，仅注入 macOS 任务 |
 
 `targets` 里没有 macOS 目标时这两项留空即可；声明了 macOS 目标却缺少任意一项时，版本门禁会报错并指出缺的是哪一个。
+
+### 可选的代码签名证书（Secret）
+
+| 名称                           | 平台    | 说明                                                                   |
+| ------------------------------ | ------- | ---------------------------------------------------------------------- |
+| `macos-certificate`            | macOS   | p12 证书的 Base64，作为 `CSC_LINK` 注入 macOS 的打包步骤               |
+| `macos-certificate-password`   | macOS   | 证书密码（`CSC_KEY_PASSWORD`）                                         |
+| `windows-certificate`          | Windows | p12 证书的 Base64，作为 `WIN_CSC_LINK` 注入 Windows / Linux 的打包步骤 |
+| `windows-certificate-password` | Windows | 证书密码（`WIN_CSC_KEY_PASSWORD`）                                     |
+
+留空时 macOS 做 ad-hoc 签名，Windows 不签名。证书只注入对应平台的打包步骤，互不可见。
 
 ### 可选参数
 

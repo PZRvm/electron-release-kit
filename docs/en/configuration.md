@@ -95,10 +95,12 @@ Every field is optional and falls back to the defaults below. Unknown keys or mi
 
 ### `hooks` & `release`
 
-| Field                | Default | Description                                                                                                          |
-| -------------------- | ------- | -------------------------------------------------------------------------------------------------------------------- |
-| `hooks.afterPack`    | `""`    | Chains your own `afterPack` hook only when invoking `electron-builder` directly; `erk build` chains it automatically |
-| `release.bodyFooter` | `""`    | Custom GitHub Release body footer; supports `<version>`, `<commit>`, and `<repository>` placeholders                 |
+| Field                                     | Default | Description                                                                                                                                                                                                                                                |
+| ----------------------------------------- | ------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `hooks.afterPack`                         | `""`    | Chains your own `afterPack` hook only when invoking `electron-builder` directly; `erk build` chains it automatically                                                                                                                                       |
+| `release.bodyFooter`                      | `""`    | Custom GitHub Release body footer; supports `<version>`, `<commit>`, and `<repository>` placeholders                                                                                                                                                       |
+| `release.allowDroppedTargets`             | `false` | Confirm dropping an architecture. A target published in the previous release but missing now is rejected: clients on that architecture read the update manifest from the Latest Release, and once it disappears they only get a 404 and never update again |
+| `release.allowRaisedMinimumSystemVersion` | `false` | Confirm raising the minimum macOS version. Rejected when higher than the previous release: users on older systems would never see updates again                                                                                                            |
 
 ### `sparkle` · macOS Sparkle & Native Bridge
 
@@ -262,6 +264,17 @@ The reusable workflow `PZRvm/electron-release-kit/.github/workflows/release.yml@
 Leave both empty when `targets` has no macOS target. If a macOS target is declared and either one is missing, the version gate fails and names the missing one.
 
 ### Optional Inputs
+
+### Optional Code-Signing Certificates (Secrets)
+
+| Name                           | Platform | Description                                                                                       |
+| ------------------------------ | -------- | ------------------------------------------------------------------------------------------------- |
+| `macos-certificate`            | macOS    | Base64 of the p12 certificate, injected as `CSC_LINK` into the macOS packaging step               |
+| `macos-certificate-password`   | macOS    | Certificate password (`CSC_KEY_PASSWORD`)                                                         |
+| `windows-certificate`          | Windows  | Base64 of the p12 certificate, injected as `WIN_CSC_LINK` into the Windows / Linux packaging step |
+| `windows-certificate-password` | Windows  | Certificate password (`WIN_CSC_KEY_PASSWORD`)                                                     |
+
+Leave them empty for ad-hoc signing on macOS and no signing on Windows. Each certificate is only injected into its own platform's packaging step.
 
 | Input                  | Default              | Description                                                                                                                                                                                                                                                                                                                                                                                                        |
 | ---------------------- | -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
