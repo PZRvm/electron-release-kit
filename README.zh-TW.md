@@ -20,7 +20,7 @@ macOS 不需要 Apple 開發者憑證即可使用官方 Sparkle + EdDSA 自動�
 | **三平台各自打包，產物命名與清單容易對不上**        | 一個工作流程平行建置 `macOS arm64`、`macOS x64`、`Windows x64`（選用 Windows arm64 與 Linux），自動產生並核對 `appcast-*.xml` 與 `latest*.yml` |
 | **CI 中途失敗導致 Release 出現半成品或覆蓋舊版**    | **原子發布**：先傳草稿 Release，全部附件在遠端逐一核對大小與 SHA-256 一致後才公開，已發布版本永不覆蓋                                          |
 | **綁定特定前端框架或打包工具，改造成本高**          | 主程序包裝層**零執行期相依**，ESM / CommonJS 皆可用，支援 React、Vue、Svelte 或純 HTML，無須修改原有 `electron-builder` 設定                   |
-| **合併僅修改文件的 PR 卻被迫重發一版**              | `npm ci` 前先執行**版本門禁**，若版本 tag 已存在且僅文件異動則自動跳過建置                                                                     |
+| **合併僅修改文件的 PR 卻被迫重發一版**              | `npm ci` 前先執行**版本門禁**，若版本 tag 已存在、該版本已發布且僅文件異動則自動跳過建置                                                       |
 
 ## 接入前提
 
