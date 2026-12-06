@@ -14,6 +14,7 @@ import { join } from 'node:path'
 import { createRequire } from 'node:module'
 import { PassThrough } from 'node:stream'
 import { test } from 'node:test'
+import { WORKFLOW_CAPABILITIES } from '../src/lib/flow-build.mjs'
 import { parseLocaleChoice, promptLocale, resolveLocale } from '../src/lib/i18n.mjs'
 import { generateSparkleKeys } from '../src/lib/keys.mjs'
 import { kitVersion } from '../src/lib/sparkle-sdk.mjs'
@@ -387,6 +388,7 @@ test('可复用工作流声明了必需输入与机密，权限只降不升', ()
   assert.equal(inputs['linux-arm64-runner'].default, 'ubuntu-24.04-arm')
   // 演练必须检出最新提交：事件里的 merge_commit_sha 在刚推送后往往还是上一次的合并结果，
   // 用它会让演练测到旧代码。正式发布不受影响，仍然检出合并提交。
+  // 门禁自己、以及发布任务检出 kit 时用的是这个规则；构建、冒烟、汇总检出门禁给出的提交（见下一个用例）。
   const refs = []
   const walk = (node) => {
     if (!node || typeof node !== 'object') return
@@ -397,8 +399,33 @@ test('可复用工作流声明了必需输入与机密，权限只降不升', ()
   }
   walk(parsed.jobs)
   assert.equal(refs.length, 6)
-  for (const ref of refs) {
+  for (const ref of refs.filter((item) => item !== '${{ needs.prepare.outputs.ref }}')) {
     assert.match(ref, /inputs\.dry-run && .*github\.event\.pull_request\.head\.sha/)
+  }
+  assert.equal(refs.filter((item) => item === '${{ needs.prepare.outputs.ref }}').length, 3)
+})
+
+test('版本门禁读 Release 状态：令牌只交给这一步、任务只有读权限；补发时后面的任务检出标签所在的提交', () => {
+  const parsed = yaml.load(readFileSync(join('.github', 'workflows', 'release.yml'), 'utf8'))
+  const { prepare, build, smoke, collect } = parsed.jobs
+  // 令牌只交给读 Release 状态的那一步，门禁任务只有读权限：调用方给的是写权限也不升级。
+  assert.deepEqual(prepare.permissions, { contents: 'read' })
+  const withToken = prepare.steps.filter((step) => step.env?.GH_TOKEN)
+  assert.deepEqual(
+    withToken.map((step) => step.id),
+    ['version']
+  )
+  assert.equal(withToken[0].env.GH_TOKEN, '${{ github.token }}')
+  // 门禁给出补发的提交；没有时退回原来的检出规则。
+  assert.equal(prepare.outputs.ref, '${{ steps.ref.outputs.ref }}')
+  const ref = prepare.steps.find((step) => step.id === 'ref')
+  assert.equal(ref.env.RESUME_REF, '${{ steps.version.outputs.ref }}')
+  assert.match(ref.env.DEFAULT_REF, /inputs\.dry-run && .*github\.event\.pull_request\.head\.sha/)
+  assert.equal(ref.run, 'echo "ref=${RESUME_REF:-${DEFAULT_REF}}" >> "$GITHUB_OUTPUT"')
+  // 构建、冒烟、汇总检出的是同一个提交：补发时就是标签所在的提交。
+  for (const job of [build, smoke, collect]) {
+    const checkout = job.steps.find((step) => String(step.uses).startsWith('actions/checkout@'))
+    assert.equal(checkout.with.ref, '${{ needs.prepare.outputs.ref }}')
   }
 })
 
@@ -452,7 +479,10 @@ test('直接调用可复用工作流时，没合并的 PR 进不了正式发布�
   assert.match(guard, /github\.event\.pull_request\.merged == true/)
   assert.match(guard, /github\.event\.pull_request\.head\.repo\.full_name == github\.repository/)
   const check = parsed.jobs.build.steps.find((step) => step.name === '校验 kit 与工作流版本一致')
-  assert.equal(check.env.ERK_WORKFLOW_REQUIRES, 'release-plan@1.4.0')
+  // 工作流用到的每一项 CLI 能力都登记在这份 CLI 里：名字写错的话，配套的 CLI 也会被当成太旧。
+  const required = check.env.ERK_WORKFLOW_REQUIRES.split(',')
+  assert.deepEqual(required, ['release-plan@1.4.0', 'resume-release@1.4.0'])
+  for (const item of required) assert.ok(WORKFLOW_CAPABILITIES.has(item.split('@')[0]), item)
   // 其它任务都依赖版本门禁，门禁不放行时它们不会运行。
   for (const name of ['build', 'collect']) {
     assert.ok(parsed.jobs[name].needs.includes('prepare'))

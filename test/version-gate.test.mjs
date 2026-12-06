@@ -1,11 +1,12 @@
 import assert from 'node:assert/strict'
-import { execFileSync } from 'node:child_process'
-import { cpSync, readFileSync } from 'node:fs'
-import { join } from 'node:path'
+import { execFileSync, spawnSync } from 'node:child_process'
+import { chmodSync, cpSync, readFileSync, rmSync } from 'node:fs'
+import { delimiter, join } from 'node:path'
 import { test } from 'node:test'
 import { defaultConfig } from '../src/lib/config.mjs'
 import { versionCommand } from '../src/lib/flow-release.mjs'
 import { kitRoot } from '../src/lib/sparkle-sdk.mjs'
+import * as versionGate from '../src/lib/version-gate.mjs'
 import { checkVersion } from '../src/lib/version-gate.mjs'
 import { commitAll, gitIn, initRepo, json, tempDir, write } from './helpers.mjs'
 
@@ -47,19 +48,25 @@ test('version 与 keys 不依赖已安装的第三方包，可以在 npm ci 之�
   assert.match(run('keys', 'generate', '--stdout'), /^[A-Za-z0-9+/]{43}=$/m)
 })
 
-/** 在临时项目里跑一次版本门禁，返回写进 GITHUB_OUTPUT 的字段。 */
-async function gate(t, targets) {
+/**
+ * 在临时项目里跑一次版本门禁，返回写进 GITHUB_OUTPUT 的字段。
+ * GITHUB_REPOSITORY 在 Actions 里始终存在：测试里临时去掉，发布的仓库由测试自己指定。
+ */
+async function gate(t, targets, { api, repository, dir: project_ } = {}) {
   const cwd = process.cwd()
-  const dir = project()
+  const dir = project_ ?? project()
   if (targets) json(join(dir, 'release-kit.config.json'), { targets })
   const output = join(tempDir('erk-gate-out-'), 'output')
+  const saved = process.env.GITHUB_REPOSITORY
   process.chdir(dir)
   process.env.GITHUB_OUTPUT = output
+  delete process.env.GITHUB_REPOSITORY
   t.after(() => {
     process.chdir(cwd)
     delete process.env.GITHUB_OUTPUT
+    if (saved !== undefined) process.env.GITHUB_REPOSITORY = saved
   })
-  await versionCommand()
+  await versionCommand({ api, repository })
   const text = readFileSync(output, 'utf8')
   const fields = Object.fromEntries(
     text
@@ -149,16 +156,205 @@ test('标签指向当前提交时允许重试发布', () => {
   assert.equal(checkVersion({ config: defaultConfig(), cwd: dir }).publish, true)
 })
 
-test('标签在别的提交且只有文档变化时跳过发布', () => {
+// 标签在别的提交上、发布输入没有变化时，要不要发布取决于 GitHub 上这个版本的 Release 处在哪种状态：
+// 只有标签、还是草稿、已经公开。门禁用传入的 api 读它；这里用假的 api，不访问 GitHub。
+const OCTO = { owner: 'octo', repo: 'app' }
+const releaseOf = (fields) => ({ tag_name: 'v1.0.0', draft: false, assets: [], ...fields })
+
+/** 记下门禁对 GitHub 的每一次读取；releases 是 /releases 列表接口的返回。 */
+function fakeApi(releases = []) {
+  const calls = []
+  return {
+    calls,
+    get(path) {
+      calls.push(path)
+      return path.includes('/releases?') ? releases : null
+    }
+  }
+}
+
+/** v1.0.0 的标签在上一个提交上，之后只改了文档。 */
+function taggedProject() {
   const dir = project()
   gitIn(dir, 'tag', '-a', 'v1.0.0', '-m', 'release')
   write(join(dir, 'README.md'), '# docs\n')
   write(join(dir, 'docs', 'guide.md'), '文档')
   commitAll(dir, 'docs only')
-  const result = checkVersion({ config: defaultConfig(), cwd: dir })
+  return { dir, tagCommit: gitIn(dir, 'rev-parse', 'v1.0.0^{}') }
+}
+
+test('标签在别的提交、Release 已公开且只有文档变化时跳过发布', () => {
+  const { dir } = taggedProject()
+  const api = fakeApi([releaseOf({})])
+  const result = checkVersion({ config: defaultConfig(), cwd: dir, api, repository: OCTO })
   assert.equal(result.publish, false)
-  assert.match(result.reason, /跳过/)
+  assert.equal(result.ref, '')
+  assert.match(result.reason, /v1\.0\.0 已发布.*跳过/)
+  // 草稿不会出现在 /releases/tags/{tag}，只能走列表接口按 tag_name 找。
+  assert.deepEqual(api.calls, ['repos/octo/app/releases?per_page=100&page=1'])
 })
+
+test('只有标签、没有 Release：发布输入没变化时从标签所在的提交补发，不静默跳过', () => {
+  const { dir, tagCommit } = taggedProject()
+  const api = fakeApi([])
+  const result = checkVersion({ config: defaultConfig(), cwd: dir, api, repository: OCTO })
+  assert.equal(result.publish, true)
+  assert.equal(result.ref, tagCommit)
+  assert.match(result.reason, /只有标签.*补发/)
+})
+
+test('Release 还是草稿：同样从标签所在的提交补发', () => {
+  const { dir, tagCommit } = taggedProject()
+  const api = fakeApi([releaseOf({ draft: true })])
+  const result = checkVersion({ config: defaultConfig(), cwd: dir, api, repository: OCTO })
+  assert.equal(result.publish, true)
+  assert.equal(result.ref, tagCommit)
+  assert.match(result.reason, /草稿.*补发/)
+})
+
+test('门禁只在需要时读 Release：没有标签、标签指向当前提交、演练模式都不访问 GitHub', () => {
+  const refusing = {
+    get() {
+      throw new Error('不应访问 GitHub')
+    }
+  }
+  const check = (dir, extra = {}) =>
+    checkVersion({ config: defaultConfig(), cwd: dir, api: refusing, repository: OCTO, ...extra })
+  const fresh = project()
+  assert.equal(check(fresh).publish, true)
+  assert.equal(check(fresh).ref, '')
+  // 标签指向当前提交：允许直接重试发布，不必读 Release。
+  const retry = project()
+  gitIn(retry, 'tag', 'v1.0.0')
+  assert.equal(check(retry).publish, true)
+  assert.equal(check(retry).ref, '')
+  // 演练模式不参考标签。
+  const { dir } = taggedProject()
+  assert.equal(check(dir, { dryRun: true }).publish, true)
+  assert.equal(check(dir, { dryRun: true }).ref, '')
+})
+
+test('读不到 Release 状态时报错并带上原因，不再静默跳过', () => {
+  const { dir } = taggedProject()
+  const api = {
+    get() {
+      throw new Error(
+        'gh api repos/octo/app/releases：HTTP 403 (Resource not accessible by integration)'
+      )
+    }
+  }
+  assert.throws(
+    () => checkVersion({ config: defaultConfig(), cwd: dir, api, repository: OCTO }),
+    /无法确认 v1\.0\.0 的 Release 是否已公开.*403/
+  )
+})
+
+test('标签所在的提交不在当前分支的历史里时拒绝补发', () => {
+  const dir = project()
+  gitIn(dir, 'tag', 'v1.0.0')
+  // 另起一条没有共同历史的分支，文件原样带过去：发布输入看起来没有变化。
+  gitIn(dir, 'checkout', '-q', '--orphan', 'unrelated')
+  commitAll(dir, 'unrelated history')
+  assert.throws(
+    () => checkVersion({ config: defaultConfig(), cwd: dir, api: fakeApi([]), repository: OCTO }),
+    /v1\.0\.0 的标签所在的提交不在当前分支的历史里.*拒绝补发/
+  )
+})
+
+test('标签所在提交里的版本号与标签不符时拒绝补发', () => {
+  const dir = project('9.9.9')
+  gitIn(dir, 'tag', 'v1.0.0')
+  write(
+    join(dir, 'package.json'),
+    `${JSON.stringify({ name: 'demo-app', version: '1.0.0', main: 'index.js' }, null, 2)}\n`
+  )
+  write(join(dir, 'changelogs', 'release-notes-v1.0.0.md'), '## 改进\n- 首个版本')
+  commitAll(dir, 'fix version')
+  // 只有 src 算发布输入：package.json 的变化不要求换版本号。
+  const config = defaultConfig()
+  config.releaseInputs.paths = ['src']
+  assert.throws(
+    () => checkVersion({ config, cwd: dir, api: fakeApi([]), repository: OCTO }),
+    /v1\.0\.0 的标签所在的提交里版本号是 9\.9\.9.*拒绝补发/
+  )
+})
+
+test('读 Release 的仓库：GITHUB_REPOSITORY 优先，其次是 origin 远程地址', () => {
+  const { dir } = taggedProject()
+  const resolve = versionGate.resolveGateRepository
+  const cases = [
+    ['git@github.com:octo/app.git', OCTO],
+    ['https://github.com/octo/app.git', OCTO],
+    ['https://github.com/octo/app', OCTO],
+    ['ssh://git@github.com/octo/app.git', OCTO]
+  ]
+  for (const [url, expected] of cases) {
+    gitIn(dir, 'remote', 'add', 'origin', url)
+    assert.deepEqual(resolve({ env: {}, cwd: dir }), expected, url)
+    gitIn(dir, 'remote', 'remove', 'origin')
+  }
+  assert.deepEqual(resolve({ env: { GITHUB_REPOSITORY: 'octo/app' }, cwd: dir }), OCTO)
+  assert.throws(
+    () => resolve({ env: {}, cwd: dir }),
+    /无法确定发布到哪个 GitHub 仓库.*GITHUB_REPOSITORY.*origin/
+  )
+})
+
+test('version 命令只在补发时写出 ref，工作流据此检出标签所在的提交', async (t) => {
+  const gateIn = async (releases) => {
+    const { dir, tagCommit } = taggedProject()
+    const { fields } = await gate(t, undefined, { api: fakeApi(releases), repository: OCTO, dir })
+    return { fields, tagCommit }
+  }
+  // 已公开：跳过，没有 ref。
+  const skipped = await gateIn([releaseOf({})])
+  assert.equal(skipped.fields.publish, 'false')
+  assert.equal(skipped.fields.ref, undefined)
+  // 只有标签：补发，ref 是标签所在的提交。
+  const resumed = await gateIn([])
+  assert.equal(resumed.fields.publish, 'true')
+  assert.equal(resumed.fields.ref, resumed.tagCommit)
+})
+
+test(
+  '命令行的原样调用：只有标签时输出补发，GITHUB_OUTPUT 带上标签所在的提交',
+  () => {
+    const { dir, tagCommit } = taggedProject()
+    gitIn(dir, 'remote', 'add', 'origin', 'https://github.com/octo/app.git')
+    const bin = tempDir('erk-gate-bin-')
+    const stateFile = join(bin, 'state.json')
+    cpSync(join(import.meta.dirname, 'fixtures', 'fake-gh.cjs'), join(bin, 'gh'))
+    chmodSync(join(bin, 'gh'), 0o755)
+    const output = join(bin, 'output')
+    const run = (releases) => {
+      json(stateFile, { tagExists: true, releases, latest: null, nextAssetId: 100 })
+      // GITHUB_OUTPUT 是追加写的：每次运行都从空文件开始。
+      rmSync(output, { force: true })
+      return spawnSync(process.execPath, [join(kitRoot, 'cli.mjs'), 'version'], {
+        cwd: dir,
+        encoding: 'utf8',
+        env: {
+          PATH: `${bin}${delimiter}${process.env.PATH}`,
+          HOME: process.env.HOME,
+          GH_TOKEN: 'test',
+          GITHUB_OUTPUT: output,
+          FAKE_GH_STATE: stateFile
+        }
+      })
+    }
+    // 只有标签：以前输出“跳过安装包构建与 Release”，现在补发。
+    const resumed = run([])
+    assert.equal(resumed.status, 0, `${resumed.stdout}${resumed.stderr}`)
+    assert.match(resumed.stdout, /v1\.0\.0 的标签已存在.*补发/)
+    assert.equal(readFileSync(output, 'utf8').match(/^ref=(.*)$/m)[1], tagCommit)
+    // 已公开：照常跳过，没有 ref。
+    const skipped = run([releaseOf({})])
+    assert.equal(skipped.status, 0, `${skipped.stdout}${skipped.stderr}`)
+    assert.match(skipped.stdout, /v1\.0\.0 已发布.*跳过/)
+    assert.equal(readFileSync(output, 'utf8').includes('ref='), false)
+  },
+  { skip: process.platform === 'win32' }
+)
 
 // 隐患 25：monorepo 里应用的子目录之外（共享包、根 lockfile）的变化也是这个应用的打包输入。
 test('monorepo：应用目录之外的共享包变化不算纯文档改动', () => {
@@ -182,7 +378,7 @@ test('monorepo：应用目录之外的共享包变化不算纯文档改动', () 
     () => checkVersion({ config: defaultConfig(), cwd: app }),
     /v1\.0\.0 已被使用且应用或打包文件发生变化.*(packages\/shared\/index\.js|package-lock\.json)/
   )
-  // 只有文档变化时照常跳过。
+  // 只有文档变化、而且那个版本已经公开时照常跳过。
   const docs = tempDir('erk-gate-')
   initRepo(docs)
   write(
@@ -195,7 +391,12 @@ test('monorepo：应用目录之外的共享包变化不算纯文档改动', () 
   write(join(docs, 'packages', 'shared', 'README.md'), '# 文档')
   commitAll(docs, 'docs only')
   assert.equal(
-    checkVersion({ config: defaultConfig(), cwd: join(docs, 'apps', 'desktop') }).publish,
+    checkVersion({
+      config: defaultConfig(),
+      cwd: join(docs, 'apps', 'desktop'),
+      api: fakeApi([releaseOf({})]),
+      repository: OCTO
+    }).publish,
     false
   )
   // releaseInputs.paths 相对仓库根目录：用它把检测范围限定到这个应用自己的输入。
@@ -213,7 +414,15 @@ test('monorepo：应用目录之外的共享包变化不算纯文档改动', () 
   commitAll(scoped, 'mobile change')
   const config = defaultConfig()
   config.releaseInputs.paths = ['apps/desktop']
-  assert.equal(checkVersion({ config, cwd: join(scoped, 'apps', 'desktop') }).publish, false)
+  assert.equal(
+    checkVersion({
+      config,
+      cwd: join(scoped, 'apps', 'desktop'),
+      api: fakeApi([releaseOf({})]),
+      repository: OCTO
+    }).publish,
+    false
+  )
 })
 
 test('标签在别的提交且打包输入变化时要求更新版本', () => {

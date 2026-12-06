@@ -118,12 +118,16 @@ jobs:
       github.event.pull_request.head.repo.full_name == github.repository)
     runs-on: ubuntu-24.04
     timeout-minutes: 10
+    # 门禁要读这个版本的 Release 是否已公开。令牌只交给读状态的那一步，并且只有读权限：私钥不进入这个任务。
+    permissions:
+      contents: read
     env:
       ERK_KIT_CONFIG: ${{ inputs.kit-config }}
     outputs:
       version: ${{ steps.version.outputs.version }}
       publish: ${{ steps.version.outputs.publish }}
       kit_major: ${{ steps.version.outputs.kit_major }}
+      ref: ${{ steps.ref.outputs.ref }}
       matrix: ${{ steps.matrix.outputs.matrix }}
       smoke: ${{ steps.matrix.outputs.smoke }}
     steps:
@@ -147,9 +151,18 @@ jobs:
         with:
           node-version: ${{ inputs.node-version }}
           package-manager-cache: false
+      # 标签已在别的提交上时，门禁要读这个版本的 Release 状态才知道该跳过还是补发：令牌只在这一步给出，且只读。
       - id: version
         working-directory: ${{ inputs.working-directory }}
         run: node "${{ github.workspace }}/.release-kit-src/cli.mjs" version ${{ inputs.dry-run && '--dry-run' || '' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+      # 后面的任务检出哪个提交：补发时是标签所在的提交（门禁给出），否则是上面门禁检出的那个提交。
+      - id: ref
+        env:
+          RESUME_REF: ${{ steps.version.outputs.ref }}
+          DEFAULT_REF: ${{ inputs.dry-run && github.event.pull_request.head.sha || github.event.pull_request.merge_commit_sha || github.ref }}
+        run: echo "ref=${RESUME_REF:-${DEFAULT_REF}}" >> "$GITHUB_OUTPUT"
       # 版本门禁按 release-kit.config 的 targets 给出每个目标的开关；这里把启用的目标连同 runner 拼成构建矩阵，
       # 没声明的目标不占 runner。任务级 if 不能引用 matrix，所以只能用动态矩阵来表达“跳过”。
       - id: matrix
@@ -246,7 +259,8 @@ jobs:
       - run: git config --global core.autocrlf false
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ inputs.dry-run && github.event.pull_request.head.sha || github.event.pull_request.merge_commit_sha || github.ref }}
+          # 由版本门禁决定：补发时是标签所在的提交，否则是合并提交（演练时是最新提交）。
+          ref: ${{ needs.prepare.outputs.ref }}
           persist-credentials: false
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
@@ -273,7 +287,7 @@ jobs:
         env:
           ERK_WORKFLOW_MAJOR: ${{ needs.prepare.outputs.kit_major }}
           # 这份工作流用到的 CLI 能力，以及各自从哪个版本开始有。
-          ERK_WORKFLOW_REQUIRES: release-plan@1.4.0
+          ERK_WORKFLOW_REQUIRES: release-plan@1.4.0,resume-release@1.4.0
       - name: 检查
         if: inputs.lint-command != ''
         run: ${{ inputs.lint-command }}
@@ -331,7 +345,8 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ inputs.dry-run && github.event.pull_request.head.sha || github.event.pull_request.merge_commit_sha || github.ref }}
+          # 与构建任务检出同一个提交（由版本门禁决定）：冒烟的就是要发布的那一份。
+          ref: ${{ needs.prepare.outputs.ref }}
           persist-credentials: false
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
@@ -376,7 +391,8 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ inputs.dry-run && github.event.pull_request.head.sha || github.event.pull_request.merge_commit_sha || github.ref }}
+          # 与构建任务检出同一个提交（由版本门禁决定）：汇总的就是刚构建的那一份。
+          ref: ${{ needs.prepare.outputs.ref }}
           fetch-depth: 0
           persist-credentials: false
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
