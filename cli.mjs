@@ -12,6 +12,7 @@ import {
   publishCommand,
   versionCommand
 } from './src/lib/flow-release.mjs'
+import { option, parseCommandLine } from './src/lib/cli-args.mjs'
 import { getCliMessages, promptLocale, resolveLocale } from './src/lib/i18n.mjs'
 import { kitVersion } from './src/lib/sparkle-sdk.mjs'
 import {
@@ -24,13 +25,6 @@ import {
 
 const PLATFORMS = { mac: 'darwin', win: 'win32', linux: 'linux' }
 
-function option(args, name) {
-  const index = args.indexOf(name)
-  if (index !== -1 && args[index + 1] !== undefined) return args[index + 1]
-  const inline = args.find((arg) => arg.startsWith(`${name}=`))
-  return inline ? inline.slice(name.length + 1) : undefined
-}
-
 function requireValue(value, message) {
   if (!value) throw new Error(message)
   return value
@@ -38,10 +32,8 @@ function requireValue(value, message) {
 
 async function main() {
   const argv = process.argv.slice(2)
+  const { command, args } = parseCommandLine(argv)
   const lang = option(argv, '--lang')
-  const first = argv[0]
-  const command = first && !first.startsWith('-') ? first : undefined
-  const args = command ? argv.slice(1) : argv
   switch (command) {
     case 'init': {
       const print = args.includes('--print')
@@ -90,6 +82,7 @@ async function main() {
         return keysGenerateCommand({
           out: option(args, '--out'),
           stdout: args.includes('--stdout'),
+          force: args.includes('--force'),
           lang
         })
       }
@@ -106,8 +99,16 @@ async function main() {
         ),
         bridge: option(args, '--bridge')
       })
-    default:
+    // 不带命令，或显式求帮助：打印用法，正常退出。
+    case undefined:
+    case 'help':
+    case '--help':
+    case '-h':
       process.stdout.write(getCliMessages(resolveLocale(lang)).help(kitVersion))
+      return
+    default:
+      // 拼错命令不能返回成功，否则脚本会把“什么都没做”当成已完成。
+      throw new Error(getCliMessages(resolveLocale(lang)).unknownCommand(command))
   }
 }
 

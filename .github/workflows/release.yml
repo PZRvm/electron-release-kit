@@ -36,9 +36,13 @@ on:
         description: 只允许来自该分支的已合并 PR 触发发布，留空则不限制
         default: ''
         type: string
+      kit-config:
+        description: 另一份 release-kit 配置文件的路径（相对 working-directory），留空用项目自己的配置
+        default: ''
+        type: string
       sparkle-public-ed-key:
-        description: Sparkle EdDSA 公钥（32 字节的 Base64），不是机密
-        required: true
+        description: Sparkle EdDSA 公钥（32 字节的 Base64），不是机密；targets 含 macOS 目标时必填
+        required: false
         type: string
       macos-arm64-runner:
         default: 'macos-15'
@@ -65,8 +69,8 @@ on:
         type: boolean
     secrets:
       SPARKLE_PRIVATE_KEY:
-        description: Sparkle EdDSA 私钥（32 字节 seed 的 Base64）
-        required: true
+        description: Sparkle EdDSA 私钥（32 字节 seed 的 Base64）；targets 含 macOS 目标时必填
+        required: false
 
 permissions:
   contents: read
@@ -92,6 +96,8 @@ jobs:
       github.event.pull_request.head.repo.full_name == github.repository)
     runs-on: ubuntu-24.04
     timeout-minutes: 10
+    env:
+      ERK_KIT_CONFIG: ${{ inputs.kit-config }}
     outputs:
       version: ${{ steps.version.outputs.version }}
       publish: ${{ steps.version.outputs.publish }}
@@ -137,6 +143,9 @@ jobs:
           RUNNER_WIN_ARM64: ${{ inputs.windows-arm64-runner }}
           RUNNER_LINUX_X64: ${{ inputs.linux-x64-runner }}
           RUNNER_LINUX_ARM64: ${{ inputs.linux-arm64-runner }}
+          # macOS 的安装包要用一对 Sparkle 密钥签名更新包。门禁只判断它们是否提供：私钥本身不进入这个任务。
+          SPARKLE_PUBLIC_ED_KEY: ${{ inputs.sparkle-public-ed-key }}
+          SPARKLE_PRIVATE_KEY_PROVIDED: ${{ secrets.SPARKLE_PRIVATE_KEY != '' }}
         run: |
           node <<'NODE' >> "$GITHUB_OUTPUT"
           const targets = {
@@ -154,10 +163,27 @@ jobs:
             if (!os) {
               throw new Error(`targets 声明了 ${id}，但它的 runner 输入为空：请填写对应的 runner，或从 targets 里去掉它`)
             }
-            include.push({ platform, arch, os })
+            include.push({ id, platform, arch, os })
           }
           if (!include.length) throw new Error('没有可构建的发布目标：请检查 targets 与 runner 输入')
-          console.log(`matrix=${JSON.stringify({ include })}`)
+          // Sparkle 密钥只与 macOS 目标有关：只发 Windows / Linux 的项目不必配置，缺了就在这里说清楚。
+          const mac = include.filter((target) => target.platform === 'mac')
+          if (mac.length) {
+            const names = mac.map((target) => target.id).join(' / ')
+            const missing = []
+            const key = process.env.SPARKLE_PUBLIC_ED_KEY || ''
+            if (!key) missing.push('sparkle-public-ed-key')
+            else if (!/^[A-Za-z0-9+/]{43}=$/.test(key)) {
+              throw new Error(`sparkle-public-ed-key 不是 32 字节 Ed25519 公钥的 Base64，无法给 ${names} 的更新包验签`)
+            }
+            if (process.env.SPARKLE_PRIVATE_KEY_PROVIDED !== 'true') missing.push('SPARKLE_PRIVATE_KEY')
+            if (missing.length) {
+              throw new Error(
+                `targets 声明了 ${names}，但缺少 ${missing.join(' 和 ')}：请在调用处传入 sparkle-public-ed-key（仓库 Variable）与 SPARKLE_PRIVATE_KEY（仓库 Secret）；只发 Windows / Linux 时请从 targets 里去掉 macOS 目标`
+              )
+            }
+          }
+          console.log(`matrix=${JSON.stringify({ include: include.map(({ id, ...target }) => target) })}`)
           NODE
 
   build:
@@ -174,6 +200,7 @@ jobs:
       # 也不执行，必须显式开启。
       CSC_FOR_PULL_REQUEST: 'true'
       SPARKLE_PUBLIC_ED_KEY: ${{ inputs.sparkle-public-ed-key }}
+      ERK_KIT_CONFIG: ${{ inputs.kit-config }}
     steps:
       # Windows runner 的 git 默认把 LF 改写成 CRLF；打包必须用仓库里的原始行尾。
       - run: git config --global core.autocrlf false
@@ -239,6 +266,7 @@ jobs:
       contents: write
     env:
       SPARKLE_PUBLIC_ED_KEY: ${{ inputs.sparkle-public-ed-key }}
+      ERK_KIT_CONFIG: ${{ inputs.kit-config }}
     # 按版本串行，避免不同 PR 对同一版本并发上传。
     concurrency:
       group: release-version-${{ needs.prepare.outputs.version }}

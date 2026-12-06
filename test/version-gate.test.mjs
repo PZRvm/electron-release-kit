@@ -47,45 +47,11 @@ test('version 与 keys 不依赖已安装的第三方包，可以在 npm ci 之�
   assert.match(run('keys', 'generate', '--stdout'), /^[A-Za-z0-9+/]{43}=$/m)
 })
 
-test('版本门禁按配置输出各发布目标的开关，工作流据此跳过未声明的目标', async (t) => {
+/** 在临时项目里跑一次版本门禁，返回写进 GITHUB_OUTPUT 的字段。 */
+async function gate(t, targets) {
   const cwd = process.cwd()
   const dir = project()
-  json(join(dir, 'release-kit.config.json'), { targets: ['mac-arm64', 'win-x64'] })
-  const output = join(tempDir('erk-gate-out-'), 'output')
-  process.chdir(dir)
-  process.env.GITHUB_OUTPUT = output
-  t.after(() => {
-    process.chdir(cwd)
-    delete process.env.GITHUB_OUTPUT
-  })
-  await versionCommand()
-  const fields = Object.fromEntries(
-    readFileSync(output, 'utf8')
-      .trim()
-      .split('\n')
-      .map((line) => {
-        const index = line.indexOf('=')
-        return [line.slice(0, index), line.slice(index + 1)]
-      })
-  )
-  assert.equal(fields.version, '1.0.0')
-  assert.equal(fields.publish, 'true')
-  assert.match(fields.kit_major, /^\d+$/)
-  assert.equal(fields.build_mac_arm64, 'true')
-  assert.equal(fields.build_mac_x64, 'false')
-  assert.equal(fields.build_win_x64, 'true')
-  // 可选目标没声明时开关为 false，工作流据此不为它占用 runner。
-  assert.equal(fields.build_win_arm64, 'false')
-  assert.equal(fields.build_linux_x64, 'false')
-  assert.equal(fields.build_linux_arm64, 'false')
-})
-
-test('声明了 Windows arm64 与 Linux 时，版本门禁打开对应的开关', async (t) => {
-  const cwd = process.cwd()
-  const dir = project()
-  json(join(dir, 'release-kit.config.json'), {
-    targets: ['mac-arm64', 'win-x64', 'win-arm64', 'linux-x64', 'linux-arm64']
-  })
+  if (targets) json(join(dir, 'release-kit.config.json'), { targets })
   const output = join(tempDir('erk-gate-out-'), 'output')
   process.chdir(dir)
   process.env.GITHUB_OUTPUT = output
@@ -95,10 +61,86 @@ test('声明了 Windows arm64 与 Linux 时，版本门禁打开对应的开关'
   })
   await versionCommand()
   const text = readFileSync(output, 'utf8')
-  assert.match(text, /build_win_arm64=true/)
-  assert.match(text, /build_linux_x64=true/)
-  assert.match(text, /build_linux_arm64=true/)
-  assert.match(text, /build_mac_x64=false/)
+  const fields = Object.fromEntries(
+    text
+      .trim()
+      .split('\n')
+      .map((line) => {
+        const index = line.indexOf('=')
+        return [line.slice(0, index), line.slice(index + 1)]
+      })
+  )
+  return { fields, text }
+}
+
+// 六个目标的开关；顺序与 TARGETS 一致。
+const SWITCHES = [
+  'build_mac_arm64',
+  'build_mac_x64',
+  'build_win_x64',
+  'build_win_arm64',
+  'build_linux_x64',
+  'build_linux_arm64'
+]
+const switchesOf = (fields) => SWITCHES.map((name) => fields[name])
+
+test('版本门禁按配置输出各发布目标的开关，工作流据此跳过未声明的目标', async (t) => {
+  const { fields } = await gate(t, ['mac-arm64', 'win-x64'])
+  assert.equal(fields.version, '1.0.0')
+  assert.equal(fields.publish, 'true')
+  assert.match(fields.kit_major, /^\d+$/)
+  // 可选目标没声明时开关为 false，工作流据此不为它占用 runner。
+  assert.deepEqual(switchesOf(fields), ['true', 'false', 'true', 'false', 'false', 'false'])
+})
+
+test('声明了 Windows arm64 与 Linux 时，版本门禁打开对应的开关', async (t) => {
+  const { fields } = await gate(t, [
+    'mac-arm64',
+    'win-x64',
+    'win-arm64',
+    'linux-x64',
+    'linux-arm64'
+  ])
+  assert.deepEqual(switchesOf(fields), ['true', 'false', 'true', 'true', 'true', 'true'])
+})
+
+test('只发 macOS、只发 Windows、只发 Linux 时，门禁只为声明的目标打开开关', async (t) => {
+  for (const [targets, expected] of [
+    [['win-x64'], ['false', 'false', 'true', 'false', 'false', 'false']],
+    [
+      ['win-x64', 'win-arm64'],
+      ['false', 'false', 'true', 'true', 'false', 'false']
+    ],
+    [['mac-arm64'], ['true', 'false', 'false', 'false', 'false', 'false']],
+    [
+      ['mac-arm64', 'mac-x64'],
+      ['true', 'true', 'false', 'false', 'false', 'false']
+    ],
+    [
+      ['linux-x64', 'linux-arm64'],
+      ['false', 'false', 'false', 'false', 'true', 'true']
+    ],
+    [
+      ['linux-arm64', 'win-arm64'],
+      ['false', 'false', 'false', 'true', 'false', 'true']
+    ]
+  ]) {
+    const { fields } = await gate(t, targets)
+    assert.deepEqual(switchesOf(fields), expected, targets.join(' + '))
+    assert.equal(fields.publish, 'true')
+  }
+})
+
+test('targets 为空时版本门禁直接报错，不会一个目标都不构建', async () => {
+  const cwd = process.cwd()
+  const dir = project()
+  json(join(dir, 'release-kit.config.json'), { targets: [] })
+  process.chdir(dir)
+  try {
+    await assert.rejects(versionCommand, /targets 不能为空/)
+  } finally {
+    process.chdir(cwd)
+  }
 })
 
 test('标签指向当前提交时允许重试发布', () => {

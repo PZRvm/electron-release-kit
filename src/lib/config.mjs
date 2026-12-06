@@ -23,10 +23,9 @@ export const TARGETS = [
   { id: 'linux-x64', platform: 'linux', arch: 'x64' },
   { id: 'linux-arm64', platform: 'linux', arch: 'arm64' }
 ]
-// Apple Silicon 与 Windows x64 必须发布：kit 不支持只发其中一个平台。
-const REQUIRED_TARGETS = ['mac-arm64', 'win-x64']
 // 不写 targets 时只构建这三个。Windows arm64 与 Linux 必须显式声明，
 // 已有项目升级 kit 后发布的内容不会自己变多。
+// targets 可以只写一个平台甚至一个架构（例如只发 Windows），唯一的要求是不能为空。
 const DEFAULT_TARGETS = ['mac-arm64', 'mac-x64', 'win-x64']
 
 /** 不配置 targets 时发布的三个目标，按固定顺序给出。 */
@@ -98,16 +97,12 @@ function validate(config, projectDir) {
   if (!Array.isArray(config.targets) || !config.targets.every((id) => known.includes(id))) {
     throw new Error(`targets 只能是 ${known.join(' / ')} 的组合`)
   }
+  // 至少要发一个目标，否则工作流没有任何构建可做。
+  if (!config.targets.length) {
+    throw new Error(`targets 不能为空：至少声明一个发布目标（${known.join(' / ')}）`)
+  }
   if (new Set(config.targets).size !== config.targets.length) {
     throw new Error('targets 不能重复')
-  }
-  const optional = TARGETS.filter((target) => !REQUIRED_TARGETS.includes(target.id))
-  for (const id of REQUIRED_TARGETS) {
-    if (!config.targets.includes(id)) {
-      throw new Error(
-        `targets 必须包含 ${id}，可以省略的只有 ${optional.map((target) => target.id).join(' / ')}`
-      )
-    }
   }
   for (const [label, list] of [
     ['releaseInputs.paths', releaseInputs.paths],

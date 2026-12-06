@@ -97,14 +97,14 @@ const { initSparkle } = require('electron-release-kit/main')
 
 ### `Sparkle` 实例方法与属性
 
-| 成员                           | 类型 / 返回值 | 说明                                                                                                                                                        |
-| ------------------------------ | ------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `sparkle.available`            | `boolean`     | 原生桥是否已就绪                                                                                                                                            |
-| `sparkle.reason`               | `string`      | 不可用原因：`unsupported-platform`（非 macOS）、`bridge-missing`（开发模式无桥文件）、`bridge-invalid`（桥导出接口不完整）、`init-failed`（加载或启动失败） |
-| `sparkle.init(onEvent?)`       | `boolean`     | 手动启动 Sparkle；重复调用无副作用                                                                                                                          |
-| `sparkle.checkForUpdates()`    | `boolean`     | 弹出官方标准更新窗口。不可用或上一个会话尚未结束时忽略本次调用并返回 `false`                                                                                |
-| `sparkle.canCheckForUpdates()` | `boolean`     | 更新器是否已就绪且可发起新检查（适合程序化触发前轮询判断或控制菜单置灰）                                                                                    |
-| `sparkle.on(type, listener)`   | `() => void`  | 按事件类型订阅，返回取消订阅的函数                                                                                                                          |
+| 成员                           | 类型 / 返回值 | 说明                                                                                                                                                                          |
+| ------------------------------ | ------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `sparkle.available`            | `boolean`     | 原生桥是否已就绪                                                                                                                                                              |
+| `sparkle.reason`               | `string`      | 不可用原因：`unsupported-platform`（非 macOS）、`bridge-missing`（开发模式无桥文件）、`bridge-invalid`（桥导出接口不完整）、`init-failed`（加载或启动失败）；可用时为空字符串 |
+| `sparkle.init(onEvent?)`       | `boolean`     | 手动启动 Sparkle；重复调用无副作用                                                                                                                                            |
+| `sparkle.checkForUpdates()`    | `boolean`     | 弹出官方标准更新窗口。不可用或上一个会话尚未结束时忽略本次调用并返回 `false`                                                                                                  |
+| `sparkle.canCheckForUpdates()` | `boolean`     | 更新器是否已就绪且可发起新检查（适合程序化触发前轮询判断或控制菜单置灰）                                                                                                      |
+| `sparkle.on(type, listener)`   | `() => void`  | 按事件类型订阅，返回取消订阅的函数                                                                                                                                            |
 
 > 原生桥只导出 `init`、`checkForUpdates`、`canCheckForUpdates` 三个底层函数，更新界面、下载、验签和替换重启均由官方 `Sparkle.framework` 完成。
 
@@ -118,13 +118,13 @@ const { initSparkle } = require('electron-release-kit/main')
 
 ### 日常使用命令
 
-| 命令             | 说明                                                                                          | 示例                                                        |
-| ---------------- | --------------------------------------------------------------------------------------------- | ----------------------------------------------------------- |
-| `init [选项]`    | 在 `.github/workflows/release.yml` 生成发布工作流入口；加 `--print` 只预览不写文件            | `npx erk init --lang zh-CN --branch main --head-branch dev` |
-| `keys generate`  | 生成一对 Sparkle EdDSA 密钥（`--stdout` 打印到终端，`--out <路径>` 保存私钥到**项目目录外**） | `npx erk keys generate --stdout`                            |
-| `keys check`     | 校验环境变量 `SPARKLE_PUBLIC_ED_KEY` 与 `SPARKLE_PRIVATE_KEY` 格式正确且配对                  | `npx erk keys check`                                        |
-| `build [参数]`   | 使用生成的发布配置调用 `electron-builder`，原样透传参数                                       | `npx erk build --mac --arm64`                               |
-| `headers <版本>` | 下载指定版本 Electron headers 并打印 SHA-256，供配置 `sparkle.headers.sha256` 参考            | `npx erk headers 33.4.11`                                   |
+| 命令             | 说明                                                                                                                                  | 示例                                                        |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------- |
+| `init [选项]`    | 在 `.github/workflows/release.yml` 生成发布工作流入口；加 `--print` 只预览不写文件                                                    | `npx erk init --lang zh-CN --branch main --head-branch dev` |
+| `keys generate`  | 生成一对 Sparkle EdDSA 密钥（`--stdout` 打印到终端，`--out <路径>` 保存私钥到**项目目录外**；目标文件已存在时拒绝，`--force` 才替换） | `npx erk keys generate --stdout`                            |
+| `keys check`     | 校验环境变量 `SPARKLE_PUBLIC_ED_KEY` 与 `SPARKLE_PRIVATE_KEY` 格式正确且配对                                                          | `npx erk keys check`                                        |
+| `build [参数]`   | 使用生成的发布配置调用 `electron-builder`，原样透传参数                                                                               | `npx erk build --mac --arm64`                               |
+| `headers <版本>` | 下载指定版本 Electron headers 并打印 SHA-256，供配置 `sparkle.headers.sha256` 参考                                                    | `npx erk headers 33.4.11`                                   |
 
 `init` 支持的可选参数：`--branch`（发布分支，默认 `main`）、`--head-branch`（限制来源 PR 分支）、`--working-directory`（Monorepo 子目录，默认 `.`）、`--build-command`（构建命令，默认 `npm run build`）、`--lang`（输出语言：`zh-CN` / `zh-TW` / `en`）、`--print`。
 

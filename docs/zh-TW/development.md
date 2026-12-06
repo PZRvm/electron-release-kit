@@ -28,7 +28,7 @@ electron-release-kit/
 │   └── lib/                 # 版本門禁、打包設定、appcast、原子發布、i18n 等核心模組
 ├── examples/plain/          # 無打包工具最小 Electron 範例（同時用於 CI 全流程演練）
 ├── test/                    # Node 原生 test runner 單元測試與回歸測試
-└── .github/workflows/       # release.yml（可複用發布流）、selftest.yml、publish-npm.yml
+└── .github/workflows/       # release.yml（可複用發布流）、selftest.yml、selftest-single-platform.yml、publish-npm.yml
 ```
 
 ---
@@ -57,6 +57,8 @@ electron-release-kit/
 3. **一次性金鑰 + 全流程 `dry-run` 演練**：現場產生一次性 Sparkle EdDSA 金鑰對，以 `examples/plain`（宣告全部六個目標）為目標跑通 `release.yml` 的版本門禁、各目標建置與產物彙總驗證（演練模式不建立 tag 與 GitHub Release）。
 4. **安裝包啟動冒煙**：把演練產出的 Windows（x64 / arm64）與 Linux AppImage（x64 / arm64）下載到對應架構的 runner 上，靜默安裝或直接啟動；應用依 `ERK_EXAMPLE_QUIT_AFTER_MS` 自動正常退出即視為通過，用來代替手邊沒有的實體機。
 
+另外，[Single-platform self-test](../../.github/workflows/selftest-single-platform.yml) 會在同樣的觸發條件下單獨跑一次**只發 Windows 的發布流程演練**：用 `examples/plain/release-kit.win-only.json` 只宣告兩個 Windows 目標，並且不提供任何 Sparkle 金鑰，走通版本門禁、兩個 Windows 建置與彙總驗證。它與上面的演練分成兩次執行，因為同一次執行裡的產物不能重名。
+
 ---
 
 ## 發布新版本（維護者指南）
@@ -79,8 +81,8 @@ electron-release-kit/
 3. 推送標籤後，[Publish to npm](../../.github/workflows/publish-npm.yml) 工作流程會自動執行：
    - 驗證標籤名稱與 `package.json` 版本號一致；
    - 執行完整測試 `npm test`；
-   - 透過 OIDC Trusted Publisher 發布到 npm（若該版本已存在則安全跳過，重複推標籤不報錯）；
-   - 自動將主版本標籤（如 `v1`）強制指向新版本提交，保證消費方引用的 `@v1` 始終對應最新小版本。
+   - 透過 OIDC Trusted Publisher 發布到 npm（該版本已在 npm 上時跳過；查詢 npm 失敗時直接報錯，不會被誤判成未發布）；
+   - 把主版本標籤（如 `v1`）指向新版本提交，保證消費方引用的 `@v1` 對應最新小版本。這一步不以 npm 上是否已有該版本為條件（上一次執行在發布成功後才失敗時，重跑也能把標籤補上）；標籤已經指向不低於本版本的提交時保持不變，後完成的舊版本不會把入口拉回去。
 
 ### 2. npm Trusted Publisher、2FA 與暫存區注意事項
 

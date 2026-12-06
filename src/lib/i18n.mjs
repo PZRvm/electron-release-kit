@@ -103,7 +103,7 @@ const MESSAGES = {
   publish <附件目录> [产物目录]
       原子发布 GitHub Release
   keys generate (--stdout | --out <项目外的文件>) [--lang <zh-CN|zh-TW|en>]
-      生成 Sparkle EdDSA 密钥对
+      生成 Sparkle EdDSA 密钥对；--out 的文件已存在时拒绝，--force 才替换
   keys check [--lang <zh-CN|zh-TW|en>]
       校验环境里的 Sparkle 公钥与私钥是否匹配
   headers <Electron 版本>
@@ -132,8 +132,12 @@ const MESSAGES = {
       insideProject: (file) => `私钥不能放在项目目录内：${file}`,
       privateKeyWritten: (file) =>
         `私钥已写入 ${file}，请把文件内容填入仓库 Secret SPARKLE_PRIVATE_KEY 并妥善备份。`,
+      keyExists: (file) =>
+        `${file} 已存在，未覆盖。已发布的应用只认打包时写入的公钥：私钥一旦丢失或被换掉，老用户将再也收不到更新。确认要换一把新私钥请加 --force`,
+      symlinkRefused: (file) => `不能通过符号链接写入私钥：${file}`,
       keysMatched: 'SPARKLE_PUBLIC_ED_KEY 与 SPARKLE_PRIVATE_KEY 格式正确且相互匹配'
-    }
+    },
+    unknownCommand: (command) => `未知命令 "${command}"：运行 erk 查看全部命令`
   },
   'zh-TW': {
     help: (kitVersion) => `electron-release-kit ${kitVersion}
@@ -161,7 +165,7 @@ const MESSAGES = {
   publish <附件目錄> [產物目錄]
       原子發布 GitHub Release
   keys generate (--stdout | --out <專案外的檔案>) [--lang <zh-CN|zh-TW|en>]
-      產生 Sparkle EdDSA 金鑰對
+      產生 Sparkle EdDSA 金鑰對；--out 的檔案已存在時拒絕，--force 才替換
   keys check [--lang <zh-CN|zh-TW|en>]
       檢查環境中的 Sparkle 公鑰與私鑰是否配對
   headers <Electron 版本>
@@ -190,8 +194,12 @@ const MESSAGES = {
       insideProject: (file) => `私鑰不能放在專案目錄內：${file}`,
       privateKeyWritten: (file) =>
         `私鑰已寫入 ${file}，請將檔案內容填入儲存庫 Secret SPARKLE_PRIVATE_KEY 並妥善備份。`,
+      keyExists: (file) =>
+        `${file} 已存在，未覆蓋。已發布的應用程式只認打包時寫入的公鑰：私鑰一旦遺失或被換掉，舊用戶將再也收不到更新。確認要換一把新私鑰請加 --force`,
+      symlinkRefused: (file) => `不能透過符號連結寫入私鑰：${file}`,
       keysMatched: 'SPARKLE_PUBLIC_ED_KEY 與 SPARKLE_PRIVATE_KEY 格式正確且相互配對'
-    }
+    },
+    unknownCommand: (command) => `未知指令 "${command}"：執行 erk 查看全部指令`
   },
   en: {
     help: (kitVersion) => `electron-release-kit ${kitVersion}
@@ -219,7 +227,7 @@ Usage: erk <command> [options]
   publish <assets-dir> [artifacts-dir]
       Atomically publish the GitHub Release
   keys generate (--stdout | --out <file-outside-project>) [--lang <zh-CN|zh-TW|en>]
-      Generate a Sparkle EdDSA key pair
+      Generate a Sparkle EdDSA key pair; refuses to overwrite an existing --out file unless --force
   keys check [--lang <zh-CN|zh-TW|en>]
       Verify that SPARKLE_PUBLIC_ED_KEY matches SPARKLE_PRIVATE_KEY
   headers <electron-version>
@@ -250,8 +258,13 @@ Global options: --lang <zh-CN|zh-TW|en> (also honors ERK_LANG or system LANG)
       insideProject: (file) => `Private key cannot be placed inside the project directory: ${file}`,
       privateKeyWritten: (file) =>
         `Private key written to ${file}. Save its contents in repository Secret SPARKLE_PRIVATE_KEY and back it up safely.`,
+      keyExists: (file) =>
+        `${file} already exists and was not overwritten. Published apps only trust the public key baked in at build time: if the private key is lost or replaced, existing users can no longer update. Pass --force to generate a new key anyway`,
+      symlinkRefused: (file) =>
+        `Refusing to write the private key through a symbolic link: ${file}`,
       keysMatched: 'SPARKLE_PUBLIC_ED_KEY and SPARKLE_PRIVATE_KEY are valid and match'
-    }
+    },
+    unknownCommand: (command) => `Unknown command "${command}". Run erk to list all commands`
   }
 }
 

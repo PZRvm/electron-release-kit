@@ -1,6 +1,6 @@
 'use strict'
 // electron-builder 的 afterPack 入口：afterPack: electron-release-kit/after-pack
-// 先执行消费方自己的钩子，再在 macOS 上嵌入 Sparkle，最后写出构建清单。
+// 先执行消费方自己的钩子，写出发布说明，再在 macOS 上嵌入 Sparkle，最后写出构建清单。
 const { createRequire } = require('node:module')
 const { join, resolve } = require('node:path')
 const { pathToFileURL } = require('node:url')
@@ -36,6 +36,9 @@ async function afterPack(context) {
     const hook = await loadHook(specifier, projectDir)
     if (hook) await hook(context)
   }
+  // 发布说明是每次发布的附件，每个平台都要写：只发 Windows / Linux 时没有 macOS 收尾步骤来提供它。
+  // 先于后面的步骤写出：缺发布说明时不必等到嵌入 Sparkle 之后才失败。
+  app.writeReleaseNotes(context, config)
   if (context.electronPlatformName !== 'darwin') {
     app.writePlainManifest(context, config, context.electronPlatformName, arch)
     return

@@ -14,6 +14,7 @@ import {
 import { json, tempDir, write } from './helpers.mjs'
 
 const repository = { owner: 'octo', repo: 'app' }
+const DEFAULT_IDS = ['mac-arm64', 'mac-x64', 'win-x64']
 
 function configDir(name, value) {
   const dir = tempDir('erk-config-')
@@ -62,8 +63,7 @@ test('未知键、类型错误、保留键和缺失的 SHA-256 都会报错', as
     [{ targets: 'mac-arm64' }, /targets 应为数组/],
     [{ targets: ['mac-arm64', 'freebsd-x64', 'win-x64'] }, /targets 只能是/],
     [{ targets: ['mac-arm64', 'mac-arm64', 'win-x64'] }, /不能重复/],
-    [{ targets: ['mac-arm64', 'mac-x64'] }, /必须包含 win-x64/],
-    [{ targets: ['win-x64'] }, /必须包含 mac-arm64/]
+    [{ targets: [] }, /targets 不能为空/]
   ]
   for (const [value, message] of cases) {
     const dir = configDir('release-kit.config.json', value)
@@ -93,6 +93,26 @@ test('targets 默认是原有三项；可选目标要显式声明，解析结果
     resolveTargets(full),
     TARGETS.filter((target) => target.id !== 'mac-x64')
   )
+})
+
+test('只发 macOS、只发 Windows、只发 Linux 或任意组合都可以，唯一的硬约束是不能为空', async () => {
+  // 六个目标的全部 63 种非空组合都要能通过校验：只发一个平台（甚至一个架构）也是合法的发布。
+  const ids = TARGETS.map((target) => target.id)
+  let combinations = 0
+  for (let mask = 1; mask < 1 << ids.length; mask++) {
+    const picked = ids.filter((_, index) => mask & (1 << index))
+    // 故意倒着写：解析结果仍按 TARGETS 的固定顺序给出。
+    const dir = configDir('release-kit.config.json', { targets: [...picked].reverse() })
+    const { config } = await loadKitConfig(dir)
+    assert.deepEqual(
+      resolveTargets(config).map((target) => target.id),
+      picked
+    )
+    combinations++
+  }
+  assert.equal(combinations, 63)
+  // 不写 targets 仍然是原有的三个目标。
+  assert.deepEqual((await loadKitConfig(tempDir('erk-config-'))).config.targets, DEFAULT_IDS)
 })
 
 test('sparkle.bridge 指向项目自己的桥源码，路径相对于应用目录', async () => {

@@ -8,7 +8,7 @@
 [![Kit self-test](https://github.com/PZRvm/electron-release-kit/actions/workflows/selftest.yml/badge.svg)](https://github.com/PZRvm/electron-release-kit/actions/workflows/selftest.yml)
 
 **Give any `electron-builder` app cross-platform auto-releases and auto-updates in 10 minutes.**  
-Ship official Sparkle + EdDSA auto-updates on macOS **without an Apple Developer certificate**, keep NSIS updates on Windows via `electron-updater`, and package + validate + publish every declared target atomically from a single reusable GitHub Actions workflow. Windows arm64 and Linux (AppImage) are available as optional targets.
+Ship official Sparkle + EdDSA auto-updates on macOS **without an Apple Developer certificate**, keep NSIS updates on Windows via `electron-updater`, and package + validate + publish every declared target atomically from a single reusable GitHub Actions workflow. Targets are freely combinable: Windows arm64 and Linux (AppImage) are optional, and you can also ship macOS only or Windows only.
 
 ![electron-release-kit architecture overview](https://raw.githubusercontent.com/PZRvm/electron-release-kit/main/docs/assets/en/architecture-overview.png)
 
@@ -61,7 +61,7 @@ name: Release
 
 on:
   pull_request:
-    branches: [main]
+    branches: ["main"]
     types: [closed]
 
 jobs:
@@ -103,6 +103,8 @@ In your GitHub repository under **Settings → Secrets and variables → Actions
 >
 > 1. Do **not** put `SPARKLE_PUBLIC_ED_KEY` under Secrets—the workflow reads `${{ vars.SPARKLE_PUBLIC_ED_KEY }}` from **Variables**.
 > 2. **Back up `SPARKLE_PRIVATE_KEY` offline.** Installed versions only trust the public key baked into `Info.plist` at build time, so you must keep the same key pair for the lifetime of the app.
+
+> **Apps that ship only Windows / Linux can skip this step**: when `targets` has no macOS target, no Sparkle key is needed — leave both values empty (requires 1.4.0 or later).
 
 ### Step 4: Wire "Check for Updates" in the main process
 
@@ -165,7 +167,7 @@ Sparkle handles the update UI, download, EdDSA verification, and relaunch automa
 
 ## What gets published in each Release?
 
-Every successful run publishes **10 required assets** with the default three targets (plus an optional Windows `.blockmap`) to a single GitHub Release — 7 of them without the Intel Mac build:
+Every successful run publishes **10 required assets** with the default three targets (plus an optional Windows `.blockmap`) to a single GitHub Release — 7 of them without the Intel Mac build, and only the matching files when fewer targets are declared:
 
 - **macOS first install**: `*-mac-arm64.dmg`, `*-mac-x64.dmg` (verified with `hdiutil verify`)
 - **macOS auto-update**: `*-mac-arm64.zip`, `*-mac-x64.zip`, `appcast-arm64.xml`, `appcast-x64.xml` (EdDSA signed)
@@ -178,7 +180,7 @@ Declare the optional targets to publish more. `win-arm64` adds `*-win-arm64-setu
 
 ## Choose which platforms to release
 
-Each app decides this in its own `release-kit.config.json` (app root); nothing changes in this repository. Without a `targets` key, the original three targets are built and published. To ship only macOS Apple Silicon and Windows x64, list the targets you want:
+Each app decides this in its own `release-kit.config.json` (app root); nothing changes in this repository. Without a `targets` key, the original three targets are built and published. Pick any of the six targets — listing just a few is fine. For example, an app that does not support Intel Macs yet ships only macOS Apple Silicon and Windows x64:
 
 ```json
 {
@@ -186,7 +188,15 @@ Each app decides this in its own `release-kit.config.json` (app root); nothing c
 }
 ```
 
-The workflow then starts no Intel build job, and `collect` / `publish` validate only the listed targets. A build for a target that is not listed fails the run instead of being published silently.
+The workflow then starts only the listed targets, and `collect` / `publish` validate only those. A build for a target that is not listed fails the run instead of being published silently.
+
+A single platform works too. When `targets` has no macOS target, no Sparkle key is needed (`sparkle-public-ed-key` and `SPARKLE_PRIVATE_KEY` can both be left empty) — for example, a Windows-only app:
+
+```json
+{
+  "targets": ["win-x64", "win-arm64"]
+}
+```
 
 Windows arm64 and Linux are opt-in: list them to build and publish them.
 
@@ -196,31 +206,30 @@ Windows arm64 and Linux are opt-in: list them to build and publish them.
 }
 ```
 
-| What you want to publish                                        | Supported            |
-| --------------------------------------------------------------- | -------------------- |
-| The three default targets (macOS arm64, macOS x64, Windows x64) | ✅                   |
-| macOS Apple Silicon + Windows x64                               | ✅                   |
-| Windows arm64 (optional)                                        | ✅                   |
-| Linux AppImage for x64 / arm64 (optional)                       | ✅                   |
-| Apple Silicon or Windows x64 missing                            | ❌ both are required |
-| Windows only, or macOS only                                     | ❌                   |
-| Other Linux package formats (deb, rpm, snap, Flatpak)           | ❌ AppImage only     |
+| What you want to publish                                          | Supported                      |
+| ----------------------------------------------------------------- | ------------------------------ |
+| The three default targets (macOS arm64, macOS x64, Windows x64)   | ✅                             |
+| macOS Apple Silicon + Windows x64                                 | ✅                             |
+| macOS only (Apple Silicon and/or Intel)                           | ✅                             |
+| Windows only (x64 and/or arm64)                                   | ✅                             |
+| Windows arm64 (optional)                                          | ✅                             |
+| Linux AppImage for x64 / arm64 (optional; Linux only is fine too) | ✅                             |
+| Empty `targets`                                                   | ❌ declare at least one target |
+| Other Linux package formats (deb, rpm, snap, Flatpak)             | ❌ AppImage only               |
 
-`targets` requires electron-release-kit 1.2.0 or later; `win-arm64` and the Linux targets require 1.3.0 or later. Older versions reject unknown keys. See [Configuration](https://github.com/PZRvm/electron-release-kit/blob/main/docs/en/configuration.md#full-configuration-schema) for the full reference.
-
----
+`targets` requires electron-release-kit 1.2.0 or later; a single-platform release (or any `targets` list without macOS) requires 1.4.0 or later; `win-arm64` and the Linux targets require 1.3.0 or later. Older versions reject unknown keys. See [Configuration](https://github.com/PZRvm/electron-release-kit/blob/main/docs/en/configuration.md#full-configuration-schema) for the full reference.
 
 ## Common workflow inputs
 
-| Input                   | Default      | Description                                                            |
-| ----------------------- | ------------ | ---------------------------------------------------------------------- |
-| `build-command`         | **required** | Command that produces the production build (e.g. `npm run build`)      |
-| `sparkle-public-ed-key` | **required** | Sparkle EdDSA public key (stored in repository Variable, not a secret) |
-| `working-directory`     | `.`          | Directory of the app; use for monorepos                                |
-| `head-branch`           | empty        | Publish only pull requests merged from this branch (empty allows any)  |
-| `output-directory`      | `dist`       | Output directory of `electron-builder`                                 |
-| `lint-command`          | empty        | Optional check command run before building                             |
-| `dry-run`               | `false`      | Build, sign, and validate only; create no git tag or Release           |
+| Input                   | Default            | Description                                                                                                            |
+| ----------------------- | ------------------ | ---------------------------------------------------------------------------------------------------------------------- |
+| `build-command`         | **required**       | Command that produces the production build (e.g. `npm run build`)                                                      |
+| `sparkle-public-ed-key` | required for macOS | Sparkle EdDSA public key (stored in repository Variable, not a secret); leave empty when `targets` has no macOS target |
+| `working-directory`     | `.`                | Directory of the app; use for monorepos                                                                                |
+| `head-branch`           | empty              | Publish only pull requests merged from this branch (empty allows any)                                                  |
+| `output-directory`      | `dist`             | Output directory of `electron-builder`                                                                                 |
+| `lint-command`          | empty              | Optional check command run before building                                                                             |
+| `dry-run`               | `false`            | Build, sign, and validate only; create no git tag or Release                                                           |
 
 See [Configuration](https://github.com/PZRvm/electron-release-kit/blob/main/docs/en/configuration.md#workflow-inputs--secrets) for the full input list and `release-kit.config.json`.
 

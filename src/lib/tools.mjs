@@ -1,6 +1,16 @@
 // erk keys / headers / init / native-smoke：接入与自测用的辅助命令。
 import { execFileSync } from 'node:child_process'
-import { existsSync, mkdirSync, realpathSync, writeFileSync } from 'node:fs'
+import { randomBytes } from 'node:crypto'
+import {
+  chmodSync,
+  existsSync,
+  lstatSync,
+  mkdirSync,
+  realpathSync,
+  renameSync,
+  statSync,
+  writeFileSync
+} from 'node:fs'
 import { basename, dirname, join, relative, resolve } from 'node:path'
 import { getCliMessages, resolveLocale } from './i18n.mjs'
 import { generateSparkleKeys, validateSigningKeys } from './keys.mjs'
@@ -30,9 +40,62 @@ function isInside(parent, file) {
   return !path.startsWith('..') && !path.startsWith('/')
 }
 
-/** 生成一对 Sparkle 密钥。私钥默认写入项目目录之外，避免误提交。 */
-export function keysGenerateCommand({ out, stdout, lang }) {
-  const messages = getCliMessages(resolveLocale(lang)).keys
+// 私钥不能写进仓库：项目边界取 git 根目录，不在 git 仓库里时退回当前目录。
+function projectRoot() {
+  try {
+    return realpathSync(
+      execFileSync('git', ['rev-parse', '--show-toplevel'], {
+        encoding: 'utf8',
+        stdio: ['ignore', 'pipe', 'ignore']
+      }).trim()
+    )
+  } catch {
+    return resolve(process.cwd())
+  }
+}
+
+/** 私钥文件只能属主读写（权限位 0600）：其它权限都可能让同机的其它用户读到它。 */
+export function assertPrivateKeyMode(mode) {
+  if (process.platform === 'win32') return
+  const permission = mode & 0o777
+  if (permission !== 0o600) {
+    throw new Error(`私钥文件权限应为 0600，实际是 ${permission.toString(8).padStart(4, '0')}`)
+  }
+}
+
+/** 写出私钥：独占创建，不覆盖已有文件，也不跟随符号链接。 */
+function savePrivateKey(file, content, { force, messages }) {
+  mkdirSync(dirname(file), { recursive: true })
+  // 符号链接可能指向仓库里的文件，或者被别人换掉：不跟随写入。
+  if (lstatSync(file, { throwIfNoEntry: false })?.isSymbolicLink()) {
+    throw new Error(messages.symlinkRefused(file))
+  }
+  if (force) {
+    // 替换已有的普通文件：先写同目录的临时文件再改名，中途失败不会留下半截私钥。
+    const pending = join(dirname(file), `.${basename(file)}.${randomBytes(6).toString('hex')}.tmp`)
+    writeFileSync(pending, content, { mode: 0o600, flag: 'wx' })
+    renameSync(pending, file)
+  } else {
+    // wx：路径已存在（包括符号链接）时直接失败，不存在“先检查再写入”之间的空档。
+    try {
+      writeFileSync(file, content, { mode: 0o600, flag: 'wx' })
+    } catch (error) {
+      if (error.code !== 'EEXIST') throw error
+      throw new Error(messages.keyExists(file))
+    }
+  }
+  // 创建时的 mode 会被 umask 改写：以 0600 落盘后再核对一次。
+  chmodSync(file, 0o600)
+  assertPrivateKeyMode(statSync(file).mode)
+}
+
+/**
+ * 生成一对 Sparkle 密钥。私钥默认写入项目目录之外，避免误提交。
+ * 目标文件已存在时拒绝：覆盖掉的如果是发过版的私钥，老用户就再也收不到更新。
+ */
+export function keysGenerateCommand({ out, stdout, force = false, lang }) {
+  const locale = resolveLocale(lang)
+  const messages = getCliMessages(locale).keys
   if (!stdout && !out) {
     throw new Error(messages.needOutOrStdout)
   }
@@ -43,9 +106,8 @@ export function keysGenerateCommand({ out, stdout, lang }) {
     return { file: null, publicKey: keys.publicKey }
   }
   const file = resolve(out)
-  if (isInside(resolve(process.cwd()), file)) throw new Error(messages.insideProject(file))
-  mkdirSync(dirname(file), { recursive: true })
-  writeFileSync(file, `${keys.privateKey}\n`, { mode: 0o600 })
+  if (isInside(projectRoot(), file)) throw new Error(messages.insideProject(file))
+  savePrivateKey(file, `${keys.privateKey}\n`, { force, messages })
   console.log(`${publicKeyLine}\n\n${messages.privateKeyWritten(file)}`)
   return { file, publicKey: keys.publicKey }
 }
@@ -94,7 +156,8 @@ export function renderWorkflow({
     '',
     'on:',
     '  pull_request:',
-    `    branches: [${branch}]`,
+    // 分支名按字符串写出：true、no、123 这类名字不加引号会被 YAML 解析成布尔值或数字。
+    `    branches: [${JSON.stringify(branch)}]`,
     '    types: [closed]',
     '',
     'jobs:',

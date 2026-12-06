@@ -11,14 +11,14 @@ import { defaultConfig } from '../src/lib/config.mjs'
 import { appcastTarget } from '../src/lib/flow-build.mjs'
 import { publicKey } from '../src/lib/keys.mjs'
 import { resolvePlan } from '../src/lib/plan.mjs'
-import { makeKeys, tempDir, write } from './helpers.mjs'
+import { makeKeys, tempDir, testCacheDir, write } from './helpers.mjs'
 
 const require = createRequire(import.meta.url)
 const repository = { owner: 'octo', repo: 'app' }
 const notes = '## 改进\n- 第一个版本'
 const mac = process.platform === 'darwin' ? test : test.skip
-// 同一进程内只下载一次 Sparkle SDK。
-if (process.platform === 'darwin') process.env.ERK_CACHE_DIR = join(tempDir(), 'cache')
+// 缓存目录固定且与本机其它测试共用：Sparkle SDK（约 16 MB）只在第一次运行时下载。
+if (process.platform === 'darwin') process.env.ERK_CACHE_DIR = testCacheDir()
 
 function plan(projectDir) {
   return resolvePlan({

@@ -1,8 +1,8 @@
 // Sparkle SDK 与 Electron headers 的下载、SHA-256 校验和原生桥编译。
 // 只使用 Node 内置模块，版本门禁阶段也能安全加载。
 import { execFileSync, spawnSync } from 'node:child_process'
-import { createHash } from 'node:crypto'
-import { existsSync, mkdirSync, readFileSync, renameSync, rmSync } from 'node:fs'
+import { createHash, randomBytes } from 'node:crypto'
+import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { basename, dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -34,34 +34,75 @@ function obtain(file, source, log) {
   if (existsSync(file) && sha256(file) === source.sha256) return
   log(`[sparkle] 下载并校验：${source.url}`)
   mkdirSync(dirname(file), { recursive: true })
-  const pending = `${file}.download`
-  rmSync(pending, { force: true })
-  // curl 按 1s、2s、4s… 退避重试，5 次可扛住约 30 秒的网络抖动（如 runner 上短暂的 DNS 故障）。
-  execFileSync(
-    'curl',
-    [
-      '-fLsS',
-      '--connect-timeout',
-      '20',
-      '--max-time',
-      '180',
-      '--speed-limit',
-      '1024',
-      '--speed-time',
-      '30',
-      '--retry',
-      '5',
-      '-o',
-      pending,
-      source.url
-    ],
-    { stdio: ['ignore', 'inherit', 'inherit'] }
-  )
-  if (sha256(pending) !== source.sha256) {
+  // 临时文件名带随机后缀：共用缓存目录的多个构建各下各的，谁也不会删掉或覆盖别人下了一半的内容。
+  const pending = `${file}.${randomBytes(6).toString('hex')}.download`
+  try {
+    // curl 按 1s、2s、4s… 退避重试，5 次可扛住约 30 秒的网络抖动（如 runner 上短暂的 DNS 故障）。
+    execFileSync(
+      'curl',
+      [
+        '-fLsS',
+        '--connect-timeout',
+        '20',
+        '--max-time',
+        '180',
+        '--speed-limit',
+        '1024',
+        '--speed-time',
+        '30',
+        '--retry',
+        '5',
+        '-o',
+        pending,
+        source.url
+      ],
+      { stdio: ['ignore', 'inherit', 'inherit'] }
+    )
+    if (sha256(pending) !== source.sha256) {
+      throw new Error(`SHA-256 不匹配，已删除下载内容：${basename(file)}`)
+    }
+    renameSync(pending, file)
+  } finally {
     rmSync(pending, { force: true })
-    throw new Error(`SHA-256 不匹配，已删除下载内容：${basename(file)}`)
   }
-  renameSync(pending, file)
+}
+
+// 解包目录的完成标记。目录名只由版本决定，内容只取决于校验过 SHA-256 的压缩包：解好之后不再删除。
+const EXTRACTED = '.erk-extracted'
+
+/**
+ * 把压缩包解到 dir。共用缓存目录的构建可能同时解同一个包：各自解到独占的临时目录，
+ * 解完再原子改名；带完成标记的目录直接复用，不会在别的构建使用它时被删掉。
+ */
+function extract(archive, dir, flags) {
+  if (existsSync(join(dir, EXTRACTED))) return
+  mkdirSync(dirname(dir), { recursive: true })
+  const pending = join(dirname(dir), `.${basename(dir)}.${randomBytes(6).toString('hex')}.extract`)
+  const publish = () => {
+    try {
+      renameSync(pending, dir)
+      return true
+    } catch (error) {
+      // 目录已被占用才走下面的分支，其它错误（如权限）照常抛出。
+      if (error.code !== 'ENOTEMPTY' && error.code !== 'EEXIST') throw error
+      return false
+    }
+  }
+  try {
+    mkdirSync(pending)
+    execFileSync('tar', [...flags, archive, '-C', pending], { stdio: 'inherit' })
+    writeFileSync(join(pending, EXTRACTED), '')
+    if (publish()) return
+    // 目录已经存在：带完成标记说明是另一个构建刚解好的，直接用它；
+    // 否则是旧版本 kit 留下的半成品，换掉它。
+    if (existsSync(join(dir, EXTRACTED))) return
+    rmSync(dir, { recursive: true, force: true })
+    if (!publish() && !existsSync(join(dir, EXTRACTED))) {
+      throw new Error(`缓存目录被其它进程占用，无法完成解包：${dir}`)
+    }
+  } finally {
+    rmSync(pending, { recursive: true, force: true })
+  }
 }
 
 /** 下载并解压官方 Sparkle SDK，返回含 Sparkle.framework 与 bin/sign_update 的目录。 */
@@ -71,9 +112,7 @@ export function prepareSparkleSdk({ projectDir = process.cwd(), log = console.lo
   const archive = join(root, `sparkle-${sparklePin.sparkle.version}.tar.xz`)
   obtain(archive, sparklePin.sparkle, log)
   const sdkRoot = join(root, sparklePin.sparkle.version)
-  rmSync(sdkRoot, { recursive: true, force: true })
-  mkdirSync(sdkRoot, { recursive: true })
-  execFileSync('tar', ['-xf', archive, '-C', sdkRoot], { stdio: 'inherit' })
+  extract(archive, sdkRoot, ['-xf'])
   return sdkRoot
 }
 
@@ -86,9 +125,7 @@ export function prepareElectronHeaders(
   const archive = join(root, `node-v${headers.version}-headers.tar.gz`)
   obtain(archive, headers, log)
   const dir = join(root, `v${headers.version}`)
-  rmSync(dir, { recursive: true, force: true })
-  mkdirSync(dir, { recursive: true })
-  execFileSync('tar', ['-xzf', archive, '-C', dir], { stdio: 'inherit' })
+  extract(archive, dir, ['-xzf'])
   return join(dir, 'node_headers', 'include', 'node')
 }
 

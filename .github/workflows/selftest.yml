@@ -35,6 +35,25 @@ jobs:
         with:
           files: .github/workflows/*.yml
 
+  # kit 生成的发布配置要交给 electron-builder 自己的 schema 校验：多一个未知或放错位置的键，
+  # 打包会在加载配置时直接失败，而只看 kit 输出的单元测试发现不了。
+  # 用示例应用锁定的 electron-builder 版本校验；不跑安装脚本，所以不会下载 Electron。
+  schema:
+    name: 发布配置符合 electron-builder 的配置 schema
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '22'
+          package-manager-cache: false
+      - run: npm ci --prefix examples/plain --ignore-scripts --no-audit --no-fund
+      - run: npm ci --no-audit --no-fund
+      - run: node --test test/builder-schema.test.mjs
+
   native:
     name: 原生桥冒烟（${{ matrix.arch }} / Electron ${{ matrix.electron }}）
     runs-on: ${{ matrix.os }}

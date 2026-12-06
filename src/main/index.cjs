@@ -19,6 +19,11 @@ function defaultLoad(bridgePath) {
   return requireFromApp(bridgePath)
 }
 
+// 原生桥是进程级单例：Sparkle 的更新器只能启动一次。先初始化成功的实例负责加载原生桥，
+// 之后指向同一个桥的实例共用它；原生桥发来的每条事件分发给所有实例，各实例再交给自己的回调与订阅者。
+const dispatchers = new Set()
+let shared = null
+
 function createSparkle(options = {}) {
   const platform = options.platform || process.platform
   const bridgePath = options.bridgePath || defaultBridgePath
@@ -26,7 +31,9 @@ function createSparkle(options = {}) {
   const listeners = new Map()
   let native
   let reason = ''
-  let onEvent = () => {}
+  // 两个事件入口：创建时的 onEvent，以及最后一次 init 传入的回调。
+  let onEvent = options.onEvent || (() => {})
+  let initEvent = null
 
   const dispatch = (json) => {
     if (typeof json !== 'string' || json.length > 65536) return
@@ -38,7 +45,17 @@ function createSparkle(options = {}) {
     }
     if (!event || typeof event.type !== 'string') return
     onEvent(event)
+    if (initEvent && initEvent !== onEvent) initEvent(event)
     for (const listener of listeners.get(event.type) || []) listener(event)
+  }
+
+  // 记下不可用的原因并返回 false：更新框架出问题不应该拖垮应用启动。
+  const unavailable = (value, error) => {
+    reason = value
+    if (error) {
+      console.error('[electron-release-kit] Sparkle 初始化失败：', error?.message || error)
+    }
+    return false
   }
 
   const sparkle = {
@@ -49,6 +66,7 @@ function createSparkle(options = {}) {
     /**
      * 不可用的原因：unsupported-platform（非 macOS）、bridge-missing（未打包的开发模式）、
      * bridge-invalid（桥的接口不完整）或 init-failed（桥加载或 Sparkle 启动失败，详见日志）。
+     * 可用时为空字符串。
      */
     get reason() {
       return reason
@@ -58,36 +76,37 @@ function createSparkle(options = {}) {
      * 返回是否可用；不可用时原因见 reason，不会抛错。
      */
     init(callback) {
+      // 已经可用时只登记回调，不重复初始化。
+      if (callback) initEvent = callback
       if (native) return true
-      if (callback) onEvent = callback
-      if (platform !== 'darwin') {
-        reason = 'unsupported-platform'
-        return false
-      }
-      const file = bridgePath()
-      if (!options.load && !existsSync(file)) {
-        reason = 'bridge-missing'
-        return false
-      }
-      let loaded
+      if (platform !== 'darwin') return unavailable('unsupported-platform')
       try {
-        loaded = load(file)
-        if (
-          typeof loaded?.init !== 'function' ||
-          typeof loaded.checkForUpdates !== 'function' ||
-          typeof loaded.canCheckForUpdates !== 'function'
-        ) {
-          reason = 'bridge-invalid'
-          return false
+        const file = bridgePath()
+        if (!options.load && !existsSync(file)) return unavailable('bridge-missing')
+        if (shared?.file === file && shared.load === load) {
+          // 更新器已经由另一个包装实例启动：共用它，不再重复初始化原生桥。
+          native = shared.native
+        } else {
+          const loaded = load(file)
+          if (
+            typeof loaded?.init !== 'function' ||
+            typeof loaded.checkForUpdates !== 'function' ||
+            typeof loaded.canCheckForUpdates !== 'function'
+          ) {
+            return unavailable('bridge-invalid')
+          }
+          loaded.init((json) => {
+            for (const dispatcher of dispatchers) dispatcher(json)
+          })
+          native = loaded
+          shared = { file, load, native }
         }
-        loaded.init(dispatch)
       } catch (error) {
-        // 更新框架出问题不应该拖垮应用启动：记下原因，交给调用方处理。
-        reason = 'init-failed'
-        console.error('[electron-release-kit] Sparkle 初始化失败：', error?.message || error)
-        return false
+        return unavailable('init-failed', error)
       }
-      native = loaded
+      dispatchers.add(dispatch)
+      // 上一次失败的原因不能带到可用状态里。
+      reason = ''
       return true
     },
     /** 弹出标准更新窗口。不可用，或上一个更新会话尚未结束时忽略本次请求并返回 false。 */
@@ -111,7 +130,8 @@ function createSparkle(options = {}) {
 /** 创建并立即初始化。必须在 app.whenReady() 之后调用；不可用时不抛错，原因见 sparkle.reason。 */
 function initSparkle(options = {}) {
   const sparkle = createSparkle(options)
-  sparkle.init(options.onEvent)
+  // options.onEvent 已经由 createSparkle 接收，这里不必再传一次。
+  sparkle.init()
   return sparkle
 }
 

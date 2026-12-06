@@ -97,6 +97,7 @@ export function validateChannelYml(directory, { file, files, version, notes }) {
 /**
  * 校验汇总目录恰好是一份完整的发布附件：声明的每个目标都在，没声明的目标不出现。
  * appcasts 按架构给出构建时实际写入的最低系统版本，缺省取发布计划。
+ * 发布说明是每次发布的附件，与声明了哪些平台无关。
  */
 export function validateUpdateAssets(
   directory,
@@ -177,12 +178,18 @@ export function prepareUpdateAssets(input, output, plan, notes, targets = defaul
     manifests[`${target.platform}-${target.arch}`] = manifest
     const artifacts = targetArtifacts(names, target)
     const installer = installerOf(artifacts)
+    // 发布说明由 afterPack 钩子在所有平台写出：它不只是 macOS 的附件。
     const allowed = installer
-      ? [installer, artifacts.latest, artifacts.blockmap]
+      ? [installer, artifacts.latest, artifacts.blockmap, names.notes]
       : [artifacts.zip, artifacts.dmg, artifacts.appcast, names.notes]
     for (const asset of allowed.filter((file) => !file.endsWith('.blockmap'))) {
-      if (!lstatSync(join(directory, asset)).isFile())
+      // 缺失与不是普通文件都算缺少：给出的是附件名，而不是底层 ENOENT 的路径。
+      if (!lstatSync(join(directory, asset), { throwIfNoEntry: false })?.isFile()) {
         throw new Error(`缺少普通附件：${folder}/${asset}`)
+      }
+    }
+    if (readFileSync(join(directory, names.notes), 'utf8') !== notes) {
+      throw new Error(`各平台更新日志不一致：${folder}/${names.notes}`)
     }
     if (installer) {
       // 每个 Windows / Linux 构建各写一份只含自己安装包的更新清单。
@@ -205,9 +212,6 @@ export function prepareUpdateAssets(input, output, plan, notes, targets = defaul
         repository: plan.repository,
         minimumSystemVersion: manifest.minimumSystemVersion
       })
-      if (readFileSync(join(directory, names.notes), 'utf8') !== notes) {
-        throw new Error(`各平台更新日志不一致：${folder}/${names.notes}`)
-      }
     }
     const existing = readdirSync(output)
     for (const asset of readdirSync(directory)) {
@@ -224,7 +228,7 @@ export function prepareUpdateAssets(input, output, plan, notes, targets = defaul
       if (!lstatSync(source).isFile()) throw new Error(`附件不是普通文件：${asset}`)
       // Windows 的各架构清单等所有目标处理完后合并成一份。
       if (target.platform === 'win32' && asset === artifacts.latest) continue
-      // 发布说明由各 mac 构建各带一份，内容一致时只保留一份。
+      // 发布说明由每个构建各带一份，内容一致时只保留一份。
       if (existing.includes(asset)) {
         if (asset === names.notes && readFileSync(source).equals(readFileSync(join(output, asset))))
           continue
