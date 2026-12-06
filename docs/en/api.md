@@ -97,14 +97,14 @@ Full TypeScript declarations live in [`src/main/index.d.ts`](../../src/main/inde
 
 ### `Sparkle` Instance
 
-| Member                         | Type / Return | Description                                                                                                                                                                       |
-| ------------------------------ | ------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `sparkle.available`            | `boolean`     | `true` when the native bridge is ready                                                                                                                                            |
-| `sparkle.reason`               | `string`      | Reason when unavailable: `unsupported-platform` (non-macOS), `bridge-missing` (unpackaged dev mode), `bridge-invalid` (incomplete exports), or `init-failed` (load/start failure) |
-| `sparkle.init(onEvent?)`       | `boolean`     | Initializes Sparkle manually; subsequent calls are no-ops                                                                                                                         |
-| `sparkle.checkForUpdates()`    | `boolean`     | Opens the standard Sparkle update UI. Ignored (returns `false`) if unavailable or an update cycle is already active                                                               |
-| `sparkle.canCheckForUpdates()` | `boolean`     | Returns `true` when Sparkle is ready to start a new check (useful for polling or disabling menu items)                                                                            |
-| `sparkle.on(type, listener)`   | `() => void`  | Subscribes to a specific event type and returns an unsubscribe function                                                                                                           |
+| Member                         | Type / Return | Description                                                                                                                                                                                                        |
+| ------------------------------ | ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `sparkle.available`            | `boolean`     | `true` when the native bridge is ready                                                                                                                                                                             |
+| `sparkle.reason`               | `string`      | Reason when unavailable: `unsupported-platform` (non-macOS), `bridge-missing` (unpackaged dev mode), `bridge-invalid` (incomplete exports), or `init-failed` (load/start failure); an empty string while available |
+| `sparkle.init(onEvent?)`       | `boolean`     | Initializes Sparkle manually; subsequent calls are no-ops                                                                                                                                                          |
+| `sparkle.checkForUpdates()`    | `boolean`     | Opens the standard Sparkle update UI. Ignored (returns `false`) if unavailable or an update cycle is already active                                                                                                |
+| `sparkle.canCheckForUpdates()` | `boolean`     | Returns `true` when Sparkle is ready to start a new check (useful for polling or disabling menu items)                                                                                                             |
+| `sparkle.on(type, listener)`   | `() => void`  | Subscribes to a specific event type and returns an unsubscribe function                                                                                                                                            |
 
 > The native bridge only exports `init`, `checkForUpdates`, and `canCheckForUpdates`; UI, download, EdDSA verification, and app replacement are all handled by official `Sparkle.framework`.
 
@@ -118,13 +118,13 @@ Installing the package exposes two identical CLI commands: `npx erk <command>` a
 
 ### Everyday Commands
 
-| Command             | Description                                                                                                    | Example                                                  |
-| ------------------- | -------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------- |
-| `init [options]`    | Writes `.github/workflows/release.yml`; pass `--print` to preview without writing                              | `npx erk init --lang en --branch main --head-branch dev` |
-| `keys generate`     | Generates a Sparkle EdDSA key pair (`--stdout` prints both, `--out <path>` writes private key outside project) | `npx erk keys generate --stdout --lang en`               |
-| `keys check`        | Verifies that `SPARKLE_PUBLIC_ED_KEY` and `SPARKLE_PRIVATE_KEY` are valid and match                            | `npx erk keys check --lang en`                           |
-| `build [args]`      | Invokes `electron-builder` with the generated release config, forwarding all flags                             | `npx erk build --mac --arm64`                            |
-| `headers <version>` | Downloads Electron headers and prints SHA-256 for `sparkle.headers.sha256`                                     | `npx erk headers 33.4.11`                                |
+| Command             | Description                                                                                                                                                                     | Example                                                  |
+| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------- |
+| `init [options]`    | Writes `.github/workflows/release.yml`; pass `--print` to preview without writing                                                                                               | `npx erk init --lang en --branch main --head-branch dev` |
+| `keys generate`     | Generates a Sparkle EdDSA key pair (`--stdout` prints both, `--out <path>` writes private key outside project; refuses to overwrite an existing file unless `--force` is given) | `npx erk keys generate --stdout --lang en`               |
+| `keys check`        | Verifies that `SPARKLE_PUBLIC_ED_KEY` and `SPARKLE_PRIVATE_KEY` are valid and match                                                                                             | `npx erk keys check --lang en`                           |
+| `build [args]`      | Invokes `electron-builder` with the generated release config, forwarding all flags                                                                                              | `npx erk build --mac --arm64`                            |
+| `headers <version>` | Downloads Electron headers and prints SHA-256 for `sparkle.headers.sha256`                                                                                                      | `npx erk headers 33.4.11`                                |
 
 Options for `init`: `--branch` (default `main`), `--head-branch` (restrict source PR branch), `--working-directory` (default `.`), `--build-command` (default `npm run build`), `--lang <zh-CN|zh-TW|en>`, `--print`.
 

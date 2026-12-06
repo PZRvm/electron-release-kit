@@ -1,6 +1,14 @@
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
-import { readdirSync, readFileSync } from 'node:fs'
+import {
+  lstatSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  statSync,
+  symlinkSync,
+  writeFileSync
+} from 'node:fs'
 import { join } from 'node:path'
 import { createRequire } from 'node:module'
 import { PassThrough } from 'node:stream'
@@ -9,12 +17,14 @@ import { parseLocaleChoice, promptLocale, resolveLocale } from '../src/lib/i18n.
 import { generateSparkleKeys } from '../src/lib/keys.mjs'
 import { kitVersion } from '../src/lib/sparkle-sdk.mjs'
 import {
+  assertPrivateKeyMode,
   initCommand,
   keysCheckCommand,
   keysGenerateCommand,
   renderWorkflow
 } from '../src/lib/tools.mjs'
-import { tempDir } from './helpers.mjs'
+import { validateSigningKeys } from '../src/lib/keys.mjs'
+import { commitAll, initRepo, tempDir } from './helpers.mjs'
 
 const require = createRequire(import.meta.url)
 const yaml = require('js-yaml')
@@ -49,6 +59,19 @@ test('生成的调用工作流指向 kit 仓库与当前 major，且是合法 YA
   assert.deepEqual(parsed.jobs.release.permissions, { contents: 'write' })
   assert.deepEqual(parsed.on.pull_request, { branches: ['main'], types: ['closed'] })
   assert.doesNotMatch(text, /head-branch|working-directory/)
+})
+
+test('分支名按字符串写进 YAML：true / no / 123 这类名字不会被解析成布尔值或数字', () => {
+  for (const branch of ['true', 'no', '123', '1.10', 'null', 'release-2.x']) {
+    const parsed = yaml.load(renderWorkflow({ ...options, branch }))
+    assert.deepEqual(parsed.on.pull_request.branches, [branch])
+    assert.equal(typeof parsed.on.pull_request.branches[0], 'string')
+    // 消费方自己写分支过滤时的写法（引号）保留 GitHub 的语义：只按字面匹配分支名。
+    assert.match(
+      renderWorkflow({ ...options, branch }),
+      new RegExp(`branches: \\[${JSON.stringify(branch)}\\]`)
+    )
+  }
 })
 
 test('可选的分支来源与工作目录会写进调用工作流', () => {
@@ -99,9 +122,89 @@ test('密钥生成：--stdout 打印两把钥匙，私钥不能写进项目目�
     const outside = join(tempDir('erk-keys-out-'), 'sparkle.key')
     const result = keysGenerateCommand({ out: outside, lang: 'zh-CN' })
     assert.match(readFileSync(result.file, 'utf8'), /^[A-Za-z0-9+/]{43}=\n$/)
+    // 新文件只有本人可读写。
+    if (process.platform !== 'win32') assert.equal(statSync(outside).mode & 0o777, 0o600)
   } finally {
     process.chdir(cwd)
   }
+})
+
+test('keys generate --out 不覆盖已有的私钥文件，符号链接也不写，--force 才换新的', () => {
+  // 输出目录与当前目录分开：私钥不能写进当前目录所在的项目。
+  const dir = tempDir('erk-keys-out-')
+  const keys = generateSparkleKeys()
+  const file = join(dir, 'sparkle.key')
+  writeFileSync(file, `${keys.privateKey}\n`, { mode: 0o600 })
+
+  // 目标文件已存在：拒绝，原文件不动。
+  assert.throws(() => keysGenerateCommand({ out: file, lang: 'zh-CN' }), /已存在.*--force/)
+  assert.throws(() => keysGenerateCommand({ out: file, lang: 'en' }), /already exists.*--force/)
+  assert.equal(readFileSync(file, 'utf8'), `${keys.privateKey}\n`)
+
+  // 目标是符号链接：不跟随写入，链接和它指向的文件都保持原样。
+  const link = join(dir, 'link.key')
+  symlinkSync(file, link)
+  assert.throws(() => keysGenerateCommand({ out: link, lang: 'zh-CN' }), /符号链接|symbolic link/)
+  assert.throws(
+    () => keysGenerateCommand({ out: link, force: true, lang: 'zh-CN' }),
+    /符号链接|symbolic link/
+  )
+  assert.equal(readFileSync(file, 'utf8'), `${keys.privateKey}\n`)
+  assert.ok(lstatSync(link).isSymbolicLink())
+
+  // 悬空的符号链接同样拒绝。
+  const dangling = join(dir, 'dangling.key')
+  symlinkSync(join(dir, 'nowhere.key'), dangling)
+  assert.throws(
+    () => keysGenerateCommand({ out: dangling, lang: 'zh-CN' }),
+    /符号链接|symbolic link/
+  )
+
+  // --force 才替换；替换后内容确实换了，权限仍是 0600。
+  const forced = keysGenerateCommand({ out: file, force: true, lang: 'zh-CN' })
+  const replaced = readFileSync(file, 'utf8').trim()
+  assert.match(replaced, /^[A-Za-z0-9+/]{43}=$/)
+  assert.notEqual(replaced, keys.privateKey)
+  // 返回的公钥与写进文件的私钥确实是同一对。
+  assert.doesNotThrow(() =>
+    validateSigningKeys({ publicKey: forced.publicKey, privateKey: replaced })
+  )
+  if (process.platform !== 'win32') assert.equal(statSync(file).mode & 0o777, 0o600)
+})
+
+test('私钥文件写出后权限必须是 0600：偏了就修正，修不了就报错', (t) => {
+  if (process.platform === 'win32') return t.skip('Windows 没有 POSIX 权限位')
+  const dir = tempDir('erk-keys-out-')
+  const file = join(dir, 'sparkle.key')
+  // 模拟会去掉属主写权限位的 umask：只靠创建时的 mode 参数，文件会以 0400 落盘。
+  const previous = process.umask(0o200)
+  try {
+    keysGenerateCommand({ out: file, lang: 'zh-CN' })
+    assert.equal(statSync(file).mode & 0o777, 0o600)
+  } finally {
+    process.umask(previous)
+  }
+  assert.doesNotThrow(() => assertPrivateKeyMode(0o100600))
+  assert.throws(() => assertPrivateKeyMode(0o100644), /0600/)
+  assert.throws(() => assertPrivateKeyMode(0o100400), /0600/)
+})
+
+test('keys generate --out 的项目边界按 git 根目录判断，而不是当前目录', (t) => {
+  const cwd = process.cwd()
+  const repo = tempDir('erk-keys-repo-')
+  initRepo(repo)
+  const sub = join(repo, 'packages', 'app')
+  mkdirSync(sub, { recursive: true })
+  process.chdir(sub)
+  t.after(() => process.chdir(cwd))
+  // 在子目录里运行：仓库根目录下的文件同样在项目内，不能写。
+  assert.throws(
+    () => keysGenerateCommand({ out: join(repo, 'sparkle.key'), lang: 'zh-CN' }),
+    /项目目录内|inside the project/
+  )
+  // 仓库之外的路径照常可以写。
+  const outside = join(tempDir('erk-keys-out-'), 'sparkle.key')
+  assert.equal(typeof keysGenerateCommand({ out: outside, lang: 'zh-CN' }).publicKey, 'string')
 })
 
 test('resolveLocale 支持显式语言、ERK_LANG 与系统区域，拒绝未知语言', () => {
@@ -245,7 +348,12 @@ function captureLog(run) {
 test('仓库里的工作流都能解析，action 全部钉到提交', () => {
   const dir = join(process.cwd(), '.github', 'workflows')
   const sources = readdirSync(dir).filter((file) => file.endsWith('.yml'))
-  assert.deepEqual(sources.sort(), ['publish-npm.yml', 'release.yml', 'selftest.yml'])
+  assert.deepEqual(sources.sort(), [
+    'publish-npm.yml',
+    'release.yml',
+    'selftest-single-platform.yml',
+    'selftest.yml'
+  ])
   for (const file of sources) {
     const text = readFileSync(join(dir, file), 'utf8')
     const parsed = yaml.load(text)
@@ -260,14 +368,19 @@ test('可复用工作流声明了必需输入与机密，权限只降不升', ()
   const parsed = yaml.load(readFileSync(join('.github', 'workflows', 'release.yml'), 'utf8'))
   const { inputs, secrets } = parsed.on.workflow_call
   assert.equal(inputs['build-command'].required, true)
-  assert.equal(inputs['sparkle-public-ed-key'].required, true)
-  assert.equal(secrets.SPARKLE_PRIVATE_KEY.required, true)
+  // Sparkle 密钥只在声明了 macOS 目标时才需要：只发 Windows / Linux 的项目不必配置。
+  assert.equal(inputs['sparkle-public-ed-key'].required, false)
+  assert.equal(secrets.SPARKLE_PRIVATE_KEY.required, false)
   assert.deepEqual(parsed.permissions, { contents: 'read' })
   assert.equal(parsed.jobs.publish.permissions.contents, 'write')
   assert.deepEqual(Object.keys(parsed.jobs), ['prepare', 'build', 'publish'])
-  // 私钥只出现在 macOS 的两个步骤里。
-  const usesSecret = (job) => JSON.stringify(job).includes('secrets.SPARKLE_PRIVATE_KEY')
-  assert.equal(usesSecret(parsed.jobs.prepare), false)
+  // 版本门禁拿不到私钥本身：它只通过“是否提供”的布尔值做存在性检查。
+  const gateEnv = [parsed.jobs.prepare.env, ...parsed.jobs.prepare.steps.map((step) => step.env)]
+    .filter(Boolean)
+    .flatMap((env) => Object.values(env))
+  assert.equal(gateEnv.includes('${{ secrets.SPARKLE_PRIVATE_KEY }}'), false)
+  const gate = parsed.jobs.prepare.steps.find((step) => step.id === 'matrix')
+  assert.match(gate.env.SPARKLE_PRIVATE_KEY_PROVIDED, /secrets\.SPARKLE_PRIVATE_KEY != ''/)
   // 可选目标各有默认 runner：公开仓库可以直接使用，不配置也能构建。
   assert.equal(inputs['windows-arm64-runner'].default, 'windows-11-arm')
   assert.equal(inputs['linux-x64-runner'].default, 'ubuntu-24.04')
@@ -302,30 +415,38 @@ test('自测工作流用演练模式调用发布流程', () => {
   assert.equal(parsed.jobs.release.uses, './.github/workflows/release.yml')
 })
 
-// 构建矩阵的脚本写在工作流里，这里取出来单独执行，验证“声明了目标就必须有 runner”。
-test('构建矩阵：声明的目标必须有 runner，否则在版本门禁就报错', () => {
-  const parsed = yaml.load(readFileSync(join('.github', 'workflows', 'release.yml'), 'utf8'))
-  const script = parsed.jobs.prepare.steps
-    .find((step) => step.id === 'matrix')
+// 构建矩阵的脚本写在工作流里，这里取出来单独执行，验证“声明了目标就必须有 runner”和密钥检查。
+const matrixScript = () =>
+  yaml
+    .load(readFileSync(join('.github', 'workflows', 'release.yml'), 'utf8'))
+    .jobs.prepare.steps.find((step) => step.id === 'matrix')
     .run.match(/node <<'NODE'.*\n([\s\S]*?)\n\s*NODE/)[1]
-  const matrix = (builds, runners = {}) => {
-    const env = Object.fromEntries(
-      Object.entries(process.env).filter(([key]) => !/^(BUILD|RUNNER)_/.test(key))
-    )
-    for (const [id, enabled] of Object.entries(builds)) {
-      env[`BUILD_${id.replaceAll('-', '_').toUpperCase()}`] = String(enabled)
-    }
-    return spawnSync(process.execPath, ['-e', script], {
-      env: { ...env, ...runners },
-      encoding: 'utf8'
-    })
+
+function matrix(builds, { runners = {}, keys = {} } = {}) {
+  const script = matrixScript()
+  const env = Object.fromEntries(
+    Object.entries(process.env).filter(([key]) => !/^(BUILD|RUNNER)_|^SPARKLE_/.test(key))
+  )
+  for (const [id, enabled] of Object.entries(builds)) {
+    env[`BUILD_${id.replaceAll('-', '_').toUpperCase()}`] = String(enabled)
   }
+  // 私钥只以“是否提供”的形式进入脚本，与工作流里的写法一致。
+  if ('private' in keys) env.SPARKLE_PRIVATE_KEY_PROVIDED = String(keys.private)
+  if ('public' in keys) env.SPARKLE_PUBLIC_ED_KEY = keys.public
+  return spawnSync(process.execPath, ['-e', script], {
+    env: { ...env, ...runners },
+    encoding: 'utf8'
+  })
+}
+
+test('构建矩阵：声明的目标必须有 runner，否则在版本门禁就报错', () => {
   const runners = {
     RUNNER_MAC_ARM64: 'macos-15',
     RUNNER_MAC_X64: 'macos-15-intel',
     RUNNER_WIN_X64: 'windows-2025'
   }
-  const built = matrix({ 'mac-arm64': true, 'mac-x64': false, 'win-x64': true }, runners)
+  const keys = { public: 'ZBe+bqOe6N6fyjKwVSFWusy+FzeTuSzk6Szhxf0SL24=', private: true }
+  const built = matrix({ 'mac-arm64': true, 'mac-x64': false, 'win-x64': true }, { runners, keys })
   assert.equal(built.status, 0, built.stderr)
   assert.deepEqual(JSON.parse(built.stdout.trim().slice('matrix='.length)), {
     include: [
@@ -334,7 +455,82 @@ test('构建矩阵：声明的目标必须有 runner，否则在版本门禁就�
     ]
   })
   // 声明了 win-arm64 却没给 runner：现在就报错，而不是跳过它、等其余目标跑完再在汇总时失败。
-  const blank = matrix({ 'mac-arm64': true, 'win-x64': true, 'win-arm64': true }, runners)
+  const blank = matrix({ 'mac-arm64': true, 'win-x64': true, 'win-arm64': true }, { runners, keys })
   assert.notEqual(blank.status, 0)
   assert.match(blank.stderr, /targets 声明了 win-arm64/)
+})
+
+test('构建矩阵：声明了 macOS 目标而没有 Sparkle 密钥时，版本门禁给出明确的报错', () => {
+  const runners = {
+    RUNNER_MAC_ARM64: 'macos-15',
+    RUNNER_MAC_X64: 'macos-15-intel',
+    RUNNER_WIN_X64: 'windows-2025',
+    RUNNER_WIN_ARM64: 'windows-11-arm',
+    RUNNER_LINUX_X64: 'ubuntu-24.04'
+  }
+  const key = { public: 'ZBe+bqOe6N6fyjKwVSFWusy+FzeTuSzk6Szhxf0SL24=', private: true }
+  const mac = { 'mac-arm64': true, 'win-x64': true }
+  // 两把都没给：一次说清缺什么、怎么补。
+  const none = matrix(mac, { runners, keys: { public: '', private: false } })
+  assert.notEqual(none.status, 0)
+  assert.match(none.stderr, /targets 声明了 mac-arm64/)
+  assert.match(none.stderr, /sparkle-public-ed-key/)
+  assert.match(none.stderr, /SPARKLE_PRIVATE_KEY/)
+  assert.match(none.stderr, /去掉 macOS 目标/)
+  // 只缺私钥：只报私钥。
+  const noPrivate = matrix(mac, { runners, keys: { public: key.public, private: false } })
+  assert.notEqual(noPrivate.status, 0)
+  assert.match(noPrivate.stderr, /缺少 SPARKLE_PRIVATE_KEY/)
+  assert.doesNotMatch(noPrivate.stderr, /缺少 sparkle-public-ed-key/)
+  // 只缺公钥：只报公钥。
+  const noPublic = matrix(mac, { runners, keys: { public: '', private: true } })
+  assert.notEqual(noPublic.status, 0)
+  assert.match(noPublic.stderr, /缺少 sparkle-public-ed-key/)
+  assert.doesNotMatch(noPublic.stderr, /缺少 SPARKLE_PRIVATE_KEY/)
+  // 公钥格式不对：同样在门禁拦下，不等到 macOS 构建机跑完打包才发现。
+  const malformed = matrix(mac, { runners, keys: { public: 'not-a-key', private: true } })
+  assert.notEqual(malformed.status, 0)
+  assert.match(malformed.stderr, /sparkle-public-ed-key.*32 字节/)
+  // 两个都给全：通过。
+  const ok = matrix(mac, { runners, keys: key })
+  assert.equal(ok.status, 0, ok.stderr)
+})
+
+test('构建矩阵：只发 Windows / Linux 时不需要任何 Sparkle 密钥', () => {
+  const runners = {
+    RUNNER_WIN_X64: 'windows-2025',
+    RUNNER_WIN_ARM64: 'windows-11-arm',
+    RUNNER_LINUX_X64: 'ubuntu-24.04'
+  }
+  const windows = matrix(
+    { 'win-x64': true, 'win-arm64': true },
+    { runners, keys: { public: '', private: false } }
+  )
+  assert.equal(windows.status, 0, windows.stderr)
+  assert.deepEqual(JSON.parse(windows.stdout.trim().slice('matrix='.length)), {
+    include: [
+      { platform: 'win', arch: 'x64', os: 'windows-2025' },
+      { platform: 'win', arch: 'arm64', os: 'windows-11-arm' }
+    ]
+  })
+  const linux = matrix({ 'linux-x64': true }, { runners, keys: { public: '', private: false } })
+  assert.equal(linux.status, 0, linux.stderr)
+})
+
+test('单平台演练：只发 Windows 的调用不传 Sparkle 密钥，走的是正式的可复用工作流', () => {
+  const parsed = yaml.load(
+    readFileSync(join('.github', 'workflows', 'selftest-single-platform.yml'), 'utf8')
+  )
+  const call = parsed.jobs.release
+  assert.equal(call.uses, './.github/workflows/release.yml')
+  assert.equal(call.with['dry-run'], true)
+  assert.equal(call.with['working-directory'], 'examples/plain')
+  // 不传公钥输入，也不传任何机密。
+  assert.equal(call.with['sparkle-public-ed-key'], undefined)
+  assert.equal(call.secrets, undefined)
+  // 演练用的另一份配置只声明 Windows 目标，放在示例应用目录里。
+  const config = JSON.parse(
+    readFileSync(join('examples', 'plain', call.with['kit-config']), 'utf8')
+  )
+  assert.deepEqual(config.targets, ['win-x64', 'win-arm64'])
 })

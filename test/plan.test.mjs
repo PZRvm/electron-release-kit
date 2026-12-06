@@ -125,6 +125,106 @@ test('原生模块接口不完整或加载失败时标记原因，不抛错', (t
   assert.equal(broken.checkForUpdates(), false)
 })
 
+test('初始化失败后重试成功时 reason 被清空，available 与它保持一致', (t) => {
+  const original = console.error
+  console.error = () => {}
+  t.after(() => {
+    console.error = original
+  })
+  let fail = true
+  const sparkle = createSparkle({
+    platform: 'darwin',
+    bridgePath: () => '/app/bridge.node',
+    load: () => {
+      if (fail) throw new Error('dlopen failed')
+      return fakeNative({})
+    }
+  })
+  assert.equal(sparkle.init(), false)
+  assert.equal(sparkle.reason, 'init-failed')
+  fail = false
+  assert.equal(sparkle.init(), true)
+  assert.equal(sparkle.available, true)
+  // 可用之后不能再带着上一次失败的原因，否则调用方会把它当成“虽然可用但有问题”。
+  assert.equal(sparkle.reason, '')
+})
+
+test('传给 createSparkle 的 onEvent 与 init 传入的回调同样生效，两者可以同时存在', () => {
+  const state = {}
+  const events = []
+  const sparkle = createSparkle({
+    platform: 'darwin',
+    bridgePath: () => '/app/Resources/sparkle/bridge.node',
+    load: () => fakeNative(state),
+    onEvent: (event) => events.push(`options:${event.type}`)
+  })
+  // 不传 init 回调直接 init：选项里的监听器必须收到事件。
+  assert.equal(sparkle.init(), true)
+  state.emit('{"type":"found","version":"1.1.0"}')
+  assert.deepEqual(events, ['options:found'])
+  // init 再传一个回调时两个都收到。
+  assert.equal(
+    sparkle.init((event) => events.push(`init:${event.type}`)),
+    true
+  )
+  state.emit('{"type":"downloaded","version":"1.1.0"}')
+  assert.deepEqual(events, ['options:found', 'options:downloaded', 'init:downloaded'])
+})
+
+test('自定义 bridgePath() 抛错时 init 返回 false 并给出原因，不向外抛', (t) => {
+  const original = console.error
+  console.error = () => {}
+  t.after(() => {
+    console.error = original
+  })
+  const sparkle = createSparkle({
+    platform: 'darwin',
+    bridgePath: () => {
+      throw new Error('app moved')
+    }
+  })
+  assert.equal(sparkle.init(), false)
+  assert.equal(sparkle.available, false)
+  assert.equal(sparkle.reason, 'init-failed')
+  assert.equal(sparkle.checkForUpdates(), false)
+})
+
+test('原生桥是进程级单例：第二个包装实例共用第一个的更新器，也收得到事件', (t) => {
+  const original = console.error
+  const errors = []
+  console.error = (...args) => errors.push(args.join(' '))
+  t.after(() => {
+    console.error = original
+  })
+  const state = {}
+  const loads = []
+  const options = {
+    platform: 'darwin',
+    bridgePath: () => '/app/Resources/sparkle/bridge.node',
+    load: (path) => {
+      loads.push(path)
+      return fakeNative(state)
+    }
+  }
+  const firstEvents = []
+  const first = createSparkle({ ...options, onEvent: (event) => firstEvents.push(event.type) })
+  assert.equal(first.init(), true)
+  const secondEvents = []
+  const second = createSparkle({ ...options, onEvent: (event) => secondEvents.push(event.type) })
+  // 原生桥只加载、启动一次；第二个实例不再重复调用 init，也就不会报“已经初始化”。
+  assert.equal(second.init(), true)
+  assert.equal(second.available, true)
+  assert.equal(second.reason, '')
+  assert.deepEqual(loads, ['/app/Resources/sparkle/bridge.node'])
+  state.emit('{"type":"found","version":"1.2.0"}')
+  assert.deepEqual(firstEvents, ['found'])
+  assert.deepEqual(secondEvents, ['found'])
+  // 两个实例操作的是同一个更新器。
+  assert.equal(first.checkForUpdates(), true)
+  assert.equal(second.canCheckForUpdates(), false)
+  assert.deepEqual(errors, [])
+})
+
 test('artifactNames 与 artifactTemplates 展开后一致', () => {
   const names = artifactNames('demo-app', '1.2.3')
   const expand = (template, values) => template.replace(/\$\{(\w+)\}/g, (_, key) => values[key])

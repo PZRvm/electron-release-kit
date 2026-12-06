@@ -80,6 +80,8 @@ export function applyReleaseDefaults(config, plan, notes) {
   const win = { ...(config.win || {}) }
   const nsis = { ...(config.nsis || {}) }
   const dmg = { ...(config.dmg || {}) }
+  // zip 是目标级配置：不覆盖的话，消费方给 zip 设的名字会盖过 mac 上的约定。
+  const zip = { ...(config.zip || {}) }
   const linux = { ...(config.linux || {}) }
   const appImage = { ...(config.appImage || {}) }
   const releaseInfo = withNotes(config.releaseInfo || {}, notes)
@@ -110,6 +112,7 @@ export function applyReleaseDefaults(config, plan, notes) {
   for (const [object, expected] of [
     [mac, templates.mac],
     [dmg, templates.mac],
+    [zip, templates.mac],
     [nsis, templates.win],
     [linux, templates.linux],
     // 目标级配置的优先级高于平台级：不覆盖的话，消费方给 appImage 设的名字会盖过约定。
@@ -127,6 +130,7 @@ export function applyReleaseDefaults(config, plan, notes) {
       win,
       nsis,
       dmg,
+      zip,
       linux,
       appImage,
       releaseInfo,
@@ -144,6 +148,7 @@ const overrideExpression = (base, release) =>
     `  win: ${JSON.stringify(release.win)},`,
     `  nsis: ${JSON.stringify(release.nsis)},`,
     `  dmg: ${JSON.stringify(release.dmg)},`,
+    `  zip: ${JSON.stringify(release.zip)},`,
     `  linux: ${JSON.stringify(release.linux)},`,
     `  appImage: ${JSON.stringify(release.appImage)},`,
     `  releaseInfo: ${JSON.stringify(release.releaseInfo)},`,
@@ -203,6 +208,24 @@ export function writeChain(dir, loaded, projectDir) {
   return file
 }
 
+// electron-builder 的平台参数。不给时它只打包当前系统。
+const PLATFORM_FLAGS = {
+  darwin: ['-m', '--mac', '--macos'],
+  win32: ['-w', '--win', '--windows'],
+  linux: ['-l', '--linux']
+}
+
+/** 这一次构建会打包哪些平台的安装包（Node 的平台名）。args 是转给 electron-builder 的参数。 */
+export function buildPlatforms(args, host = process.platform) {
+  const platforms = new Set()
+  const has = (flag) => args.some((arg) => arg === flag || arg.startsWith(`${flag}=`))
+  if (has('--mwl')) for (const platform of Object.keys(PLATFORM_FLAGS)) platforms.add(platform)
+  for (const [platform, flags] of Object.entries(PLATFORM_FLAGS)) {
+    if (flags.some(has)) platforms.add(platform)
+  }
+  return platforms.size ? [...platforms] : [host]
+}
+
 /**
  * 用生成的发布配置调用 electron-builder。
  * 只通过 --config 传配置，不传 -c. 点属性参数（Windows PowerShell 会剥掉 -c 前缀）。
@@ -216,7 +239,9 @@ export async function buildCommand(args) {
     root: projectDir,
     repository: plan.repository
   })
-  if (process.platform === 'darwin') {
+  // Sparkle 密钥只与 macOS 安装包有关：按要打包的平台判断，而不是按宿主系统，
+  // 在 macOS 上只打 Windows / Linux 时同样不需要它。
+  if (buildPlatforms(forward).includes('darwin')) {
     for (const key of ['SPARKLE_PUBLIC_ED_KEY', 'SPARKLE_PRIVATE_KEY']) {
       if (!process.env[key]) throw new Error(`正式 macOS 构建缺少 ${key}`)
     }
@@ -379,14 +404,17 @@ export async function artifactListCommand(platform, arch) {
   const { plan: built } = loadBuiltPlan(plan, platform, arch)
   const artifacts = targetArtifacts(built.artifacts, { platform, arch })
   const installer = installerOf(artifacts)
-  const files =
-    platform === 'darwin'
-      ? [artifacts.zip, artifacts.dmg, artifacts.appcast, built.artifacts.notes]
+  // 发布说明由 afterPack 钩子在每个平台的输出目录里写出，每个目标都要上传。
+  const files = [
+    ...(platform === 'darwin'
+      ? [artifacts.zip, artifacts.dmg, artifacts.appcast]
       : [
           installer,
           artifacts.latest,
           ...(existsSync(join(plan.outDir, artifacts.blockmap)) ? [artifacts.blockmap] : [])
-        ]
+        ]),
+    built.artifacts.notes
+  ]
   files.push(relative(plan.outDir, manifestPath(plan.outDir, platform, arch)))
   for (const file of files) {
     if (!statSync(join(plan.outDir, file)).isFile()) throw new Error(`缺少构建产物：${file}`)

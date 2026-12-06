@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { spawnSync } from 'node:child_process'
 import { mkdirSync, symlinkSync } from 'node:fs'
 import { join } from 'node:path'
 import { createRequire } from 'node:module'
@@ -10,12 +11,13 @@ import {
   KIT_HOOK_SPECIFIER,
   applyReleaseDefaults,
   assertWindowsArm64Updater,
+  buildPlatforms,
   writeChain,
   writeGeneratedConfig
 } from '../src/lib/flow-build.mjs'
 import { resolvePlan } from '../src/lib/plan.mjs'
 import { kitRoot } from '../src/lib/sparkle-sdk.mjs'
-import { json, tempDir, write } from './helpers.mjs'
+import { commitAll, initRepo, json, tempDir, write } from './helpers.mjs'
 
 const require = createRequire(import.meta.url)
 
@@ -41,6 +43,8 @@ test('发布配置补全签名、目标、命名、更新日志与钩子', () =>
   assert.deepEqual(config.linux.target, ['AppImage'])
   assert.equal(config.mac.artifactName, 'demo-app-${version}-mac-${arch}.${ext}')
   assert.equal(config.dmg.artifactName, config.mac.artifactName)
+  // zip 是目标级配置，优先级高于 mac：不按约定覆盖的话，消费方给 zip 设的名字会盖过约定。
+  assert.equal(config.zip.artifactName, config.mac.artifactName)
   assert.equal(config.nsis.artifactName, 'demo-app-${version}-win-${arch}-setup.${ext}')
   assert.equal(config.linux.artifactName, 'demo-app-${version}-linux-${arch}.${ext}')
   assert.equal(config.releaseInfo.releaseNotes, '日志')
@@ -160,6 +164,78 @@ test('消费方已经指向 kit 自己的钩子时不再串接', async () => {
   symlinkSync(kitRoot, join(dir, 'node_modules', 'electron-release-kit'), 'dir')
   const loaded = await loadBuilderConfig(dir)
   assert.equal(writeChain(join(dir, '.cache'), loaded, dir), null)
+})
+
+test('zip.artifactName 与约定不一致时按约定覆盖并告警', (t) => {
+  const warnings = []
+  const original = console.warn
+  console.warn = (message) => warnings.push(message)
+  t.after(() => {
+    console.warn = original
+  })
+  const { config } = applyReleaseDefaults(
+    { zip: { artifactName: 'custom-zip.${ext}' } },
+    plan(),
+    '日志'
+  )
+  assert.equal(config.zip.artifactName, 'demo-app-${version}-mac-${arch}.${ext}')
+  assert.match(warnings.join('\n'), /artifactName 与 kit 的文件名约定不一致/)
+})
+
+test('buildPlatforms 按 electron-builder 的参数判断要打包哪些平台，不给时只打当前系统', () => {
+  assert.deepEqual(buildPlatforms(['--win', '--x64', '--publish', 'never'], 'darwin'), ['win32'])
+  assert.deepEqual(buildPlatforms(['--windows', '--arm64'], 'darwin'), ['win32'])
+  assert.deepEqual(buildPlatforms(['--linux'], 'win32'), ['linux'])
+  assert.deepEqual(buildPlatforms(['-l', 'AppImage'], 'darwin'), ['linux'])
+  assert.deepEqual(buildPlatforms(['--mac', '--arm64'], 'win32'), ['darwin'])
+  assert.deepEqual(buildPlatforms(['-m', '--x64'], 'linux'), ['darwin'])
+  assert.deepEqual(buildPlatforms(['--mwl'], 'linux'), ['darwin', 'win32', 'linux'])
+  assert.deepEqual(buildPlatforms(['--publish', 'never'], 'win32'), ['win32'])
+  assert.deepEqual(buildPlatforms([], 'darwin'), ['darwin'])
+})
+
+// 在一个配置齐全的临时项目里执行 erk build，返回退出码与输出。electron-builder 没有安装：
+// 走到调用它的那一步会报找不到模块，正好说明前面的检查都已通过。
+function erkBuild(args, env) {
+  const dir = tempDir('erk-build-')
+  initRepo(dir)
+  json(join(dir, 'package.json'), { name: 'demo-app', version: '1.2.3', main: 'index.js' })
+  write(
+    join(dir, 'electron-builder.yml'),
+    'appId: com.octo.app\npublish:\n  provider: github\n  owner: octo\n  repo: app\n'
+  )
+  write(join(dir, 'changelogs', 'release-notes-v1.2.3.md'), '## 改进\n- 修复若干问题')
+  commitAll(dir, 'app')
+  const clean = Object.fromEntries(
+    Object.entries(process.env).filter(([key]) => !key.startsWith('SPARKLE_'))
+  )
+  const result = spawnSync(process.execPath, [join(kitRoot, 'cli.mjs'), 'build', ...args], {
+    cwd: dir,
+    env: { ...clean, ERK_CACHE_DIR: join(dir, 'cache'), ...env },
+    encoding: 'utf8'
+  })
+  return { code: result.status, output: `${result.stdout}${result.stderr}` }
+}
+
+test('erk build 只在包含 macOS 目标时才要求 Sparkle 密钥，与宿主系统无关', () => {
+  // 只打 Windows 或 Linux：任何宿主系统上都不应该强求 Sparkle 密钥。
+  for (const args of [['--win', '--x64'], ['--linux'], ['--win', '--arm64'], ['--mwl']]) {
+    const mac = args.includes('--mwl')
+    const result = erkBuild([...args, '--publish', 'never'])
+    if (mac) {
+      assert.equal(result.code, 1, JSON.stringify(result.output))
+      assert.match(result.output, /缺少 SPARKLE_PUBLIC_ED_KEY/)
+    } else {
+      // 通过了密钥检查，一直走到调用 electron-builder。
+      assert.match(result.output, /electron-builder/)
+      assert.doesNotMatch(result.output, /SPARKLE_PRIVATE_KEY/)
+    }
+  }
+  const withKeys = erkBuild(['--mac', '--arm64', '--publish', 'never'], {
+    SPARKLE_PUBLIC_ED_KEY: 'A'.repeat(43) + '=',
+    SPARKLE_PRIVATE_KEY: 'B'.repeat(43) + '='
+  })
+  assert.doesNotMatch(withKeys.output, /缺少 SPARKLE/)
 })
 
 test('ESM 格式的 afterPack 路径原样串接，不被 require 包装破坏', async () => {

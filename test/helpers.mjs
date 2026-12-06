@@ -12,6 +12,14 @@ export function tempDir(prefix = 'erk-test-') {
   return mkdtempSync(join(tmpdir(), prefix))
 }
 
+/**
+ * 需要下载 Sparkle SDK 的测试共用的缓存目录：路径固定，本机反复跑测试时不必每次重新下载。
+ * 缓存命中时 kit 仍然校验 SHA-256，复用目录不会放宽校验。
+ */
+export function testCacheDir() {
+  return join(tmpdir(), 'electron-release-kit-test-cache')
+}
+
 export function write(file, content) {
   mkdirSync(dirname(file), { recursive: true })
   writeFileSync(

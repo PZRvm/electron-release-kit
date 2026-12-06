@@ -14,6 +14,7 @@ export interface Sparkle {
   /**
    * 不可用的原因：unsupported-platform（非 macOS）、bridge-missing（未打包的开发模式）、
    * bridge-invalid（桥的接口不完整）或 init-failed（桥加载或 Sparkle 启动失败，详见日志）。
+   * 可用时为空字符串。
    */
   readonly reason: string
   /**
@@ -33,7 +34,7 @@ export interface Sparkle {
 }
 
 export interface SparkleOptions {
-  /** 每个更新事件都会调用；也可以之后用 sparkle.on 订阅。 */
+  /** 每个更新事件都会调用；也可以之后用 sparkle.on 订阅。与 init 传入的回调互不替代，两个都会收到事件。 */
   onEvent?: (event: SparkleEvent) => void
   /** 应用内桥文件的路径，默认 process.resourcesPath/sparkle/bridge.node。 */
   bridgePath?: () => string

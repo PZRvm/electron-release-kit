@@ -23,13 +23,13 @@
 
 ## 發布流程的 5 個階段
 
-| 階段                                    | 執行內容                                                                                                                 | 解決的風險 / 防線                                                                                                                         |
-| --------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------- |
-| **1. 版本門禁** (`erk version`)         | 在 `npm ci` **之前**執行，只相依 Node 內建模組                                                                           | 版本號不合法、lockfile 不一致或缺少發布說明時秒級攔截，不必浪費建置機時間                                                                 |
-| **2. 多平台平行打包** (`erk build`)     | `targets` 宣告的目標（預設 `macOS arm64`、`macOS x64`、`Windows x64`，選用 Windows arm64 與 Linux AppImage）各自獨立建置 | 合併 PR 觸發時固定注入 `CSC_FOR_PULL_REQUEST=true`，防止 `electron-builder` 跳過 ad-hoc 簽章；檢出前關閉 git autocrlf，按倉庫原始行尾打包 |
-| **3. macOS 收尾** (`erk mac-artifacts`) | `codesign --verify --deep --strict`、原生橋載入冒煙、官方 `sign_update` 產生 `appcast`、`hdiutil verify`                 | 攔截簽章失效、橋在目標 Electron 上無法載入、DMG 映像檔損壞                                                                                |
-| **4. 彙總交叉驗證** (`erk collect`)     | 驗證 `appcast-*.xml` 簽章與大小、`latest*.yml` SHA-512、各平台發布說明一致、無多餘檔案；合併 Windows 各架構的更新清單    | 防止缺架構、錯簽章、更新日誌不匹配或打包進意外檔案                                                                                        |
-| **5. 原子發布** (`erk publish`)         | 建立草稿 Release → 上傳全部附件與 `SHA256SUMS.txt` → 遠端逐一核對大小與 SHA-256 → 正式公開                               | **已發布版本永不覆蓋**；上傳中途失敗只留下草稿（透過分頁介面依 `tag_name` 定位重試），使用者端永不看到半成品                              |
+| 階段                                    | 執行內容                                                                                                                                         | 解決的風險 / 防線                                                                                                                         |
+| --------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| **1. 版本門禁** (`erk version`)         | 在 `npm ci` **之前**執行，只相依 Node 內建模組                                                                                                   | 版本號不合法、lockfile 不一致或缺少發布說明時秒級攔截，不必浪費建置機時間                                                                 |
+| **2. 多平台平行打包** (`erk build`)     | `targets` 宣告的目標（預設 `macOS arm64`、`macOS x64`、`Windows x64`；Windows arm64 與 Linux AppImage 選用，也可以只發其中一個平台）各自獨立建置 | 合併 PR 觸發時固定注入 `CSC_FOR_PULL_REQUEST=true`，防止 `electron-builder` 跳過 ad-hoc 簽章；檢出前關閉 git autocrlf，按倉庫原始行尾打包 |
+| **3. macOS 收尾** (`erk mac-artifacts`) | `codesign --verify --deep --strict`、原生橋載入冒煙、官方 `sign_update` 產生 `appcast`、`hdiutil verify`                                         | 攔截簽章失效、橋在目標 Electron 上無法載入、DMG 映像檔損壞                                                                                |
+| **4. 彙總交叉驗證** (`erk collect`)     | 驗證 `appcast-*.xml` 簽章與大小、`latest*.yml` SHA-512、各平台發布說明一致、無多餘檔案；合併 Windows 各架構的更新清單                            | 防止缺架構、錯簽章、更新日誌不匹配或打包進意外檔案                                                                                        |
+| **5. 原子發布** (`erk publish`)         | 建立草稿 Release → 上傳全部附件與 `SHA256SUMS.txt` → 遠端逐一核對大小與 SHA-256 → 正式公開                                                       | **已發布版本永不覆蓋**；上傳中途失敗只留下草稿（透過分頁介面依 `tag_name` 定位重試），使用者端永不看到半成品                              |
 
 ---
 
@@ -39,14 +39,14 @@
 
 ![GitHub Release 標準附件清單](../assets/zh-TW/release-assets-preview.png)
 
-| 平台 / 用途              | 檔名格式                                                                                                                                                    | 驗證方式                                                               |
-| ------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------- |
-| macOS 首次安裝           | `<baseName>-<version>-mac-arm64.dmg`<br>`<baseName>-<version>-mac-x64.dmg`                                                                                  | `hdiutil verify` 映像檔驗證 + SHA-256                                  |
-| macOS 自動更新           | `<baseName>-<version>-mac-arm64.zip`<br>`<baseName>-<version>-mac-x64.zip`<br>`appcast-arm64.xml` / `appcast-x64.xml`                                       | 壓縮檔 `Info.plist` 逐項核對 + 官方 `sign_update` EdDSA 簽章與反向驗簽 |
-| Windows 安裝與更新       | `<baseName>-<version>-win-x64-setup.exe`<br>`latest.yml`<br>`<baseName>-<version>-win-x64-setup.exe.blockmap`（選用）                                       | `latest.yml` 內版本號、檔名、位元組數與 SHA-512 全部核對               |
-| Windows arm64（選用）    | `<baseName>-<version>-win-arm64-setup.exe`<br>`<baseName>-<version>-win-arm64-setup.exe.blockmap`（選用）                                                   | 與 x64 共用 `latest.yml`，`electron-updater` 依裝置架構選擇安裝包      |
-| Linux 安裝與更新（選用） | `<baseName>-<version>-linux-x86_64.AppImage`<br>`<baseName>-<version>-linux-arm64.AppImage`<br>`latest-linux.yml`（x64）/ `latest-linux-arm64.yml`（arm64） | 清單內版本號、檔名與 SHA-512 全部核對；每個架構一份清單                |
-| 發布說明與校驗和         | `release-notes-v<version>.md`<br>`SHA256SUMS.txt`                                                                                                           | 各平台日誌內容一致；遠端附件大小與 SHA-256 逐一匹配                    |
+| 平台 / 用途              | 檔名格式                                                                                                                                                    | 驗證方式                                                                       |
+| ------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------ |
+| macOS 首次安裝           | `<baseName>-<version>-mac-arm64.dmg`<br>`<baseName>-<version>-mac-x64.dmg`                                                                                  | `hdiutil verify` 映像檔驗證 + SHA-256                                          |
+| macOS 自動更新           | `<baseName>-<version>-mac-arm64.zip`<br>`<baseName>-<version>-mac-x64.zip`<br>`appcast-arm64.xml` / `appcast-x64.xml`                                       | 壓縮檔 `Info.plist` 逐項核對 + 官方 `sign_update` EdDSA 簽章與反向驗簽         |
+| Windows 安裝與更新       | `<baseName>-<version>-win-x64-setup.exe`<br>`latest.yml`<br>`<baseName>-<version>-win-x64-setup.exe.blockmap`（選用）                                       | `latest.yml` 內版本號、檔名、位元組數與 SHA-512 全部核對                       |
+| Windows arm64（選用）    | `<baseName>-<version>-win-arm64-setup.exe`<br>`<baseName>-<version>-win-arm64-setup.exe.blockmap`（選用）                                                   | 與 x64 共用 `latest.yml`，`electron-updater` 依裝置架構選擇安裝包              |
+| Linux 安裝與更新（選用） | `<baseName>-<version>-linux-x86_64.AppImage`<br>`<baseName>-<version>-linux-arm64.AppImage`<br>`latest-linux.yml`（x64）/ `latest-linux-arm64.yml`（arm64） | 清單內版本號、檔名與 SHA-512 全部核對；每個架構一份清單                        |
+| 發布說明與校驗和         | `release-notes-v<version>.md`<br>`SHA256SUMS.txt`                                                                                                           | 由 afterPack 鉤子在每個平台寫出，內容逐字一致；遠端附件大小與 SHA-256 逐一匹配 |
 
 ---
 
@@ -55,7 +55,7 @@
 - **私鑰嚴格隔離**：`SPARKLE_PRIVATE_KEY` 僅注入 macOS 的建置與簽章步驟，Windows / Linux 任務和版本門禁均無法讀取它；呼叫官方 `sign_update` 時私鑰僅透過 `stdin` 傳入，不出現在命令列參數或日誌中。
 - **不覆蓋已發布版本**：如果目標版本 tag 的 Release 已正式公開，發布流程會拒絕覆蓋。如果是因網路抖動留下的草稿 Release，重新執行工作流程可透過分頁列表介面依 `tag_name` 找回並繼續對帳完成發布。
 - **純文件異動自動跳過**：當 `package.json` 對應版本 tag 已存在且指向更早的提交時，門禁會檢查 git diff；如果只改動了 `**/*.md`、`docs/**`、`.github/**`、`LICENSE`（可在 `releaseInputs` 自訂），則自動跳過建置與發布。
-- **原有 `afterPack` 鉤子自動保留**：kit 的鉤子會先執行你專案原有的 `afterPack`，確保原有鉤子看到的是原始打包產物，之後再嵌入 Sparkle。
+- **原有 `afterPack` 鉤子自動保留**：kit 的鉤子會先執行你專案原有的 `afterPack`，確保原有鉤子看到的是原始打包產物，再把發布說明寫進輸出目錄並嵌入 Sparkle。發布說明因此在每個平台都有，只發 Windows / Linux 時同樣是發布附件。
 - **跨平台 CLI 參數相容**：工作流程統一使用 `--config` 傳參，不使用 `-c.` 點屬性寫法（Windows PowerShell 會剝掉 `-c` 前綴）。
 - **尊重專案鏡像設定**：kit 不覆蓋任何 Electron 下載鏡像環境變數，完全遵循專案自身的 `.npmrc`。
 

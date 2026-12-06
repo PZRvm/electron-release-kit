@@ -28,6 +28,11 @@ export const plan = {
 export const BASE_TARGETS = defaultTargets()
 // 只发 Apple Silicon 与 Windows 的项目，例如暂不支持 Intel Mac 的应用。
 export const TWO_TARGETS = resolveTargets({ targets: ['mac-arm64', 'win-x64'] })
+// 只发一个平台的项目：发布流程不能依赖其中一定有 macOS 或 Windows。
+export const MAC_ONLY = resolveTargets({ targets: ['mac-arm64', 'mac-x64'] })
+export const WIN_ONLY = resolveTargets({ targets: ['win-x64', 'win-arm64'] })
+export const LINUX_ONLY = resolveTargets({ targets: ['linux-x64', 'linux-arm64'] })
+export const WIN_LINUX = resolveTargets({ targets: ['win-arm64', 'linux-x64'] })
 // 声明了全部目标的项目。
 export const ALL_TARGETS = resolveTargets({ targets: TARGETS.map((target) => target.id) })
 
@@ -62,6 +67,8 @@ function writeInstallerFolder(root, target, { notes = NOTES, size, blockmap }) {
     })
   )
   if (blockmap) randomFile(join(dir, artifacts.blockmap), 10)
+  // afterPack 钩子在每个平台的输出目录里都写一份发布说明，汇总时作为发布附件。
+  write(join(dir, 'release-notes-v1.2.3.md'), notes)
   json(join(dir, manifestName(target.platform, target.arch)), {
     baseName: plan.baseName,
     version: plan.version,

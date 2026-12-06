@@ -11,7 +11,7 @@
 2. `release-kit.config.cjs`
 3. `release-kit.config.json`
 
-本地試用或演練時，也可以透過環境變數 `ERK_KIT_CONFIG` 指定另一份設定檔路徑（會覆蓋上述自動尋找）。
+本地試用或演練時，也可以透過環境變數 `ERK_KIT_CONFIG` 指定另一份設定檔路徑（會覆蓋上述自動尋找）；工作流程中對應的輸入是 `kit-config`。
 
 ## 目錄
 
@@ -67,9 +67,9 @@
 
 ### `targets` · 發布目標
 
-| 欄位      | 預設值                                | 說明                                                                                                                                                                                   |
-| --------- | ------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `targets` | `["mac-arm64", "mac-x64", "win-x64"]` | 本次發布要建置的目標。必須包含 `mac-arm64` 與 `win-x64`；`mac-x64`、`win-arm64`、`linux-x64`、`linux-arm64` 可以省略。Windows arm64 與 Linux 預設不建置，需要在這裡宣告（見配方 6、7） |
+| 欄位      | 預設值                                | 說明                                                                                                                                                                                          |
+| --------- | ------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `targets` | `["mac-arm64", "mac-x64", "win-x64"]` | 本次發布要建置的目標，六個裡任選，順序不影響結果。可以只發 macOS、只發 Windows，或只發其中某個架構；唯一的要求是不能為空。Windows arm64 與 Linux 預設不建置，需要在這裡宣告（見配方 6、7、8） |
 
 ### `releaseNotes` · 發布說明
 
@@ -226,6 +226,20 @@ npx erk build --mac --arm64
 - **自動更新**：Windows 與 Linux 都由應用裡的 `electron-updater` 完成，kit 只負責產出安裝包與清單；`initSparkle()` 在這兩個平台照舊回報不可用。
 - **執行環境**：三個新目標預設使用 GitHub 託管的 `windows-11-arm`、`ubuntu-24.04`、`ubuntu-24.04-arm`，公開儲存庫免費；私有儲存庫依對應費率計入方案的分鐘數。
 
+### 8. 只發 Windows，或只發 macOS
+
+`targets` 不要求一定有 macOS 或 Windows，只寫一個平台也可以（需要 1.4.0 或更新版本）。只發 Windows 時沒有 macOS 目標，工作流程不需要任何 Sparkle 金鑰：`sparkle-public-ed-key` 與 `SPARKLE_PRIVATE_KEY` 留空即可。宣告了 macOS 目標卻沒有提供金鑰時，版本門禁會直接報錯，不會佔用 macOS 建置機。
+
+```json
+{
+  "targets": ["win-x64", "win-arm64"]
+}
+```
+
+- **發布說明照常是發布附件**：它由 afterPack 鉤子在每個平台的輸出目錄裡寫出，不依賴 macOS 收尾步驟；各平台的內容必須逐字一致。
+- **沒有 macOS 時**：Release 裡沒有 `.dmg`、`.zip` 與 `appcast-*.xml`，`initSparkle()` 在 Windows / Linux 上照舊回報不可用。
+- **停發某個架構前請確認**：已經安裝了該架構舊版本的使用者將收不到後續更新。
+
 ---
 
 ## 工作流程輸入與機密
@@ -234,30 +248,38 @@ npx erk build --mac --arm64
 
 ### 必填參數與機密
 
+| 名稱            | 型別  | 預設值 | 說明                                     |
+| --------------- | ----- | ------ | ---------------------------------------- |
+| `build-command` | Input | 必填   | 產出正式建置的指令，例如 `npm run build` |
+
+### 宣告了 macOS 目標時必填
+
 | 名稱                    | 型別       | 預設值 | 說明                                                                                   |
 | ----------------------- | ---------- | ------ | -------------------------------------------------------------------------------------- |
-| `build-command`         | Input      | 必填   | 產出正式建置的指令，例如 `npm run build`                                               |
-| `sparkle-public-ed-key` | Input      | 必填   | Sparkle EdDSA 公鑰（32 位元組 Base64），非機密，建議放在儲存庫 **Variables**           |
-| `SPARKLE_PRIVATE_KEY`   | **Secret** | 必填   | Sparkle EdDSA 私鑰（32 位元組 seed Base64），放在儲存庫 **Secrets**，僅注入 macOS 任務 |
+| `sparkle-public-ed-key` | Input      | 空     | Sparkle EdDSA 公鑰（32 位元組 Base64），非機密，建議放在儲存庫 **Variables**           |
+| `SPARKLE_PRIVATE_KEY`   | **Secret** | 空     | Sparkle EdDSA 私鑰（32 位元組 seed Base64），放在儲存庫 **Secrets**，僅注入 macOS 任務 |
+
+`targets` 裡沒有 macOS 目標時這兩項留空即可；宣告了 macOS 目標卻缺少任意一項時，版本門禁會報錯並指出缺的是哪一個。
 
 ### 選用參數
 
-| 輸入                   | 預設值               | 說明                                                                                               |
-| ---------------------- | -------------------- | -------------------------------------------------------------------------------------------------- |
-| `lint-command`         | `""`                 | 建置前執行的檢查指令（如 `npm run lint`），留空則跳過                                              |
-| `install-command`      | `"npm ci"`           | 安裝相依套件的指令（支援替換為 `pnpm install --frozen-lockfile` 等）                               |
-| `node-version`         | `"22"`               | 傳給 `actions/setup-node` 的 Node.js 版本                                                          |
-| `node-cache`           | `"npm"`              | 傳給 `actions/setup-node` 的快取類型，留空則不快取                                                 |
-| `working-directory`    | `"."`                | 應用程式所在目錄，Monorepo 專案使用                                                                |
-| `output-directory`     | `"dist"`             | `electron-builder` 的輸出目錄                                                                      |
-| `head-branch`          | `""`                 | 只允許來自該分支的已合併 PR 觸發發布，留空則不限制來源分支                                         |
-| `macos-arm64-runner`   | `"macos-15"`         | macOS arm64 建置 runner                                                                            |
-| `macos-x64-runner`     | `"macos-15-intel"`   | macOS x64 建置 runner；`targets` 未包含 `mac-x64` 時不建置；宣告了而此處留空，版本門禁會報錯       |
-| `windows-runner`       | `"windows-2025"`     | Windows x64 建置 runner                                                                            |
-| `windows-arm64-runner` | `"windows-11-arm"`   | Windows arm64 建置 runner；`targets` 未包含 `win-arm64` 時不建置；宣告了而此處留空，版本門禁會報錯 |
-| `linux-x64-runner`     | `"ubuntu-24.04"`     | Linux x64 建置 runner；`targets` 未包含 `linux-x64` 時不建置；宣告了而此處留空，版本門禁會報錯     |
-| `linux-arm64-runner`   | `"ubuntu-24.04-arm"` | Linux arm64 建置 runner；`targets` 未包含 `linux-arm64` 時不建置；宣告了而此處留空，版本門禁會報錯 |
-| `dry-run`              | `false`              | 只執行版本門禁、各目標建置與產物驗證，不建立 tag 和 GitHub Release                                 |
+| 輸入                   | 預設值               | 說明                                                                                                             |
+| ---------------------- | -------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| `lint-command`         | `""`                 | 建置前執行的檢查指令（如 `npm run lint`），留空則跳過                                                            |
+| `install-command`      | `"npm ci"`           | 安裝相依套件的指令（支援替換為 `pnpm install --frozen-lockfile` 等）                                             |
+| `node-version`         | `"22"`               | 傳給 `actions/setup-node` 的 Node.js 版本                                                                        |
+| `node-cache`           | `"npm"`              | 傳給 `actions/setup-node` 的快取類型，留空則不快取                                                               |
+| `working-directory`    | `"."`                | 應用程式所在目錄，Monorepo 專案使用                                                                              |
+| `output-directory`     | `"dist"`             | `electron-builder` 的輸出目錄                                                                                    |
+| `head-branch`          | `""`                 | 只允許來自該分支的已合併 PR 觸發發布，留空則不限制來源分支                                                       |
+| `kit-config`           | `""`                 | 另一份 release-kit 設定檔的路徑（相對 `working-directory`），對應環境變數 `ERK_KIT_CONFIG`；留空用專案自己的設定 |
+| `macos-arm64-runner`   | `"macos-15"`         | macOS arm64 建置 runner                                                                                          |
+| `macos-x64-runner`     | `"macos-15-intel"`   | macOS x64 建置 runner；`targets` 未包含 `mac-x64` 時不建置；宣告了而此處留空，版本門禁會報錯                     |
+| `windows-runner`       | `"windows-2025"`     | Windows x64 建置 runner                                                                                          |
+| `windows-arm64-runner` | `"windows-11-arm"`   | Windows arm64 建置 runner；`targets` 未包含 `win-arm64` 時不建置；宣告了而此處留空，版本門禁會報錯               |
+| `linux-x64-runner`     | `"ubuntu-24.04"`     | Linux x64 建置 runner；`targets` 未包含 `linux-x64` 時不建置；宣告了而此處留空，版本門禁會報錯                   |
+| `linux-arm64-runner`   | `"ubuntu-24.04-arm"` | Linux arm64 建置 runner；`targets` 未包含 `linux-arm64` 時不建置；宣告了而此處留空，版本門禁會報錯               |
+| `dry-run`              | `false`              | 只執行版本門禁、各目標建置與產物驗證，不建立 tag 和 GitHub Release                                               |
 
 > **指令的執行環境**：`install-command`、`lint-command`、`build-command` 都在 `bash` 中執行（Windows runner 上是 Git Bash），跨平台只需寫一種語法，也可以用 `VAR=value command` 給單條指令傳環境變數。
 

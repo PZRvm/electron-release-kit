@@ -28,7 +28,7 @@ electron-release-kit/
 │   └── lib/                 # Version gate, builder config, appcast, atomic publish, i18n, etc.
 ├── examples/plain/          # Bundler-free minimal Electron app (also used for CI dry-run tests)
 ├── test/                    # Node built-in test runner unit & regression tests
-└── .github/workflows/       # release.yml (reusable workflow), selftest.yml, publish-npm.yml
+└── .github/workflows/       # release.yml (reusable workflow), selftest.yml, selftest-single-platform.yml, publish-npm.yml
 ```
 
 ---
@@ -57,6 +57,8 @@ Requires Node.js >= 20 and uses Node's built-in test runner:
 3. **Ephemeral keys + end-to-end `dry-run` release**: Generates throwaway Sparkle EdDSA keys on the fly and runs `release.yml` end-to-end against `examples/plain` with all six targets declared (without creating tags or GitHub Releases).
 4. **Installer launch smoke**: Downloads the Windows (x64 / arm64) and Linux AppImage (x64 / arm64) installers from the rehearsal onto runners of the matching architecture, installs them silently or launches them directly, and expects the app to exit cleanly on its own via `ERK_EXAMPLE_QUIT_AFTER_MS` — a stand-in for physical test machines.
 
+In addition, [Single-platform self-test](../../.github/workflows/selftest-single-platform.yml) runs a separate **Windows-only release drill** on the same triggers: it declares just the two Windows targets via `examples/plain/release-kit.win-only.json` and provides no Sparkle keys at all, exercising the version gate, both Windows builds, and the collection step. It is a separate run because artifact names must be unique within one run.
+
 ---
 
 ## Publishing a New Release (Maintainers)
@@ -79,8 +81,8 @@ Requires Node.js >= 20 and uses Node's built-in test runner:
 3. [Publish to npm](../../.github/workflows/publish-npm.yml) automatically:
    - Verifies the tag matches `package.json`'s `version`;
    - Runs `npm test`;
-   - Publishes to npm via OIDC Trusted Publishing (skips safely if that version already exists);
-   - Moves the major tag (e.g. `v1`) to point to the new release commit so consumers referencing `@v1` stay up to date.
+   - Publishes to npm via OIDC Trusted Publishing (skips if that version already exists; a failed registry lookup fails the run instead of being mistaken for "not published");
+   - Moves the major tag (e.g. `v1`) to point to the new release commit so consumers referencing `@v1` stay up to date. This step does not depend on whether npm already has the version (so a re-run after a post-publish failure still fixes the tag), and it leaves the tag alone when it already points to a version that is not lower.
 
 ### 2. npm Trusted Publisher, 2FA & Staged Packages
 

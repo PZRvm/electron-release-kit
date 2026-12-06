@@ -13,8 +13,12 @@ import {
 import {
   ALL_TARGETS,
   BASE_TARGETS,
+  LINUX_ONLY,
+  MAC_ONLY,
   NOTES,
   TWO_TARGETS,
+  WIN_LINUX,
+  WIN_ONLY,
   buildFixture,
   plan,
   repository
@@ -23,6 +27,9 @@ import { json, write } from './helpers.mjs'
 
 const require = createRequire(import.meta.url)
 const yaml = require('js-yaml')
+
+const X64_EXE = 'demo-app-1.2.3-win-x64-setup.exe'
+const ARM64_EXE = 'demo-app-1.2.3-win-arm64-setup.exe'
 
 function prepare(fixture, notes = NOTES, targets = BASE_TARGETS) {
   const output = join(fixture.root, 'release-assets')
@@ -35,6 +42,15 @@ const withKeys = async (t, run) => {
   process.env.SPARKLE_PUBLIC_ED_KEY = fixture.keys.publicKey
   t.after(() => delete process.env.SPARKLE_PUBLIC_ED_KEY)
   return run(fixture)
+}
+
+// 临时清掉环境里的 Sparkle 公钥：只发 Windows / Linux 的发布流程不应该依赖它。
+function withoutPublicKey(t) {
+  const previous = process.env.SPARKLE_PUBLIC_ED_KEY
+  delete process.env.SPARKLE_PUBLIC_ED_KEY
+  t.after(() => {
+    if (previous !== undefined) process.env.SPARKLE_PUBLIC_ED_KEY = previous
+  })
 }
 
 test('只声明两个目标时，没有 Intel 包也能汇总成一份完整的附件集', async (t) => {
@@ -53,6 +69,98 @@ test('只声明两个目标时，没有 Intel 包也能汇总成一份完整的�
     assert.deepEqual(readdirSync(output).sort(), [...assets].sort())
     assert.deepEqual(Object.keys(manifests).sort(), ['darwin-arm64', 'win32-x64'])
   })
+})
+
+test('只发 Windows：没有 macOS 产物、没有 Sparkle 公钥也能汇总成一份完整的附件集', (t) => {
+  withoutPublicKey(t)
+  const fixture = buildFixture({ targets: WIN_ONLY })
+  const { assets, manifests, output } = prepare(fixture, NOTES, WIN_ONLY)
+  assert.deepEqual([...assets].sort(), [
+    'demo-app-1.2.3-win-arm64-setup.exe',
+    'demo-app-1.2.3-win-arm64-setup.exe.blockmap',
+    'demo-app-1.2.3-win-x64-setup.exe',
+    'demo-app-1.2.3-win-x64-setup.exe.blockmap',
+    'latest.yml',
+    'release-notes-v1.2.3.md'
+  ])
+  assert.deepEqual(readdirSync(output).sort(), [...assets].sort())
+  assert.deepEqual(Object.keys(manifests).sort(), ['win32-arm64', 'win32-x64'])
+  // Windows 两个架构共用一份清单，x64 排在最前。
+  const data = yaml.load(readFileSync(join(output, 'latest.yml'), 'utf8'))
+  assert.deepEqual(
+    data.files.map((entry) => entry.url),
+    [X64_EXE, ARM64_EXE]
+  )
+})
+
+test('只发 macOS：汇总与校验都不涉及 electron-updater 的清单', (t) => {
+  t.after(() => delete process.env.SPARKLE_PUBLIC_ED_KEY)
+  const fixture = buildFixture({ targets: MAC_ONLY })
+  process.env.SPARKLE_PUBLIC_ED_KEY = fixture.keys.publicKey
+  const { assets, manifests, output } = prepare(fixture, NOTES, MAC_ONLY)
+  assert.deepEqual([...assets].sort(), [
+    'appcast-arm64.xml',
+    'appcast-x64.xml',
+    'demo-app-1.2.3-mac-arm64.dmg',
+    'demo-app-1.2.3-mac-arm64.zip',
+    'demo-app-1.2.3-mac-x64.dmg',
+    'demo-app-1.2.3-mac-x64.zip',
+    'release-notes-v1.2.3.md'
+  ])
+  assert.deepEqual(readdirSync(output).sort(), [...assets].sort())
+  assert.deepEqual(Object.keys(manifests).sort(), ['darwin-arm64', 'darwin-x64'])
+})
+
+test('只发 Linux、或 Windows 与 Linux 混搭：各自的更新清单逐份校验', (t) => {
+  withoutPublicKey(t)
+  for (const [targets, manifests, files] of [
+    [
+      LINUX_ONLY,
+      ['linux-arm64', 'linux-x64'],
+      [
+        'demo-app-1.2.3-linux-arm64.AppImage',
+        'demo-app-1.2.3-linux-x86_64.AppImage',
+        'latest-linux-arm64.yml',
+        'latest-linux.yml'
+      ]
+    ],
+    [
+      WIN_LINUX,
+      ['linux-x64', 'win32-arm64'],
+      [
+        'demo-app-1.2.3-linux-x86_64.AppImage',
+        'demo-app-1.2.3-win-arm64-setup.exe',
+        'demo-app-1.2.3-win-arm64-setup.exe.blockmap',
+        'latest-linux.yml',
+        'latest.yml'
+      ]
+    ]
+  ]) {
+    const fixture = buildFixture({ targets })
+    const { assets, manifests: found, output } = prepare(fixture, NOTES, targets)
+    assert.deepEqual(Object.keys(found).sort(), manifests)
+    for (const file of [...files, 'release-notes-v1.2.3.md']) {
+      assert.ok(assets.includes(file), `缺少 ${file}`)
+    }
+    assert.equal(assets.length, files.length + 1)
+    assert.deepEqual(readdirSync(output).sort(), [...assets].sort())
+  }
+})
+
+test('发布说明是每个平台都要带的附件：缺失或与其它平台不一致时拒绝', (t) => {
+  t.after(() => delete process.env.SPARKLE_PUBLIC_ED_KEY)
+  const notes = 'release-notes-v1.2.3.md'
+  // Windows / Linux 的产物目录里没有发布说明。
+  const missing = buildFixture({ targets: WIN_ONLY })
+  rmSync(join(missing.root, 'installer-win-x64', notes))
+  assert.throws(() => prepare(missing, NOTES, WIN_ONLY), /缺少普通附件.*release-notes/)
+
+  // 各平台的发布说明必须逐字一致。
+  const mismatch = buildFixture({ targets: LINUX_ONLY, linuxNotes: '另一个版本' })
+  assert.throws(() => prepare(mismatch, NOTES, LINUX_ONLY), /日志|发布说明/)
+  const fixture = buildFixture({ targets: WIN_ONLY })
+  write(join(fixture.root, 'installer-win-arm64', notes), '另一个版本')
+  assert.throws(() => prepare(fixture, NOTES, WIN_ONLY), /日志不一致/)
 })
 
 test('没声明的目标即使构建过也不能悄悄发布', async (t) => {
@@ -109,8 +217,6 @@ test('缺少 blockmap 时也能通过', (t) => {
   assert.equal(prepare(fixture).assets.length, 9)
 })
 
-const X64_EXE = 'demo-app-1.2.3-win-x64-setup.exe'
-const ARM64_EXE = 'demo-app-1.2.3-win-arm64-setup.exe'
 const TWO_WINDOWS = resolveTargets({
   targets: ['win-arm64', 'mac-x64', 'win-x64', 'mac-arm64']
 })

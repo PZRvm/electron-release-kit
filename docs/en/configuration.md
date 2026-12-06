@@ -11,7 +11,7 @@ When you want to customize behavior, place a config file in your **app root dire
 2. `release-kit.config.cjs`
 3. `release-kit.config.json`
 
-For local trial builds or dry-runs, you can also point `ERK_KIT_CONFIG` to an alternate config file (overriding the automatic lookup above).
+For local trial builds or dry-runs, you can also point `ERK_KIT_CONFIG` to an alternate config file (overriding the automatic lookup above); the matching workflow input is `kit-config`.
 
 ## Table of Contents
 
@@ -67,9 +67,9 @@ Every field is optional and falls back to the defaults below. Unknown keys or mi
 
 ### `targets` · Release Targets
 
-| Field     | Default                               | Description                                                                                                                                                                                                                             |
-| --------- | ------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `targets` | `["mac-arm64", "mac-x64", "win-x64"]` | Targets to build for this release. `mac-arm64` and `win-x64` are required; `mac-x64`, `win-arm64`, `linux-x64`, and `linux-arm64` are optional. Windows arm64 and Linux are not built by default — list them here (see Recipes 6 and 7) |
+| Field     | Default                               | Description                                                                                                                                                                                                                                                                           |
+| --------- | ------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `targets` | `["mac-arm64", "mac-x64", "win-x64"]` | Targets to build for this release; pick any of the six, in any order. You can ship macOS only, Windows only, or a single architecture — the only rule is that the list must not be empty. Windows arm64 and Linux are not built by default — list them here (see Recipes 6, 7, and 8) |
 
 ### `releaseNotes` · Release Notes
 
@@ -226,6 +226,20 @@ List them in `targets`. Targets that are not listed are neither built nor publis
 - **Auto-update**: both Windows and Linux rely on `electron-updater` inside your app; the kit only produces the installers and manifests, and `initSparkle()` keeps reporting unavailable on these platforms.
 - **Runners**: the three new targets default to the GitHub-hosted `windows-11-arm`, `ubuntu-24.04`, and `ubuntu-24.04-arm` runners — free for public repositories and billed at the matching rates for private ones.
 
+### 8. Windows Only, or macOS Only
+
+`targets` does not require macOS or Windows to be present — a single platform is enough (requires 1.4.0 or later). A Windows-only release has no macOS target, so the workflow needs no Sparkle keys at all: leave `sparkle-public-ed-key` and `SPARKLE_PRIVATE_KEY` empty. If a macOS target is declared without the keys, the version gate fails immediately, before any macOS runner is used.
+
+```json
+{
+  "targets": ["win-x64", "win-arm64"]
+}
+```
+
+- **Release notes stay a release asset**: the afterPack hook writes them into every platform's output directory, so they do not depend on the macOS finalization step; their content must be identical across platforms.
+- **Without macOS**: the Release has no `.dmg`, `.zip`, or `appcast-*.xml`, and `initSparkle()` keeps reporting unavailable on Windows / Linux.
+- **Check before dropping an architecture**: users who installed an older build for that architecture will no longer receive updates.
+
 ---
 
 ## Workflow Inputs & Secrets
@@ -234,30 +248,38 @@ The reusable workflow `PZRvm/electron-release-kit/.github/workflows/release.yml@
 
 ### Required Inputs & Secrets
 
-| Name                    | Type       | Default      | Description                                                                             |
-| ----------------------- | ---------- | ------------ | --------------------------------------------------------------------------------------- |
-| `build-command`         | Input      | **required** | Production build command, e.g. `npm run build`                                          |
-| `sparkle-public-ed-key` | Input      | **required** | Sparkle EdDSA public key (32-byte Base64); store in repository **Variables**            |
-| `SPARKLE_PRIVATE_KEY`   | **Secret** | **required** | Sparkle EdDSA private key (32-byte seed Base64); store in **Secrets** (macOS jobs only) |
+| Name            | Type  | Default      | Description                                    |
+| --------------- | ----- | ------------ | ---------------------------------------------- |
+| `build-command` | Input | **required** | Production build command, e.g. `npm run build` |
+
+### Required When a macOS Target Is Declared
+
+| Name                    | Type       | Default | Description                                                                                        |
+| ----------------------- | ---------- | ------- | -------------------------------------------------------------------------------------------------- |
+| `sparkle-public-ed-key` | Input      | empty   | Sparkle EdDSA public key (32-byte Base64); not a secret — store it in repository **Variables**     |
+| `SPARKLE_PRIVATE_KEY`   | **Secret** | empty   | Sparkle EdDSA private key (32-byte seed Base64); store in repository **Secrets** (macOS jobs only) |
+
+Leave both empty when `targets` has no macOS target. If a macOS target is declared and either one is missing, the version gate fails and names the missing one.
 
 ### Optional Inputs
 
-| Input                  | Default              | Description                                                                                                                  |
-| ---------------------- | -------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
-| `lint-command`         | `""`                 | Check command run before building (e.g. `npm run lint`); skipped if empty                                                    |
-| `install-command`      | `"npm ci"`           | Dependency install command (can be replaced with `pnpm install --frozen-lockfile`, etc.)                                     |
-| `node-version`         | `"22"`               | Node.js version passed to `actions/setup-node`                                                                               |
-| `node-cache`           | `"npm"`              | Cache mode passed to `actions/setup-node`; empty disables caching                                                            |
-| `working-directory`    | `"."`                | Directory of the Electron app (for monorepos)                                                                                |
-| `output-directory`     | `"dist"`             | Output directory of `electron-builder`                                                                                       |
-| `head-branch`          | `""`                 | Only publish PRs merged from this source branch; empty allows any branch                                                     |
-| `macos-arm64-runner`   | `"macos-15"`         | Runner for macOS arm64 builds                                                                                                |
-| `macos-x64-runner`     | `"macos-15-intel"`   | Runner for macOS x64 builds; skipped when `targets` omits `mac-x64`; left empty while declared, the version gate fails       |
-| `windows-runner`       | `"windows-2025"`     | Runner for Windows x64 builds                                                                                                |
-| `windows-arm64-runner` | `"windows-11-arm"`   | Runner for Windows arm64 builds; skipped when `targets` omits `win-arm64`; left empty while declared, the version gate fails |
-| `linux-x64-runner`     | `"ubuntu-24.04"`     | Runner for Linux x64 builds; skipped when `targets` omits `linux-x64`; left empty while declared, the version gate fails     |
-| `linux-arm64-runner`   | `"ubuntu-24.04-arm"` | Runner for Linux arm64 builds; skipped when `targets` omits `linux-arm64`; left empty while declared, the version gate fails |
-| `dry-run`              | `false`              | Build, sign, and validate only; create no git tag or GitHub Release                                                          |
+| Input                  | Default              | Description                                                                                                                                     |
+| ---------------------- | -------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| `lint-command`         | `""`                 | Check command run before building (e.g. `npm run lint`); skipped if empty                                                                       |
+| `install-command`      | `"npm ci"`           | Dependency install command (can be replaced with `pnpm install --frozen-lockfile`, etc.)                                                        |
+| `node-version`         | `"22"`               | Node.js version passed to `actions/setup-node`                                                                                                  |
+| `node-cache`           | `"npm"`              | Cache mode passed to `actions/setup-node`; empty disables caching                                                                               |
+| `working-directory`    | `"."`                | Directory of the Electron app (for monorepos)                                                                                                   |
+| `output-directory`     | `"dist"`             | Output directory of `electron-builder`                                                                                                          |
+| `head-branch`          | `""`                 | Only publish PRs merged from this source branch; empty allows any branch                                                                        |
+| `kit-config`           | `""`                 | Path to an alternate release-kit config file (relative to `working-directory`), passed as `ERK_KIT_CONFIG`; empty uses the project's own config |
+| `macos-arm64-runner`   | `"macos-15"`         | Runner for macOS arm64 builds                                                                                                                   |
+| `macos-x64-runner`     | `"macos-15-intel"`   | Runner for macOS x64 builds; skipped when `targets` omits `mac-x64`; left empty while declared, the version gate fails                          |
+| `windows-runner`       | `"windows-2025"`     | Runner for Windows x64 builds                                                                                                                   |
+| `windows-arm64-runner` | `"windows-11-arm"`   | Runner for Windows arm64 builds; skipped when `targets` omits `win-arm64`; left empty while declared, the version gate fails                    |
+| `linux-x64-runner`     | `"ubuntu-24.04"`     | Runner for Linux x64 builds; skipped when `targets` omits `linux-x64`; left empty while declared, the version gate fails                        |
+| `linux-arm64-runner`   | `"ubuntu-24.04-arm"` | Runner for Linux arm64 builds; skipped when `targets` omits `linux-arm64`; left empty while declared, the version gate fails                    |
+| `dry-run`              | `false`              | Build, sign, and validate only; create no git tag or GitHub Release                                                                             |
 
 > **Shell**: `install-command`, `lint-command`, and `build-command` all run in `bash` (Git Bash on Windows runners), so one syntax works on every platform and `VAR=value command` passes environment variables to a single command.
 

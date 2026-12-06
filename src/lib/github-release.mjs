@@ -85,12 +85,14 @@ export function renderReleaseBody({
   footer
 }) {
   const url = `https://github.com/${repository.owner}/${repository.repo}`
+  // 没有发布 macOS 安装包时不提 Sparkle：这次发布里没有它验证的更新包。
+  const macos = platforms.some((label) => label.startsWith('macOS'))
   const tail = footer
     ? fill(footer, { version, commit, repository: `${repository.owner}/${repository.repo}` })
     : [
         `安装包：${platforms.join('、')}。`,
         'SHA256SUMS.txt 提供各附件的 SHA-256 校验和。',
-        'macOS 更新包由 Sparkle 通过 EdDSA 验证来源。'
+        ...(macos ? ['macOS 更新包由 Sparkle 通过 EdDSA 验证来源。'] : [])
       ].join('\n')
   return (
     `${notes}\n\n---\n\n${productName} v${version}\n\n` +

@@ -5,7 +5,8 @@ import { join, resolve } from 'node:path'
 import { resolveFeedUrl } from './config.mjs'
 import { patchExecutableUuid } from './mac-uuid.mjs'
 import { writeManifest } from './manifest.mjs'
-import { resolvePlan } from './plan.mjs'
+import { artifactNames, resolvePlan } from './plan.mjs'
+import { readReleaseNotes } from './release-notes.mjs'
 import {
   buildBridge,
   cacheDir,
@@ -126,6 +127,23 @@ function baseManifest(context, plan, platform, arch) {
     repository: plan.repository,
     signIdentity: config.mac?.identity ?? null
   }
+}
+
+/**
+ * 把发布说明写进输出目录。每个平台写出的都是同一份，汇总时作为发布附件逐字比对；
+ * 它不再由 macOS 收尾步骤独占，只发 Windows / Linux 的发布同样带着它。
+ * 试用构建允许版本号覆盖时，文件名用应用的实际版本号，正文仍取自 package.json 版本对应的更新日志，
+ * 与 macOS 收尾步骤（appcast 的 releaseNotesLink）保持一致。
+ */
+export function writeReleaseNotes(context, kitConfig) {
+  const projectDir = context.packager.projectDir || process.cwd()
+  const plan = buildPlan(context, kitConfig)
+  const pkg = JSON.parse(readFileSync(join(projectDir, 'package.json'), 'utf8'))
+  const { body } = readReleaseNotes(pkg.version, kitConfig.releaseNotes, {
+    root: projectDir,
+    repository: plan.repository
+  })
+  writeFileSync(join(context.outDir, artifactNames(plan.baseName, plan.version).notes), body)
 }
 
 /** 非 macOS 平台只记录构建信息，供后续的附件汇总和发布说明使用。 */

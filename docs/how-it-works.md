@@ -23,13 +23,13 @@
 
 ## 发布流程的 5 个阶段
 
-| 阶段                                    | 执行内容                                                                                                                 | 解决的风险 / 防线                                                                                                                         |
-| --------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------- |
-| **1. 版本门禁** (`erk version`)         | 在 `npm ci` **之前**运行，只依赖 Node 内置模块                                                                           | 版本号非法、lockfile 不一致或缺失发布说明时秒级拦截，不必浪费构建机时间                                                                   |
-| **2. 多平台并行打包** (`erk build`)     | `targets` 声明的目标（默认 `macOS arm64`、`macOS x64`、`Windows x64`，可选 Windows arm64 与 Linux AppImage）各自独立构建 | 合并 PR 触发时固定注入 `CSC_FOR_PULL_REQUEST=true`，防止 `electron-builder` 跳过 ad-hoc 签名；检出前关闭 git autocrlf，按仓库原始行尾打包 |
-| **3. macOS 收尾** (`erk mac-artifacts`) | `codesign --verify --deep --strict`、原生桥加载冒烟、官方 `sign_update` 生成 `appcast`、`hdiutil verify`                 | 拦截签名失效、桥在目标 Electron 上无法加载、DMG 镜像损坏                                                                                  |
-| **4. 汇总交叉校验** (`erk collect`)     | 校验 `appcast-*.xml` 签名与大小、`latest*.yml` SHA-512、各平台发布说明一致、无多余文件；合并 Windows 各架构的更新清单    | 防止缺架构、错签名、更新日志不匹配或打包进意外文件                                                                                        |
-| **5. 原子发布** (`erk publish`)         | 创建草稿 Release → 上传全部附件与 `SHA256SUMS.txt` → 远端逐个核对大小与 SHA-256 → 正式公开                               | **已发布版本永不覆盖**；上传中途失败只留下草稿（通过分页接口按 `tag_name` 定位重试），用户端永不看到半成品                                |
+| 阶段                                    | 执行内容                                                                                                                                         | 解决的风险 / 防线                                                                                                                         |
+| --------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| **1. 版本门禁** (`erk version`)         | 在 `npm ci` **之前**运行，只依赖 Node 内置模块                                                                                                   | 版本号非法、lockfile 不一致或缺失发布说明时秒级拦截，不必浪费构建机时间                                                                   |
+| **2. 多平台并行打包** (`erk build`)     | `targets` 声明的目标（默认 `macOS arm64`、`macOS x64`、`Windows x64`；Windows arm64 与 Linux AppImage 可选，也可以只发其中一个平台）各自独立构建 | 合并 PR 触发时固定注入 `CSC_FOR_PULL_REQUEST=true`，防止 `electron-builder` 跳过 ad-hoc 签名；检出前关闭 git autocrlf，按仓库原始行尾打包 |
+| **3. macOS 收尾** (`erk mac-artifacts`) | `codesign --verify --deep --strict`、原生桥加载冒烟、官方 `sign_update` 生成 `appcast`、`hdiutil verify`                                         | 拦截签名失效、桥在目标 Electron 上无法加载、DMG 镜像损坏                                                                                  |
+| **4. 汇总交叉校验** (`erk collect`)     | 校验 `appcast-*.xml` 签名与大小、`latest*.yml` SHA-512、各平台发布说明一致、无多余文件；合并 Windows 各架构的更新清单                            | 防止缺架构、错签名、更新日志不匹配或打包进意外文件                                                                                        |
+| **5. 原子发布** (`erk publish`)         | 创建草稿 Release → 上传全部附件与 `SHA256SUMS.txt` → 远端逐个核对大小与 SHA-256 → 正式公开                                                       | **已发布版本永不覆盖**；上传中途失败只留下草稿（通过分页接口按 `tag_name` 定位重试），用户端永不看到半成品                                |
 
 ---
 
@@ -39,14 +39,14 @@
 
 ![GitHub Release 标准附件清单](./assets/release-assets-preview.png)
 
-| 平台 / 用途              | 文件名格式                                                                                                                                                  | 校验方式                                                             |
-| ------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------- |
-| macOS 首次安装           | `<baseName>-<version>-mac-arm64.dmg`<br>`<baseName>-<version>-mac-x64.dmg`                                                                                  | `hdiutil verify` 镜像校验 + SHA-256                                  |
-| macOS 自动更新           | `<baseName>-<version>-mac-arm64.zip`<br>`<baseName>-<version>-mac-x64.zip`<br>`appcast-arm64.xml` / `appcast-x64.xml`                                       | 归档 `Info.plist` 逐项核对 + 官方 `sign_update` EdDSA 签名与反向验签 |
-| Windows 安装与更新       | `<baseName>-<version>-win-x64-setup.exe`<br>`latest.yml`<br>`<baseName>-<version>-win-x64-setup.exe.blockmap`（可选）                                       | `latest.yml` 内版本号、文件名、字节数与 SHA-512 全部核对             |
-| Windows arm64（可选）    | `<baseName>-<version>-win-arm64-setup.exe`<br>`<baseName>-<version>-win-arm64-setup.exe.blockmap`（可选）                                                   | 与 x64 共用 `latest.yml`，`electron-updater` 按设备架构选择安装包    |
-| Linux 安装与更新（可选） | `<baseName>-<version>-linux-x86_64.AppImage`<br>`<baseName>-<version>-linux-arm64.AppImage`<br>`latest-linux.yml`（x64）/ `latest-linux-arm64.yml`（arm64） | 清单内版本号、文件名与 SHA-512 全部核对；每个架构一份清单            |
-| 发布说明与校验和         | `release-notes-v<version>.md`<br>`SHA256SUMS.txt`                                                                                                           | 各平台日志内容一致；远端附件大小与 SHA-256 逐一匹配                  |
+| 平台 / 用途              | 文件名格式                                                                                                                                                  | 校验方式                                                                       |
+| ------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------ |
+| macOS 首次安装           | `<baseName>-<version>-mac-arm64.dmg`<br>`<baseName>-<version>-mac-x64.dmg`                                                                                  | `hdiutil verify` 镜像校验 + SHA-256                                            |
+| macOS 自动更新           | `<baseName>-<version>-mac-arm64.zip`<br>`<baseName>-<version>-mac-x64.zip`<br>`appcast-arm64.xml` / `appcast-x64.xml`                                       | 归档 `Info.plist` 逐项核对 + 官方 `sign_update` EdDSA 签名与反向验签           |
+| Windows 安装与更新       | `<baseName>-<version>-win-x64-setup.exe`<br>`latest.yml`<br>`<baseName>-<version>-win-x64-setup.exe.blockmap`（可选）                                       | `latest.yml` 内版本号、文件名、字节数与 SHA-512 全部核对                       |
+| Windows arm64（可选）    | `<baseName>-<version>-win-arm64-setup.exe`<br>`<baseName>-<version>-win-arm64-setup.exe.blockmap`（可选）                                                   | 与 x64 共用 `latest.yml`，`electron-updater` 按设备架构选择安装包              |
+| Linux 安装与更新（可选） | `<baseName>-<version>-linux-x86_64.AppImage`<br>`<baseName>-<version>-linux-arm64.AppImage`<br>`latest-linux.yml`（x64）/ `latest-linux-arm64.yml`（arm64） | 清单内版本号、文件名与 SHA-512 全部核对；每个架构一份清单                      |
+| 发布说明与校验和         | `release-notes-v<version>.md`<br>`SHA256SUMS.txt`                                                                                                           | 由 afterPack 钩子在每个平台写出，内容逐字一致；远端附件大小与 SHA-256 逐一匹配 |
 
 ---
 
@@ -55,7 +55,7 @@
 - **私钥严格隔离**：`SPARKLE_PRIVATE_KEY` 仅注入 macOS 的构建与签名步骤，Windows / Linux 任务和版本门禁均无法读取它；调用官方 `sign_update` 时私钥仅通过 `stdin` 传入，不出现在命令行参数或日志中。
 - **不覆盖已发布版本**：如果目标版本 tag 的 Release 已正式公开，发布流程会拒绝覆盖。如果是因网络抖动留下的草稿 Release，重新运行工作流可通过分页列表接口按 `tag_name` 找回并继续对账完成发布。
 - **纯文档改动自动跳过**：当 `package.json` 对应版本 tag 已存在且指向更早的提交时，门禁会检查 git diff；如果只改动了 `**/*.md`、`docs/**`、`.github/**`、`LICENSE`（可在 `releaseInputs` 自定义），则自动跳过构建与发布。
-- **原有 `afterPack` 钩子自动保留**：kit 的钩子会先执行你项目原有的 `afterPack`，确保原有钩子看到的是原始打包产物，之后再嵌入 Sparkle。
+- **原有 `afterPack` 钩子自动保留**：kit 的钩子会先执行你项目原有的 `afterPack`，确保原有钩子看到的是原始打包产物，再把发布说明写进输出目录并嵌入 Sparkle。发布说明因此在每个平台都有，只发 Windows / Linux 时同样是发布附件。
 - **跨平台 CLI 参数兼容**：工作流统一使用 `--config` 传参，不使用 `-c.` 点属性写法（Windows PowerShell 会剥掉 `-c` 前缀）。
 - **尊重项目镜像配置**：kit 不覆盖任何 Electron 下载镜像环境变量，完全遵循项目自身的 `.npmrc`。
 

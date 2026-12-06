@@ -7,8 +7,10 @@ import { prepareUpdateAssets } from '../src/lib/update-assets.mjs'
 import {
   ALL_TARGETS,
   BASE_TARGETS,
+  MAC_ONLY,
   NOTES,
   TWO_TARGETS,
+  WIN_ONLY,
   buildFixture,
   plan
 } from './fixtures/release-assets.mjs'
@@ -81,6 +83,41 @@ test('只声明两个目标时 publish 同样可用，正文只列出发布的�
   await publishCommand(assets, artifacts, { publish: fakePublish(calls) })
   assert.match(calls[0].body, /安装包：macOS Apple Silicon（arm64）、Windows x64。/)
   assert.equal(calls[0].files.length, 7)
+})
+
+test('只发 Windows 时 publish 同样可用，全程不需要 Sparkle 密钥', async (t) => {
+  const { assets, artifacts } = releaseProject(t, WIN_ONLY)
+  delete process.env.SPARKLE_PUBLIC_ED_KEY
+  const calls = []
+  await publishCommand(assets, artifacts, { publish: fakePublish(calls) })
+  assert.match(calls[0].body, /安装包：Windows x64、Windows ARM64（arm64）。/)
+  assert.deepEqual([...calls[0].files].sort(), [
+    'demo-app-1.2.3-win-arm64-setup.exe',
+    'demo-app-1.2.3-win-arm64-setup.exe.blockmap',
+    'demo-app-1.2.3-win-x64-setup.exe',
+    'demo-app-1.2.3-win-x64-setup.exe.blockmap',
+    'latest.yml',
+    'release-notes-v1.2.3.md'
+  ])
+  // 正文里没有 Sparkle 的说明：这次发布没有 macOS 安装包。
+  assert.doesNotMatch(calls[0].body, /Sparkle/)
+})
+
+test('只发 macOS 时 publish 同样可用', async (t) => {
+  const { assets, artifacts } = releaseProject(t, MAC_ONLY)
+  const calls = []
+  await publishCommand(assets, artifacts, { publish: fakePublish(calls) })
+  assert.match(calls[0].body, /安装包：macOS Apple Silicon（arm64）、macOS Intel（x64）。/)
+  assert.equal(calls[0].files.length, 7)
+  assert.match(calls[0].body, /Sparkle/)
+})
+
+test('只发 Windows 时演练同样走完发布准备：只生成校验和', async (t) => {
+  const { assets, artifacts } = releaseProject(t, WIN_ONLY)
+  delete process.env.SPARKLE_PUBLIC_ED_KEY
+  await checksumsCommand(assets, artifacts)
+  const lines = readFileSync(join(assets, 'SHA256SUMS.txt'), 'utf8').trim().split('\n')
+  assert.equal(lines.length, 6)
 })
 
 test('声明 Windows arm64 与 Linux 后，正文与附件都包含新目标', async (t) => {

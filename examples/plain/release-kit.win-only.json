@@ -1,0 +1,3 @@
+{
+  "targets": ["win-x64", "win-arm64"]
+}
