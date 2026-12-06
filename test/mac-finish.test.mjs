@@ -34,6 +34,7 @@ function plan(projectDir) {
 /** 与 embedSparkle 写出的清单同构。 */
 function manifest(keys) {
   return {
+    appId: 'com.octo.demo',
     baseName: 'demo-app',
     productName: 'Demo App',
     version: '1.2.3',
@@ -79,6 +80,7 @@ function plistEntries(source, overrides = {}) {
   const { sparkle } = source
   return {
     CFBundleExecutable: 'Demo App',
+    CFBundleIdentifier: source.appId,
     CFBundleVersion: source.version,
     CFBundleShortVersionString: source.version,
     LSMinimumSystemVersion: source.minimumSystemVersion,
@@ -117,6 +119,7 @@ test('appcast 的目标逐项取自构建清单，不另行推算', () => {
   const source = manifest(makeKeys())
   const { projectDir } = dist()
   assert.deepEqual(appcastTarget(plan(projectDir), source, 'arm64', notes), {
+    appId: 'com.octo.demo',
     baseName: 'demo-app',
     productName: 'Demo App',
     version: '1.2.3',
@@ -160,6 +163,22 @@ mac('归档内应用的 Info.plist 与清单不一致时拒绝签名', (t) => {
   assert.throws(
     () => generateAppcast(outDir, appcastTarget(plan(projectDir), source, 'arm64', notes)),
     /归档应用的 SUPublicEDKey/
+  )
+  assert.equal(readdirSync(outDir).includes('appcast-arm64.xml'), false)
+})
+
+mac('归档应用的 CFBundleIdentifier 与计划里的 appId 不一致时拒绝', (t) => {
+  const keys = withKeys(t)
+  const source = manifest(keys)
+  const { projectDir, outDir } = dist()
+  fakeUpdateZip(outDir, {
+    arch: 'arm64',
+    binaryArch: 'arm64',
+    entries: plistEntries(source, { CFBundleIdentifier: 'com.octo.other' })
+  })
+  assert.throws(
+    () => generateAppcast(outDir, appcastTarget(plan(projectDir), source, 'arm64', notes)),
+    /归档应用的 CFBundleIdentifier/
   )
   assert.equal(readdirSync(outDir).includes('appcast-arm64.xml'), false)
 })

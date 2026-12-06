@@ -528,6 +528,7 @@ function runSmoke({ executable, bridge, mode, customBridge }) {
 /** generateAppcast 的目标逐项取自构建清单：被签名、被校验的就是写进应用的那份配置。 */
 export function appcastTarget(plan, manifest, arch, notes) {
   return {
+    appId: manifest.appId,
     baseName: manifest.baseName,
     productName: manifest.productName,
     version: manifest.version,

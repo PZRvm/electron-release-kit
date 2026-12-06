@@ -119,6 +119,7 @@ export function validateArchive(file, expected) {
       encoding: 'utf8'
     }).trim()
   const expectedPlist = {
+    CFBundleIdentifier: expected.appId,
     CFBundleVersion: expected.version,
     CFBundleShortVersionString: expected.version,
     LSMinimumSystemVersion: expected.minimumSystemVersion,
