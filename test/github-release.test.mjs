@@ -1,15 +1,22 @@
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
-import { join } from 'node:path'
+import { basename, join } from 'node:path'
 import { test } from 'node:test'
 import {
   collectAssets,
+  createApi,
   getReleaseByTag,
+  isTransientGhError,
+  makeLatestFor,
+  publishRelease,
   renderReleaseBody,
   retry
 } from '../src/lib/github-release.mjs'
 import { randomFile, tempDir, write } from './helpers.mjs'
+
+const COMMIT = 'a'.repeat(40)
+const sha256 = (bytes) => createHash('sha256').update(bytes).digest('hex')
 
 test('分页列表接口按 tag_name 查找，草稿与 404 都能正确处理', () => {
   const calls = []
@@ -35,33 +42,31 @@ test('分页列表接口按 tag_name 查找，草稿与 404 都能正确处理',
   )
 })
 
-test('collectAssets 生成 SHA256SUMS.txt 并把它自己也计入清单', () => {
+test('collectAssets 生成 SHA256SUMS.txt 并把它自己也计入清单', async () => {
   const dir = tempDir('erk-release-')
   randomFile(join(dir, 'a.zip'), 100)
   randomFile(join(dir, 'b.dmg'), 200)
-  const assets = collectAssets(dir, ['a.zip', 'b.dmg'])
+  const assets = await collectAssets(dir, ['a.zip', 'b.dmg'])
   assert.deepEqual(
     assets.map((asset) => asset.name),
     ['a.zip', 'b.dmg', 'SHA256SUMS.txt']
   )
   const lines = readFileSync(join(dir, 'SHA256SUMS.txt'), 'utf8').trim().split('\n')
-  assert.equal(
-    lines[0],
-    `${createHash('sha256')
-      .update(readFileSync(join(dir, 'a.zip')))
-      .digest('hex')}  a.zip`
-  )
+  assert.equal(lines[0], `${sha256(readFileSync(join(dir, 'a.zip')))}  a.zip`)
   assert.equal(assets[2].size, readFileSync(join(dir, 'SHA256SUMS.txt')).length)
+  // 上一次运行留下的校验和文件不会被当成附件：每次都只按传入的清单重新生成。
+  const again = await collectAssets(dir, ['a.zip'])
+  assert.deepEqual(
+    again.map((asset) => asset.name),
+    ['a.zip', 'SHA256SUMS.txt']
+  )
 })
 
-test('空文件或缺失文件不能进入附件清单', () => {
+test('空文件或缺失文件不能进入附件清单', async () => {
   const dir = tempDir('erk-release-')
   write(join(dir, 'empty.zip'), '')
-  assert.throws(() => collectAssets(dir, ['empty.zip']), /附件为空/)
-  assert.throws(
-    () => collectAssets(dir, ['missing.zip']),
-    (error) => error.code === 'ENOENT'
-  )
+  await assert.rejects(collectAssets(dir, ['empty.zip']), /附件为空/)
+  await assert.rejects(collectAssets(dir, ['missing.zip']), (error) => error.code === 'ENOENT')
 })
 
 test('Release 正文由发布说明加默认页脚组成，页脚可自定义', () => {
@@ -84,25 +89,337 @@ test('Release 正文由发布说明加默认页脚组成，页脚可自定义', 
   assert.match(custom, /1\.2\.3 \/ abcdef1234567890 \/ octo\/app/)
 })
 
-test('retry 在成功前按次数重试', async () => {
-  let attempts = 0
-  const result = await retry(
-    async () => {
-      attempts += 1
-      if (attempts < 3) throw new Error('网络抖动')
-      return 'ok'
-    },
-    { delay: () => 0 }
-  )
-  assert.equal(result, 'ok')
-  assert.equal(attempts, 3)
-  await assert.rejects(
-    retry(
+// ---------------------------------------------------------------------------
+// 重试与超时
+// ---------------------------------------------------------------------------
+
+test('按错误类型决定是否重试：网络抖动、超时、限流、5xx 重试，4xx 与参数错误不重试', () => {
+  const cases = [
+    [Object.assign(new Error('x'), { code: 'ETIMEDOUT' }), true],
+    [Object.assign(new Error('x'), { stderr: 'gh: Server Error (HTTP 502)' }), true],
+    [Object.assign(new Error('x'), { stderr: 'gh: rate limit (HTTP 429)' }), true],
+    [Object.assign(new Error('x'), { message: '…：spawnSync gh ETIMEDOUT' }), true],
+    [Object.assign(new Error('x'), { transient: true }), true],
+    [Object.assign(new Error('x'), { stderr: 'gh: Validation Failed (HTTP 422)' }), false],
+    [Object.assign(new Error('x'), { stderr: 'gh: Not Found (HTTP 404)' }), false],
+    [new Error('remote: Invalid username or password'), false],
+    [null, false]
+  ]
+  for (const [error, expected] of cases) {
+    assert.equal(isTransientGhError(error), expected, JSON.stringify(error?.message))
+  }
+})
+
+test('retry 只重试值得重试的失败', async () => {
+  const warn = console.warn
+  const warned = []
+  console.warn = (message) => warned.push(message)
+  try {
+    let attempts = 0
+    const result = await retry(
       async () => {
-        throw new Error('一直失败')
+        attempts += 1
+        if (attempts < 3) throw Object.assign(new Error('HTTP 503'), { transient: true })
+        return 'ok'
       },
-      { attempts: 2, delay: () => 0 }
-    ),
-    /一直失败/
+      { delay: () => 0 }
+    )
+    assert.equal(result, 'ok')
+    assert.equal(attempts, 3)
+    assert.equal(warned.length, 2)
+
+    // 4xx 重试也没有用：第一次失败就抛出，不再等待。
+    attempts = 0
+    await assert.rejects(
+      retry(
+        async () => {
+          attempts += 1
+          throw Object.assign(new Error('gh: Not Found (HTTP 404)'), { status: 1 })
+        },
+        { attempts: 5, delay: () => 0 }
+      ),
+      /404/
+    )
+    assert.equal(attempts, 1)
+  } finally {
+    console.warn = warn
+  }
+})
+
+test('GitHub 请求有超时：卡住的 gh 会在限定时间内被终止，并按可重试的失败处理', async (t) => {
+  const bin = tempDir('erk-slow-gh-')
+  // 一个永远不返回的假 gh。
+  write(join(bin, 'gh'), '#!/bin/sh\nexec sleep 30\n')
+  const { spawnSync } = await import('node:child_process')
+  spawnSync('chmod', ['+x', join(bin, 'gh')])
+  t.after(() => spawnSync('pkill', ['-f', 'sleep 30']))
+  const api = createApi({ timeoutMs: 500 })
+  const started = Date.now()
+  let error
+  try {
+    api.get('repos/octo/app/releases/latest')
+  } catch (caught) {
+    error = caught
+  }
+  assert.ok(error, '应当超时失败')
+  assert.ok(Date.now() - started < 5000, '不应等到 gh 自己结束')
+  assert.match(error.message, /超过 1 秒没有返回|超过 0 秒没有返回/)
+  assert.equal(isTransientGhError(error), true)
+})
+
+// ---------------------------------------------------------------------------
+// publishRelease：用假的 GitHub 接口观察调用序列
+// ---------------------------------------------------------------------------
+
+/** 假的 GitHub：记录每次调用，按脚本制造失败，并维护远端状态。fail 的键是调用前三个参数。 */
+function fakeGithub({ tagExists = false, releases = [], latest = null } = {}) {
+  const calls = []
+  const state = { tagExists, releases, latest }
+  let nextId = 100
+  const api = {
+    get(path) {
+      calls.push(`GET ${path}`)
+      if (path.includes('/git/ref/tags/')) {
+        return state.tagExists ? { object: { type: 'commit', sha: COMMIT } } : null
+      }
+      if (path.endsWith('/releases/latest')) return state.latest
+      if (path.includes('/releases?')) return state.releases
+      if (path.includes('/git/tags/')) return { object: { type: 'commit', sha: COMMIT } }
+      throw new Error(`未预料的请求：${path}`)
+    },
+    asset: () => null,
+    removeAsset(path) {
+      calls.push(`DELETE ${path}`)
+      const id = Number(path.match(/assets\/(\d+)$/)[1])
+      for (const release of state.releases) {
+        release.assets = release.assets.filter((asset) => asset.id !== id)
+      }
+      return ''
+    }
+  }
+  const fail = {}
+  const run = async (...args) => {
+    const key = args.slice(0, 3).join(' ')
+    calls.push(args.join(' '))
+    const scripted = fail[key]?.shift()
+    if (scripted) throw scripted.error
+    if (args[0] === 'api' && args[1] === '--method' && args[2] === 'POST') {
+      state.tagExists = true
+      return ''
+    }
+    if (args[0] === 'release' && args[1] === 'create') {
+      state.releases.push({ id: 7, draft: true, tag_name: args[2], assets: [] })
+      return ''
+    }
+    if (args[0] === 'release' && args[1] === 'upload') {
+      const file = args[3]
+      const bytes = readFileSync(file)
+      const draft = state.releases.find((release) => release.draft)
+      draft.assets = draft.assets.filter((asset) => asset.name !== basename(file))
+      draft.assets.push({
+        id: nextId++,
+        name: basename(file),
+        state: 'uploaded',
+        size: bytes.length,
+        digest: `sha256:${sha256(bytes)}`
+      })
+      return ''
+    }
+    if (args[0] === 'api' && args[1] === '--method' && args[2] === 'PATCH') {
+      const draft = state.releases.find((release) => release.draft)
+      draft.draft = false
+      state.latest = { ...draft }
+      return ''
+    }
+    return ''
+  }
+  const uploads = () => calls.filter((call) => call.startsWith('release upload')).length
+  return { api, run, calls, state, fail, uploads }
+}
+
+function assets(count = 2) {
+  const dir = tempDir('erk-release-')
+  const files = []
+  for (let index = 0; index < count; index++) {
+    files.push(`asset-${index}.zip`)
+    randomFile(join(dir, files.at(-1)), 64)
+  }
+  return { directory: dir, files }
+}
+
+const release = {
+  repository: { owner: 'octo', repo: 'app' },
+  commit: COMMIT,
+  version: '1.4.0',
+  productName: 'Demo App',
+  body: '说明'
+}
+
+test('全新发布：建标签、建草稿、上传全部附件、对账后以 Latest 公开', async () => {
+  const github = fakeGithub()
+  const quiet = console.log
+  console.log = () => {}
+  try {
+    const result = await publishRelease({
+      ...assets(),
+      ...release,
+      api: github.api,
+      run: github.run
+    })
+    assert.equal(result.published, true)
+    assert.equal(github.uploads(), 3)
+    const patch = github.calls.find((call) => call.includes('--method PATCH'))
+    assert.match(patch, /-f make_latest=true -F body=@/)
+  } finally {
+    console.log = quiet
+  }
+})
+
+test('远端 Latest 已是更高的版本时，晚完成的旧版本不占据 Latest', async () => {
+  const github = fakeGithub({ latest: { tag_name: 'v1.5.0' } })
+  const quiet = console.log
+  console.log = () => {}
+  try {
+    await publishRelease({ ...assets(1), ...release, api: github.api, run: github.run })
+  } finally {
+    console.log = quiet
+  }
+  const patch = github.calls.find((call) => call.includes('--method PATCH'))
+  assert.match(patch, /-f make_latest=false/)
+})
+
+test('草稿恢复：多余的旧附件被删掉，内容一致的附件不再重传', async () => {
+  const { directory, files } = assets(2)
+  const digest = (name) => `sha256:${sha256(readFileSync(join(directory, name)))}`
+  const size = (name) => readFileSync(join(directory, name)).length
+  const github = fakeGithub({
+    tagExists: true,
+    releases: [
+      {
+        id: 7,
+        draft: true,
+        tag_name: 'v1.4.0',
+        assets: [
+          {
+            id: 50,
+            name: 'stale-asset.zip',
+            state: 'uploaded',
+            size: 1,
+            digest: 'sha256:' + '0'.repeat(64)
+          },
+          {
+            id: 51,
+            name: files[0],
+            state: 'uploaded',
+            size: size(files[0]),
+            digest: digest(files[0])
+          },
+          { id: 52, name: files[1], state: 'uploaded', size: 3, digest: 'sha256:' + 'f'.repeat(64) }
+        ]
+      }
+    ]
+  })
+  const quiet = console.log
+  console.log = () => {}
+  try {
+    const result = await publishRelease({
+      directory,
+      files,
+      ...release,
+      api: github.api,
+      run: github.run
+    })
+    assert.equal(result.published, true)
+  } finally {
+    console.log = quiet
+  }
+  // 上次中断留下的多余附件被删掉，否则数量永远对不上。
+  assert.ok(github.calls.includes('DELETE repos/octo/app/releases/assets/50'))
+  // 只有内容不一致的那一个与校验和文件需要重传。
+  assert.equal(github.uploads(), 2)
+  assert.ok(
+    !github.calls.some((call) => call.includes(`upload v1.4.0 ${join(directory, files[0])}`))
   )
+  assert.equal(github.state.releases[0].assets.length, 3)
+})
+
+test('上传遇到超时会重试，遇到 4xx 立即失败', async () => {
+  const timeout = Object.assign(
+    new Error('gh release upload（超过 600 秒没有返回）：spawnSync gh ETIMEDOUT'),
+    {
+      code: 'ETIMEDOUT'
+    }
+  )
+  const retried = fakeGithub()
+  const quiet = console.warn
+  const warned = []
+  console.warn = (message) => warned.push(message)
+  const log = console.log
+  console.log = () => {}
+  try {
+    // 第一次上传超时，重试后成功。
+    retried.fail['release upload v1.4.0'] = [{ error: timeout }]
+    await publishRelease({ ...assets(1), ...release, api: retried.api, run: retried.run })
+    assert.equal(retried.uploads(), 3)
+    assert.equal(warned.length, 1)
+
+    // 4xx 重试也没有用：直接失败，不多等。
+    warned.length = 0
+    const fatal = fakeGithub()
+    fatal.fail['release create v1.4.0'] = [
+      {
+        error: Object.assign(new Error('HTTP 422'), {
+          status: 1,
+          stderr: 'Validation Failed (HTTP 422)'
+        })
+      },
+      { error: new Error('不应到达') }
+    ]
+    await assert.rejects(
+      publishRelease({ ...assets(1), ...release, api: fatal.api, run: fatal.run }),
+      /422/
+    )
+    assert.equal(warned.length, 0)
+  } finally {
+    console.warn = quiet
+    console.log = log
+  }
+})
+
+test('建标签的请求超时但其实已经建成时，先看一眼远端再决定是否报错', async () => {
+  const github = fakeGithub()
+  // 模拟“响应丢了，但服务端已经处理”：失败的同时把远端状态改成已建成。
+  github.fail['api --method POST'] = [
+    {
+      // 失败发生的那一刻远端其实已经建好了。
+      get error() {
+        github.state.tagExists = true
+        return Object.assign(new Error('超时'), { code: 'ETIMEDOUT' })
+      }
+    }
+  ]
+  const quiet = console.log
+  console.log = () => {}
+  try {
+    const result = await publishRelease({
+      ...assets(1),
+      ...release,
+      api: github.api,
+      run: github.run
+    })
+    assert.equal(result.published, true)
+    // 没有重复发起建标签的请求（重试一次后仍失败，回读发现已建成，继续往下走）。
+    assert.equal(github.calls.filter((call) => call.includes('--method POST')).length, 2)
+  } finally {
+    console.log = quiet
+  }
+})
+
+test('makeLatestFor：没有 Release 或远端不更高时占据 Latest', () => {
+  assert.equal(makeLatestFor('1.4.0', undefined), 'true')
+  assert.equal(makeLatestFor('1.4.0', 'v1.4.0'), 'true')
+  assert.equal(makeLatestFor('1.4.0', 'v1.5.0'), 'false')
+  assert.equal(makeLatestFor('1.4.1', 'v1.4.0'), 'true')
+  assert.equal(makeLatestFor('2.0.0', 'v1.9.9'), 'true')
+  assert.equal(makeLatestFor('1.4.0', 'v2.0.0-beta.1'), 'true')
 })

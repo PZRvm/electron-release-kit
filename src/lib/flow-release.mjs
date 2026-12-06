@@ -4,13 +4,21 @@ import { appendFileSync, existsSync, readFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { loadBuilderConfig } from './builder-config.mjs'
 import { TARGETS, loadKitConfig, resolveTargets } from './config.mjs'
-import { collectAssets, git, publishRelease, renderReleaseBody } from './github-release.mjs'
+import { checkCompatibility } from './compatibility.mjs'
+import {
+  collectAssets,
+  createApi,
+  git,
+  publishRelease,
+  renderReleaseBody
+} from './github-release.mjs'
 import { manifestPath } from './manifest.mjs'
 import { readPackage, resolvePlan } from './plan.mjs'
 import { readReleaseNotes } from './release-notes.mjs'
+import { readReleasePlan, verifyPlannedAssets, writeReleasePlan } from './release-plan.mjs'
+import { kitVersion } from './sparkle-sdk.mjs'
 import { installerFolder, prepareUpdateAssets, validateUpdateAssets } from './update-assets.mjs'
 import { checkVersion } from './version-gate.mjs'
-import { kitVersion } from './sparkle-sdk.mjs'
 
 const PLATFORM_LABELS = {
   'darwin-arm64': 'macOS Apple Silicon（arm64）',
@@ -76,22 +84,78 @@ function appcastsFrom(artifactsDir, plan, targets) {
   return appcasts
 }
 
-async function validateReleaseAssets(directory, artifactsDir) {
-  const context = await loadReleaseContext()
-  const { plan, body, targets } = context
-  const files = validateUpdateAssets(directory, {
-    plan,
-    notes: body,
-    targets,
-    appcasts: artifactsDir ? appcastsFrom(resolve(artifactsDir), plan, targets) : {}
+/** Release 正文：发布说明加页脚，安装包清单取自声明的目标。 */
+function releaseBodyOf(context, commit) {
+  const { plan, targets, kitConfig } = context
+  return renderReleaseBody({
+    notes: context.body,
+    productName: plan.productName,
+    version: plan.version,
+    repository: plan.repository,
+    commit,
+    platforms: targets.map((target) => PLATFORM_LABELS[`${target.platform}-${target.arch}`]),
+    footer: kitConfig.release.bodyFooter
   })
-  return { ...context, files }
 }
 
-/** 汇总各构建目标的产物：逐份验签后放进同一个目录，再做一次完整性校验。 */
-export async function collectCommand(input, output) {
-  const { plan, body, targets } = await loadReleaseContext()
-  const { assets } = prepareUpdateAssets(resolve(input), resolve(output), plan, body, targets)
+const appcastsFor = (artifactsDir, context) =>
+  artifactsDir ? appcastsFrom(resolve(artifactsDir), context.plan, context.targets) : {}
+
+// 与上一个公开版本比较：停发某个架构、提高 macOS 的最低系统版本，都会让老客户端收不到更新，默认拒绝。
+function checkClientCompatibility(context, appcasts, api) {
+  const { plan, targets, kitConfig } = context
+  const result = checkCompatibility({
+    repository: plan.repository,
+    version: plan.version,
+    targets,
+    appcasts,
+    release: kitConfig.release,
+    api
+  })
+  for (const id of result.dropped) {
+    console.warn(
+      `[erk] 已放行：这次发布不再包含上一版（v${result.previous}）发布过的目标 ${id}，它的老用户收不到更新`
+    )
+  }
+  for (const item of result.raised) {
+    console.warn(
+      `[erk] 已放行：${item.target} 的最低系统版本从 ${item.from} 提高到 ${item.to}，旧系统上的用户收不到更新`
+    )
+  }
+  return result
+}
+
+/** 把“发布什么、发到哪里”写成发布计划：带写权限的发布任务只认它，不检出项目、不运行项目代码。 */
+async function writePlan(planFile, context, { directory, files, compatibility }) {
+  const { plan } = context
+  const commit = git(['rev-parse', 'HEAD'])
+  return writeReleasePlan(resolve(planFile), {
+    directory,
+    files,
+    repository: { owner: plan.repository.owner, repo: plan.repository.repo },
+    version: plan.version,
+    baseName: plan.baseName,
+    productName: plan.productName,
+    commit,
+    body: releaseBodyOf(context, commit),
+    targets: context.targets.map((target) => target.id),
+    compatibility
+  })
+}
+
+/**
+ * 汇总各构建目标的产物：逐份验签后放进同一个目录，再做一次完整性校验，最后与上一个公开版本比较。
+ * planFile 给出时再写一份发布计划，供带写权限的发布任务使用。
+ */
+export async function collectCommand(input, output, { planFile, api = createApi() } = {}) {
+  const context = await loadReleaseContext()
+  const { plan, body, targets } = context
+  // 先与上一个公开版本比较：不通过时不产生任何输出，也不留下半成品。
+  const compatibility = checkClientCompatibility(context, appcastsFor(input, context), api)
+  const { assets } = await prepareUpdateAssets(resolve(input), resolve(output), plan, body, targets)
+  if (planFile) {
+    await writePlan(planFile, context, { directory: resolve(output), files: assets, compatibility })
+  }
   console.log(`[erk] 已汇总并校验 ${assets.length} 个附件：${output}`)
   if (process.env.GITHUB_STEP_SUMMARY) {
     appendFileSync(
@@ -102,39 +166,84 @@ export async function collectCommand(input, output) {
 }
 
 /**
- * 发布前的全部准备：校验附件、定位提交、生成 Release 正文。
+ * 发布前的全部准备（不带计划文件的发布路径）：校验附件、兼容性检查、定位提交、生成 Release 正文。
  * 演练与正式发布共用这一段，发布路径上的错误才会在演练里提前暴露。
  */
-async function preparePublish(directory, artifactsDir) {
-  const { plan, body, files, kitConfig, targets } = await validateReleaseAssets(
-    resolve(directory),
-    artifactsDir
-  )
-  const commit = git(['rev-parse', 'HEAD'])
-  const releaseBody = renderReleaseBody({
-    notes: body,
-    productName: plan.productName,
-    version: plan.version,
-    repository: plan.repository,
-    commit,
-    platforms: targets.map((target) => PLATFORM_LABELS[`${target.platform}-${target.arch}`]),
-    footer: kitConfig.release.bodyFooter
+async function preparePublish(directory, artifactsDir, api) {
+  const context = await loadReleaseContext()
+  const appcasts = appcastsFor(artifactsDir, context)
+  const files = await validateUpdateAssets(directory, {
+    plan: context.plan,
+    notes: context.body,
+    targets: context.targets,
+    appcasts
   })
-  return { plan, files, commit, releaseBody }
+  const compatibility = checkClientCompatibility(context, appcasts, api)
+  const commit = git(['rev-parse', 'HEAD'])
+  return { ...context, files, compatibility, commit, releaseBody: releaseBodyOf(context, commit) }
 }
 
-/** 只生成 SHA256SUMS.txt，不创建标签和 Release；用于发布流程演练。 */
-export async function checksumsCommand(directory, artifactsDir) {
-  const { files } = await preparePublish(resolve(directory), artifactsDir)
-  const assets = collectAssets(resolve(directory), files)
+/**
+ * 只生成 SHA256SUMS.txt，不创建标签和 Release；用于发布流程演练。
+ * planFile 给出时，顺带演练发布任务要做的事：回读发布计划并核对附件与计划一致。
+ */
+export async function checksumsCommand(
+  directory,
+  artifactsDir,
+  { planFile, api = createApi() } = {}
+) {
+  const context = await preparePublish(resolve(directory), artifactsDir, api)
+  const assets = await collectAssets(resolve(directory), context.files)
+  let planned = null
+  if (planFile) {
+    // 演练发布任务要做的事：计划通常由 erk collect 写好，这里回读并核对附件；没有时在这里补写。
+    if (existsSync(resolve(planFile))) {
+      await verifyPlannedAssets(resolve(directory), readReleasePlan(resolve(planFile)))
+      console.log(`[erk] 发布计划与附件核对一致：${planFile}`)
+    } else {
+      planned = await writePlan(planFile, context, {
+        directory: resolve(directory),
+        files: context.files,
+        compatibility: context.compatibility
+      })
+      console.log(`[erk] 已写出发布计划：${planFile}`)
+    }
+  }
   console.log(`[erk] 已生成 SHA256SUMS.txt，共 ${assets.length} 个附件（演练模式，未发布）`)
+  return planned
 }
 
-/** 原子发布：建标签、建草稿、上传并逐个对账，全部一致后才公开。publish 只在测试里替换。 */
-export async function publishCommand(directory, artifactsDir, { publish = publishRelease } = {}) {
+/** 原子发布：建标签、建草稿、上传并逐个对账，全部一致后才公开。publish 与 api 只在测试里替换。 */
+export async function publishCommand(
+  directory,
+  artifactsDir,
+  { publish = publishRelease, api = createApi(), planFile } = {}
+) {
+  if (planFile) {
+    // 计划模式：不读项目配置、不依赖项目安装的依赖，只认计划文件与核对过的附件。
+    const plan = readReleasePlan(resolve(planFile))
+    const major = kitVersion.split('.')[0]
+    if (plan.kitVersion.split('.')[0] !== major) {
+      throw new Error(
+        `发布计划由 electron-release-kit ${plan.kitVersion} 生成，执行发布的是 ${kitVersion}：两者的大版本必须相同`
+      )
+    }
+    await verifyPlannedAssets(resolve(directory), plan)
+    return publish({
+      directory: resolve(directory),
+      files: plan.files.map((entry) => entry.name),
+      repository: plan.repository,
+      commit: plan.commit,
+      version: plan.version,
+      productName: plan.productName,
+      body: plan.body,
+      api
+    })
+  }
   const { plan, files, commit, releaseBody } = await preparePublish(
     resolve(directory),
-    artifactsDir
+    artifactsDir,
+    api
   )
   return publish({
     directory: resolve(directory),
@@ -143,6 +252,7 @@ export async function publishCommand(directory, artifactsDir, { publish = publis
     commit,
     version: plan.version,
     productName: plan.productName,
-    body: releaseBody
+    body: releaseBody,
+    api
   })
 }
