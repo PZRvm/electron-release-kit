@@ -460,6 +460,50 @@ test('直接调用可复用工作流时，没合并的 PR 进不了正式发布�
   assert.ok(parsed.jobs.publish.needs.includes('prepare'))
 })
 
+// 工作流以确认行为准，不把“没有报错”当成“配套”：早于能力检查的 CLI 不报错，也不确认。
+test(
+  '校验 kit 的一步：CLI 没有打印能力确认行就失败，并说明是项目安装的版本太旧',
+  () => {
+    const step = yaml
+      .load(readFileSync(join('.github', 'workflows', 'release.yml'), 'utf8'))
+      .jobs.build.steps.find((step) => step.name === '校验 kit 与工作流版本一致')
+    const run = (cli) => {
+      const project = tempDir('erk-workflow-check-')
+      const kit = join(project, 'node_modules', 'electron-release-kit')
+      mkdirSync(kit, { recursive: true })
+      writeFileSync(join(kit, 'cli.mjs'), cli)
+      return spawnSync('bash', ['-e', '-o', 'pipefail', '-c', step.run], {
+        cwd: project,
+        env: {
+          PATH: process.env.PATH,
+          ERK_WORKFLOW_MAJOR: '1',
+          ERK_WORKFLOW_REQUIRES: 'release-plan@1.4.0'
+        },
+        encoding: 'utf8'
+      })
+    }
+    // 现在的 CLI：报匹配，并确认工作流声明的能力。
+    const current = run(
+      "console.log('[erk] 工作流 v1 与 electron-release-kit 1.4.0 匹配')\nconsole.log('erk-workflow-capabilities: ok')\n"
+    )
+    assert.equal(current.status, 0, current.stderr)
+    // 能力检查出现之前的 CLI：不认识 ERK_WORKFLOW_REQUIRES，照样报匹配并成功退出。
+    const old = run("console.log('[erk] 工作流 v1 与 electron-release-kit 1.3.0 匹配')\n")
+    assert.notEqual(old.status, 0)
+    assert.match(
+      `${old.stdout}${old.stderr}`,
+      /没有确认这份工作流需要的能力（release-plan@1\.4\.0）.*请先升级项目依赖里的 electron-release-kit/
+    )
+    // CLI 自己报错（大版本不一致、不认识某个能力）：原样显示它的报错。
+    const failed = run(
+      "console.error('[erk] 工作流来自 electron-release-kit v2.x'); process.exit(1)\n"
+    )
+    assert.notEqual(failed.status, 0)
+    assert.match(`${failed.stdout}${failed.stderr}`, /工作流来自 electron-release-kit v2\.x/)
+  },
+  { skip: process.platform === 'win32' }
+)
+
 test('带写权限的发布任务不检出消费方的仓库、不运行项目代码；命令里的路径经环境变量传入', () => {
   const parsed = yaml.load(readFileSync(join('.github', 'workflows', 'release.yml'), 'utf8'))
   const { publish, collect } = parsed.jobs

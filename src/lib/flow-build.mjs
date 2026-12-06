@@ -648,6 +648,10 @@ export async function artifactListCommand(platform, arch, configPath) {
 // 项目安装的版本不认识其中任何一项，就说明它比工作流旧。
 export const WORKFLOW_CAPABILITIES = new Set(['release-plan'])
 
+// 逐一确认过工作流声明的能力后打印的确认行，工作流以它为准。能力检查本身是后来才加的：更早的 CLI 不认识
+// ERK_WORKFLOW_REQUIRES，不报错、也不打印这一行——工作流不能把“没有报错”当成“配套”。
+export const WORKFLOW_CAPABILITIES_OK = 'erk-workflow-capabilities: ok'
+
 const compareVersions = (a, b) => {
   const left = String(a).split('.').map(Number)
   const right = String(b).split('.').map(Number)
@@ -689,4 +693,5 @@ export function workflowCheckCommand() {
     )
   }
   console.log(`[erk] 工作流 v${expected} 与 electron-release-kit ${kitVersion} 匹配`)
+  if (required.length) console.log(WORKFLOW_CAPABILITIES_OK)
 }

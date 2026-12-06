@@ -18,6 +18,7 @@ import {
   packagingEnv,
   toolchainWarnings,
   workflowCheckCommand,
+  WORKFLOW_CAPABILITIES_OK,
   writeChain,
   writeGeneratedConfig
 } from '../src/lib/flow-build.mjs'
@@ -430,22 +431,38 @@ test('workflow-check：工作流声明它需要的能力，项目安装的版本
     ERK_WORKFLOW_MAJOR: process.env.ERK_WORKFLOW_MAJOR,
     ERK_WORKFLOW_REQUIRES: process.env.ERK_WORKFLOW_REQUIRES
   }
+  const log = console.log
+  const lines = []
+  console.log = (line) => lines.push(line)
   t.after(() => {
+    console.log = log
     for (const [key, value] of Object.entries(saved)) {
       if (value === undefined) delete process.env[key]
       else process.env[key] = value
     }
   })
-  process.env.ERK_WORKFLOW_MAJOR = kitVersion.split('.')[0]
+  const major = kitVersion.split('.')[0]
+  process.env.ERK_WORKFLOW_MAJOR = major
+  const matched = `[erk] 工作流 v${major} 与 electron-release-kit ${kitVersion} 匹配`
   // 只比较主版本号挡不住的情况：同一个大版本里，工作流用上了旧版 CLI 没有的能力。
   process.env.ERK_WORKFLOW_REQUIRES = 'release-plan@1.4.0'
-  assert.doesNotThrow(() => workflowCheckCommand())
+  workflowCheckCommand()
+  // 确认行给工作流看：只有逐一确认过全部能力的 CLI 才打印它。工作流不把“没有报错”当成“配套”。
+  assert.deepEqual(lines, [matched, WORKFLOW_CAPABILITIES_OK])
+  // 工作流没有声明能力时只报匹配，不需要确认。
+  lines.length = 0
+  process.env.ERK_WORKFLOW_REQUIRES = ''
+  workflowCheckCommand()
+  assert.deepEqual(lines, [matched])
+  lines.length = 0
   process.env.ERK_WORKFLOW_REQUIRES = 'release-plan@1.4.0,something-new@1.9.0,another@1.7.0'
   assert.throws(
     () => workflowCheckCommand(),
     /需要 electron-release-kit 1\.9\.0 起才有的能力（something-new、another）.*安装的是 [\d.]+/
   )
-  process.env.ERK_WORKFLOW_MAJOR = String(Number(kitVersion.split('.')[0]) + 1)
+  // 不认识其中一项时既不报匹配，也不确认。
+  assert.deepEqual(lines, [])
+  process.env.ERK_WORKFLOW_MAJOR = String(Number(major) + 1)
   assert.throws(() => workflowCheckCommand(), /v\d+\.x，而项目安装的是/)
 })
 

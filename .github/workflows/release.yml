@@ -254,14 +254,25 @@ jobs:
           cache: ${{ inputs.node-cache }}
       - run: ${{ inputs.install-command }}
         working-directory: ${{ inputs.working-directory }}
-      # 工作流与消费方安装的 kit 可能来自不同提交，major 必须一致。
+      # 工作流与消费方安装的 kit 可能来自不同提交。只比较主版本号挡不住协议上的不兼容（工作流更新了，项目还装着旧版 CLI），
+      # 所以工作流还要声明它用到的 CLI 能力（ERK_WORKFLOW_REQUIRES：名字@最低版本），由 CLI 判断认不认识。
+      # 能力检查是后来才加的：更早的 CLI 不认识这个变量，不报错，也不确认。所以这里不把“没有报错”当成“配套”，
+      # 而是要求 CLI 打印确认行；没有确认行就说明它太旧，在打包前停下。
       - name: 校验 kit 与工作流版本一致
-        run: node node_modules/electron-release-kit/cli.mjs workflow-check
+        run: |
+          output=$(node node_modules/electron-release-kit/cli.mjs workflow-check 2>&1) || { printf '%s\n' "$output"; exit 1; }
+          printf '%s\n' "$output"
+          case "$output" in
+            *"erk-workflow-capabilities: ok"*) ;;
+            *)
+              printf '%s\n' "[erk] 项目安装的 electron-release-kit 没有确认这份工作流需要的能力（${ERK_WORKFLOW_REQUIRES}）：它早于支持能力检查的版本，与这份工作流不配套。请先升级项目依赖里的 electron-release-kit"
+              exit 1
+              ;;
+          esac
         working-directory: ${{ inputs.working-directory }}
         env:
           ERK_WORKFLOW_MAJOR: ${{ needs.prepare.outputs.kit_major }}
-          # 这份工作流用到的 CLI 能力，以及各自从哪个版本开始有。只比较主版本号挡不住协议上的不兼容
-          # （工作流更新了，项目还装着旧版 CLI）：项目安装的版本不认识其中任何一项时在这里拦下。
+          # 这份工作流用到的 CLI 能力，以及各自从哪个版本开始有。
           ERK_WORKFLOW_REQUIRES: release-plan@1.4.0
       - name: 检查
         if: inputs.lint-command != ''
