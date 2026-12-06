@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
-import { mkdirSync, symlinkSync } from 'node:fs'
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, symlinkSync } from 'node:fs'
 import { join } from 'node:path'
 import { createRequire } from 'node:module'
 import { pathToFileURL } from 'node:url'
@@ -10,13 +10,18 @@ import { defaultConfig } from '../src/lib/config.mjs'
 import {
   KIT_HOOK_SPECIFIER,
   applyReleaseDefaults,
+  assertNoBuildVersion,
   assertWindowsArm64Updater,
+  artifactListCommand,
+  buildCommand,
   buildPlatforms,
+  toolchainWarnings,
+  workflowCheckCommand,
   writeChain,
   writeGeneratedConfig
 } from '../src/lib/flow-build.mjs'
 import { resolvePlan } from '../src/lib/plan.mjs'
-import { kitRoot } from '../src/lib/sparkle-sdk.mjs'
+import { kitRoot, kitVersion } from '../src/lib/sparkle-sdk.mjs'
 import { commitAll, initRepo, json, tempDir, write } from './helpers.mjs'
 
 const require = createRequire(import.meta.url)
@@ -210,7 +215,7 @@ test('erk build 只在包含 macOS 目标时才要求 Sparkle 密钥，与宿主
     const result = erkBuild([...args, '--publish', 'never'])
     if (mac) {
       assert.equal(result.code, 1, JSON.stringify(result.output))
-      assert.match(result.output, /缺少 SPARKLE_PUBLIC_ED_KEY/)
+      assert.match(result.output, /缺少(?:有效的)? SPARKLE_PUBLIC_ED_KEY/)
     } else {
       // 通过了密钥检查，一直走到调用 electron-builder。
       assert.match(result.output, /electron-builder/)
@@ -289,4 +294,198 @@ test('Windows arm64 构建要求 electron-updater 6.6.4 及以上，且包名里
     env: { GITHUB_REPOSITORY: 'octo/app' }
   })
   assert.throws(() => assertWindowsArm64Updater(named, dir), /含有 arm64/)
+})
+
+test('applyReleaseDefaults：只提供 Windows 证书时，macOS 仍然做 ad-hoc 签名', (t) => {
+  const saved = { WIN_CSC_LINK: process.env.WIN_CSC_LINK, CSC_LINK: process.env.CSC_LINK }
+  t.after(() => {
+    for (const [key, value] of Object.entries(saved)) {
+      if (value === undefined) delete process.env[key]
+      else process.env[key] = value
+    }
+  })
+  delete process.env.CSC_LINK
+  // 以前把 WIN_CSC_LINK 也算作“macOS 有证书”，只签 Windows 的项目会丢掉 macOS 的 ad-hoc 签名。
+  process.env.WIN_CSC_LINK = 'windows-only.p12'
+  assert.equal(applyReleaseDefaults({}, plan(), '日志').config.mac.identity, '-')
+  process.env.CSC_LINK = 'mac.p12'
+  assert.equal(applyReleaseDefaults({}, plan(), '日志').config.mac.identity, undefined)
+})
+
+function buildableProject() {
+  const dir = tempDir('erk-build-')
+  initRepo(dir)
+  json(join(dir, 'package.json'), { name: 'demo-app', version: '1.2.3', main: 'index.js' })
+  write(
+    join(dir, 'electron-builder.yml'),
+    'appId: com.octo.app\npublish:\n  provider: github\n  owner: octo\n  repo: app\n'
+  )
+  write(join(dir, 'changelogs', 'release-notes-v1.2.3.md'), '## 改进\n- 修复若干问题')
+  commitAll(dir, 'app')
+  return dir
+}
+
+// 隐患 1：打包只需要公钥；即使环境里有私钥，也不传给打包过程（electron-builder、项目配置、钩子及其子进程）。
+test('erk build 打 macOS 包只要求公钥，私钥不传给打包过程', async (t) => {
+  const dir = buildableProject()
+  const saved = { ...process.env }
+  t.after(() => {
+    for (const key of Object.keys(process.env)) if (!(key in saved)) delete process.env[key]
+    Object.assign(process.env, saved)
+  })
+  const cwd = process.cwd()
+  process.chdir(dir)
+  t.after(() => process.chdir(cwd))
+  delete process.env.SPARKLE_PUBLIC_ED_KEY
+  delete process.env.SPARKLE_PRIVATE_KEY
+  process.env.ERK_CACHE_DIR = join(dir, 'cache')
+  process.env.GITHUB_REPOSITORY = 'octo/app'
+  const calls = []
+  // 调用 electron-builder 的那一刻记下生成的配置文件是否存在（构建结束后它会被清理）。
+  const run = (...args) => {
+    calls.push({ args, configExisted: existsSync(args[1][2]) })
+  }
+  // 缺公钥时仍然在打包前报错。
+  await assert.rejects(
+    buildCommand(['--mac', '--arm64', '--publish', 'never'], { run }),
+    /缺少有效的 SPARKLE_PUBLIC_ED_KEY/
+  )
+  // 只有公钥（没有私钥）：打包可以开始。私钥要到收尾步骤签名时才需要。
+  process.env.SPARKLE_PUBLIC_ED_KEY = 'A'.repeat(43) + '='
+  write(join(dir, 'node_modules', 'electron-builder', 'cli.js'), '')
+  await buildCommand(['--mac', '--arm64', '--publish', 'never'], { run })
+  assert.equal(calls.length, 1)
+  assert.equal(calls[0].args[1][1], '--config')
+  assert.equal(calls[0].configExisted, true)
+  // 环境里有私钥时打包照常进行，但子进程的环境里没有它。
+  process.env.SPARKLE_PRIVATE_KEY = 'B'.repeat(43) + '='
+  await buildCommand(['--mac', '--arm64', '--publish', 'never'], { run })
+  assert.equal('SPARKLE_PRIVATE_KEY' in calls[1].args[2].env, false)
+  assert.equal(calls[1].args[2].env.SPARKLE_PUBLIC_ED_KEY, 'A'.repeat(43) + '=')
+  // Windows / Linux 的打包同样拿不到私钥。
+  await buildCommand(['--win', '--x64', '--publish', 'never'], { run })
+  assert.equal('SPARKLE_PRIVATE_KEY' in calls[2].args[2].env, false)
+  // 构建结束后独占的配置目录被清理。
+  const cache = join(dir, 'cache')
+  assert.deepEqual(readdirSync(cache), [])
+})
+
+test('erk build 遇到构建号时一开始就拒绝，而不是等到签发 appcast 才失败', () => {
+  assert.doesNotThrow(() => assertNoBuildVersion({}, {}))
+  assert.throws(
+    () => assertNoBuildVersion({ buildVersion: '1.2.3.7' }, {}),
+    /不支持构建号.*buildVersion/
+  )
+  assert.throws(() => assertNoBuildVersion({ buildNumber: '7' }, {}), /不支持构建号.*buildNumber/)
+  assert.throws(
+    () => assertNoBuildVersion({ mac: { bundleVersion: '1.2.3.7' } }, {}),
+    /mac\.bundleVersion/
+  )
+  assert.throws(
+    () => assertNoBuildVersion({}, { CI_PIPELINE_IID: '456' }),
+    /环境变量 CI_PIPELINE_IID/
+  )
+  // GitHub Actions 自带的变量不算构建号。
+  assert.doesNotThrow(() =>
+    assertNoBuildVersion({}, { GITHUB_RUN_NUMBER: '456', GITHUB_SHA: 'abc' })
+  )
+})
+
+test('依赖版本超出已验证范围时提醒，但不阻断', (t) => {
+  const dir = tempDir('erk-toolchain-')
+  // 依赖没装：不提醒。
+  assert.deepEqual(toolchainWarnings(dir), [])
+  const install = (name, version) =>
+    json(join(dir, 'node_modules', name, 'package.json'), {
+      name,
+      version,
+      main: 'index.js'
+    })
+  install('app-builder-lib', '26.18.0')
+  install('electron', '45.3.0')
+  install('electron-updater', '6.6.4')
+  assert.deepEqual(toolchainWarnings(dir), [])
+  install('app-builder-lib', '27.0.1')
+  install('electron', '50.0.0')
+  install('electron-updater', '5.1.0')
+  const warnings = toolchainWarnings(dir)
+  assert.equal(warnings.length, 3)
+  assert.match(warnings.join('\n'), /electron-builder 27\.0\.1 未在 kit 里验证过/)
+  assert.match(warnings.join('\n'), /Electron 50\.0\.0 未在 kit 里验证过/)
+  assert.match(warnings.join('\n'), /electron-updater 5\.1\.0 早于已验证的 6\.x/)
+})
+
+test('workflow-check：工作流声明它需要的能力，项目安装的版本不认识就说明它太旧', (t) => {
+  const saved = {
+    ERK_WORKFLOW_MAJOR: process.env.ERK_WORKFLOW_MAJOR,
+    ERK_WORKFLOW_REQUIRES: process.env.ERK_WORKFLOW_REQUIRES
+  }
+  t.after(() => {
+    for (const [key, value] of Object.entries(saved)) {
+      if (value === undefined) delete process.env[key]
+      else process.env[key] = value
+    }
+  })
+  process.env.ERK_WORKFLOW_MAJOR = kitVersion.split('.')[0]
+  // 只比较主版本号挡不住的情况：同一个大版本里，工作流用上了旧版 CLI 没有的能力。
+  process.env.ERK_WORKFLOW_REQUIRES = 'release-plan@1.4.0'
+  assert.doesNotThrow(() => workflowCheckCommand())
+  process.env.ERK_WORKFLOW_REQUIRES = 'release-plan@1.4.0,something-new@1.9.0,another@1.7.0'
+  assert.throws(
+    () => workflowCheckCommand(),
+    /需要 electron-release-kit 1\.9\.0 起才有的能力（something-new、another）.*安装的是 [\d.]+/
+  )
+  process.env.ERK_WORKFLOW_MAJOR = String(Number(kitVersion.split('.')[0]) + 1)
+  assert.throws(() => workflowCheckCommand(), /v\d+\.x，而项目安装的是/)
+})
+
+test('artifact-list 沿用 erk build --config 指定的配置（参数或 ERK_BUILDER_CONFIG）', async (t) => {
+  const dir = buildableProject()
+  // 项目没有用默认文件名，配置是 --config 指定的 custom.yml，输出目录也不是默认的 dist。
+  rmSync(join(dir, 'electron-builder.yml'))
+  write(
+    join(dir, 'custom.yml'),
+    'appId: com.octo.app\ndirectories:\n  output: out\npublish:\n  provider: github\n  owner: octo\n  repo: app\n'
+  )
+  const out = join(dir, 'out')
+  const files = ['demo-app-1.2.3-win-x64-setup.exe', 'latest.yml', 'release-notes-v1.2.3.md']
+  for (const file of files) write(join(out, file), 'x')
+  json(join(out, 'erk-manifest-win32-x64.json'), {
+    baseName: 'demo-app',
+    version: '1.2.3'
+  })
+  const cwd = process.cwd()
+  process.chdir(dir)
+  const saved = {
+    ERK_BUILDER_CONFIG: process.env.ERK_BUILDER_CONFIG,
+    GITHUB_OUTPUT: process.env.GITHUB_OUTPUT
+  }
+  delete process.env.ERK_BUILDER_CONFIG
+  // 工作流里通过 GITHUB_OUTPUT 取值：输出写进文件，读它即可。
+  const outputFile = join(dir, 'github-output')
+  process.env.GITHUB_OUTPUT = outputFile
+  t.after(() => {
+    process.chdir(cwd)
+    for (const [key, value] of Object.entries(saved)) {
+      if (value === undefined) delete process.env[key]
+      else process.env[key] = value
+    }
+  })
+  const output = () =>
+    artifactListCommand('win32', 'x64', configPath.value).then(
+      () => readFileSync(outputFile, 'utf8'),
+      (error) => error
+    )
+  const configPath = { value: undefined }
+  // 不给配置：默认搜索找不到 custom.yml——这正是 --config 没有被沿用时的表现。
+  const missing = await output()
+  assert.ok(missing instanceof Error, '应当报错')
+  assert.match(missing.message, /未找到 electron-builder 配置/)
+  configPath.value = 'custom.yml'
+  const explicit = await output()
+  assert.match(explicit, /files<<ERK_ARTIFACTS\nout\/demo-app-1\.2\.3-win-x64-setup\.exe\n/)
+  assert.match(explicit, /erk-manifest-win32-x64\.json/)
+  configPath.value = undefined
+  process.env.ERK_BUILDER_CONFIG = 'custom.yml'
+  assert.match(await output(), /files<<ERK_ARTIFACTS\nout\/demo-app-1\.2\.3-win-x64-setup\.exe\n/)
 })

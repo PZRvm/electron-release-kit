@@ -2,13 +2,14 @@
 // 它要用系统的 plutil，并下载官方 Sparkle SDK 调用其中的 sign_update。
 import assert from 'node:assert/strict'
 import { randomBytes, verify } from 'node:crypto'
-import { mkdirSync, readFileSync, readdirSync } from 'node:fs'
+import { execFileSync } from 'node:child_process'
+import { copyFileSync, cpSync, mkdirSync, readFileSync, readdirSync } from 'node:fs'
+import { basename, join } from 'node:path'
 import { createRequire } from 'node:module'
-import { join } from 'node:path'
 import { test } from 'node:test'
 import { generateAppcast, releaseUrls } from '../src/lib/appcast.mjs'
 import { defaultConfig } from '../src/lib/config.mjs'
-import { appcastTarget } from '../src/lib/flow-build.mjs'
+import { appcastTarget, verifyArchivedApp, verifyDmgApp } from '../src/lib/flow-build.mjs'
 import { publicKey } from '../src/lib/keys.mjs'
 import { resolvePlan } from '../src/lib/plan.mjs'
 import { makeKeys, tempDir, testCacheDir, write } from './helpers.mjs'
@@ -122,6 +123,7 @@ test('appcast 的目标逐项取自构建清单，不另行推算', () => {
     arch: 'arm64',
     repository,
     minimumSystemVersion: '13.0',
+    downloadBase: undefined,
     sparkle: source.sparkle,
     notes,
     projectDir
@@ -170,5 +172,123 @@ mac('归档主程序的架构与目标不一致时拒绝', (t) => {
   assert.throws(
     () => generateAppcast(outDir, appcastTarget(plan(projectDir), source, 'arm64', notes)),
     /归档主程序架构不匹配/
+  )
+})
+
+// ---------------------------------------------------------------------------
+// 私钥的传递与更新包的核对（隐患 1、31）
+// ---------------------------------------------------------------------------
+
+mac('generateAppcast 的私钥可以显式传入：环境里没有 SPARKLE_PRIVATE_KEY 也能签发', (t) => {
+  const keys = makeKeys()
+  const previous = process.env.SPARKLE_PRIVATE_KEY
+  delete process.env.SPARKLE_PRIVATE_KEY
+  process.env.SPARKLE_PUBLIC_ED_KEY = keys.publicKey
+  t.after(() => {
+    if (previous === undefined) delete process.env.SPARKLE_PRIVATE_KEY
+    else process.env.SPARKLE_PRIVATE_KEY = previous
+    delete process.env.SPARKLE_PUBLIC_ED_KEY
+  })
+  const source = manifest(keys)
+  const { projectDir, outDir } = dist()
+  fakeUpdateZip(outDir, { arch: 'arm64', binaryArch: 'arm64', entries: plistEntries(source) })
+  // 环境里没有私钥、也没有显式传入：给出明确的原因。
+  assert.throws(
+    () => generateAppcast(outDir, appcastTarget(plan(projectDir), source, 'arm64', notes)),
+    /SPARKLE_PRIVATE_KEY/
+  )
+  generateAppcast(outDir, appcastTarget(plan(projectDir), source, 'arm64', notes), {
+    privateKey: keys.privateKey
+  })
+  const signature = readFileSync(join(outDir, 'appcast-arm64.xml'), 'utf8').match(
+    /sparkle:edSignature="([^"]+)"/
+  )[1]
+  const archive = readFileSync(join(outDir, 'demo-app-1.2.3-mac-arm64.zip'))
+  assert.equal(
+    verify(null, archive, publicKey(keys.publicKey), Buffer.from(signature, 'base64')),
+    true
+  )
+})
+
+/** 用系统自带的可执行文件做一个真的 ad-hoc 签名的最小应用包，executable 决定主程序是哪一个。 */
+function signedApp(dir, name, executable = '/usr/bin/true') {
+  const contents = join(dir, name, 'Contents')
+  mkdirSync(join(contents, 'MacOS'), { recursive: true })
+  copyFileSync(executable, join(contents, 'MacOS', 'Demo'))
+  write(
+    join(contents, 'Info.plist'),
+    plist({ CFBundleExecutable: 'Demo', CFBundlePackageType: 'APPL' })
+  )
+  execFileSync('/usr/bin/codesign', ['--force', '--deep', '--sign', '-', join(dir, name)], {
+    stdio: 'ignore'
+  })
+  return join(dir, name)
+}
+
+const zipOf = (app) => {
+  const file = `${app}.zip`
+  execFileSync('ditto', ['-c', '-k', '--keepParent', app, file])
+  return file
+}
+
+const dmgOf = (app) => {
+  const folder = join(app, '..', 'dmg')
+  mkdirSync(folder)
+  cpSync(app, join(folder, basename(app)), { recursive: true })
+  const file = join(app, '..', 'app.dmg')
+  execFileSync('hdiutil', [
+    'create',
+    '-quiet',
+    '-volname',
+    'Demo',
+    '-srcfolder',
+    folder,
+    '-ov',
+    file
+  ])
+  return file
+}
+
+const appManifest = { appName: 'Demo App.app', executable: 'Demo' }
+
+mac('更新 ZIP 里的应用签名完好，且主程序与输出目录里的应用逐字节相同', (t) => {
+  const dir = tempDir()
+  const app = signedApp(join(dir, 'mac'), 'Demo App.app')
+  verifyArchivedApp(zipOf(app), app, appManifest)
+})
+
+mac('更新 ZIP 里是另一份应用（主程序不同）时拒绝：被签名的不该是别的应用', (t) => {
+  const dir = tempDir()
+  const app = signedApp(join(dir, 'mac'), 'Demo App.app')
+  const other = signedApp(join(dir, 'elsewhere'), 'Demo App.app', '/usr/bin/false')
+  assert.throws(
+    () => verifyArchivedApp(zipOf(other), app, appManifest),
+    /更新 ZIP 里的主程序与输出目录里的应用不一致/
+  )
+})
+
+mac('更新 ZIP 里的应用签名被破坏时拒绝', (t) => {
+  const dir = tempDir()
+  const app = signedApp(join(dir, 'mac'), 'Demo App.app')
+  const file = zipOf(app)
+  // 解开、改掉主程序的一个字节、重新打包：签名不再完好。
+  const unpacked = join(dir, 'unzipped')
+  execFileSync('ditto', ['-x', '-k', file, unpacked])
+  const binary = join(unpacked, 'Demo App.app', 'Contents', 'MacOS', 'Demo')
+  const bytes = readFileSync(binary)
+  write(binary, Buffer.from([bytes[0] ^ 0xff, ...bytes.subarray(1)]))
+  const tampered = join(dir, 'tampered.zip')
+  execFileSync('ditto', ['-c', '-k', '--keepParent', join(unpacked, 'Demo App.app'), tampered])
+  assert.throws(() => verifyArchivedApp(tampered, app, appManifest), /签名校验失败/)
+})
+
+mac('DMG 里的应用必须是输出目录里的那一份', (t) => {
+  const dir = tempDir()
+  const app = signedApp(join(dir, 'mac'), 'Demo App.app')
+  verifyDmgApp(dmgOf(app), app, appManifest)
+  const other = signedApp(join(dir, 'elsewhere'), 'Demo App.app', '/usr/bin/false')
+  assert.throws(
+    () => verifyDmgApp(dmgOf(other), app, appManifest),
+    /DMG 里的主程序与输出目录里的应用不一致/
   )
 })

@@ -1,8 +1,9 @@
 // 在 electron-builder 的 afterPack 阶段把官方 Sparkle 和原生桥嵌入 .app，并写出构建清单。
 import { execFileSync } from 'node:child_process'
+import { randomBytes } from 'node:crypto'
 import { copyFileSync, cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
-import { resolveFeedUrl } from './config.mjs'
+import { resolveDownloadBase, resolveFeedUrl } from './config.mjs'
 import { patchExecutableUuid } from './mac-uuid.mjs'
 import { writeManifest } from './manifest.mjs'
 import { artifactNames, resolvePlan } from './plan.mjs'
@@ -96,6 +97,21 @@ function setPlistArray(info, name, values) {
   )
 }
 
+/**
+ * 桥的部署目标：应用已有的最低系统版本、用户配置、kit 钉死的下限，三者取最高。
+ * 写进 Info.plist、交给编译器、记进清单的必须是同一个值，否则可能出现
+ * “应用声称支持更旧的系统，桥却加载不了”的情况。
+ */
+export function resolveDeploymentTarget({
+  appMinimum,
+  configured = sparklePin.deploymentTarget,
+  floor = sparklePin.deploymentTarget
+}) {
+  return [appMinimum, configured, floor]
+    .filter(Boolean)
+    .reduce((highest, next) => (maxVersion(highest, next) === next ? next : highest))
+}
+
 // 取两个版本号中较高的一个，不低于桥的部署目标。
 function maxVersion(a, b) {
   const left = String(a || '0')
@@ -174,17 +190,27 @@ export function embedSparkle(context, { kitConfig, arch, log = console.log }) {
   const customBridge = kitConfig.sparkle.bridge
     ? resolve(plan.projectDir, kitConfig.sparkle.bridge)
     : null
-  const bridge = buildBridge({
+  // 桥按应用真正的最低系统版本编译：与下面写进 Info.plist 的值是同一个。
+  const deploymentTarget = resolveDeploymentTarget({
+    appMinimum: getPlist(info, 'LSMinimumSystemVersion'),
+    configured: kitConfig.sparkle.deploymentTarget
+  })
+  // 编译中间产物放在 kit 的缓存目录，不混进输出目录；文件名带随机后缀，并行的构建互不覆盖，用完即删。
+  const bridgeFile = join(
+    cacheDir(plan.projectDir),
+    `bridge-${arch}-${randomBytes(6).toString('hex')}.node`
+  )
+  buildBridge({
     arch,
     sdkRoot,
     includeDir,
     headersVersion: plan.headers.version,
-    // 编译中间产物放在 kit 的缓存目录，不混进输出目录。
-    output: join(cacheDir(plan.projectDir), `bridge-${arch}.node`),
+    deploymentTarget,
+    output: bridgeFile,
     source: customBridge || undefined
   })
   log(
-    `[erk] 原生桥已编译：Electron ${electronVersion}，headers ${plan.headers.version}（${plan.headers.source === 'kit' ? 'kit 钉死' : '项目指定'}），Node-API ${sparklePin.napiVersion}${customBridge ? `，桥源码来自 ${kitConfig.sparkle.bridge}` : ''}`
+    `[erk] 原生桥已编译：Electron ${electronVersion}，headers ${plan.headers.version}（${plan.headers.source === 'kit' ? 'kit 钉死' : '项目指定'}），Node-API ${sparklePin.napiVersion}，最低系统版本 ${deploymentTarget}${customBridge ? `，桥源码来自 ${kitConfig.sparkle.bridge}` : ''}`
   )
 
   rmSync(join(contents, 'Frameworks', 'Sparkle.framework'), { recursive: true, force: true })
@@ -194,14 +220,12 @@ export function embedSparkle(context, { kitConfig, arch, log = console.log }) {
   })
   const resources = join(contents, 'Resources', 'sparkle')
   mkdirSync(resources, { recursive: true })
-  copyFileSync(bridge, join(resources, 'bridge.node'))
+  copyFileSync(bridgeFile, join(resources, 'bridge.node'))
+  rmSync(bridgeFile, { force: true })
   copyFileSync(join(sdkRoot, 'LICENSE'), join(resources, 'LICENSE'))
 
   // 桥的最低系统版本高于 Electron 默认值时抬高 LSMinimumSystemVersion，否则旧系统上无法加载桥。
-  const minimumSystemVersion = maxVersion(
-    getPlist(info, 'LSMinimumSystemVersion'),
-    kitConfig.sparkle.deploymentTarget
-  )
+  const minimumSystemVersion = deploymentTarget
   const policy = { ...POLICY_KEYS, ...kitConfig.sparkle.infoPlist }
   setPlist(info, 'LSMinimumSystemVersion', 'string', minimumSystemVersion)
   setPlist(info, 'SUPublicEDKey', 'string', key)
@@ -252,9 +276,15 @@ export function embedSparkle(context, { kitConfig, arch, log = console.log }) {
     // 桥的来源：'kit' 或项目提供的桥源码路径。
     bridge: customBridge ? kitConfig.sparkle.bridge : 'kit',
     napiVersion: sparklePin.napiVersion,
-    deploymentTarget: kitConfig.sparkle.deploymentTarget,
+    deploymentTarget,
     minimumSystemVersion,
-    sparkle: { feedUrl: feed.url, publicKey: key, policy }
+    sparkle: {
+      feedUrl: feed.url,
+      publicKey: key,
+      policy,
+      // appcast 里的附件地址默认指向 GitHub；本地联调时记下覆盖值，收尾步骤照它渲染。
+      downloadBase: resolveDownloadBase({ config: kitConfig })
+    }
   }
   writeManifest(context.outDir, 'darwin', arch, manifest)
   return manifest

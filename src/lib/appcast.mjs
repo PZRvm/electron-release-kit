@@ -1,7 +1,7 @@
 // Sparkle appcast 的生成与校验，以及更新 ZIP 内实际元数据的核对。
 import { execFileSync } from 'node:child_process'
 import { verify } from 'node:crypto'
-import { readFileSync, writeFileSync } from 'node:fs'
+import { readFileSync, statSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { createRequire } from 'node:module'
 import { publicKey, validateSigningKeys } from './keys.mjs'
@@ -10,11 +10,16 @@ import { ARCHS, prepareSparkleSdk, STABLE_VERSION } from './sparkle-sdk.mjs'
 
 const requireKit = createRequire(import.meta.url)
 
-export function releaseUrls(repository) {
+/**
+ * 更新源里的各个地址。downloadBase 是更新包与发布说明的下载基址：
+ * 默认是 GitHub Release；本地联调时指向本地的 HTTP 服务（SPARKLE_DOWNLOAD_URL）。
+ */
+export function releaseUrls(repository, { downloadBase } = {}) {
   const base = `https://github.com/${repository.owner}/${repository.repo}`
   return {
     feed: (arch) => `${base}/releases/latest/download/appcast-${arch}.xml`,
-    download: (version) => `${base}/releases/download/v${version}`,
+    download: (version) =>
+      downloadBase ? `${downloadBase}/v${version}` : `${base}/releases/download/v${version}`,
     releases: `${base}/releases`
   }
 }
@@ -43,10 +48,11 @@ export function renderAppcast({
   signature,
   date,
   repository,
-  minimumSystemVersion
+  minimumSystemVersion,
+  downloadBase
 }) {
   const names = checkedNames(baseName, version, arch)
-  const urls = releaseUrls(repository)
+  const urls = releaseUrls(repository, { downloadBase })
   const base = urls.download(version)
   return `<?xml version="1.0" encoding="utf-8"?>
 <rss version="2.0" xmlns:sparkle="http://www.andymatuschak.org/xml-namespaces/sparkle">
@@ -88,9 +94,10 @@ export function validateAppcast(directory, expected, { key } = {}) {
   ) {
     throw new Error(`appcast 格式、版本或 URL 不符：${mac.appcast}`)
   }
+  // Ed25519 验签需要完整的文件内容，归档要整个读进内存；大小则直接问文件系统。
   const bytes = readFileSync(join(directory, mac.zip))
   if (
-    bytes.length !== Number(length) ||
+    statSync(join(directory, mac.zip)).size !== Number(length) ||
     !verify(null, bytes, publicKey(key), Buffer.from(signature, 'base64'))
   ) {
     throw new Error(`Sparkle 归档大小或 EdDSA 签名不符：${mac.zip}`)
@@ -139,23 +146,40 @@ export function validateArchive(file, expected) {
   }
 }
 
-/** 用官方 sign_update 签名归档。私钥只走 stdin：不出现在参数、产物或日志中。 */
-export function signArchive(file, sdkRoot) {
+/** 子进程的环境：不带私钥。私钥只经标准输入传给签名工具，别的过程（验签、冒烟、打包）都不需要它。 */
+export function envWithoutPrivateKey(env = process.env) {
+  const { SPARKLE_PRIVATE_KEY: _privateKey, ...rest } = env
+  return rest
+}
+
+/**
+ * 用官方 sign_update 签名归档。私钥只走 stdin：不出现在参数、产物、日志或子进程的环境变量中。
+ * privateKey 缺省取自环境变量 SPARKLE_PRIVATE_KEY。
+ */
+export function signArchive(file, sdkRoot, { privateKey = process.env.SPARKLE_PRIVATE_KEY } = {}) {
   return execFileSync(join(sdkRoot, 'bin', 'sign_update'), ['--ed-key-file', '-', '-p', file], {
-    input: `${process.env.SPARKLE_PRIVATE_KEY}\n`,
+    input: `${privateKey}\n`,
     encoding: 'utf8',
-    stdio: ['pipe', 'pipe', 'pipe']
+    stdio: ['pipe', 'pipe', 'pipe'],
+    env: envWithoutPrivateKey()
   }).trim()
 }
 
-/** 校验更新 ZIP、用官方工具签名、写出发布说明与 appcast，再反向校验一遍。 */
-export function generateAppcast(outDir, expected) {
-  validateSigningKeys()
+/**
+ * 校验更新 ZIP、用官方工具签名、写出发布说明与 appcast，再反向校验一遍。
+ * privateKey 缺省取自环境变量 SPARKLE_PRIVATE_KEY。
+ */
+export function generateAppcast(
+  outDir,
+  expected,
+  { privateKey = process.env.SPARKLE_PRIVATE_KEY } = {}
+) {
+  validateSigningKeys({ privateKey })
   const sdkRoot = prepareSparkleSdk({ projectDir: expected.projectDir })
   const names = checkedNames(expected.baseName, expected.version, expected.arch)
   const archive = join(outDir, names.mac(expected.arch).zip)
   validateArchive(archive, expected)
-  const signature = signArchive(archive, sdkRoot)
+  const signature = signArchive(archive, sdkRoot, { privateKey })
   if (
     !expected.notes?.trim() ||
     (expected.maxNotesLength && expected.notes.length > expected.maxNotesLength)
@@ -172,7 +196,8 @@ export function generateAppcast(outDir, expected) {
       arch: expected.arch,
       repository: expected.repository,
       minimumSystemVersion: expected.minimumSystemVersion,
-      length: readFileSync(archive).length,
+      downloadBase: expected.downloadBase,
+      length: statSync(archive).size,
       signature,
       date: new Date().toUTCString()
     })
