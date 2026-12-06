@@ -165,3 +165,41 @@ jobs:
       dry-run: true
     secrets:
       SPARKLE_PRIVATE_KEY: ${{ needs.keys.outputs.private }}
+
+  # macOS 真实升级测试：装旧版 1.0.0，本地 HTTP 服务提供 1.0.1（试用配置 + 一次性密钥），
+  # 演练“发现 → 下载 → EdDSA 验签 → 替换重启”，断言重启后是新版本；
+  # 反例：把更新包改坏一个字节，必须被 Sparkle 拒绝，应用仍是旧版。
+  # 私钥只在最后一个阶段交给脚本，不进打包环境。
+  upgrade-macos:
+    name: macOS 真实升级（1.0.0 → 1.0.1）
+    needs: [keys]
+    runs-on: macos-15
+    timeout-minutes: 45
+    env:
+      ERK_KIT_CONFIG: ${{ github.workspace }}/examples/plain/release-kit.trial.json
+      SPARKLE_PUBLIC_ED_KEY: ${{ needs.keys.outputs.public }}
+      SPARKLE_FEED_URL: 'http://127.0.0.1:8787/appcast-<arch>.xml'
+      SPARKLE_DOWNLOAD_URL: 'http://127.0.0.1:8787'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '22'
+          package-manager-cache: false
+      - name: 安装依赖
+        run: |
+          npm ci --no-audit --no-fund
+          npm ci --prefix examples/plain --no-audit --no-fund
+      - name: 构建旧版 1.0.0
+        working-directory: examples/plain
+        run: bash "$GITHUB_WORKSPACE/test/fixtures/upgrade-macos.sh" build-old
+      - name: 构建新版 1.0.1
+        working-directory: examples/plain
+        run: bash "$GITHUB_WORKSPACE/test/fixtures/upgrade-macos.sh" build-new
+      - name: 签名、起服务并演练升级（私钥只在这一步）
+        working-directory: examples/plain
+        env:
+          SPARKLE_PRIVATE_KEY: ${{ needs.keys.outputs.private }}
+        run: bash "$GITHUB_WORKSPACE/test/fixtures/upgrade-macos.sh" test
