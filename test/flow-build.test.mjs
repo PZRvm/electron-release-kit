@@ -15,6 +15,7 @@ import {
   artifactListCommand,
   buildCommand,
   buildPlatforms,
+  packagingEnv,
   toolchainWarnings,
   workflowCheckCommand,
   writeChain,
@@ -358,10 +359,19 @@ test('erk build 打 macOS 包只要求公钥，私钥不传给打包过程', asy
   assert.equal(calls[0].args[1][1], '--config')
   assert.equal(calls[0].configExisted, true)
   // 环境里有私钥时打包照常进行，但子进程的环境里没有它。
+  // 工作流里留空的证书 Secret 是空字符串：整个去掉；有值时照常传给 electron-builder。
   process.env.SPARKLE_PRIVATE_KEY = 'B'.repeat(43) + '='
+  process.env.CSC_LINK = ''
+  process.env.WIN_CSC_KEY_PASSWORD = ''
   await buildCommand(['--mac', '--arm64', '--publish', 'never'], { run })
   assert.equal('SPARKLE_PRIVATE_KEY' in calls[1].args[2].env, false)
   assert.equal(calls[1].args[2].env.SPARKLE_PUBLIC_ED_KEY, 'A'.repeat(43) + '=')
+  assert.equal('CSC_LINK' in calls[1].args[2].env, false)
+  assert.equal('WIN_CSC_KEY_PASSWORD' in calls[1].args[2].env, false)
+  assert.deepEqual(packagingEnv({ CSC_LINK: 'cert.p12', SPARKLE_PRIVATE_KEY: 'k', OTHER: '1' }), {
+    CSC_LINK: 'cert.p12',
+    OTHER: '1'
+  })
   // Windows / Linux 的打包同样拿不到私钥。
   await buildCommand(['--win', '--x64', '--publish', 'never'], { run })
   assert.equal('SPARKLE_PRIVATE_KEY' in calls[2].args[2].env, false)
@@ -464,8 +474,13 @@ test('artifact-list 沿用 erk build --config 指定的配置（参数或 ERK_BU
   // 工作流里通过 GITHUB_OUTPUT 取值：输出写进文件，读它即可。
   const outputFile = join(dir, 'github-output')
   process.env.GITHUB_OUTPUT = outputFile
+  // CI 上 runner 会设置 GITHUB_WORKSPACE（指向仓库根目录），这里按项目目录算相对路径。
+  const savedWorkspace = process.env.GITHUB_WORKSPACE
+  process.env.GITHUB_WORKSPACE = dir
   t.after(() => {
     process.chdir(cwd)
+    if (savedWorkspace === undefined) delete process.env.GITHUB_WORKSPACE
+    else process.env.GITHUB_WORKSPACE = savedWorkspace
     for (const [key, value] of Object.entries(saved)) {
       if (value === undefined) delete process.env[key]
       else process.env[key] = value

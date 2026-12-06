@@ -25,7 +25,10 @@ test('部署目标取应用最低系统版本、用户配置、kit 下限三者�
   assert.equal(resolveDeploymentTarget({ appMinimum: undefined, configured: '13.5' }), '13.5')
 })
 
-test('buildBridge 把部署目标原样交给编译器；embedSparkle 传的就是上面算出的那个值', async (t) => {
+// 桥只能在 macOS 上编译；其余平台只跑上面那个纯函数的用例。
+const mac = process.platform === 'darwin' ? test : test.skip
+
+mac('buildBridge 把部署目标原样交给编译器；embedSparkle 传的就是上面算出的那个值', async (t) => {
   const child = require('node:child_process')
   const calls = []
   const realExecFileSync = child.execFileSync

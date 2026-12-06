@@ -320,6 +320,20 @@ export function toolchainWarnings(projectDir) {
 // 启动 electron-builder 的方式：测试里替换它，避免真的去打包。
 const defaultRun = execFileSync
 
+// 代码签名证书相关变量：工作流里对应的 Secret 留空时是空字符串。
+const CERTIFICATE_ENVS = ['CSC_LINK', 'CSC_KEY_PASSWORD', 'WIN_CSC_LINK', 'WIN_CSC_KEY_PASSWORD']
+
+/**
+ * 打包过程的环境：不带私钥（打包只需要公钥）；为空的证书变量整个去掉，不留“空字符串算不算提供了证书”的歧义。
+ */
+export function packagingEnv(env = process.env, extra = {}) {
+  const result = envWithoutPrivateKey(env)
+  for (const key of CERTIFICATE_ENVS) {
+    if (!result[key]) delete result[key]
+  }
+  return { ...result, ...extra }
+}
+
 /**
  * 用生成的发布配置调用 electron-builder。
  * 只通过 --config 传配置，不传 -c. 点属性参数（Windows PowerShell 会剥掉 -c 前缀）。
@@ -374,10 +388,7 @@ export async function buildCommand(args, { run = defaultRun } = {}) {
         cwd: projectDir,
         stdio: 'inherit',
         // 私钥不传给打包过程：electron-builder、项目配置、afterPack 等钩子及其子进程都拿不到它。
-        env: {
-          ...envWithoutPrivateKey(),
-          ...(chain ? { ERK_CHAINED_AFTER_PACK: chain } : {})
-        }
+        env: packagingEnv(process.env, chain ? { ERK_CHAINED_AFTER_PACK: chain } : {})
       }
     )
   } finally {
