@@ -3,10 +3,15 @@
 const { app, BrowserWindow, Menu } = require('electron')
 const { appendFileSync } = require('node:fs')
 const { initSparkle } = require('../out/release-kit-main.cjs')
+// CI 启动冒烟用的两个环境变量开关，与更新功能无关。
+const { applySmokeChecks } = require('./ci-smoke')
 
 function createWindow() {
   const window = new BrowserWindow({ width: 640, height: 420 })
-  window.loadFile('../index.html')
+  // loadFile 的路径相对于应用根目录（打包后是 app.asar 的根）：index.html 就在那里。
+  // 写成 '../index.html' 会解析到 resources/index.html，窗口是一片空白。
+  window.loadFile('index.html')
+  return window
 }
 
 app.whenReady().then(() => {
@@ -38,11 +43,9 @@ app.whenReady().then(() => {
       }
     ])
   )
-  createWindow()
-  // CI 冒烟开关 ERK_EXAMPLE_QUIT_AFTER_MS=<毫秒>：启动后到点自动正常退出，用来确认安装包能启动。
-  if (process.env.ERK_EXAMPLE_QUIT_AFTER_MS) {
-    setTimeout(() => app.quit(), Number(process.env.ERK_EXAMPLE_QUIT_AFTER_MS))
-  }
+  const window = createWindow()
+  // CI 冒烟开关：ERK_EXPECT_ARCH 核对进程架构；ERK_EXAMPLE_QUIT_AFTER_MS 在页面加载成功后到点自动正常退出。
+  applySmokeChecks({ app, window })
 
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow()

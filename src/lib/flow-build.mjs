@@ -90,6 +90,9 @@ export function applyReleaseDefaults(config, plan, notes) {
     if (platform.releaseInfo) platform.releaseInfo = withNotes(platform.releaseInfo, notes)
   }
   const templates = artifactTemplates(plan.baseName)
+  // kit 只发布 DMG 本身，不发布它的 blockmap（Sparkle 读 appcast，用不到）：不算 blockmap，
+  // 省掉打包里最耗时的一步（Intel runner 上约 70 秒）。DMG 文件本身不受影响。
+  dmg.writeUpdateInfo = false
   // 没有证书材料时默认做 ad-hoc 签名；提供了证书则交给 electron-builder 自动发现。
   const signingMaterial = ['CSC_LINK', 'WIN_CSC_LINK', 'CSC_KEY_PASSWORD', 'CSC_NAME'].some(
     (key) => process.env[key]

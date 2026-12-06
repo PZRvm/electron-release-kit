@@ -53,13 +53,13 @@ electron-release-kit/
 ![Kit self-test CI 流水線實景](../assets/zh-TW/github-actions-pipeline.png)
 
 1. **單元測試與靜態檢查**：執行 `npm test`、`npm run format:check` 與 `actionlint`。
-2. **原生橋跨版本冒煙（4 矩陣）**：用 `sdk/sparkle.json` 釘死的同一份 headers 編譯內建橋與自訂測試橋（`test/fixtures/custom-bridge.m`），分別在 **Electron 33 與 Electron 45（macOS arm64 + x64）** 上執行真實載入驗證。
-3. **一次性金鑰 + 全流程 `dry-run` 演練**：現場產生一次性 Sparkle EdDSA 金鑰對，以 `examples/plain`（宣告全部六個目標）為目標跑通 `release.yml` 的版本門禁、各目標建置與產物彙總驗證（演練模式不建立 tag 與 GitHub Release）。
-4. **安裝包啟動冒煙**：把演練產出的 Windows（x64 / arm64）與 Linux AppImage（x64 / arm64）下載到對應架構的 runner 上，靜默安裝或直接啟動；應用依 `ERK_EXAMPLE_QUIT_AFTER_MS` 自動正常退出即視為通過，用來代替手邊沒有的實體機。
+2. **發布設定的 schema 驗證**：用範例應用程式鎖定的 electron-builder 驗證 kit 產生的發布設定，未知或放錯位置的鍵會在這裡被發現。
+3. **原生橋跨版本冒煙（4 矩陣）**：用 `sdk/sparkle.json` 釘死的同一份 headers 編譯內建橋與自訂測試橋（`test/fixtures/custom-bridge.m`），分別在 **Electron 33 與 Electron 45（macOS arm64 + x64）** 上執行真實載入驗證。
+4. **一次性金鑰 + 全流程 `dry-run` 演練**：現場產生一次性 Sparkle EdDSA 金鑰對，以 `examples/plain`（宣告全部六個目標）為目標跑通 `release.yml` 的版本門禁與各目標建置（演練模式不建立 tag 與 GitHub Release）。演練只等金鑰就緒，與上面幾項平行：最慢的是 Intel Mac 的建置，越早開工越好。
+5. **安裝包啟動冒煙**：某個目標的建置一結束，就把它的 Windows（x64 / arm64）或 Linux AppImage（x64 / arm64）安裝包下載到對應架構的 runner 上，靜默安裝或直接啟動（`examples/plain/scripts/smoke.mjs`）。應用程式核對 `process.arch`，頁面載入成功後才依 `ERK_EXAMPLE_QUIT_AFTER_MS` 自動正常退出，以 0 退出才算通過；頁面載入失敗或架構不符都以非零碼退出。冒煙與下一步平行。
+6. **彙總驗證**：全部建置完成後 `erk collect` 合併並交叉驗證附件，演練模式再由 `erk checksums` 產生校驗和。它不等冒煙，也不被冒煙等。
 
-另外，[Single-platform self-test](../../.github/workflows/selftest-single-platform.yml) 會在同樣的觸發條件下單獨跑一次**只發 Windows 的發布流程演練**：用 `examples/plain/release-kit.win-only.json` 只宣告兩個 Windows 目標，並且不提供任何 Sparkle 金鑰，走通版本門禁、兩個 Windows 建置與彙總驗證。它與上面的演練分成兩次執行，因為同一次執行裡的產物不能重名。
-
----
+整條流水線由最慢的 Intel Mac 建置決定；冒煙與彙總驗證不在它後面排隊。
 
 ## 發布新版本（維護者指南）
 
@@ -101,4 +101,4 @@ electron-release-kit/
 
 ## 範例應用程式
 
-[`examples/plain`](../../examples/plain) 是一個不依賴前端打包工具的純 HTML 最小 Electron 應用程式，既用於展示主程序 `initSparkle()` 的接入方式，也作為 `selftest.yml` 中 `release.yml` 全鏈路演練的真實建置對象。
+[`examples/plain`](../../examples/plain) 是一個不依賴前端打包工具的純 HTML 最小 Electron 應用程式，既用於展示主程序 `initSparkle()` 的接入方式，也作為 `selftest.yml` 中 `release.yml` 全鏈路演練的真實建置對象。`src/ci-smoke.js` 與 `scripts/smoke.mjs` 只為 CI 冒煙服務：前者在應用程式裡核對程序架構、等頁面載入成功後才自動退出，後者在 runner 上靜默安裝並啟動安裝包（Windows 上將安裝與啟動交給同目錄的 `smoke-windows.ps1`，用 `Start-Process -Wait` 等整個安裝過程結束）。

@@ -52,9 +52,11 @@
 
 ## 关键工程与安全约定
 
+- **权限最小化**：版本门禁、打包、安装包冒烟、汇总校验都只需要读权限；只有最后创建标签与 Release 的发布任务持有写权限，演练模式下它根本不运行。
 - **私钥严格隔离**：`SPARKLE_PRIVATE_KEY` 仅注入 macOS 的构建与签名步骤，Windows / Linux 任务和版本门禁均无法读取它；调用官方 `sign_update` 时私钥仅通过 `stdin` 传入，不出现在命令行参数或日志中。
 - **不覆盖已发布版本**：如果目标版本 tag 的 Release 已正式公开，发布流程会拒绝覆盖。如果是因网络抖动留下的草稿 Release，重新运行工作流可通过分页列表接口按 `tag_name` 找回并继续对账完成发布。
 - **纯文档改动自动跳过**：当 `package.json` 对应版本 tag 已存在且指向更早的提交时，门禁会检查 git diff；如果只改动了 `**/*.md`、`docs/**`、`.github/**`、`LICENSE`（可在 `releaseInputs` 自定义），则自动跳过构建与发布。
+- **不为 DMG 计算 blockmap**：Sparkle 只读 appcast，kit 也不发布 blockmap，所以打包时直接关掉这一步（`dmg.writeUpdateInfo: false`），省下 Intel 构建机上约 70 秒；DMG 文件本身不变。
 - **原有 `afterPack` 钩子自动保留**：kit 的钩子会先执行你项目原有的 `afterPack`，确保原有钩子看到的是原始打包产物，再把发布说明写进输出目录并嵌入 Sparkle。发布说明因此在每个平台都有，只发 Windows / Linux 时同样是发布附件。
 - **跨平台 CLI 参数兼容**：工作流统一使用 `--config` 传参，不使用 `-c.` 点属性写法（Windows PowerShell 会剥掉 `-c` 前缀）。
 - **尊重项目镜像配置**：kit 不覆盖任何 Electron 下载镜像环境变量，完全遵循项目自身的 `.npmrc`。
