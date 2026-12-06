@@ -18,6 +18,7 @@ import {
   STABLE_VERSION,
   buildBridge,
   cacheDir,
+  download,
   electronHeadersUrl,
   kitPkg,
   kitRoot,
@@ -118,24 +119,21 @@ export function keysCheckCommand({ lang } = {}) {
   console.log(messages.keysMatched)
 }
 
-/** 下载指定版本的 Electron headers 并打印 SHA-256，供 sparkle.headers.sha256 录入时参考。 */
+/**
+ * 下载指定版本的 Electron headers 并打印 SHA-256，供 sparkle.headers.sha256 录入时参考。
+ * 下载逻辑与正式构建共用同一份（断点续传、按错误类型重试、总时长预算）。
+ */
 export function headersCommand(version) {
   if (!STABLE_VERSION.test(version || '')) throw new Error('请提供 Electron 版本号，例如 33.4.11')
   const file = join(cacheDir(process.cwd()), 'headers-probe', `node-v${version}-headers.tar.gz`)
-  mkdirSync(dirname(file), { recursive: true })
   const url = electronHeadersUrl(version)
   console.log(`下载 ${url}`)
-  execFileSync(
-    'curl',
-    ['-fLsS', '--connect-timeout', '20', '--max-time', '180', '--retry', '2', '-o', file, url],
-    {
-      stdio: 'inherit'
-    }
-  )
+  download(url, file)
+  const digest = sha256(file)
   console.log(
-    `Electron ${version} headers\nSHA-256：${sha256(file)}\n请与 Electron 官方发布的 SHASUMS256.txt 核对后，再写入 sparkle.headers.sha256。`
+    `Electron ${version} headers\nSHA-256：${digest}\n请与 Electron 官方发布的 SHASUMS256.txt 核对后，再写入 sparkle.headers.sha256。`
   )
-  return sha256(file)
+  return digest
 }
 
 /** 生成消费方的发布工作流：只是一个调用入口，完整流程留在 kit 仓库。 */
