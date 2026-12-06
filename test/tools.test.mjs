@@ -597,12 +597,15 @@ test('构建矩阵同时给出冒烟矩阵：只含 Windows / Linux 目标，没
   )
   assert.equal(all.status, 0, all.stderr)
   // macOS 的启动与桥加载已在构建任务里验证，不进冒烟矩阵。
-  assert.deepEqual(JSON.parse(smokeOf(all)), [
-    { platform: 'win', arch: 'x64', os: 'windows-2025', ext: 'exe' },
-    { platform: 'win', arch: 'arm64', os: 'windows-11-arm', ext: 'exe' },
-    { platform: 'linux', arch: 'x64', os: 'ubuntu-24.04', ext: 'AppImage' },
-    { platform: 'linux', arch: 'arm64', os: 'ubuntu-24.04-arm', ext: 'AppImage' }
-  ])
+  // 必须是 { include: […] } 对象：strategy.matrix 不接受裸数组（第一次 CI 就是这样失败的）。
+  assert.deepEqual(JSON.parse(smokeOf(all)), {
+    include: [
+      { platform: 'win', arch: 'x64', os: 'windows-2025', ext: 'exe' },
+      { platform: 'win', arch: 'arm64', os: 'windows-11-arm', ext: 'exe' },
+      { platform: 'linux', arch: 'x64', os: 'ubuntu-24.04', ext: 'AppImage' },
+      { platform: 'linux', arch: 'arm64', os: 'ubuntu-24.04-arm', ext: 'AppImage' }
+    ]
+  })
   // 只发 macOS：输出固定值，冒烟任务整组跳过。
   const macOnly = matrix({ 'mac-arm64': true }, { runners, keys })
   assert.equal(macOnly.status, 0, macOnly.stderr)

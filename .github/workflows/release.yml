@@ -195,14 +195,14 @@ jobs:
           console.log(
             `smoke=${
               smoke.length
-                ? JSON.stringify(
-                    smoke.map(({ platform, arch, os }) => ({
+                ? JSON.stringify({
+                    include: smoke.map(({ platform, arch, os }) => ({
                       platform,
                       arch,
                       os,
                       ext: platform === 'win' ? 'exe' : 'AppImage'
                     }))
-                  )
+                  })
                 : 'none'
             }`
           )
