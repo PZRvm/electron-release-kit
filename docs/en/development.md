@@ -101,4 +101,4 @@ Requires Node.js >= 20 and uses Node's built-in test runner:
 
 ## Example App
 
-[`examples/plain`](../../examples/plain) is a minimal bundler-free HTML Electron app demonstrating `initSparkle()` integration and serving as the build target for `selftest.yml`'s `dry-run` release pipeline. `src/ci-smoke.js` and `scripts/smoke.mjs` exist only for the CI smoke tests: the former checks the process architecture inside the app and quits automatically only after the page has loaded; the latter installs and launches the installer on the runner.
+[`examples/plain`](../../examples/plain) is a minimal bundler-free HTML Electron app demonstrating `initSparkle()` integration and serving as the build target for `selftest.yml`'s `dry-run` release pipeline. `src/ci-smoke.js` and `scripts/smoke.mjs` exist only for the CI smoke tests: the former checks the process architecture inside the app and quits automatically only after the page has loaded; the latter installs and launches the installer on the runner (on Windows it hands installation and launch to the sibling `smoke-windows.ps1`, whose `Start-Process -Wait` waits for the whole install to finish).

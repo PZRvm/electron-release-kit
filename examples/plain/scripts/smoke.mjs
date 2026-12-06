@@ -1,10 +1,10 @@
 // CI 启动冒烟：对发布工作流刚构建出的安装包静默安装（Windows）或直接启动（Linux AppImage）一次。
 // 由 release.yml 的“安装包冒烟”任务在对应架构的机器上执行。环境变量：
 //   ERK_INSTALLER_PATH   安装包路径（*-setup.exe 或 *.AppImage）
-//   ERK_EXPECT_ARCH      期望的进程架构，由应用启动后核对
+//   ERK_EXPECT_ARCH      期望的进程架构，由应用启动后核对（Windows 上由同目录的 smoke-windows.ps1 完成安装与启动）
 // 应用按 ERK_EXAMPLE_QUIT_AFTER_MS 在页面加载成功后自动退出：退出码为 0 才说明安装包能装、能启动、页面能显示。
 import { spawnSync } from 'node:child_process'
-import { chmodSync, readdirSync, statSync } from 'node:fs'
+import { chmodSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
 import { fileURLToPath } from 'node:url'
@@ -30,22 +30,6 @@ const LINUX_PACKAGES = [
   'libatspi2.0-0t64',
   'libglib2.0-0t64'
 ]
-const APP_EXECUTABLE = 'ERK Example.exe'
-
-/** 在目录树里找到第一个叫 name 的普通文件，找不到返回 null。 */
-export function findFile(dir, name) {
-  for (const entry of readdirSync(dir, { withFileTypes: true })) {
-    const path = join(dir, entry.name)
-    if (entry.isDirectory()) {
-      const found = findFile(path, name)
-      if (found) return found
-    } else if (entry.name === name && entry.isFile()) {
-      return path
-    }
-  }
-  return null
-}
-
 /** 把应用的启动结果翻译成通过，或者一个说明原因的错误。 */
 export function checkLaunch(result) {
   if (result.error) {
@@ -91,24 +75,27 @@ async function smokeLinux(installer, env, waitMs) {
 }
 
 async function smokeWindows(installer, env, waitMs) {
-  const target = join(process.env.RUNNER_TEMP, 'erk-smoke')
-  // electron-builder 的 NSIS 安装包支持静默安装；/D 指定安装目录，必须是最后一个参数且不能加引号，
-  // 所以目录由这里指定，不含空格。
-  const install = spawnSync(installer, ['/S', `/D=${target}`], {
-    stdio: 'inherit',
-    timeout: waitMs
-  })
-  if (install.error || install.status !== 0) {
-    throw new Error(`静默安装失败：${install.error?.message || `退出码 ${install.status}`}`)
+  // 安装与启动交给同目录下的 PowerShell 脚本：Start-Process -Wait 会等整个安装过程结束
+  // （包括安装程序拉起的子进程）。直接启动安装程序并只等它自己退出时，arm64 的安装包不会返回。
+  const script = join(import.meta.dirname, 'smoke-windows.ps1')
+  const result = spawnSync(
+    'pwsh',
+    [
+      '-NoProfile',
+      '-File',
+      script,
+      '-Installer',
+      installer,
+      '-QuitAfterMs',
+      env.ERK_EXAMPLE_QUIT_AFTER_MS
+    ],
+    { stdio: 'inherit', env, timeout: waitMs + 120000 }
+  )
+  // PowerShell 脚本自己给出原因；这里只把“没能跑完”翻译成错误。
+  if (result.error) {
+    throw new Error(`Windows 冒烟脚本没有跑完：${result.error.message}`)
   }
-  // 安装程序可能先于文件全部落盘就返回：等应用文件出现。
-  const deadline = Date.now() + 60000
-  let executable
-  while (!(executable = findFile(target, APP_EXECUTABLE))) {
-    if (Date.now() > deadline) throw new Error(`安装目录里没有找到应用：${target}`)
-    await delay(1000)
-  }
-  return spawnSync(executable, [], { env, stdio: 'inherit', timeout: waitMs })
+  return { status: result.status, error: undefined }
 }
 
 /** 跑一次冒烟：安装（Windows）并启动应用，等待它自动退出。 */

@@ -3,17 +3,12 @@
 //   examples/plain/scripts/smoke.mjs 构建机上的脚本：静默安装并启动，把结果翻译成通过或失败
 import assert from 'node:assert/strict'
 import { EventEmitter } from 'node:events'
-import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
+import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
-import {
-  checkLaunch,
-  findFile,
-  installLinuxPackages,
-  smoke
-} from '../examples/plain/scripts/smoke.mjs'
+import { checkLaunch, installLinuxPackages, smoke } from '../examples/plain/scripts/smoke.mjs'
 
 const require = createRequire(import.meta.url)
 const { applySmokeChecks } = require('../examples/plain/src/ci-smoke.js')
@@ -119,14 +114,29 @@ test('smoke.mjs：安装包路径不是一个文件时直接报错，不会去�
   )
 })
 
-test('smoke.mjs：在安装目录里找到应用文件；系统库先一次装完，失败时逐个装并只告警', () => {
-  const dir = mkdtempSync(join(tmpdir(), 'erk-smoke-'))
-  mkdirSync(join(dir, 'a', 'b'), { recursive: true })
-  writeFileSync(join(dir, 'a', 'other.txt'), 'x')
-  writeFileSync(join(dir, 'a', 'b', 'ERK Example.exe'), 'x')
-  assert.equal(findFile(dir, 'ERK Example.exe'), join(dir, 'a', 'b', 'ERK Example.exe'))
-  assert.equal(findFile(dir, 'missing.exe'), null)
+test('smoke.mjs：Windows 的安装与启动交给同目录的 PowerShell 脚本（Start-Process -Wait）', () => {
+  const script = readFileSync(
+    join(import.meta.dirname, '..', 'examples', 'plain', 'scripts', 'smoke-windows.ps1'),
+    'utf8'
+  )
+  // 等整个安装过程结束，包括安装程序拉起的子进程；只等安装程序自己退出时 arm64 的安装包不会返回。
+  assert.match(script, /Start-Process -Wait -FilePath \$Installer/)
+  // 退出码不是 0 就失败：架构不符（2）与页面加载失败（1）都由应用自己报出来。
+  assert.match(
+    script,
+    /if \(\$process\.ExitCode -ne 0\) \{ throw "应用退出码：\$\(\$process\.ExitCode\)" \}/
+  )
+  // 静默安装：/D 必须是最后一个参数且不能加引号。
+  assert.match(script, /-ArgumentList "\/S \/D=\$target"/)
+  // 交给 PowerShell 的脚本不走 prettier，也不进安装包（示例的 files 不包含 scripts/）。
+  const example = readFileSync(
+    join(import.meta.dirname, '..', 'examples', 'plain', 'electron-builder.yml'),
+    'utf8'
+  )
+  assert.doesNotMatch(example, /scripts/)
+})
 
+test('smoke.mjs：Linux 系统库先一次装完，失败时逐个装并只告警', () => {
   // 一次装完就成功：只调用 update 与一次 install。
   const fast = []
   installLinuxPackages((args) => (fast.push(args), { status: 0 }))

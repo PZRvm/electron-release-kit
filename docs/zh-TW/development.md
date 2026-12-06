@@ -101,4 +101,4 @@ electron-release-kit/
 
 ## 範例應用程式
 
-[`examples/plain`](../../examples/plain) 是一個不依賴前端打包工具的純 HTML 最小 Electron 應用程式，既用於展示主程序 `initSparkle()` 的接入方式，也作為 `selftest.yml` 中 `release.yml` 全鏈路演練的真實建置對象。`src/ci-smoke.js` 與 `scripts/smoke.mjs` 只為 CI 冒煙服務：前者在應用程式裡核對程序架構、等頁面載入成功後才自動退出，後者在 runner 上靜默安裝並啟動安裝包。
+[`examples/plain`](../../examples/plain) 是一個不依賴前端打包工具的純 HTML 最小 Electron 應用程式，既用於展示主程序 `initSparkle()` 的接入方式，也作為 `selftest.yml` 中 `release.yml` 全鏈路演練的真實建置對象。`src/ci-smoke.js` 與 `scripts/smoke.mjs` 只為 CI 冒煙服務：前者在應用程式裡核對程序架構、等頁面載入成功後才自動退出，後者在 runner 上靜默安裝並啟動安裝包（Windows 上將安裝與啟動交給同目錄的 `smoke-windows.ps1`，用 `Start-Process -Wait` 等整個安裝過程結束）。

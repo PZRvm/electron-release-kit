@@ -5,3 +5,5 @@ package-lock.json
 examples/plain/package-lock.json
 third_party
 .zcode
+# PowerShell 脚本：prettier 没有对应的解析器
+*.ps1
