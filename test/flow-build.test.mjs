@@ -43,8 +43,8 @@ test('发布配置补全签名、目标、命名、更新日志与钩子', () =>
   assert.deepEqual(config.linux.target, ['AppImage'])
   assert.equal(config.mac.artifactName, 'demo-app-${version}-mac-${arch}.${ext}')
   assert.equal(config.dmg.artifactName, config.mac.artifactName)
-  // zip 是目标级配置，优先级高于 mac：不按约定覆盖的话，消费方给 zip 设的名字会盖过约定。
-  assert.equal(config.zip.artifactName, config.mac.artifactName)
+  // electron-builder 的 schema 没有顶层 zip：macOS 的 zip 目标直接用 mac.artifactName，kit 不另造一个 zip 段。
+  assert.equal('zip' in config, false)
   assert.equal(config.nsis.artifactName, 'demo-app-${version}-win-${arch}-setup.${ext}')
   assert.equal(config.linux.artifactName, 'demo-app-${version}-linux-${arch}.${ext}')
   assert.equal(config.releaseInfo.releaseNotes, '日志')
@@ -164,22 +164,6 @@ test('消费方已经指向 kit 自己的钩子时不再串接', async () => {
   symlinkSync(kitRoot, join(dir, 'node_modules', 'electron-release-kit'), 'dir')
   const loaded = await loadBuilderConfig(dir)
   assert.equal(writeChain(join(dir, '.cache'), loaded, dir), null)
-})
-
-test('zip.artifactName 与约定不一致时按约定覆盖并告警', (t) => {
-  const warnings = []
-  const original = console.warn
-  console.warn = (message) => warnings.push(message)
-  t.after(() => {
-    console.warn = original
-  })
-  const { config } = applyReleaseDefaults(
-    { zip: { artifactName: 'custom-zip.${ext}' } },
-    plan(),
-    '日志'
-  )
-  assert.equal(config.zip.artifactName, 'demo-app-${version}-mac-${arch}.${ext}')
-  assert.match(warnings.join('\n'), /artifactName 与 kit 的文件名约定不一致/)
 })
 
 test('buildPlatforms 按 electron-builder 的参数判断要打包哪些平台，不给时只打当前系统', () => {

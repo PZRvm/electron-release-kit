@@ -84,6 +84,10 @@ function fixture() {
     GITHUB_SHA: head,
     GH_LOG: join(dir, 'gh.log'),
     NPM_VIEW: 'missing',
+    // 固定用 UTF-8 区域：macOS 自带的 bash 3.2 在这个区域下会把“$变量中文”里的中文当成变量名的一部分，
+    // 脚本里的变量名必须写全花括号才能通过。
+    LANG: 'en_US.UTF-8',
+    LC_ALL: 'en_US.UTF-8',
     ...extra
   })
   const run = (script, extra = {}) =>

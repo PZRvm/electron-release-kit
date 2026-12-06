@@ -413,6 +413,13 @@ test('自测工作流用演练模式调用发布流程', () => {
   const parsed = yaml.load(readFileSync(join('.github', 'workflows', 'selftest.yml'), 'utf8'))
   assert.equal(parsed.jobs.release.with['dry-run'], true)
   assert.equal(parsed.jobs.release.uses, './.github/workflows/release.yml')
+  // 生成的发布配置要按 electron-builder 自己的 schema 校验：这个任务真的装了 app-builder-lib 并运行该测试。
+  const schema = parsed.jobs.schema
+  assert.match(
+    schema.steps.find((step) => String(step.run).startsWith('npm ci --prefix examples/plain')).run,
+    /--ignore-scripts/
+  )
+  assert.equal(schema.steps.at(-1).run, 'node --test test/builder-schema.test.mjs')
 })
 
 // 构建矩阵的脚本写在工作流里，这里取出来单独执行，验证“声明了目标就必须有 runner”和密钥检查。

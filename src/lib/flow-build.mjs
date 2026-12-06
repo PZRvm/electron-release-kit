@@ -74,14 +74,15 @@ function withTarget(target, required) {
 // electron-builder 的平台级 releaseInfo 会整体取代顶层配置：消费方设了它时，更新日志要写进去。
 const withNotes = (info, notes) => ({ ...info, releaseNotes: notes })
 
-/** 正式发布所需的配置补全：ad-hoc 签名、dmg + zip / nsis / AppImage 目标、安装包命名、更新日志与 afterPack 钩子。 */
+/**
+ * 正式发布所需的配置补全：ad-hoc 签名、dmg + zip / nsis / AppImage 目标、安装包命名、更新日志与 afterPack 钩子。
+ * macOS 的 zip 目标没有自己的配置段（electron-builder 的 schema 里没有顶层 zip），它的文件名取自 mac.artifactName。
+ */
 export function applyReleaseDefaults(config, plan, notes) {
   const mac = { ...(config.mac || {}) }
   const win = { ...(config.win || {}) }
   const nsis = { ...(config.nsis || {}) }
   const dmg = { ...(config.dmg || {}) }
-  // zip 是目标级配置：不覆盖的话，消费方给 zip 设的名字会盖过 mac 上的约定。
-  const zip = { ...(config.zip || {}) }
   const linux = { ...(config.linux || {}) }
   const appImage = { ...(config.appImage || {}) }
   const releaseInfo = withNotes(config.releaseInfo || {}, notes)
@@ -112,7 +113,6 @@ export function applyReleaseDefaults(config, plan, notes) {
   for (const [object, expected] of [
     [mac, templates.mac],
     [dmg, templates.mac],
-    [zip, templates.mac],
     [nsis, templates.win],
     [linux, templates.linux],
     // 目标级配置的优先级高于平台级：不覆盖的话，消费方给 appImage 设的名字会盖过约定。
@@ -130,7 +130,6 @@ export function applyReleaseDefaults(config, plan, notes) {
       win,
       nsis,
       dmg,
-      zip,
       linux,
       appImage,
       releaseInfo,
@@ -148,7 +147,6 @@ const overrideExpression = (base, release) =>
     `  win: ${JSON.stringify(release.win)},`,
     `  nsis: ${JSON.stringify(release.nsis)},`,
     `  dmg: ${JSON.stringify(release.dmg)},`,
-    `  zip: ${JSON.stringify(release.zip)},`,
     `  linux: ${JSON.stringify(release.linux)},`,
     `  appImage: ${JSON.stringify(release.appImage)},`,
     `  releaseInfo: ${JSON.stringify(release.releaseInfo)},`,

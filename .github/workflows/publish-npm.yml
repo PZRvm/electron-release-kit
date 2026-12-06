@@ -87,7 +87,8 @@ jobs:
             current="$(git show "$pointed:package.json" 2>/dev/null |
               node -p 'JSON.parse(require("node:fs").readFileSync(0, "utf8")).version' 2>/dev/null || true)"
             if [ -n "$current" ] && ! not_lower "$version" "$current"; then
-              echo "$major 已指向 $current，不低于 $version，保持不变"
+              # 变量名写全花括号：macOS 自带的 bash 3.2 会把紧跟在 $变量后面的中文字节当成变量名的一部分。
+              echo "$major 已指向 ${current}，不低于 ${version}，保持不变"
               exit 0
             fi
           fi
