@@ -38,7 +38,7 @@
 
 ### 4. 我有 Apple 開發者憑證，怎麼配合本工具使用？
 
-- **解決方法**：在專案的 `electron-builder` 設定裡設定 `mac.identity`，並依 `electron-builder` 文件設定憑證環境變數（如 `CSC_LINK` 和 `CSC_KEY_PASSWORD`）。kit 只在**未提供憑證材料**時才預設使用 `mac.identity: "-"`（ad-hoc 簽章）。
+- **解決方法**：在專案的 `electron-builder` 設定裡設定 `mac.identity`。本地打包時依 `electron-builder` 文件設定憑證環境變數（`CSC_LINK`、`CSC_KEY_PASSWORD`）；在 GitHub Actions 裡，儲存庫 Secret 不會自動變成環境變數——把憑證（p12 的 Base64）與密碼填進儲存庫 Secrets，再在呼叫可複用工作流程時透過 `secrets.macos-certificate` / `secrets.macos-certificate-password` 傳入，它們只會注入 macOS 的打包步驟。Windows 憑證同理（`windows-certificate` / `windows-certificate-password`）。kit 只在 **macOS 沒有提供憑證材料**時才預設使用 `mac.identity: "-"`（ad-hoc 簽章）；只提供 Windows 憑證不影響 macOS。
 
 ### 5. CI 裡 macOS 簽章驗證失敗
 
@@ -96,18 +96,32 @@
 
 ### 第 2 步：建置舊版本與新版本
 
-透過 `SPARKLE_FEED_URL`（範本支援 `<arch>` 佔位符）指向本地 HTTP 服務，並用 `ERK_KIT_CONFIG` 指定試用設定：
+`SPARKLE_FEED_URL`（範本支援 `<arch>` 佔位符）讓應用程式讀取本地的更新來源，`SPARKLE_DOWNLOAD_URL` 讓 appcast 裡的附件位址（更新套件與發布說明）也指向本地服務，`ERK_KIT_CONFIG` 指定試用設定：
 
 ```bash
 export ERK_KIT_CONFIG=./release-kit.trial.json
 export SPARKLE_PUBLIC_ED_KEY="<你的測試公鑰>"
 export SPARKLE_PRIVATE_KEY="<你的測試私鑰>"
 export SPARKLE_FEED_URL="http://127.0.0.1:8787/appcast-<arch>.xml"
+export SPARKLE_DOWNLOAD_URL="http://127.0.0.1:8787"
+feed=$(mktemp -d)   # 本地服務目錄；appcast 裡的附件位址是 <SPARKLE_DOWNLOAD_URL>/v<版本>/…
 
-# 建置舊版（例如 1.0.0）與新版（例如 1.0.1），打包後用 mac-artifacts 產生 appcast
+# 舊版（例如 1.0.0）：安裝它，用來演練「發現更新 → 下載 → 驗簽 → 取代重啟」
 npx erk build --mac --arm64 -c.extraMetadata.version=1.0.0
-# 將新版產物與 appcast-arm64.xml 放到本地 HTTP 服務目錄並在 8787 連接埠啟動服務
+npx erk mac-artifacts arm64
+
+# 新版（例如 1.0.1）：打包、簽發 appcast，再把新版的產物放進本地服務目錄
+npx erk build --mac --arm64 -c.extraMetadata.version=1.0.1
+npx erk mac-artifacts arm64
+mkdir -p "$feed/v1.0.1"
+cp dist/appcast-arm64.xml "$feed/"
+cp dist/<套件名>-1.0.1-mac-arm64.zip dist/release-notes-v1.0.1.md "$feed/v1.0.1/"
+
+# 在 8787 連接埠啟動服務：服務根目錄就是 appcast 裡附件位址的基準位址
+python3 -m http.server 8787 --directory "$feed"
 ```
+
+`SPARKLE_DOWNLOAD_URL` 不可省略：只改 `SPARKLE_FEED_URL` 的話，應用程式會從本地拿到 appcast，卻按裡面指向 GitHub 的位址去下載一個並不存在的版本。
 
 如需在自訂腳本中為打過補丁的測試壓縮檔重新簽章與產生 `appcast`，可使用 [`electron-release-kit/sparkle`](./api.md#本地試用底層介面electron-release-kitsparkle)。
 

@@ -53,10 +53,13 @@
 ## 关键工程与安全约定
 
 - **权限最小化**：版本门禁、打包、安装包冒烟、汇总校验都只需要读权限；只有最后创建标签与 Release 的发布任务持有写权限，演练模式下它根本不运行。
-- **私钥严格隔离**：`SPARKLE_PRIVATE_KEY` 仅注入 macOS 的构建与签名步骤，Windows / Linux 任务和版本门禁均无法读取它；调用官方 `sign_update` 时私钥仅通过 `stdin` 传入，不出现在命令行参数或日志中。
+- **私钥严格隔离**：`SPARKLE_PRIVATE_KEY` 仅注入 macOS 的收尾步骤（`erk mac-artifacts`），Windows / Linux 任务、打包过程与版本门禁均无法读取它——打包只需要写进应用的公钥。收尾命令把私钥从自己的环境里取走后经 `stdin` 传给官方 `sign_update`，之后启动的子进程（验签、冒烟用的 Electron、hdiutil）环境里都没有它。
 - **不覆盖已发布版本**：如果目标版本 tag 的 Release 已正式公开，发布流程会拒绝覆盖。如果是因网络抖动留下的草稿 Release，重新运行工作流可通过分页列表接口按 `tag_name` 找回并继续对账完成发布。
 - **纯文档改动自动跳过**：当 `package.json` 对应版本 tag 已存在且指向更早的提交时，门禁会检查 git diff；如果只改动了 `**/*.md`、`docs/**`、`.github/**`、`LICENSE`（可在 `releaseInputs` 自定义），则自动跳过构建与发布。
 - **不为 DMG 计算 blockmap**：Sparkle 只读 appcast，kit 也不发布 blockmap，所以打包时直接关掉这一步（`dmg.writeUpdateInfo: false`），省下 Intel 构建机上约 70 秒；DMG 文件本身不变。
+- **带写权限的任务不运行项目代码**：正式发布由一个只检出 kit 自己、只安装 kit 依赖的任务执行：它读取汇总任务写好的发布计划（含每个附件的大小与 SHA-256），核对附件后发布。安装消费方依赖、运行消费方构建脚本的任务只有读权限。
+- **发布配置与实际发布位置一致**：electron-builder 会把 `publish` 的第一个 provider 写进应用内的 `app-update.yml`，应用以后就去那里查更新。kit 因此要求第一个 provider 就是这次发布要用的 GitHub 仓库，并拒绝配置里的 token / password（它们会随配置打进安装包）。
+- **停发架构需要显式确认**：发布前与上一个公开版本比较，少了某个架构、或提高了 macOS 的最低系统版本都会被拒绝——那部分老用户将再也收不到更新；确认影响后在配置里放行。
 - **原有 `afterPack` 钩子自动保留**：kit 的钩子会先执行你项目原有的 `afterPack`，确保原有钩子看到的是原始打包产物，再把发布说明写进输出目录并嵌入 Sparkle。发布说明因此在每个平台都有，只发 Windows / Linux 时同样是发布附件。
 - **跨平台 CLI 参数兼容**：工作流统一使用 `--config` 传参，不使用 `-c.` 点属性写法（Windows PowerShell 会剥掉 `-c` 前缀）。
 - **尊重项目镜像配置**：kit 不覆盖任何 Electron 下载镜像环境变量，完全遵循项目自身的 `.npmrc`。

@@ -1,8 +1,16 @@
 import assert from 'node:assert/strict'
 import { randomBytes } from 'node:crypto'
+import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { test } from 'node:test'
-import { releaseUrls, renderAppcast, validateAppcast } from '../src/lib/appcast.mjs'
+import {
+  envWithoutPrivateKey,
+  releaseUrls,
+  renderAppcast,
+  signArchive,
+  validateAppcast
+} from '../src/lib/appcast.mjs'
+import { takePrivateKey } from '../src/lib/flow-build.mjs'
 import { makeKeys, signEd25519, tempDir, write } from './helpers.mjs'
 
 const repository = { owner: 'octo', repo: 'app' }
@@ -94,6 +102,70 @@ test('缺少公钥或归档时报错', () => {
     () => withKey(makeKeys().publicKey, () => validateAppcast(tempDir(), expected)),
     (error) => error.code === 'ENOENT'
   )
+})
+
+// 隐患 19：只改 SPARKLE_FEED_URL 时，应用从本地拿到 appcast，却按里面的地址去 GitHub 下载一个并不存在的版本。
+test('downloadBase 让 appcast 里的附件地址与更新源指向同一个地方', () => {
+  const { dir, keys, expected, text } = fixture('arm64')
+  const local = { ...expected, downloadBase: 'http://127.0.0.1:8787' }
+  const rendered = renderAppcast({
+    ...local,
+    length: 2048,
+    signature: 'A'.repeat(86) + '==',
+    date: DATE
+  })
+  assert.match(
+    rendered,
+    /url="http:\/\/127\.0\.0\.1:8787\/v1\.2\.3\/demo-app-1\.2\.3-mac-arm64\.zip"/
+  )
+  assert.ok(
+    rendered.includes(
+      '<sparkle:releaseNotesLink>http://127.0.0.1:8787/v1.2.3/release-notes-v1.2.3.md</sparkle:releaseNotesLink>'
+    )
+  )
+  // 默认仍是 GitHub Release。
+  assert.match(text, /https:\/\/github\.com\/octo\/app\/releases\/download\/v1\.2\.3\//)
+  // 用别的下载基址渲染出来的 appcast，不能通过按 GitHub 校验的检查。
+  write(join(dir, 'appcast-arm64.xml'), rendered)
+  assert.throws(
+    () => withKey(keys.publicKey, () => validateAppcast(dir, expected)),
+    /appcast 格式、版本或 URL 不符/
+  )
+})
+
+// 隐患 1：私钥只经标准输入传给签名工具，不出现在任何子进程的环境变量里。
+test('签名工具的子进程环境里没有私钥；私钥从环境里取走后不再残留', async (t) => {
+  if (process.platform === 'win32') return t.skip('用 shell 脚本模拟 sign_update')
+  const saved = process.env.SPARKLE_PRIVATE_KEY
+  t.after(() => {
+    if (saved === undefined) delete process.env.SPARKLE_PRIVATE_KEY
+    else process.env.SPARKLE_PRIVATE_KEY = saved
+  })
+  const sdkRoot = tempDir('erk-fake-sdk-')
+  const report = join(sdkRoot, 'report.json')
+  write(
+    join(sdkRoot, 'bin', 'sign_update'),
+    [
+      '#!/bin/sh',
+      '# 记录：环境里有没有私钥、标准输入里有没有收到内容。',
+      `printf '{"envHasKey":%s,"stdinLength":%s}' "$([ -n "$SPARKLE_PRIVATE_KEY" ] && echo true || echo false)" "$(wc -c | tr -d ' ')" > "${report}"`,
+      'echo SIGNATURE'
+    ].join('\n')
+  )
+  const { chmodSync } = await import('node:fs')
+  chmodSync(join(sdkRoot, 'bin', 'sign_update'), 0o755)
+  const zip = join(sdkRoot, 'app.zip')
+  write(zip, 'zip')
+  process.env.SPARKLE_PRIVATE_KEY = 'B'.repeat(43) + '='
+  assert.equal(signArchive(zip, sdkRoot), 'SIGNATURE')
+  assert.deepEqual(JSON.parse(readFileSync(report, 'utf8')), { envHasKey: false, stdinLength: 45 })
+  // 显式传入私钥时，环境里有没有私钥都一样。
+  assert.equal(signArchive(zip, sdkRoot, { privateKey: 'C'.repeat(43) + '=' }), 'SIGNATURE')
+  assert.deepEqual(envWithoutPrivateKey({ A: '1', SPARKLE_PRIVATE_KEY: 'secret' }), { A: '1' })
+  // 收尾命令用这个把私钥从自己的环境里取走，之后启动的所有子进程都拿不到它。
+  const env = { SPARKLE_PUBLIC_ED_KEY: 'pub', SPARKLE_PRIVATE_KEY: 'priv' }
+  assert.equal(takePrivateKey(env), 'priv')
+  assert.deepEqual(env, { SPARKLE_PUBLIC_ED_KEY: 'pub' })
 })
 
 test('名称、版本或架构不合法时报错', () => {

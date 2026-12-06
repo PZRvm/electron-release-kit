@@ -75,6 +75,18 @@ export function resolvePlan({
     )
   }
   const repository = resolveRepository({ publish: builderConfig.publish, pkg, env })
+  // electron-builder 的平台级 publish 会整体取代顶层配置：某个平台若指向别的仓库，
+  // 那个平台的安装包就会去别处查更新。各平台解析出的仓库必须与这次发布的目标是同一个。
+  for (const platform of ['mac', 'win', 'linux']) {
+    const override = builderConfig[platform]?.publish
+    if (override === undefined) continue
+    const resolved = resolveRepository({ publish: override, pkg, env })
+    if (resolved.owner !== repository.owner || resolved.repo !== repository.repo) {
+      throw new Error(
+        `${platform}.publish 指向 ${resolved.owner}/${resolved.repo}，与这次发布的 ${repository.owner}/${repository.repo} 不一致：该平台的安装包会去前者查更新。请改成同一个仓库，或去掉 ${platform}.publish`
+      )
+    }
+  }
   return {
     projectDir,
     name: pkg.name,

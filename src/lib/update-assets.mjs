@@ -1,25 +1,31 @@
 // 各平台更新附件的校验与汇总：缺架构、错签名、日志不一致、额外文件都算失败。
-import { createHash } from 'node:crypto'
 import {
   copyFileSync,
+  existsSync,
   lstatSync,
   mkdirSync,
+  mkdtempSync,
   readFileSync,
   readdirSync,
+  renameSync,
+  rmSync,
   writeFileSync
 } from 'node:fs'
-import { basename, join } from 'node:path'
+import { basename, dirname, join } from 'node:path'
 import { createRequire } from 'node:module'
 import { validateAppcast } from './appcast.mjs'
 import { defaultTargets } from './config.mjs'
 import { isManifest, manifestName, readManifest } from './manifest.mjs'
 import { artifactNames, installerOf, targetArtifacts } from './plan.mjs'
+import { hashFile } from './sparkle-sdk.mjs'
 
 const requireKit = createRequire(import.meta.url)
 // js-yaml 到真正读写清单时才加载：version 等门禁命令在 npm ci 之前运行，那时还没有第三方包。
 const yaml = () => requireKit('js-yaml')
 
 export const installerPrefix = 'installer-'
+// 发布时随附件一起生成的校验和文件。它每次都重新生成，不属于“发布目录里的意外文件”。
+export const CHECKSUMS_FILE = 'SHA256SUMS.txt'
 
 // 产物目录与工作流上传的 artifact 同名，平台部分用 mac / win / linux。
 const FOLDER_PLATFORM = { darwin: 'mac', win32: 'win', linux: 'linux' }
@@ -53,7 +59,7 @@ function channelFiles(names, targets) {
  * 校验 electron-updater 的更新清单（Windows 的 latest.yml、Linux 的 latest-linux*.yml）：
  * 版本、文件列表、大小与 SHA-512、更新日志。files 是清单里应当出现的文件名，顺序即声明顺序。
  */
-export function validateChannelYml(directory, { file, files, version, notes }) {
+export async function validateChannelYml(directory, { file, files, version, notes }) {
   const data = yaml().load(readFileSync(join(directory, file), 'utf8'))
   const urls = Array.isArray(data?.files) ? data.files.map((entry) => entry?.url) : []
   if (
@@ -73,7 +79,8 @@ export function validateChannelYml(directory, { file, files, version, notes }) {
     }
     const path = join(directory, entry.url)
     const stat = lstatSync(path)
-    const hash = createHash('sha512').update(readFileSync(path)).digest('base64')
+    // 安装包可能有几百 MB：流式计算，不整个读进内存。
+    const hash = await hashFile(path, 'sha512', 'base64')
     // 旧版 electron-builder 写的清单不带 size；有它时必须与文件一致。
     if (
       !stat.isFile() ||
@@ -99,14 +106,14 @@ export function validateChannelYml(directory, { file, files, version, notes }) {
  * appcasts 按架构给出构建时实际写入的最低系统版本，缺省取发布计划。
  * 发布说明是每次发布的附件，与声明了哪些平台无关。
  */
-export function validateUpdateAssets(
+export async function validateUpdateAssets(
   directory,
   { plan, notes, appcasts = {}, targets = defaultTargets() }
 ) {
   const names = artifactNames(plan.baseName, plan.version)
   const channels = channelFiles(names, targets)
   for (const channel of channels) {
-    validateChannelYml(directory, { ...channel, version: plan.version, notes })
+    await validateChannelYml(directory, { ...channel, version: plan.version, notes })
   }
   const stored = readFileSync(join(directory, names.notes), 'utf8')
   if (stored !== notes) throw new Error('release-notes 附件与发布说明不一致')
@@ -143,14 +150,19 @@ export function validateUpdateAssets(
     if (!stat.isFile() || stat.size === 0) throw new Error(`附件为空：${file}`)
   }
   const all = readdirSync(directory)
-  const extra = all.filter((file) => !required.includes(file) && !optional.includes(file))
+  // SHA256SUMS.txt 每次发布都重新生成，上一次运行留下的那份不算意外文件。
+  const extra = all.filter(
+    (file) => !required.includes(file) && !optional.includes(file) && file !== CHECKSUMS_FILE
+  )
   if (extra.length) throw new Error(`发布目录包含意外文件：${extra.join('、')}`)
   return [...required, ...optional.filter((file) => all.includes(file))]
 }
 
-/** artifact 按平台与架构分目录；每份 feed 先验签，重复的发布说明必须正文完全一致。 */
-export function prepareUpdateAssets(input, output, plan, notes, targets = defaultTargets()) {
-  mkdirSync(output, { recursive: true })
+/**
+ * 汇总各目标的产物：先在临时目录里逐份校验、复制，全部通过后再整体替换输出目录。
+ * 所以中途失败不会在输出目录里留下半成品，重复运行的结果与第一次相同。
+ */
+export async function prepareUpdateAssets(input, output, plan, notes, targets = defaultTargets()) {
   const names = artifactNames(plan.baseName, plan.version)
   const folders = targets.map(installerFolder)
   // 没声明的目标即使构建过也不发布，更不能悄悄混进这次发布。
@@ -161,99 +173,115 @@ export function prepareUpdateAssets(input, output, plan, notes, targets = defaul
       )
     }
   }
-  const manifests = {}
-  const channels = []
-  for (const target of targets) {
-    const folder = installerFolder(target)
-    const directory = join(input, folder)
-    const manifest = readManifest(directory, target.platform, target.arch)
-    if (
-      manifest.baseName !== plan.baseName ||
-      manifest.version !== plan.version ||
-      manifest.repository?.owner !== plan.repository.owner ||
-      manifest.repository?.repo !== plan.repository.repo
-    ) {
-      throw new Error(`构建清单与当前仓库配置不一致：${folder}`)
-    }
-    manifests[`${target.platform}-${target.arch}`] = manifest
-    const artifacts = targetArtifacts(names, target)
-    const installer = installerOf(artifacts)
-    // 发布说明由 afterPack 钩子在所有平台写出：它不只是 macOS 的附件。
-    const allowed = installer
-      ? [installer, artifacts.latest, artifacts.blockmap, names.notes]
-      : [artifacts.zip, artifacts.dmg, artifacts.appcast, names.notes]
-    for (const asset of allowed.filter((file) => !file.endsWith('.blockmap'))) {
-      // 缺失与不是普通文件都算缺少：给出的是附件名，而不是底层 ENOENT 的路径。
-      if (!lstatSync(join(directory, asset), { throwIfNoEntry: false })?.isFile()) {
-        throw new Error(`缺少普通附件：${folder}/${asset}`)
+  mkdirSync(dirname(output), { recursive: true })
+  const staging = mkdtempSync(join(dirname(output), `.${basename(output)}.tmp-`))
+  try {
+    const manifests = {}
+    const channels = []
+    for (const target of targets) {
+      const folder = installerFolder(target)
+      const directory = join(input, folder)
+      const manifest = readManifest(directory, target.platform, target.arch)
+      if (
+        manifest.baseName !== plan.baseName ||
+        manifest.version !== plan.version ||
+        manifest.repository?.owner !== plan.repository.owner ||
+        manifest.repository?.repo !== plan.repository.repo
+      ) {
+        throw new Error(`构建清单与当前仓库配置不一致：${folder}`)
       }
-    }
-    if (readFileSync(join(directory, names.notes), 'utf8') !== notes) {
-      throw new Error(`各平台更新日志不一致：${folder}/${names.notes}`)
-    }
-    if (installer) {
-      // 每个 Windows / Linux 构建各写一份只含自己安装包的更新清单。
-      channels.push({
-        target,
-        file: artifacts.latest,
-        data: validateChannelYml(directory, {
+      manifests[`${target.platform}-${target.arch}`] = manifest
+      const artifacts = targetArtifacts(names, target)
+      const installer = installerOf(artifacts)
+      // 发布说明由 afterPack 钩子在所有平台写出：它不只是 macOS 的附件。
+      const allowed = installer
+        ? [installer, artifacts.latest, artifacts.blockmap, names.notes]
+        : [artifacts.zip, artifacts.dmg, artifacts.appcast, names.notes]
+      for (const asset of allowed.filter((file) => !file.endsWith('.blockmap'))) {
+        // 缺失与不是普通文件都算缺少：给出的是附件名，而不是底层 ENOENT 的路径。
+        if (!lstatSync(join(directory, asset), { throwIfNoEntry: false })?.isFile()) {
+          throw new Error(`缺少普通附件：${folder}/${asset}`)
+        }
+      }
+      if (readFileSync(join(directory, names.notes), 'utf8') !== notes) {
+        throw new Error(`各平台更新日志不一致：${folder}/${names.notes}`)
+      }
+      if (installer) {
+        // 每个 Windows / Linux 构建各写一份只含自己安装包的更新清单。
+        channels.push({
+          target,
           file: artifacts.latest,
-          files: [installer],
-          version: plan.version,
-          notes
+          data: await validateChannelYml(directory, {
+            file: artifacts.latest,
+            files: [installer],
+            version: plan.version,
+            notes
+          })
         })
-      })
-    } else {
-      validateAppcast(directory, {
-        baseName: plan.baseName,
-        productName: plan.productName,
-        version: plan.version,
-        arch: target.arch,
-        repository: plan.repository,
-        minimumSystemVersion: manifest.minimumSystemVersion
-      })
-    }
-    const existing = readdirSync(output)
-    for (const asset of readdirSync(directory)) {
-      // 构建清单随产物一起上传，供发布命令读取；它不进入发布附件。
-      if (isManifest(asset)) {
-        if (asset !== manifestName(target.platform, target.arch))
-          throw new Error(`意外 artifact：${folder}/${asset}`)
-        if (!lstatSync(join(directory, asset)).isFile())
-          throw new Error(`附件不是普通文件：${asset}`)
-        continue
+      } else {
+        validateAppcast(directory, {
+          baseName: plan.baseName,
+          productName: plan.productName,
+          version: plan.version,
+          arch: target.arch,
+          repository: plan.repository,
+          minimumSystemVersion: manifest.minimumSystemVersion
+        })
       }
-      if (!allowed.includes(asset)) throw new Error(`意外 artifact：${folder}/${asset}`)
-      const source = join(directory, asset)
-      if (!lstatSync(source).isFile()) throw new Error(`附件不是普通文件：${asset}`)
-      // Windows 的各架构清单等所有目标处理完后合并成一份。
-      if (target.platform === 'win32' && asset === artifacts.latest) continue
-      // 发布说明由每个构建各带一份，内容一致时只保留一份。
-      if (existing.includes(asset)) {
-        if (asset === names.notes && readFileSync(source).equals(readFileSync(join(output, asset))))
+      for (const asset of readdirSync(directory)) {
+        // 构建清单随产物一起上传，供发布命令读取；它不进入发布附件。
+        if (isManifest(asset)) {
+          if (asset !== manifestName(target.platform, target.arch)) {
+            throw new Error(`意外 artifact：${folder}/${asset}`)
+          }
+          if (!lstatSync(join(directory, asset)).isFile()) {
+            throw new Error(`附件不是普通文件：${asset}`)
+          }
           continue
-        throw new Error(`重复 artifact：${asset}`)
+        }
+        if (!allowed.includes(asset)) throw new Error(`意外 artifact：${folder}/${asset}`)
+        const source = join(directory, asset)
+        if (!lstatSync(source).isFile()) throw new Error(`附件不是普通文件：${asset}`)
+        // Windows 的各架构清单等所有目标处理完后合并成一份。
+        if (target.platform === 'win32' && asset === artifacts.latest) continue
+        // 发布说明由每个构建各带一份，内容一致时只保留一份。
+        if (existsSync(join(staging, asset))) {
+          if (
+            asset === names.notes &&
+            readFileSync(source).equals(readFileSync(join(staging, asset)))
+          ) {
+            continue
+          }
+          throw new Error(`重复 artifact：${asset}`)
+        }
+        copyFileSync(source, join(staging, asset))
       }
-      copyFileSync(source, join(output, asset))
     }
-  }
-  // Windows 的各架构共用一份 latest.yml：分开构建时每个架构只写自己那一条，这里合并。
-  // electron-updater 取 files 里文件名含当前架构的第一个，找不到则取 files[0]，所以 x64 排最前。
-  const windows = channels.filter((channel) => channel.target.platform === 'win32')
-  if (windows.length) {
-    const { file, data } = windows[0]
-    writeFileSync(
-      join(output, file),
-      yaml().dump(
-        { ...data, files: windows.flatMap((channel) => channel.data.files) },
-        { lineWidth: -1 }
+    // Windows 的各架构共用一份 latest.yml：分开构建时每个架构只写自己那一条，这里合并。
+    // electron-updater 取 files 里文件名含当前架构的第一个，找不到则取 files[0]，所以 x64 排最前。
+    const windows = channels.filter((channel) => channel.target.platform === 'win32')
+    if (windows.length) {
+      const { file, data } = windows[0]
+      writeFileSync(
+        join(staging, file),
+        yaml().dump(
+          { ...data, files: windows.flatMap((channel) => channel.data.files) },
+          {
+            lineWidth: -1
+          }
+        )
       )
-    )
+    }
+    const appcasts = {}
+    for (const { platform, arch } of targets) {
+      if (platform === 'darwin') appcasts[arch] = manifests[`darwin-${arch}`]
+    }
+    const assets = await validateUpdateAssets(staging, { plan, notes, appcasts, targets })
+    // 校验全部通过，才用新目录替换输出目录。
+    rmSync(output, { recursive: true, force: true })
+    renameSync(staging, output)
+    return { assets, manifests }
+  } finally {
+    rmSync(staging, { recursive: true, force: true })
   }
-  const appcasts = {}
-  for (const { platform, arch } of targets) {
-    if (platform === 'darwin') appcasts[arch] = manifests[`darwin-${arch}`]
-  }
-  const assets = validateUpdateAssets(output, { plan, notes, appcasts, targets })
-  return { assets, manifests }
 }

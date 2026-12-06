@@ -57,7 +57,7 @@ electron-release-kit/
 3. **原生橋跨版本冒煙（4 矩陣）**：用 `sdk/sparkle.json` 釘死的同一份 headers 編譯內建橋與自訂測試橋（`test/fixtures/custom-bridge.m`），分別在 **Electron 33 與 Electron 45（macOS arm64 + x64）** 上執行真實載入驗證。
 4. **一次性金鑰 + 全流程 `dry-run` 演練**：現場產生一次性 Sparkle EdDSA 金鑰對，以 `examples/plain`（宣告全部六個目標）為目標跑通 `release.yml` 的版本門禁與各目標建置（演練模式不建立 tag 與 GitHub Release）。演練只等金鑰就緒，與上面幾項平行：最慢的是 Intel Mac 的建置，越早開工越好。
 5. **安裝包啟動冒煙**：某個目標的建置一結束，就把它的 Windows（x64 / arm64）或 Linux AppImage（x64 / arm64）安裝包下載到對應架構的 runner 上，靜默安裝或直接啟動（`examples/plain/scripts/smoke.mjs`）。應用程式核對 `process.arch`，頁面載入成功後才依 `ERK_EXAMPLE_QUIT_AFTER_MS` 自動正常退出，以 0 退出才算通過；頁面載入失敗或架構不符都以非零碼退出。冒煙與下一步平行。
-6. **彙總驗證**：全部建置完成後 `erk collect` 合併並交叉驗證附件，演練模式再由 `erk checksums` 產生校驗和。它不等冒煙，也不被冒煙等。
+6. **彙總驗證**：全部建置完成後 `erk collect` 合併並交叉驗證附件、與上一個公開版本比較（停發架構或提高最低系統版本會被拒絕），再寫出發布計劃（含每個附件的大小與 SHA-256）；演練模式再由 `erk checksums` 回讀計劃並核對附件。它不等冒煙，也不被冒煙等。正式發布由單獨的任務執行：只檢出 kit、只認發布計劃與核對過的附件，不執行專案程式碼。
 
 整條流水線由最慢的 Intel Mac 建置決定；冒煙與彙總驗證不在它後面排隊。
 

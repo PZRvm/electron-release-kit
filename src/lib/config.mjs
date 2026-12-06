@@ -44,7 +44,11 @@ export function defaultConfig() {
     releaseInputs: { paths: [], ignore: [...DEFAULT_RELEASE_INPUTS_IGNORE] },
     hooks: { afterPack: '' },
     artifacts: { baseName: '', allowVersionOverride: false },
-    release: { bodyFooter: '' },
+    release: {
+      bodyFooter: '',
+      allowDroppedTargets: false,
+      allowRaisedMinimumSystemVersion: false
+    },
     sparkle: {
       bridge: '',
       deploymentTarget: sparklePin.deploymentTarget,
@@ -141,6 +145,12 @@ function validate(config, projectDir) {
       throw new Error(`sparkle.infoPlist 配置无效或为保留键：${key}`)
     }
   }
+  // kit 只给更新包签名，不给 appcast 本身签名：打开这个开关，应用会拒绝自己的更新源，再也收不到更新。
+  if (sparkle.infoPlist.SURequireSignedFeed) {
+    throw new Error(
+      'sparkle.infoPlist 不能设置 SURequireSignedFeed：kit 不签 appcast，启用后应用会拒绝自己的更新源'
+    )
+  }
   if (sparkle.headers !== 'kit') {
     const headers = sparkle.headers
     if (
@@ -199,8 +209,12 @@ export function fill(template, values) {
 }
 
 /**
- * 确定发布到哪个 GitHub 仓库：electron-builder 的 publish 配置优先，
- * 其次 package.json 的 repository，最后回退到 GITHUB_REPOSITORY。
+ * 确定发布到哪个 GitHub 仓库：electron-builder 配置的 publish 优先，其次 package.json 的 repository，
+ * 最后回退到 GITHUB_REPOSITORY。
+ *
+ * electron-builder 会把解析后的第一个 publish provider 写进应用（Windows / Linux 的 app-update.yml），
+ * 应用以后就去那里查更新。所以第一个 provider 必须就是这次发布要用的 GitHub 仓库，
+ * 否则更新源与实际发布位置对不上；provider 配置里的 token / password 也会随之打进安装包，直接拒绝。
  */
 export function resolveRepository({ publish, pkg, env = process.env } = {}) {
   const fromPublish = () => {
@@ -209,8 +223,26 @@ export function resolveRepository({ publish, pkg, env = process.env } = {}) {
       : publish && typeof publish === 'object'
         ? [publish]
         : []
-    const github = list.find((item) => item?.provider === 'github' && item.owner && item.repo)
-    return github ? { owner: github.owner, repo: github.repo, source: 'publish' } : null
+    if (!list.length) return null
+    for (const item of list) {
+      if (item && typeof item === 'object' && ('token' in item || 'password' in item)) {
+        throw new Error(
+          `electron-builder 的 publish 配置里不能写 ${'token' in item ? 'token' : 'password'}：它会被写进应用内的 app-update.yml，随安装包分发。发布授权只在发布任务里通过 GitHub 令牌获得`
+        )
+      }
+    }
+    const first = list[0]
+    const provider = typeof first === 'string' ? first : first?.provider
+    // "github" 不带 owner / repo 时，electron-builder 回退到 package.json 的 repository，与这里一致。
+    if (provider !== 'github') {
+      throw new Error(
+        `electron-builder 会把 publish 的第一个 provider（${provider ?? '未知'}）写进应用：kit 只支持它是以 GitHub 为目标的发布，否则应用读取的更新源与实际发布位置不一致。请把 github 放在 publish 的第一项，或去掉其它 provider`
+      )
+    }
+    const github = first && typeof first === 'object' ? first : {}
+    return github.owner && github.repo
+      ? { owner: github.owner, repo: github.repo, source: 'publish' }
+      : null
   }
   const fromPackage = () => {
     const repository = pkg?.repository
@@ -259,4 +291,23 @@ export function resolveFeedUrl({ arch, repository, config, env = process.env }) 
     overridden: Boolean(env.SPARKLE_FEED_URL),
     insecure
   }
+}
+
+/**
+ * 更新包与发布说明的下载基址。默认是 GitHub Release；SPARKLE_DOWNLOAD_URL 让本地联调时
+ * appcast 里的附件地址也指向本地服务（只改 SPARKLE_FEED_URL 的话，应用会去 GitHub 下载一个并不存在的版本）。
+ * 非 HTTPS 需要显式允许，与 SPARKLE_FEED_URL 的要求一致。
+ */
+export function resolveDownloadBase({ config, env = process.env } = {}) {
+  const value = env.SPARKLE_DOWNLOAD_URL || ''
+  if (!value) return undefined
+  if (!/^https?:\/\/[^\s<>"']+$/.test(value)) {
+    throw new Error('SPARKLE_DOWNLOAD_URL 必须是 http(s) 地址，例如 http://127.0.0.1:8787')
+  }
+  if (!/^https:\/\//.test(value) && !config.sparkle.allowInsecureFeed) {
+    throw new Error(
+      'SPARKLE_DOWNLOAD_URL 不是 HTTPS：本地联调请在 release-kit.config.json 设置 sparkle.allowInsecureFeed: true'
+    )
+  }
+  return value.replace(/\/+$/, '')
 }

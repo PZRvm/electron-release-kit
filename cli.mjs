@@ -12,7 +12,7 @@ import {
   publishCommand,
   versionCommand
 } from './src/lib/flow-release.mjs'
-import { option, parseCommandLine } from './src/lib/cli-args.mjs'
+import { VALUE_OPTIONS, option, parseCommandLine } from './src/lib/cli-args.mjs'
 import { getCliMessages, promptLocale, resolveLocale } from './src/lib/i18n.mjs'
 import { kitVersion } from './src/lib/sparkle-sdk.mjs'
 import {
@@ -28,6 +28,24 @@ const PLATFORMS = { mac: 'darwin', win: 'win32', linux: 'linux' }
 function requireValue(value, message) {
   if (!value) throw new Error(message)
   return value
+}
+
+// electron-builder 配置文件：--config <文件> 或 -c <文件>。
+function configOption(args) {
+  return option(args, '--config') ?? option(args, '-c')
+}
+
+// 除第一个之外的位置参数：跳过选项以及选项的值。
+function restPositional(args) {
+  const values = []
+  for (let index = 1; index < args.length; index++) {
+    if (args[index].startsWith('-')) {
+      if (VALUE_OPTIONS.includes(args[index])) index += 1
+      continue
+    }
+    values.push(args[index])
+  }
+  return values
 }
 
 async function main() {
@@ -53,29 +71,39 @@ async function main() {
       return versionCommand({ dryRun: args.includes('--dry-run') })
     case 'build':
       return buildCommand(args)
+    // --config / -c 沿用 erk build 指定的 electron-builder 配置；不写时取 ERK_BUILDER_CONFIG 或默认配置。
     case 'mac-artifacts':
-      return macArtifactsCommand(requireValue(args[0], '用法：erk mac-artifacts <arm64|x64>'))
+      return macArtifactsCommand(
+        requireValue(args[0], '用法：erk mac-artifacts <arm64|x64> [--config <文件>]'),
+        configOption(args)
+      )
     case 'artifact-list': {
       const platform = PLATFORMS[args[0]]
-      if (!platform || !args[1]) throw new Error('用法：erk artifact-list <mac|win|linux> <arch>')
-      return artifactListCommand(platform, args[1])
+      if (!platform || !args[1] || args[1].startsWith('-')) {
+        throw new Error('用法：erk artifact-list <mac|win|linux> <arch> [--config <文件>]')
+      }
+      return artifactListCommand(platform, args[1], configOption(args))
     }
     case 'workflow-check':
       return workflowCheckCommand()
+    // --plan <文件>：汇总时写出发布计划；演练时回读核对；发布时只认计划与校验过的附件。
     case 'collect':
       return collectCommand(
-        requireValue(args[0], '用法：erk collect <产物目录> <输出目录>'),
-        requireValue(args[1], '用法：erk collect <产物目录> <输出目录>')
+        requireValue(args[0], '用法：erk collect <产物目录> <输出目录> [--plan <文件>]'),
+        requireValue(args[1], '用法：erk collect <产物目录> <输出目录> [--plan <文件>]'),
+        { planFile: option(args, '--plan') }
       )
     case 'checksums':
       return checksumsCommand(
-        requireValue(args[0], '用法：erk checksums <附件目录> [产物目录]'),
-        args[1]
+        requireValue(args[0], '用法：erk checksums <附件目录> [产物目录] [--plan <文件>]'),
+        restPositional(args)[0],
+        { planFile: option(args, '--plan') }
       )
     case 'publish':
       return publishCommand(
-        requireValue(args[0], '用法：erk publish <附件目录> [产物目录]'),
-        args[1]
+        requireValue(args[0], '用法：erk publish <附件目录> [产物目录] [--plan <文件>]'),
+        restPositional(args)[0],
+        { planFile: option(args, '--plan') }
       )
     case 'keys':
       if (args[0] === 'generate') {

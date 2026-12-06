@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
-import { join } from 'node:path'
+import { spawnSync } from 'node:child_process'
+import { chmodSync, cpSync, existsSync, readFileSync, rmSync } from 'node:fs'
+import { delimiter, join } from 'node:path'
 import { test } from 'node:test'
-import { checksumsCommand, publishCommand } from '../src/lib/flow-release.mjs'
+import { checksumsCommand, collectCommand, publishCommand } from '../src/lib/flow-release.mjs'
 import { prepareUpdateAssets } from '../src/lib/update-assets.mjs'
 import {
   ALL_TARGETS,
@@ -14,14 +15,16 @@ import {
   buildFixture,
   plan
 } from './fixtures/release-assets.mjs'
-import { commitAll, gitIn, initRepo, json, tempDir, write } from './helpers.mjs'
+import { commitAll, initRepo, json, tempDir, write } from './helpers.mjs'
+
+const ORIGINAL_CWD = process.cwd()
 
 /**
  * 一个能执行发布命令的项目：git 仓库、打包配置、发布说明，以及 collect 之后的两个目录
  * （各目标的产物目录与汇总后的附件目录）。当前工作目录切到项目里，测试结束后切回。
+ * collect 为 false 时只准备产物目录，留给测试自己调用 erk collect。
  */
-function releaseProject(t, targets = BASE_TARGETS) {
-  const cwd = process.cwd()
+async function releaseProject(t, targets = BASE_TARGETS, { collect = true, config = {} } = {}) {
   const dir = tempDir('erk-publish-')
   initRepo(dir)
   json(join(dir, 'package.json'), { name: 'demo-app', version: '1.2.3', main: 'index.js' })
@@ -29,7 +32,10 @@ function releaseProject(t, targets = BASE_TARGETS) {
     join(dir, 'electron-builder.yml'),
     'appId: com.octo.app\nproductName: Demo App\npublish:\n  provider: github\n  owner: octo\n  repo: app\n'
   )
-  json(join(dir, 'release-kit.config.json'), { targets: targets.map((target) => target.id) })
+  json(join(dir, 'release-kit.config.json'), {
+    targets: targets.map((target) => target.id),
+    ...config
+  })
   write(join(dir, 'changelogs', 'release-notes-v1.2.3.md'), NOTES)
   const commit = commitAll(dir, 'app 1.2.3')
 
@@ -37,14 +43,49 @@ function releaseProject(t, targets = BASE_TARGETS) {
   const fixture = buildFixture({ targets })
   process.env.SPARKLE_PUBLIC_ED_KEY = fixture.keys.publicKey
   const assets = join(dir, 'dist', 'release-assets')
-  prepareUpdateAssets(fixture.root, assets, plan, NOTES, targets)
+  if (collect) await prepareUpdateAssets(fixture.root, assets, plan, NOTES, targets)
 
   process.chdir(dir)
   t.after(() => {
-    process.chdir(cwd)
+    process.chdir(ORIGINAL_CWD)
     delete process.env.SPARKLE_PUBLIC_ED_KEY
   })
-  return { assets, artifacts: fixture.root, commit }
+  return { dir, assets, artifacts: fixture.root, commit }
+}
+
+// 不真的调用 GitHub：默认没有上一个 Release。releases 是 Release 列表，appcasts 是按附件 id 给出的内容。
+function fakeApi({ releases = [], appcasts = {} } = {}) {
+  return {
+    get(path) {
+      return path.includes('/releases?') ? releases : null
+    },
+    asset(path) {
+      return appcasts[Number(path.match(/assets\/(\d+)$/)?.[1])] ?? null
+    },
+    removeAsset: () => ''
+  }
+}
+
+// 上一版 v1.2.2 的 Release；默认六个目标都发过。
+function previousRelease(
+  names = [
+    'appcast-arm64.xml',
+    'appcast-x64.xml',
+    'demo-app-1.2.2-mac-arm64.dmg',
+    'demo-app-1.2.2-win-x64-setup.exe',
+    'demo-app-1.2.2-win-arm64-setup.exe',
+    'demo-app-1.2.2-linux-x86_64.AppImage',
+    'demo-app-1.2.2-linux-arm64.AppImage'
+  ]
+) {
+  return [
+    {
+      tag_name: 'v1.2.2',
+      draft: false,
+      prerelease: false,
+      assets: names.map((name, index) => ({ id: index + 1, name }))
+    }
+  ]
 }
 
 // 不真的调用 GitHub：记下 publish 收到的内容并返回一个假地址。
@@ -56,9 +97,10 @@ function fakePublish(calls) {
 }
 
 test('publish 走完发布前的全部准备，正文里的安装包清单取自声明的目标', async (t) => {
-  const { assets, artifacts, commit } = releaseProject(t)
+  const { assets, artifacts, commit } = await releaseProject(t)
   const calls = []
-  const result = await publishCommand(assets, artifacts, { publish: fakePublish(calls) })
+  const api = fakeApi()
+  const result = await publishCommand(assets, artifacts, { publish: fakePublish(calls), api })
   assert.deepEqual(result, {
     published: true,
     url: 'https://github.com/octo/app/releases/tag/v1.2.3'
@@ -78,18 +120,20 @@ test('publish 走完发布前的全部准备，正文里的安装包清单取自
 })
 
 test('只声明两个目标时 publish 同样可用，正文只列出发布的平台', async (t) => {
-  const { assets, artifacts } = releaseProject(t, TWO_TARGETS)
+  const { assets, artifacts } = await releaseProject(t, TWO_TARGETS)
   const calls = []
-  await publishCommand(assets, artifacts, { publish: fakePublish(calls) })
+  const api = fakeApi()
+  await publishCommand(assets, artifacts, { publish: fakePublish(calls), api })
   assert.match(calls[0].body, /安装包：macOS Apple Silicon（arm64）、Windows x64。/)
   assert.equal(calls[0].files.length, 7)
 })
 
 test('只发 Windows 时 publish 同样可用，全程不需要 Sparkle 密钥', async (t) => {
-  const { assets, artifacts } = releaseProject(t, WIN_ONLY)
+  const { assets, artifacts } = await releaseProject(t, WIN_ONLY)
   delete process.env.SPARKLE_PUBLIC_ED_KEY
   const calls = []
-  await publishCommand(assets, artifacts, { publish: fakePublish(calls) })
+  const api = fakeApi()
+  await publishCommand(assets, artifacts, { publish: fakePublish(calls), api })
   assert.match(calls[0].body, /安装包：Windows x64、Windows ARM64（arm64）。/)
   assert.deepEqual([...calls[0].files].sort(), [
     'demo-app-1.2.3-win-arm64-setup.exe',
@@ -104,26 +148,28 @@ test('只发 Windows 时 publish 同样可用，全程不需要 Sparkle 密钥',
 })
 
 test('只发 macOS 时 publish 同样可用', async (t) => {
-  const { assets, artifacts } = releaseProject(t, MAC_ONLY)
+  const { assets, artifacts } = await releaseProject(t, MAC_ONLY)
   const calls = []
-  await publishCommand(assets, artifacts, { publish: fakePublish(calls) })
+  const api = fakeApi()
+  await publishCommand(assets, artifacts, { publish: fakePublish(calls), api })
   assert.match(calls[0].body, /安装包：macOS Apple Silicon（arm64）、macOS Intel（x64）。/)
   assert.equal(calls[0].files.length, 7)
   assert.match(calls[0].body, /Sparkle/)
 })
 
 test('只发 Windows 时演练同样走完发布准备：只生成校验和', async (t) => {
-  const { assets, artifacts } = releaseProject(t, WIN_ONLY)
+  const { assets, artifacts } = await releaseProject(t, WIN_ONLY)
   delete process.env.SPARKLE_PUBLIC_ED_KEY
-  await checksumsCommand(assets, artifacts)
+  await checksumsCommand(assets, artifacts, { api: fakeApi() })
   const lines = readFileSync(join(assets, 'SHA256SUMS.txt'), 'utf8').trim().split('\n')
   assert.equal(lines.length, 6)
 })
 
 test('声明 Windows arm64 与 Linux 后，正文与附件都包含新目标', async (t) => {
-  const { assets, artifacts } = releaseProject(t, ALL_TARGETS)
+  const { assets, artifacts } = await releaseProject(t, ALL_TARGETS)
   const calls = []
-  await publishCommand(assets, artifacts, { publish: fakePublish(calls) })
+  const api = fakeApi()
+  await publishCommand(assets, artifacts, { publish: fakePublish(calls), api })
   assert.match(
     calls[0].body,
     /安装包：macOS Apple Silicon（arm64）、macOS Intel（x64）、Windows x64、Windows ARM64（arm64）、Linux x64（AppImage）、Linux arm64（AppImage）。/
@@ -133,10 +179,289 @@ test('声明 Windows arm64 与 Linux 后，正文与附件都包含新目标', a
 })
 
 test('演练模式走同一段发布准备：只生成校验和', async (t) => {
-  const { assets, artifacts } = releaseProject(t, TWO_TARGETS)
-  await checksumsCommand(assets, artifacts)
+  const { assets, artifacts } = await releaseProject(t, TWO_TARGETS)
+  await checksumsCommand(assets, artifacts, { api: fakeApi() })
   const lines = readFileSync(join(assets, 'SHA256SUMS.txt'), 'utf8').trim().split('\n')
   // 7 个附件各一行；校验和文件不记录它自己。
   assert.equal(lines.length, 7)
   assert.ok(lines.every((line) => /^[0-9a-f]{64}  \S+$/.test(line)))
+})
+
+// 隐患 8：本地重复运行 collect / checksums，或 checksums 之后再 publish，都不能被上一次的输出绊倒。
+test('checksums 连续运行两次、之后再 publish 都能通过', async (t) => {
+  const { assets, artifacts } = await releaseProject(t, TWO_TARGETS)
+  const api = fakeApi()
+  await checksumsCommand(assets, artifacts, { api })
+  const once = readFileSync(join(assets, 'SHA256SUMS.txt'), 'utf8')
+  await checksumsCommand(assets, artifacts, { api })
+  // 每次都重新生成，内容与上一次相同。
+  assert.equal(readFileSync(join(assets, 'SHA256SUMS.txt'), 'utf8'), once)
+  const calls = []
+  await publishCommand(assets, artifacts, { publish: fakePublish(calls), api })
+  assert.equal(calls[0].files.length, 7)
+})
+
+test('erk collect 写出发布计划；带写权限的发布只认计划与核对过的附件，不需要项目的任何配置', async (t) => {
+  const { dir, assets, artifacts, commit } = await releaseProject(t, BASE_TARGETS, {
+    collect: false
+  })
+  const planFile = join(dir, 'dist', 'release-plan.json')
+  await collectCommand(artifacts, assets, { planFile, api: fakeApi() })
+  const written = JSON.parse(readFileSync(planFile, 'utf8'))
+  assert.equal(written.version, '1.2.3')
+  assert.equal(written.commit, commit)
+  assert.deepEqual(written.repository, { owner: 'octo', repo: 'app' })
+  assert.deepEqual(written.targets, ['mac-arm64', 'mac-x64', 'win-x64'])
+  assert.match(written.body, /Demo App v1\.2\.3/)
+  assert.equal(written.files.length, 10)
+  assert.ok(written.files.every((entry) => /^[0-9a-f]{64}$/.test(entry.sha256)))
+
+  // 发布任务在一个完全没有项目内容、也不在 git 仓库里的目录中执行：
+  // 既没有 package.json、electron-builder 配置，也没有 Sparkle 公钥。
+  const elsewhere = tempDir('erk-publish-job-')
+  process.chdir(elsewhere)
+  delete process.env.SPARKLE_PUBLIC_ED_KEY
+  const calls = []
+  await publishCommand(assets, undefined, {
+    planFile,
+    publish: fakePublish(calls),
+    api: fakeApi()
+  })
+  assert.equal(calls.length, 1)
+  assert.equal(calls[0].commit, commit)
+  assert.equal(calls[0].version, '1.2.3')
+  assert.deepEqual([...calls[0].files].sort(), written.files.map((entry) => entry.name).sort())
+  assert.match(
+    calls[0].body,
+    /安装包：macOS Apple Silicon（arm64）、macOS Intel（x64）、Windows x64。/
+  )
+})
+
+test('计划模式下附件被改动、多出文件或计划与附件对不上时拒绝发布', async (t) => {
+  const { dir, assets, artifacts } = await releaseProject(t, TWO_TARGETS, { collect: false })
+  const planFile = join(dir, 'dist', 'release-plan.json')
+  await collectCommand(artifacts, assets, { planFile, api: fakeApi() })
+  const publish = () =>
+    publishCommand(assets, undefined, { planFile, publish: fakePublish([]), api: fakeApi() })
+
+  // 附件内容被改动一个字节。
+  const dmg = join(assets, 'demo-app-1.2.3-mac-arm64.dmg')
+  const original = readFileSync(dmg)
+  write(dmg, Buffer.from([original[0] ^ 0xff, ...original.subarray(1)]))
+  await assert.rejects(publish(), /与发布计划不一致.*mac-arm64\.dmg/)
+  write(dmg, original)
+
+  // 目录里多出一个计划之外的文件。
+  const extra = join(assets, 'extra.txt')
+  write(extra, 'x')
+  await assert.rejects(publish(), /发布计划之外的文件：extra\.txt/)
+  rmSync(extra)
+  await publish()
+
+  // 计划被改成了别的版本：附件名里带着真正的版本号，对不上。
+  const plan = JSON.parse(readFileSync(planFile, 'utf8'))
+  write(planFile, JSON.stringify({ ...plan, version: '9.9.9' }))
+  await assert.rejects(publish(), /发布计划与附件不一致.*v9\.9\.9/)
+})
+
+// 隐患 22：带写权限的发布任务不检出消费方的仓库，只运行 kit 自己。这里按 release.yml 的原样命令、
+// 在同样的目录条件下走一遍：工作目录里只有下载下来的附件与发布计划，没有 package.json、node_modules，
+// 也不是 git 仓库。gh 是假的（test/fixtures/fake-gh.cjs），不访问 GitHub。
+test(
+  '发布任务的原样命令：在没有项目文件的目录里按发布计划发布，计划与附件对不上时一次都不调用 gh',
+  async (t) => {
+    const { dir, assets, artifacts, commit } = await releaseProject(t, TWO_TARGETS, {
+      collect: false
+    })
+    const planFile = join(dir, 'dist', 'release-plan.json')
+    await collectCommand(artifacts, assets, { planFile, api: fakeApi() })
+    const written = JSON.parse(readFileSync(planFile, 'utf8'))
+
+    const job = tempDir('erk-publish-job-')
+    cpSync(assets, join(job, 'dist', 'release-assets'), { recursive: true })
+    cpSync(planFile, join(job, 'dist', 'release-plan.json'))
+    const bin = tempDir('erk-publish-job-bin-')
+    const stateFile = join(bin, 'state.json')
+    cpSync(join(import.meta.dirname, 'fixtures', 'fake-gh.cjs'), join(bin, 'gh'))
+    chmodSync(join(bin, 'gh'), 0o755)
+    const runJob = () => {
+      json(stateFile, { commit, tagExists: false, releases: [], latest: null, nextAssetId: 100 })
+      return spawnSync(
+        process.execPath,
+        [
+          join(import.meta.dirname, '..', 'cli.mjs'),
+          'publish',
+          'dist/release-assets',
+          '--plan',
+          'dist/release-plan.json'
+        ],
+        {
+          cwd: job,
+          encoding: 'utf8',
+          // 没有 Sparkle 密钥，也没有项目的任何环境：发布计划里已经有发布所需的一切。
+          env: {
+            PATH: `${bin}${delimiter}${process.env.PATH}`,
+            HOME: process.env.HOME,
+            GH_TOKEN: 'test',
+            FAKE_GH_STATE: stateFile
+          }
+        }
+      )
+    }
+
+    // 附件被改动了一个字节：发布任务拒绝，并且没有向 GitHub 发出任何请求。
+    const dmg = join(job, 'dist', 'release-assets', 'demo-app-1.2.3-mac-arm64.dmg')
+    const original = readFileSync(dmg)
+    write(dmg, Buffer.from([original[0] ^ 0xff, ...original.subarray(1)]))
+    const refused = runJob()
+    assert.notEqual(refused.status, 0)
+    assert.match(`${refused.stdout}${refused.stderr}`, /与发布计划不一致.*mac-arm64\.dmg/)
+    assert.equal(existsSync(join(bin, 'gh.log')), false)
+    write(dmg, original)
+
+    const published = runJob()
+    assert.equal(published.status, 0, `${published.stdout}${published.stderr}`)
+    assert.match(
+      published.stdout,
+      /已发布：https:\/\/github\.com\/octo\/app\/releases\/tag\/v1\.2\.3/
+    )
+    const state = JSON.parse(readFileSync(stateFile, 'utf8'))
+    assert.equal(state.latest.draft, false)
+    assert.deepEqual(
+      state.latest.assets.map((asset) => asset.name).sort(),
+      [...written.files.map((entry) => entry.name), 'SHA256SUMS.txt'].sort()
+    )
+    const calls = readFileSync(join(bin, 'gh.log'), 'utf8').trim().split('\n')
+    assert.equal(
+      calls.filter((line) => line.startsWith('release upload')).length,
+      written.files.length + 1
+    )
+    assert.match(
+      calls.find((line) => line.includes('--method PATCH')),
+      /draft=false.*make_latest=true/
+    )
+  },
+  { skip: process.platform === 'win32' }
+)
+
+test('演练模式回读 erk collect 写好的计划并核对附件；没有计划时 checksums 会补写', async (t) => {
+  const { dir, assets, artifacts } = await releaseProject(t, WIN_ONLY, { collect: false })
+  const planFile = join(dir, 'dist', 'release-plan.json')
+  await collectCommand(artifacts, assets, { planFile, api: fakeApi() })
+  const before = readFileSync(planFile, 'utf8')
+  await checksumsCommand(assets, artifacts, { planFile, api: fakeApi() })
+  // 计划不被改写；校验和文件照常生成。
+  assert.equal(readFileSync(planFile, 'utf8'), before)
+  assert.ok(existsSync(join(assets, 'SHA256SUMS.txt')))
+
+  // 计划文件不存在时（本地直接跑 checksums）：在这里写出，之后 publish --plan 就能用。
+  rmSync(planFile)
+  await checksumsCommand(assets, artifacts, { planFile, api: fakeApi() })
+  assert.ok(existsSync(planFile))
+
+  await assert.rejects(
+    publishCommand(assets, undefined, {
+      planFile: join(dir, 'nowhere.json'),
+      publish: fakePublish([])
+    }),
+    /找不到发布计划.*--plan/
+  )
+})
+
+test('停发上一版发布过的架构时 collect 拒绝，并且不在输出目录留下半成品', async (t) => {
+  // 上一版六个目标都发过；这次不再发 Intel Mac、Windows arm64 与 Linux。
+  const { dir, assets, artifacts } = await releaseProject(t, TWO_TARGETS, { collect: false })
+  const planFile = join(dir, 'dist', 'release-plan.json')
+  await assert.rejects(
+    collectCommand(artifacts, assets, {
+      planFile,
+      api: fakeApi({ releases: previousRelease() })
+    }),
+    /不再包含上一版（v1\.2\.2）发布过的目标：mac-x64、win-arm64、linux-x64、linux-arm64.*allowDroppedTargets/
+  )
+  assert.equal(existsSync(assets), false)
+  assert.equal(existsSync(planFile), false)
+})
+
+test('release.allowDroppedTargets 打开后放行，放行的目标记进发布计划', async (t) => {
+  const original = console.warn
+  const warnings = []
+  console.warn = (message) => warnings.push(message)
+  t.after(() => {
+    console.warn = original
+  })
+  const { dir, assets, artifacts } = await releaseProject(t, TWO_TARGETS, {
+    collect: false,
+    config: { release: { allowDroppedTargets: true } }
+  })
+  const planFile = join(dir, 'dist', 'release-plan.json')
+  await collectCommand(artifacts, assets, {
+    planFile,
+    api: fakeApi({ releases: previousRelease() })
+  })
+  const written = JSON.parse(readFileSync(planFile, 'utf8'))
+  assert.equal(written.compatibility.previous, '1.2.2')
+  assert.deepEqual([...written.compatibility.dropped].sort(), [
+    'linux-arm64',
+    'linux-x64',
+    'mac-x64',
+    'win-arm64'
+  ])
+  assert.ok(warnings.some((line) => /已放行.*mac-x64/.test(line)))
+})
+
+test('提高 macOS 最低系统版本时 collect 拒绝', async (t) => {
+  // 上一版 arm64 的 appcast 里写的是 12.0；这次构建的清单是 13.0。
+  const api = fakeApi({
+    releases: previousRelease(['appcast-arm64.xml']),
+    appcasts: {
+      1: '<rss><sparkle:minimumSystemVersion>12.0</sparkle:minimumSystemVersion></rss>'
+    }
+  })
+  const { assets, artifacts } = await releaseProject(t, MAC_ONLY, { collect: false })
+  await assert.rejects(
+    collectCommand(artifacts, assets, { api }),
+    /提高了 macOS 的最低系统版本（mac-arm64：12\.0 → 13\.0）.*allowRaisedMinimumSystemVersion/
+  )
+  assert.equal(existsSync(assets), false)
+})
+
+test('release.allowRaisedMinimumSystemVersion 打开后放行', async (t) => {
+  const original = console.warn
+  const warnings = []
+  console.warn = (message) => warnings.push(message)
+  t.after(() => {
+    console.warn = original
+  })
+  const { dir, assets, artifacts } = await releaseProject(t, MAC_ONLY, {
+    collect: false,
+    config: { release: { allowRaisedMinimumSystemVersion: true } }
+  })
+  const planFile = join(dir, 'dist', 'release-plan.json')
+  await collectCommand(artifacts, assets, {
+    planFile,
+    api: fakeApi({
+      releases: previousRelease(['appcast-arm64.xml']),
+      appcasts: {
+        1: '<rss><sparkle:minimumSystemVersion>12.0</sparkle:minimumSystemVersion></rss>'
+      }
+    })
+  })
+  const written = JSON.parse(readFileSync(planFile, 'utf8'))
+  assert.deepEqual(written.compatibility.raised, [
+    { target: 'mac-arm64', from: '12.0', to: '13.0' }
+  ])
+  assert.ok(warnings.some((line) => /已放行.*12\.0 提高到 13\.0/.test(line)))
+})
+
+test('首次发布没有可比的上一版；草稿、预发布与更高的版本都不参与比较', async (t) => {
+  const { artifacts } = await releaseProject(t, TWO_TARGETS)
+  const run = (name, releases) =>
+    collectCommand(artifacts, join(artifacts, '..', name), { api: fakeApi({ releases }) })
+  await run('first-release', [])
+  await run('newer-exists', [{ tag_name: 'v9.0.0', draft: false, prerelease: false, assets: [] }])
+  await run('invisible', [
+    { tag_name: 'v1.2.2', draft: true, prerelease: false, assets: [] },
+    { tag_name: 'v1.2.1', draft: false, prerelease: true, assets: [] }
+  ])
 })

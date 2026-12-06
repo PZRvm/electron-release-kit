@@ -31,9 +31,9 @@ const yaml = require('js-yaml')
 const X64_EXE = 'demo-app-1.2.3-win-x64-setup.exe'
 const ARM64_EXE = 'demo-app-1.2.3-win-arm64-setup.exe'
 
-function prepare(fixture, notes = NOTES, targets = BASE_TARGETS) {
+async function prepare(fixture, notes = NOTES, targets = BASE_TARGETS) {
   const output = join(fixture.root, 'release-assets')
-  const result = prepareUpdateAssets(fixture.root, output, plan, notes, targets)
+  const result = await prepareUpdateAssets(fixture.root, output, plan, notes, targets)
   return { ...result, output }
 }
 
@@ -54,9 +54,9 @@ function withoutPublicKey(t) {
 }
 
 test('只声明两个目标时，没有 Intel 包也能汇总成一份完整的附件集', async (t) => {
-  await withKeys(t, (fixture) => {
+  await withKeys(t, async (fixture) => {
     rmSync(join(fixture.root, 'installer-mac-x64'), { recursive: true })
-    const { assets, manifests, output } = prepare(fixture, NOTES, TWO_TARGETS)
+    const { assets, manifests, output } = await prepare(fixture, NOTES, TWO_TARGETS)
     assert.deepEqual([...assets].sort(), [
       'appcast-arm64.xml',
       'demo-app-1.2.3-mac-arm64.dmg',
@@ -71,10 +71,10 @@ test('只声明两个目标时，没有 Intel 包也能汇总成一份完整的�
   })
 })
 
-test('只发 Windows：没有 macOS 产物、没有 Sparkle 公钥也能汇总成一份完整的附件集', (t) => {
+test('只发 Windows：没有 macOS 产物、没有 Sparkle 公钥也能汇总成一份完整的附件集', async (t) => {
   withoutPublicKey(t)
   const fixture = buildFixture({ targets: WIN_ONLY })
-  const { assets, manifests, output } = prepare(fixture, NOTES, WIN_ONLY)
+  const { assets, manifests, output } = await prepare(fixture, NOTES, WIN_ONLY)
   assert.deepEqual([...assets].sort(), [
     'demo-app-1.2.3-win-arm64-setup.exe',
     'demo-app-1.2.3-win-arm64-setup.exe.blockmap',
@@ -93,11 +93,11 @@ test('只发 Windows：没有 macOS 产物、没有 Sparkle 公钥也能汇总�
   )
 })
 
-test('只发 macOS：汇总与校验都不涉及 electron-updater 的清单', (t) => {
+test('只发 macOS：汇总与校验都不涉及 electron-updater 的清单', async (t) => {
   t.after(() => delete process.env.SPARKLE_PUBLIC_ED_KEY)
   const fixture = buildFixture({ targets: MAC_ONLY })
   process.env.SPARKLE_PUBLIC_ED_KEY = fixture.keys.publicKey
-  const { assets, manifests, output } = prepare(fixture, NOTES, MAC_ONLY)
+  const { assets, manifests, output } = await prepare(fixture, NOTES, MAC_ONLY)
   assert.deepEqual([...assets].sort(), [
     'appcast-arm64.xml',
     'appcast-x64.xml',
@@ -111,7 +111,7 @@ test('只发 macOS：汇总与校验都不涉及 electron-updater 的清单', (t
   assert.deepEqual(Object.keys(manifests).sort(), ['darwin-arm64', 'darwin-x64'])
 })
 
-test('只发 Linux、或 Windows 与 Linux 混搭：各自的更新清单逐份校验', (t) => {
+test('只发 Linux、或 Windows 与 Linux 混搭：各自的更新清单逐份校验', async (t) => {
   withoutPublicKey(t)
   for (const [targets, manifests, files] of [
     [
@@ -137,7 +137,7 @@ test('只发 Linux、或 Windows 与 Linux 混搭：各自的更新清单逐份�
     ]
   ]) {
     const fixture = buildFixture({ targets })
-    const { assets, manifests: found, output } = prepare(fixture, NOTES, targets)
+    const { assets, manifests: found, output } = await prepare(fixture, NOTES, targets)
     assert.deepEqual(Object.keys(found).sort(), manifests)
     for (const file of [...files, 'release-notes-v1.2.3.md']) {
       assert.ok(assets.includes(file), `缺少 ${file}`)
@@ -147,52 +147,52 @@ test('只发 Linux、或 Windows 与 Linux 混搭：各自的更新清单逐份�
   }
 })
 
-test('发布说明是每个平台都要带的附件：缺失或与其它平台不一致时拒绝', (t) => {
+test('发布说明是每个平台都要带的附件：缺失或与其它平台不一致时拒绝', async (t) => {
   t.after(() => delete process.env.SPARKLE_PUBLIC_ED_KEY)
   const notes = 'release-notes-v1.2.3.md'
   // Windows / Linux 的产物目录里没有发布说明。
   const missing = buildFixture({ targets: WIN_ONLY })
   rmSync(join(missing.root, 'installer-win-x64', notes))
-  assert.throws(() => prepare(missing, NOTES, WIN_ONLY), /缺少普通附件.*release-notes/)
+  await assert.rejects(prepare(missing, NOTES, WIN_ONLY), /缺少普通附件.*release-notes/)
 
   // 各平台的发布说明必须逐字一致。
   const mismatch = buildFixture({ targets: LINUX_ONLY, linuxNotes: '另一个版本' })
-  assert.throws(() => prepare(mismatch, NOTES, LINUX_ONLY), /日志|发布说明/)
+  await assert.rejects(prepare(mismatch, NOTES, LINUX_ONLY), /日志|发布说明/)
   const fixture = buildFixture({ targets: WIN_ONLY })
   write(join(fixture.root, 'installer-win-arm64', notes), '另一个版本')
-  assert.throws(() => prepare(fixture, NOTES, WIN_ONLY), /日志不一致/)
+  await assert.rejects(prepare(fixture, NOTES, WIN_ONLY), /日志不一致/)
 })
 
 test('没声明的目标即使构建过也不能悄悄发布', async (t) => {
-  await withKeys(t, (fixture) => {
-    assert.throws(() => prepare(fixture, NOTES, TWO_TARGETS), /发布目标之外的构建/)
+  await withKeys(t, async (fixture) => {
+    await assert.rejects(prepare(fixture, NOTES, TWO_TARGETS), /发布目标之外的构建/)
   })
 })
 
 test('声明了三个目标却缺 Intel 包时拒绝', async (t) => {
-  await withKeys(t, (fixture) => {
+  await withKeys(t, async (fixture) => {
     rmSync(join(fixture.root, 'installer-mac-x64'), { recursive: true })
-    assert.throws(() => prepare(fixture), /缺少构建清单.*mac-x64/)
+    await assert.rejects(prepare(fixture), /缺少构建清单.*mac-x64/)
   })
 })
 
 test('汇总目录里出现未声明目标的附件时拒绝', async (t) => {
-  await withKeys(t, (fixture) => {
+  await withKeys(t, async (fixture) => {
     rmSync(join(fixture.root, 'installer-mac-x64'), { recursive: true })
-    const { output } = prepare(fixture, NOTES, TWO_TARGETS)
+    const { output } = await prepare(fixture, NOTES, TWO_TARGETS)
     write(join(output, 'appcast-x64.xml'), '<rss/>')
-    assert.throws(
-      () => validateUpdateAssets(output, { plan, notes: NOTES, targets: TWO_TARGETS }),
+    await assert.rejects(
+      validateUpdateAssets(output, { plan, notes: NOTES, targets: TWO_TARGETS }),
       /意外文件/
     )
   })
 })
 
-test('三个构建的产物被汇总为一份完整的附件集', (t) => {
+test('三个构建的产物被汇总为一份完整的附件集', async (t) => {
   t.after(() => delete process.env.SPARKLE_PUBLIC_ED_KEY)
   const fixture = buildFixture()
   process.env.SPARKLE_PUBLIC_ED_KEY = fixture.keys.publicKey
-  const { assets, manifests, output } = prepare(fixture)
+  const { assets, manifests, output } = await prepare(fixture)
   assert.deepEqual([...assets].sort(), [
     'appcast-arm64.xml',
     'appcast-x64.xml',
@@ -209,12 +209,12 @@ test('三个构建的产物被汇总为一份完整的附件集', (t) => {
   assert.equal(Object.keys(manifests).length, BASE_TARGETS.length)
 })
 
-test('缺少 blockmap 时也能通过', (t) => {
+test('缺少 blockmap 时也能通过', async (t) => {
   t.after(() => delete process.env.SPARKLE_PUBLIC_ED_KEY)
   const fixture = buildFixture()
   process.env.SPARKLE_PUBLIC_ED_KEY = fixture.keys.publicKey
   rmSync(join(fixture.root, 'installer-win-x64', 'demo-app-1.2.3-win-x64-setup.exe.blockmap'))
-  assert.equal(prepare(fixture).assets.length, 9)
+  assert.equal((await prepare(fixture)).assets.length, 9)
 })
 
 const TWO_WINDOWS = resolveTargets({
@@ -222,11 +222,11 @@ const TWO_WINDOWS = resolveTargets({
 })
 
 // electron-updater 在 files 里取文件名含当前架构的第一个，找不到则取第一个，所以 x64 必须排在前面。
-test('Windows 两个架构的更新清单合并成一份，x64 排在最前', (t) => {
+test('Windows 两个架构的更新清单合并成一份，x64 排在最前', async (t) => {
   t.after(() => delete process.env.SPARKLE_PUBLIC_ED_KEY)
   const fixture = buildFixture({ targets: TWO_WINDOWS })
   process.env.SPARKLE_PUBLIC_ED_KEY = fixture.keys.publicKey
-  const { assets, output } = prepare(fixture, NOTES, TWO_WINDOWS)
+  const { assets, output } = await prepare(fixture, NOTES, TWO_WINDOWS)
   const data = yaml.load(readFileSync(join(output, 'latest.yml'), 'utf8'))
   assert.deepEqual(
     data.files.map((entry) => entry.url),
@@ -239,26 +239,26 @@ test('Windows 两个架构的更新清单合并成一份，x64 排在最前', (t
   assert.ok(assets.includes(ARM64_EXE))
 })
 
-test('Windows arm64 的安装包被改动时拒绝', (t) => {
+test('Windows arm64 的安装包被改动时拒绝', async (t) => {
   t.after(() => delete process.env.SPARKLE_PUBLIC_ED_KEY)
   const fixture = buildFixture({ targets: TWO_WINDOWS })
   process.env.SPARKLE_PUBLIC_ED_KEY = fixture.keys.publicKey
   writeFileSync(join(fixture.root, 'installer-win-arm64', ARM64_EXE), randomBytes(800))
-  assert.throws(() => prepare(fixture, NOTES, TWO_WINDOWS), /SHA-512.*arm64/)
+  await assert.rejects(prepare(fixture, NOTES, TWO_WINDOWS), /SHA-512.*arm64/)
 })
 
-test('汇总后的 Windows 清单多出未声明架构时拒绝', (t) => {
+test('汇总后的 Windows 清单多出未声明架构时拒绝', async (t) => {
   t.after(() => delete process.env.SPARKLE_PUBLIC_ED_KEY)
   const fixture = buildFixture()
   process.env.SPARKLE_PUBLIC_ED_KEY = fixture.keys.publicKey
-  const { output } = prepare(fixture)
+  const { output } = await prepare(fixture)
   const data = yaml.load(readFileSync(join(output, 'latest.yml'), 'utf8'))
   writeFileSync(
     join(output, 'latest.yml'),
     yaml.dump({ ...data, files: [data.files[0], { url: ARM64_EXE, sha512: 'x' }] })
   )
-  assert.throws(
-    () => validateUpdateAssets(output, { plan, notes: NOTES }),
+  await assert.rejects(
+    validateUpdateAssets(output, { plan, notes: NOTES }),
     /更新清单的版本或文件错误/
   )
 })
@@ -267,11 +267,11 @@ const WITH_LINUX = resolveTargets({
   targets: ['linux-arm64', 'win-x64', 'linux-x64', 'mac-arm64']
 })
 
-test('Linux 的每个架构各有一份更新清单', (t) => {
+test('Linux 的每个架构各有一份更新清单', async (t) => {
   t.after(() => delete process.env.SPARKLE_PUBLIC_ED_KEY)
   const fixture = buildFixture({ targets: WITH_LINUX })
   process.env.SPARKLE_PUBLIC_ED_KEY = fixture.keys.publicKey
-  const { assets, manifests } = prepare(fixture, NOTES, WITH_LINUX)
+  const { assets, manifests } = await prepare(fixture, NOTES, WITH_LINUX)
   for (const file of [
     'demo-app-1.2.3-linux-x86_64.AppImage',
     'latest-linux.yml',
@@ -288,17 +288,17 @@ test('Linux 的每个架构各有一份更新清单', (t) => {
   ])
 })
 
-test('声明全部目标时汇总为一份完整的附件集', (t) => {
+test('声明全部目标时汇总为一份完整的附件集', async (t) => {
   t.after(() => delete process.env.SPARKLE_PUBLIC_ED_KEY)
   const fixture = buildFixture({ targets: ALL_TARGETS })
   process.env.SPARKLE_PUBLIC_ED_KEY = fixture.keys.publicKey
-  const { assets, manifests, output } = prepare(fixture, NOTES, ALL_TARGETS)
+  const { assets, manifests, output } = await prepare(fixture, NOTES, ALL_TARGETS)
   assert.equal(assets.length, 16)
   assert.deepEqual(readdirSync(output).sort(), [...assets].sort())
   assert.equal(Object.keys(manifests).length, ALL_TARGETS.length)
 })
 
-test('各平台更新日志不一致时拒绝', (t) => {
+test('各平台更新日志不一致时拒绝', async (t) => {
   t.after(() => delete process.env.SPARKLE_PUBLIC_ED_KEY)
   for (const options of [
     { macNotes: '另一个版本' },
@@ -307,11 +307,11 @@ test('各平台更新日志不一致时拒绝', (t) => {
   ]) {
     const fixture = buildFixture(options)
     process.env.SPARKLE_PUBLIC_ED_KEY = fixture.keys.publicKey
-    assert.throws(() => prepare(fixture, NOTES, options.targets || BASE_TARGETS), /日志|发布说明/)
+    await assert.rejects(prepare(fixture, NOTES, options.targets || BASE_TARGETS), /日志|发布说明/)
   }
 })
 
-test('Windows 安装包被改动时拒绝', (t) => {
+test('Windows 安装包被改动时拒绝', async (t) => {
   t.after(() => delete process.env.SPARKLE_PUBLIC_ED_KEY)
   const fixture = buildFixture()
   process.env.SPARKLE_PUBLIC_ED_KEY = fixture.keys.publicKey
@@ -319,10 +319,10 @@ test('Windows 安装包被改动时拒绝', (t) => {
     join(fixture.root, 'installer-win-x64', 'demo-app-1.2.3-win-x64-setup.exe'),
     randomBytes(800)
   )
-  assert.throws(() => prepare(fixture), /SHA-512/)
+  await assert.rejects(prepare(fixture), /SHA-512/)
 })
 
-test('构建清单与当前配置不一致时拒绝', (t) => {
+test('构建清单与当前配置不一致时拒绝', async (t) => {
   t.after(() => delete process.env.SPARKLE_PUBLIC_ED_KEY)
   const fixture = buildFixture()
   process.env.SPARKLE_PUBLIC_ED_KEY = fixture.keys.publicKey
@@ -331,50 +331,50 @@ test('构建清单与当前配置不一致时拒绝', (t) => {
     version: '1.2.3',
     repository
   })
-  assert.throws(() => prepare(fixture), /构建清单/)
+  await assert.rejects(prepare(fixture), /构建清单/)
 })
 
-test('产物目录里出现意外文件时拒绝', (t) => {
+test('产物目录里出现意外文件时拒绝', async (t) => {
   t.after(() => delete process.env.SPARKLE_PUBLIC_ED_KEY)
   const fixture = buildFixture()
   process.env.SPARKLE_PUBLIC_ED_KEY = fixture.keys.publicKey
   write(join(fixture.root, 'installer-win-x64', 'extra.txt'), 'x')
-  assert.throws(() => prepare(fixture), /意外 artifact/)
+  await assert.rejects(prepare(fixture), /意外 artifact/)
 })
 
-test('汇总目录多出文件或与发布说明不一致时拒绝', (t) => {
+test('汇总目录多出文件或与发布说明不一致时拒绝', async (t) => {
   t.after(() => delete process.env.SPARKLE_PUBLIC_ED_KEY)
   const fixture = buildFixture()
   process.env.SPARKLE_PUBLIC_ED_KEY = fixture.keys.publicKey
-  const { output } = prepare(fixture)
-  assert.throws(() => validateUpdateAssets(output, { plan, notes: '不同的说明' }), /不一致/)
+  const { output } = await prepare(fixture)
+  await assert.rejects(validateUpdateAssets(output, { plan, notes: '不同的说明' }), /不一致/)
   write(join(output, 'surprise.txt'), 'x')
-  assert.throws(() => validateUpdateAssets(output, { plan, notes: NOTES }), /意外文件/)
+  await assert.rejects(validateUpdateAssets(output, { plan, notes: NOTES }), /意外文件/)
 })
 
-test('构建清单记录的最低系统版本参与 appcast 校验', (t) => {
+test('构建清单记录的最低系统版本参与 appcast 校验', async (t) => {
   t.after(() => delete process.env.SPARKLE_PUBLIC_ED_KEY)
   const fixture = buildFixture()
   process.env.SPARKLE_PUBLIC_ED_KEY = fixture.keys.publicKey
-  const { output, manifests } = prepare(fixture)
+  const { output, manifests } = await prepare(fixture)
   assert.equal(manifests['darwin-arm64'].minimumSystemVersion, '13.0')
   // 发布计划的默认值与构建时不一致，必须以清单为准才能通过。
   const raised = { ...plan, deploymentTarget: '14.0' }
-  assert.throws(() => validateUpdateAssets(output, { plan: raised, notes: NOTES }), /appcast 格式/)
-  validateUpdateAssets(output, {
+  await assert.rejects(validateUpdateAssets(output, { plan: raised, notes: NOTES }), /appcast 格式/)
+  await validateUpdateAssets(output, {
     plan: raised,
     notes: NOTES,
     appcasts: { arm64: { minimumSystemVersion: '13.0' }, x64: { minimumSystemVersion: '13.0' } }
   })
 })
 
-test('validateChannelYml 拒绝 URL 带路径或查询串的清单', () => {
+test('validateChannelYml 拒绝 URL 带路径或查询串的清单', async () => {
   const fixture = buildFixture()
   const win = join(fixture.root, 'installer-win-x64')
   const data = yaml.load(readFileSync(join(win, 'latest.yml'), 'utf8'))
   for (const url of ['../x.exe', 'x.exe?v=1', 'sub/x.exe']) {
     write(join(win, 'latest.yml'), yaml.dump({ ...data, files: [{ ...data.files[0], url }] }))
-    assert.throws(() =>
+    await assert.rejects(
       validateChannelYml(win, {
         file: 'latest.yml',
         files: [X64_EXE],

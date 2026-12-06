@@ -90,18 +90,18 @@ const MESSAGES = {
       版本门禁，输出 version / publish（不需要 node_modules）
   build [electron-builder 参数]
       用生成的发布配置打包，例如 erk build --mac --arm64
-  mac-artifacts <arm64|x64>
-      macOS 收尾：验签、冒烟加载原生桥、生成 appcast、校验 DMG
-  artifact-list <mac|win|linux> <arch>
+  mac-artifacts <arm64|x64> [--config <文件>]
+      macOS 收尾：核对更新包、验签、冒烟加载原生桥、生成 appcast、校验 DMG
+  artifact-list <mac|win|linux> <arch> [--config <文件>]
       列出需要上传的构建产物
   workflow-check
       校验安装的 kit 与调用它的工作流 major 一致
-  collect <产物目录> <输出目录>
-      汇总并校验各发布目标的更新附件
-  checksums <附件目录> [产物目录]
-      只生成 SHA256SUMS.txt
-  publish <附件目录> [产物目录]
-      原子发布 GitHub Release
+  collect <产物目录> <输出目录> [--plan <文件>]
+      汇总并校验各发布目标的更新附件；--plan 另外写出发布计划
+  checksums <附件目录> [产物目录] [--plan <文件>]
+      只生成 SHA256SUMS.txt；--plan 回读发布计划并核对附件
+  publish <附件目录> [产物目录] [--plan <文件>]
+      原子发布 GitHub Release；--plan 只认计划文件与核对过的附件
   keys generate (--stdout | --out <项目外的文件>) [--lang <zh-CN|zh-TW|en>]
       生成 Sparkle EdDSA 密钥对；--out 的文件已存在时拒绝，--force 才替换
   keys check [--lang <zh-CN|zh-TW|en>]
@@ -152,18 +152,18 @@ const MESSAGES = {
       版本門禁，輸出 version / publish（不需要 node_modules）
   build [electron-builder 參數]
       使用產生的發布設定打包，例如 erk build --mac --arm64
-  mac-artifacts <arm64|x64>
-      macOS 收尾：驗簽、冒煙載入原生橋、產生 appcast、驗證 DMG
-  artifact-list <mac|win|linux> <arch>
+  mac-artifacts <arm64|x64> [--config <檔案>]
+      macOS 收尾：核對更新包、驗簽、冒煙載入原生橋、產生 appcast、驗證 DMG
+  artifact-list <mac|win|linux> <arch> [--config <檔案>]
       列出需要上傳的建置產物
   workflow-check
       檢查安裝的 kit 與呼叫它的工作流程 major 版本一致
-  collect <產物目錄> <輸出目錄>
-      彙總並驗證各發布目標的更新附件
-  checksums <附件目錄> [產物目錄]
-      僅產生 SHA256SUMS.txt
-  publish <附件目錄> [產物目錄]
-      原子發布 GitHub Release
+  collect <產物目錄> <輸出目錄> [--plan <檔案>]
+      彙總並驗證各發布目標的更新附件；--plan 另外寫出發布計劃
+  checksums <附件目錄> [產物目錄] [--plan <檔案>]
+      僅產生 SHA256SUMS.txt；--plan 回讀發布計劃並核對附件
+  publish <附件目錄> [產物目錄] [--plan <檔案>]
+      原子發布 GitHub Release；--plan 只認計劃檔案與核對過的附件
   keys generate (--stdout | --out <專案外的檔案>) [--lang <zh-CN|zh-TW|en>]
       產生 Sparkle EdDSA 金鑰對；--out 的檔案已存在時拒絕，--force 才替換
   keys check [--lang <zh-CN|zh-TW|en>]
@@ -214,18 +214,18 @@ Usage: erk <command> [options]
       Version gate; outputs version / publish (no node_modules required)
   build [electron-builder args]
       Package using the generated release config, e.g. erk build --mac --arm64
-  mac-artifacts <arm64|x64>
-      macOS finalize: verify signature, load-smoke native bridge, generate appcast, verify DMG
-  artifact-list <mac|win|linux> <arch>
+  mac-artifacts <arm64|x64> [--config <file>]
+      macOS finalize: verify the update archive, verify signature, load-smoke native bridge, generate appcast, verify DMG
+  artifact-list <mac|win|linux> <arch> [--config <file>]
       List build artifacts to upload
   workflow-check
       Verify installed kit major version matches the calling workflow
-  collect <artifacts-dir> <output-dir>
-      Collect and validate update assets across all declared targets
-  checksums <assets-dir> [artifacts-dir]
-      Generate SHA256SUMS.txt only
-  publish <assets-dir> [artifacts-dir]
-      Atomically publish the GitHub Release
+  collect <artifacts-dir> <output-dir> [--plan <file>]
+      Collect and validate update assets across all declared targets; --plan also writes a release plan
+  checksums <assets-dir> [artifacts-dir] [--plan <file>]
+      Generate SHA256SUMS.txt only; --plan re-reads the release plan and verifies the assets against it
+  publish <assets-dir> [artifacts-dir] [--plan <file>]
+      Atomically publish the GitHub Release; --plan only trusts the plan file and the verified assets
   keys generate (--stdout | --out <file-outside-project>) [--lang <zh-CN|zh-TW|en>]
       Generate a Sparkle EdDSA key pair; refuses to overwrite an existing --out file unless --force
   keys check [--lang <zh-CN|zh-TW|en>]

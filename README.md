@@ -24,7 +24,7 @@ Ship official Sparkle + EdDSA auto-updates on macOS **without an Apple Developer
 
 ## Prerequisites
 
-- Your app is packaged with `electron-builder` and has a production build command (such as `npm run build`).
+- Your app is packaged with `electron-builder` 26.x and has a production build command (such as `npm run build`). See the [Dependency Support Matrix](https://github.com/PZRvm/electron-release-kit/blob/main/docs/en/configuration.md#dependency-support-matrix) in the configuration guide for the full set of supported versions.
 - `package.json` has a stable `version` (`X.Y.Z`).
 - Your GitHub repository is declared in the `publish` section of your `electron-builder` config or in `package.json`'s `repository` field.
 - CI runs on Node.js 20 or later.
@@ -215,7 +215,8 @@ Windows arm64 and Linux are opt-in: list them to build and publish them.
 | Windows arm64 (optional)                                          | ✅                             |
 | Linux AppImage for x64 / arm64 (optional; Linux only is fine too) | ✅                             |
 | Empty `targets`                                                   | ❌ declare at least one target |
-| Other Linux package formats (deb, rpm, snap, Flatpak)             | ❌ AppImage only               |
+
+**Trust model for updates**: macOS update archives are verified by Sparkle via EdDSA (the app inside is additionally ad-hoc or developer signed); Windows and Linux installers have **no** independent origin verification — `electron-updater` in the app only checks the SHA-512 and filename from the update manifest. The update origin for those two platforms is the GitHub Release itself: anyone who can rewrite the repository's Releases can swap the installers. For a stronger guarantee, configure a Windows code-signing certificate (see the optional Secrets in the configuration guide); on Linux a checksum is currently the only layer.
 
 `targets` requires electron-release-kit 1.2.0 or later; a single-platform release (or any `targets` list without macOS) requires 1.4.0 or later; `win-arm64` and the Linux targets require 1.3.0 or later. Older versions reject unknown keys. See [Configuration](https://github.com/PZRvm/electron-release-kit/blob/main/docs/en/configuration.md#full-configuration-schema) for the full reference.
 

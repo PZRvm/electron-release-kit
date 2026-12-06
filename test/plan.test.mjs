@@ -313,6 +313,39 @@ test('resolvePlan 汇总发布计划并拒绝不能用作文件名的包名', ()
   )
 })
 
+test('某个平台的 publish 指向别的仓库时拒绝：那个平台的安装包会去别处查更新', () => {
+  const projectDir = tempDir()
+  const env = { GITHUB_REPOSITORY: 'octo/app' }
+  const builderConfig = {
+    publish: { provider: 'github', owner: 'octo', repo: 'app' },
+    // electron-builder 的平台级 publish 会整体取代顶层配置。
+    win: { publish: { provider: 'github', owner: 'someone', repo: 'else' } }
+  }
+  assert.throws(
+    () =>
+      resolvePlan({
+        builderConfig,
+        pkg: { name: 'demo-app', version: '1.2.3' },
+        kitConfig: defaultConfig(),
+        projectDir,
+        env
+      }),
+    /win\.publish 指向 someone\/else，与这次发布的 octo\/app 不一致/
+  )
+  // 与发布目标是同一个仓库时没有问题。
+  const same = resolvePlan({
+    builderConfig: {
+      ...builderConfig,
+      win: { publish: { provider: 'github', owner: 'octo', repo: 'app' } }
+    },
+    pkg: { name: 'demo-app', version: '1.2.3' },
+    kitConfig: defaultConfig(),
+    projectDir,
+    env
+  })
+  assert.equal(same.repository.repo, 'app')
+})
+
 test('readPackage 要求稳定版本号与 name', () => {
   const dir = tempDir()
   assert.throws(

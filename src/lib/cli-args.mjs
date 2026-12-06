@@ -11,7 +11,7 @@ export function option(args, name) {
 }
 
 // 后面跟一个值的选项；其余选项都是开关。
-const VALUE_OPTIONS = [
+export const VALUE_OPTIONS = [
   '--lang',
   '--branch',
   '--build-command',
@@ -20,7 +20,9 @@ const VALUE_OPTIONS = [
   '--out',
   '--arch',
   '--electron',
-  '--bridge'
+  '--bridge',
+  '--config',
+  '--plan'
 ]
 
 /** 命令是第一个既不是选项、也不是选项值的参数：全局选项可以写在命令前面。 */

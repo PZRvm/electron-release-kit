@@ -4,6 +4,7 @@ import {
   appendFileSync,
   existsSync,
   mkdirSync,
+  mkdtempSync,
   readdirSync,
   readFileSync,
   realpathSync,
@@ -11,12 +12,15 @@ import {
   statSync,
   writeFileSync
 } from 'node:fs'
+import { randomBytes } from 'node:crypto'
 import { createRequire } from 'node:module'
 import { join, relative, resolve } from 'node:path'
+import { tmpdir } from 'node:os'
 import { pathToFileURL } from 'node:url'
-import { generateAppcast } from './appcast.mjs'
+import { envWithoutPrivateKey, generateAppcast, validateArchive } from './appcast.mjs'
 import { loadBuilderConfig } from './builder-config.mjs'
 import { loadKitConfig } from './config.mjs'
+import { ED_KEY } from './keys.mjs'
 import { manifestPath, readManifest } from './manifest.mjs'
 import {
   artifactNames,
@@ -27,7 +31,13 @@ import {
   targetArtifacts
 } from './plan.mjs'
 import { readReleaseNotes } from './release-notes.mjs'
-import { cacheDir, kitVersion, loadBridgeSmoke, runAsNodeEnabled } from './sparkle-sdk.mjs'
+import {
+  cacheDir,
+  kitVersion,
+  loadBridgeSmoke,
+  readInstalledElectron,
+  runAsNodeEnabled
+} from './sparkle-sdk.mjs'
 
 const requireFromKit = createRequire(import.meta.url)
 const KIT_HOOK = realpathSync(requireFromKit.resolve('../hooks/after-pack.cjs'))
@@ -94,10 +104,14 @@ export function applyReleaseDefaults(config, plan, notes) {
   // 省掉打包里最耗时的一步（Intel runner 上约 70 秒）。DMG 文件本身不受影响。
   dmg.writeUpdateInfo = false
   // 没有证书材料时默认做 ad-hoc 签名；提供了证书则交给 electron-builder 自动发现。
-  const signingMaterial = ['CSC_LINK', 'WIN_CSC_LINK', 'CSC_KEY_PASSWORD', 'CSC_NAME'].some(
+  // 只看 macOS 自己的证书材料：Windows 的证书（WIN_CSC_LINK / WIN_CSC_KEY_PASSWORD）与 macOS 无关，
+  // 把它算进来会让只签 Windows 的项目丢掉 macOS 的 ad-hoc 签名。
+  const macSigningMaterial = ['CSC_LINK', 'CSC_KEY_PASSWORD', 'CSC_NAME'].some(
     (key) => process.env[key]
   )
-  if ((mac.identity === undefined || mac.identity === null) && !signingMaterial) mac.identity = '-'
+  if ((mac.identity === undefined || mac.identity === null) && !macSigningMaterial) {
+    mac.identity = '-'
+  }
   if (mac.identity === '-' && mac.hardenedRuntime === undefined) mac.hardenedRuntime = false
   mac.target = withTarget(mac.target, ['dmg', 'zip'])
   win.target = withTarget(win.target, ['nsis'])
@@ -227,11 +241,104 @@ export function buildPlatforms(args, host = process.platform) {
   return platforms.size ? [...platforms] : [host]
 }
 
+// electron-builder 在这些环境变量里找构建号；GitHub Actions 不设置它们。
+const BUILD_NUMBER_ENVS = [
+  'BUILD_NUMBER',
+  'TRAVIS_BUILD_NUMBER',
+  'APPVEYOR_BUILD_NUMBER',
+  'CIRCLE_BUILD_NUM',
+  'BUILD_BUILDNUMBER',
+  'CI_PIPELINE_IID'
+]
+
+/**
+ * 带构建号的应用在 macOS 上会把 CFBundleVersion 写成“版本号.构建号”，与版本号不一致：
+ * kit 用同一个版本号做 Sparkle 的版本比较，这样的包要到签发 appcast 时才会失败。
+ * 打包一开始就说清楚，而不是等 macOS 构建机跑完才发现。
+ */
+export function assertNoBuildVersion(builderConfig, env = process.env) {
+  const option = builderConfig.buildVersion || builderConfig.buildNumber
+  const fromEnv = BUILD_NUMBER_ENVS.find((key) => env[key])
+  const source = option
+    ? `electron-builder 配置里的 ${builderConfig.buildVersion ? 'buildVersion' : 'buildNumber'}`
+    : builderConfig.mac?.bundleVersion
+      ? 'electron-builder 配置里的 mac.bundleVersion'
+      : `构建机的环境变量 ${fromEnv}`
+  if (option || builderConfig.mac?.bundleVersion || fromEnv) {
+    throw new Error(
+      `kit 不支持构建号（检测到 ${source}）：它会让应用的 CFBundleVersion 与版本号不一致，更新包无法签发。请去掉构建号，或只给 macOS 目标之外的平台使用；若这是构建机自带的环境变量，请在打包前清掉它`
+    )
+  }
+}
+
+// 已在 kit 里跑过完整发布流程的版本。其它版本不阻断，只提醒。
+const VERIFIED = { builderMajor: 26, electronMin: 33, electronMax: 45, updaterMin: 6 }
+
+function installedVersion(projectDir, name) {
+  try {
+    const entry = createRequire(join(projectDir, 'package.json')).resolve(`${name}/package.json`)
+    const version = JSON.parse(readFileSync(entry, 'utf8')).version
+    return typeof version === 'string' ? version : null
+  } catch {
+    return null
+  }
+}
+
+/**
+ * 依赖版本与已验证范围的差距。只提醒不阻断：范围内的组合在 kit 里跑过全流程，
+ * 范围外的大多数也能用，但出问题时先看这里。
+ */
+export function toolchainWarnings(projectDir) {
+  const warnings = []
+  const majorOf = (version) => Number(String(version).split('.')[0])
+  const builder = installedVersion(projectDir, 'app-builder-lib')
+  if (builder && majorOf(builder) !== VERIFIED.builderMajor) {
+    warnings.push(
+      `electron-builder ${builder} 未在 kit 里验证过（已验证的是 ${VERIFIED.builderMajor}.x）：打包配置、更新清单的格式可能与约定不一致`
+    )
+  }
+  try {
+    const electron = readInstalledElectron(projectDir)
+    const major = majorOf(electron)
+    if (major < VERIFIED.electronMin || major > VERIFIED.electronMax) {
+      warnings.push(
+        `Electron ${electron} 未在 kit 里验证过（已验证的是 ${VERIFIED.electronMin}–${VERIFIED.electronMax}）：原生桥只在这两个大版本上做过加载冒烟`
+      )
+    }
+  } catch {
+    // 依赖还没装时不提醒：electron-builder 自己会报错。
+  }
+  const updater = installedVersion(projectDir, 'electron-updater')
+  if (updater && majorOf(updater) < VERIFIED.updaterMin) {
+    warnings.push(
+      `electron-updater ${updater} 早于已验证的 ${VERIFIED.updaterMin}.x：Windows 与 Linux 的自动更新行为可能与约定不一致`
+    )
+  }
+  return warnings
+}
+
+// 启动 electron-builder 的方式：测试里替换它，避免真的去打包。
+const defaultRun = execFileSync
+
+// 代码签名证书相关变量：工作流里对应的 Secret 留空时是空字符串。
+const CERTIFICATE_ENVS = ['CSC_LINK', 'CSC_KEY_PASSWORD', 'WIN_CSC_LINK', 'WIN_CSC_KEY_PASSWORD']
+
+/**
+ * 打包过程的环境：不带私钥（打包只需要公钥）；为空的证书变量整个去掉，不留“空字符串算不算提供了证书”的歧义。
+ */
+export function packagingEnv(env = process.env, extra = {}) {
+  const result = envWithoutPrivateKey(env)
+  for (const key of CERTIFICATE_ENVS) {
+    if (!result[key]) delete result[key]
+  }
+  return { ...result, ...extra }
+}
+
 /**
  * 用生成的发布配置调用 electron-builder。
  * 只通过 --config 传配置，不传 -c. 点属性参数（Windows PowerShell 会剥掉 -c 前缀）。
  */
-export async function buildCommand(args) {
+export async function buildCommand(args, { run = defaultRun } = {}) {
   const { projectDir, kitConfig, pkg } = await loadContext()
   const { explicit, forward } = splitArgs(args)
   const loaded = await loadBuilderConfig(projectDir, explicit)
@@ -240,33 +347,53 @@ export async function buildCommand(args) {
     root: projectDir,
     repository: plan.repository
   })
-  // Sparkle 密钥只与 macOS 安装包有关：按要打包的平台判断，而不是按宿主系统，
+  const platforms = buildPlatforms(forward)
+  // Sparkle 公钥只与 macOS 安装包有关：按要打包的平台判断，而不是按宿主系统，
   // 在 macOS 上只打 Windows / Linux 时同样不需要它。
-  if (buildPlatforms(forward).includes('darwin')) {
-    for (const key of ['SPARKLE_PUBLIC_ED_KEY', 'SPARKLE_PRIVATE_KEY']) {
-      if (!process.env[key]) throw new Error(`正式 macOS 构建缺少 ${key}`)
+  if (platforms.includes('darwin')) {
+    // 打包只需要公钥（写进应用）。给更新包签名用的私钥在收尾步骤（erk mac-artifacts）才需要，不交给打包过程。
+    if (!ED_KEY.test(process.env.SPARKLE_PUBLIC_ED_KEY || '')) {
+      throw new Error(
+        '正式 macOS 构建缺少有效的 SPARKLE_PUBLIC_ED_KEY（32 字节 Ed25519 公钥的 Base64）'
+      )
     }
+    assertNoBuildVersion(loaded.config)
   }
+  for (const warning of toolchainWarnings(projectDir)) console.warn(`[erk] 提醒：${warning}`)
   // Windows 的各架构共用一份 latest.yml，ARM 设备装哪个安装包由应用里的 electron-updater 决定。
   if (forward.includes('--arm64') && forward.some((arg) => /^--(win|windows)(=|$)/.test(arg))) {
     assertWindowsArm64Updater(plan, projectDir)
   }
   const release = applyReleaseDefaults(loaded.config, plan, body)
-  const dir = join(cacheDir(projectDir), 'config')
-  const generated = writeGeneratedConfig({ dir, loaded, release: release.config })
-  const chain = writeChain(dir, loaded, projectDir)
-  console.log(`[erk] 发布配置已生成：${generated}`)
-  const cli = createRequire(join(projectDir, 'package.json')).resolve('electron-builder/cli.js')
-  const hasPublish = forward.some((arg) => arg === '--publish' || arg.startsWith('--publish='))
-  execFileSync(
-    process.execPath,
-    [cli, '--config', generated, ...forward, ...(hasPublish ? [] : ['--publish', 'never'])],
-    {
-      cwd: projectDir,
-      stdio: 'inherit',
-      env: chain ? { ...process.env, ERK_CHAINED_AFTER_PACK: chain } : process.env
+  // 生成的配置放进这一次构建独占的临时目录：同一个项目里并行的两次构建不会互相覆盖。
+  // 构建结束后整个目录删掉。
+  const cache = cacheDir(projectDir)
+  mkdirSync(cache, { recursive: true })
+  const dir = mkdtempSync(join(cache, 'config-'))
+  try {
+    const generated = writeGeneratedConfig({ dir, loaded, release: release.config })
+    const chain = writeChain(dir, loaded, projectDir)
+    console.log(`[erk] 发布配置已生成：${generated}`)
+    if (explicit) {
+      console.warn(
+        `[erk] 后续的 erk mac-artifacts / artifact-list 请同样加上 --config ${explicit}，或设置 ERK_BUILDER_CONFIG=${explicit}，否则它们会读取默认配置`
+      )
     }
-  )
+    const cli = createRequire(join(projectDir, 'package.json')).resolve('electron-builder/cli.js')
+    const hasPublish = forward.some((arg) => arg === '--publish' || arg.startsWith('--publish='))
+    run(
+      process.execPath,
+      [cli, '--config', generated, ...forward, ...(hasPublish ? [] : ['--publish', 'never'])],
+      {
+        cwd: projectDir,
+        stdio: 'inherit',
+        // 私钥不传给打包过程：electron-builder、项目配置、afterPack 等钩子及其子进程都拿不到它。
+        env: packagingEnv(process.env, chain ? { ERK_CHAINED_AFTER_PACK: chain } : {})
+      }
+    )
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
 }
 
 /**
@@ -306,13 +433,77 @@ export function assertWindowsArm64Updater(plan, projectDir) {
   }
 }
 
-function verifySignature(app) {
+/** codesign --verify --deep --strict：应用及其内嵌的所有代码签名完好。 */
+export function verifySignature(app) {
   try {
     execFileSync('/usr/bin/codesign', ['--verify', '--deep', '--strict', app], { stdio: 'inherit' })
   } catch {
     throw new Error(
       `应用签名校验失败：${app}。请确认 electron-builder 配置了 mac.identity（免费路线用 "-"）；由 PR 合并触发的工作流必须设置 CSC_FOR_PULL_REQUEST=true`
     )
+  }
+}
+
+const sha256Of = (file) =>
+  execFileSync('shasum', ['-a', '256', file], { encoding: 'utf8' }).split(/\s/)[0]
+
+/** 在目录树里找到名为 name 的目录，不跟随符号链接。 */
+function findDirectory(root, name) {
+  for (const entry of readdirSync(root, { withFileTypes: true })) {
+    if (!entry.isDirectory()) continue
+    const path = join(root, entry.name)
+    if (entry.name === name) return path
+    const found = findDirectory(path, name)
+    if (found) return found
+  }
+  return null
+}
+
+/** 两份应用的主程序必须逐字节相同。 */
+function assertSameExecutable(other, app, manifest, label) {
+  const executable = join('Contents', 'MacOS', manifest.executable)
+  if (sha256Of(join(other, executable)) !== sha256Of(join(app, executable))) {
+    throw new Error(
+      `${label}主程序与输出目录里的应用不一致：被签名、被打包的不是同一份应用，拒绝继续`
+    )
+  }
+}
+
+/**
+ * 被签名、被 Sparkle 安装的是更新 ZIP，而输出目录里的应用是用来打 DMG 的，两者此前没有互相核对。
+ * 把 ZIP 解到临时目录：验证其中应用的签名，并确认它的主程序与输出目录里的应用逐字节相同——
+ * EdDSA 签的就是将被安装的那份应用。
+ */
+export function verifyArchivedApp(zip, app, manifest) {
+  const dir = mkdtempSync(join(tmpdir(), 'erk-archive-'))
+  try {
+    execFileSync('ditto', ['-x', '-k', zip, dir], { stdio: 'inherit' })
+    const archived = join(dir, manifest.appName)
+    if (!existsSync(archived)) throw new Error(`更新 ZIP 的顶层没有找到应用：${manifest.appName}`)
+    verifySignature(archived)
+    assertSameExecutable(archived, app, manifest, '更新 ZIP 里的')
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+}
+
+/**
+ * hdiutil verify 只证明镜像文件完好。挂载镜像，确认里面的应用与输出目录里、被打进 ZIP 的是同一份。
+ */
+export function verifyDmgApp(dmg, app, manifest) {
+  const mount = mkdtempSync(join(tmpdir(), 'erk-dmg-'))
+  execFileSync(
+    'hdiutil',
+    ['attach', dmg, '-readonly', '-nobrowse', '-noautoopen', '-mountpoint', mount],
+    { stdio: 'ignore' }
+  )
+  try {
+    const inside = findDirectory(mount, manifest.appName)
+    if (!inside) throw new Error(`DMG 里没有找到应用：${manifest.appName}`)
+    assertSameExecutable(inside, app, manifest, 'DMG 里的')
+  } finally {
+    execFileSync('hdiutil', ['detach', mount, '-force'], { stdio: 'ignore' })
+    rmSync(mount, { recursive: true, force: true })
   }
 }
 
@@ -343,10 +534,23 @@ export function appcastTarget(plan, manifest, arch, notes) {
     arch,
     repository: manifest.repository,
     minimumSystemVersion: manifest.minimumSystemVersion,
+    // 本地联调时 appcast 里的附件地址跟着指向本地服务（构建时由 SPARKLE_DOWNLOAD_URL 记进清单）。
+    downloadBase: manifest.sparkle.downloadBase,
     sparkle: manifest.sparkle,
     notes,
     projectDir: plan.projectDir
   }
+}
+
+/**
+ * 把签名用的私钥从环境里取出来并删掉。
+ * 收尾步骤里只有 sign_update 需要它（经标准输入传入）；验签、解包、冒烟用的 Electron
+ * 以及项目的构建配置都不应该在自己的环境里看到私钥。
+ */
+export function takePrivateKey(env = process.env) {
+  const privateKey = env.SPARKLE_PRIVATE_KEY
+  delete env.SPARKLE_PRIVATE_KEY
+  return privateKey
 }
 
 /**
@@ -366,41 +570,51 @@ function loadBuiltPlan(plan, platform, arch) {
   }
 }
 
-/** macOS 构建收尾：校验签名、冒烟加载原生桥、生成 appcast、校验 DMG。 */
-export async function macArtifactsCommand(arch) {
+/**
+ * macOS 构建收尾：核对更新 ZIP 里的应用并验签、冒烟加载原生桥、生成 appcast、校验 DMG。
+ * configPath 是 erk build 用过的 --config，后续命令要沿用同一份配置。
+ */
+export async function macArtifactsCommand(arch, configPath) {
   if (process.platform !== 'darwin') throw new Error('erk mac-artifacts 只能在 macOS 上运行')
+  // 私钥只用于这一步里的签名：先从环境里摘掉，下面启动的子进程（codesign、ditto、Electron、hdiutil）都拿不到它。
+  const privateKey = takePrivateKey()
   const { projectDir, kitConfig, pkg } = await loadContext()
-  const { config } = await loadBuilderConfig(projectDir)
+  const { config } = await loadBuilderConfig(projectDir, configPath)
   const plan = resolvePlan({ builderConfig: config, pkg, kitConfig, projectDir })
   const { manifest, plan: built } = loadBuiltPlan(plan, 'darwin', arch)
   const app = join(manifest.appOutDir, manifest.appName)
-  verifySignature(app)
+  const { body } = readReleaseNotes(plan.version, kitConfig.releaseNotes, {
+    root: projectDir,
+    repository: plan.repository
+  })
+  const target = appcastTarget(plan, manifest, arch, body)
+  const zip = join(plan.outDir, built.artifacts.mac(arch).zip)
+  // 被签名、被 Sparkle 安装的是 ZIP：先核对 ZIP 里的应用，再对输出目录里的应用做加载冒烟。
+  validateArchive(zip, target)
+  verifyArchivedApp(zip, app, manifest)
   runSmoke({
     executable: join(app, 'Contents', 'MacOS', manifest.executable),
     bridge: join(app, 'Contents', 'Resources', 'sparkle', 'bridge.node'),
     mode: kitConfig.sparkle.loadSmoke,
     customBridge: kitConfig.sparkle.bridge
   })
-  const { body } = readReleaseNotes(plan.version, kitConfig.releaseNotes, {
-    root: projectDir,
-    repository: plan.repository
-  })
-  generateAppcast(plan.outDir, appcastTarget(plan, manifest, arch, body))
+  generateAppcast(plan.outDir, target, { privateKey })
   // electron-builder 的通用 mac 更新清单与 blockmap 不发布，Sparkle 只读 appcast。
   rmSync(join(plan.outDir, 'latest-mac.yml'), { force: true })
   for (const file of readdirSync(plan.outDir)) {
     if (file.endsWith('.blockmap') && file.includes('-mac-')) rmSync(join(plan.outDir, file))
   }
-  execFileSync('hdiutil', ['verify', join(plan.outDir, built.artifacts.mac(arch).dmg)], {
-    stdio: 'inherit'
-  })
+  const dmg = join(plan.outDir, built.artifacts.mac(arch).dmg)
+  execFileSync('hdiutil', ['verify', dmg], { stdio: 'inherit' })
+  // hdiutil verify 只证明镜像完好：再确认镜像里的应用就是输出目录里、被打进 ZIP 的那一份。
+  verifyDmgApp(dmg, app, manifest)
   console.log(`[erk] macOS 产物校验完成：${manifest.sparkle.feedUrl}`)
 }
 
 /** 列出需要上传的构建产物，每行一个相对 GitHub 工作区根目录的路径。 */
-export async function artifactListCommand(platform, arch) {
+export async function artifactListCommand(platform, arch, configPath) {
   const { projectDir, kitConfig, pkg } = await loadContext()
-  const { config } = await loadBuilderConfig(projectDir)
+  const { config } = await loadBuilderConfig(projectDir, configPath)
   const plan = resolvePlan({ builderConfig: config, pkg, kitConfig, projectDir })
   const { plan: built } = loadBuiltPlan(plan, platform, arch)
   const artifacts = targetArtifacts(built.artifacts, { platform, arch })
@@ -430,7 +644,30 @@ export async function artifactListCommand(platform, arch) {
   process.stdout.write(output)
 }
 
-/** 被调用工作流与自己检出的 kit 属于同一个 major，消费方安装的版本必须与之一致。 */
+// 这份 CLI 认识的工作流能力。可复用工作流声明它用到了哪些（以及各自从哪个版本开始有），
+// 项目安装的版本不认识其中任何一项，就说明它比工作流旧。
+export const WORKFLOW_CAPABILITIES = new Set(['release-plan'])
+
+// 逐一确认过工作流声明的能力后打印的确认行，工作流以它为准。能力检查本身是后来才加的：更早的 CLI 不认识
+// ERK_WORKFLOW_REQUIRES，不报错、也不打印这一行——工作流不能把“没有报错”当成“配套”。
+export const WORKFLOW_CAPABILITIES_OK = 'erk-workflow-capabilities: ok'
+
+const compareVersions = (a, b) => {
+  const left = String(a).split('.').map(Number)
+  const right = String(b).split('.').map(Number)
+  for (let index = 0; index < 3; index++) {
+    if (left[index] !== right[index]) return left[index] > right[index] ? 1 : -1
+  }
+  return 0
+}
+
+/**
+ * 核对调用方工作流与项目安装的 kit 是否配套。
+ *   ERK_WORKFLOW_MAJOR     工作流来自哪个大版本：项目安装的必须与它相同。
+ *   ERK_WORKFLOW_REQUIRES  工作流用到的能力，形如 “名字@最低版本”，逗号分隔：
+ *                          只比较主版本号挡不住协议上的不兼容（工作流更新了，项目还装着旧版 CLI），
+ *                          所以让工作流明说自己需要什么，由 CLI 判断认不认识。
+ */
 export function workflowCheckCommand() {
   const expected = process.env.ERK_WORKFLOW_MAJOR
   if (!expected) return
@@ -440,5 +677,21 @@ export function workflowCheckCommand() {
       `工作流来自 electron-release-kit v${expected}.x，而项目安装的是 ${kitVersion}：请把依赖升到 ${expected}.x，或把工作流引用改为 @v${major}`
     )
   }
+  const required = (process.env.ERK_WORKFLOW_REQUIRES || '')
+    .split(',')
+    .map((item) => item.trim())
+    .filter(Boolean)
+  const unknown = required.filter((item) => !WORKFLOW_CAPABILITIES.has(item.split('@')[0]))
+  if (unknown.length) {
+    const atLeast = unknown
+      .map((item) => item.split('@')[1])
+      .filter(Boolean)
+      .sort(compareVersions)
+      .at(-1)
+    throw new Error(
+      `调用它的发布工作流需要 electron-release-kit ${atLeast} 起才有的能力（${unknown.map((item) => item.split('@')[0]).join('、')}），而项目安装的是 ${kitVersion}：请把依赖升到 ${atLeast} 或更高版本`
+    )
+  }
   console.log(`[erk] 工作流 v${expected} 与 electron-release-kit ${kitVersion} 匹配`)
+  if (required.length) console.log(WORKFLOW_CAPABILITIES_OK)
 }

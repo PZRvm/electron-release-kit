@@ -16,6 +16,15 @@ function compareVersions(a, b) {
   return 0
 }
 
+/** 应用所在仓库的根目录；当前目录不在 git 仓库里时返回它本身。 */
+function repoRoot(cwd) {
+  try {
+    return git(['rev-parse', '--show-toplevel'], { cwd })
+  } catch {
+    return cwd
+  }
+}
+
 /**
  * dryRun 供发布流程演练使用：跳过与 tag 相关的判断，其余校验照常。
  * 返回 { version, baseName, publish, targets, reason }。
@@ -56,7 +65,10 @@ export function checkVersion({ config, cwd = process.cwd(), dryRun = false }) {
       const pathspec = config.releaseInputs.paths.length
         ? config.releaseInputs.paths
         : ['.', ...config.releaseInputs.ignore.map((item) => `:(exclude,glob)${item}`)]
-      const changed = gitIn(['diff', '--name-only', tag, '--', ...pathspec])
+      // 变更检测在仓库根目录执行、覆盖整个仓库，而不是只看当前目录（monorepo 里是应用的子目录）：
+      // 应用依赖的共享包、根目录的 lockfile 变了，应用同样需要重新发布，不能被当成“纯文档改动”跳过。
+      // 路径一律相对仓库根目录；仓库可能不存在（例如只用 git init 建了一半），那时退回当前目录。
+      const changed = gitIn(['-C', repoRoot(cwd), 'diff', '--name-only', tag, '--', ...pathspec])
       if (changed) {
         const files = changed.split('\n')
         throw new Error(
