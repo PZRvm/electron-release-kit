@@ -132,16 +132,16 @@ const { initSparkle } = require('electron-release-kit/main')
 
 以下指令主要在 GitHub Actions 可複用工作流程及儲存庫自測中使用，一般無須手動執行：
 
-| 指令                                                               | 作用                                                                             |
-| ------------------------------------------------------------------ | -------------------------------------------------------------------------------- |
-| `version [--dry-run]`                                              | 版本門禁，在 `npm ci` 前執行（僅相依 Node 內建模組），輸出 `version` / `publish` |
-| `workflow-check`                                                   | 檢查專案安裝的 `electron-release-kit` 與呼叫工作流程的 major 版本一致            |
-| `mac-artifacts <arm64\|x64>`                                       | macOS 收尾：程式碼驗簽、原生橋載入冒煙、產生 `appcast-*.xml`、驗證 DMG           |
-| `artifact-list <mac\|win\|linux> <arch>`                           | 輸出本平台須上傳的建置產物清單                                                   |
-| `collect <產物目錄> <輸出目錄>`                                    | 彙總各發布目標的產物並交叉驗證一致性                                             |
-| `checksums <附件目錄> [產物目錄]`                                  | 僅產生 `SHA256SUMS.txt`（用於 `dry-run` 模式）                                   |
-| `publish <附件目錄> [產物目錄]`                                    | 原子發布 GitHub Release                                                          |
-| `native-smoke --arch <arch> --electron <路徑> [--bridge <原始碼>]` | 在指定 Electron 執行檔上編譯並冒煙載入原生橋（支援 `--bridge` 測試自訂橋）       |
+| 指令                                                               | 作用                                                                                                                                                                        |
+| ------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `version [--dry-run]`                                              | 版本門禁，在 `npm ci` 前執行（僅相依 Node 內建模組），輸出 `version` / `publish`                                                                                            |
+| `workflow-check`                                                   | 檢查專案安裝的 `electron-release-kit` 與呼叫工作流程配套：大版本一致，且認得工作流程宣告的全部 CLI 能力（`ERK_WORKFLOW_REQUIRES`，形如 `release-plan@1.4.0`）               |
+| `mac-artifacts <arm64\|x64> [--config <檔案>]`                     | macOS 收尾：核對更新 ZIP 與 DMG 中的應用程式、程式碼驗簽、原生橋載入冒煙、產生 `appcast-*.xml`、驗證 DMG。私鑰只在這一步使用，經 stdin 交給 `sign_update`，不傳給任何子程序 |
+| `artifact-list <mac\|win\|linux> <arch> [--config <檔案>]`         | 輸出本平台須上傳的建置產物清單                                                                                                                                              |
+| `collect <產物目錄> <輸出目錄> [--plan <檔案>]`                    | 彙總各發布目標的產物並交叉驗證一致性，與上一個公開版本比較（停發架構、提高最低系統版本會被拒絕）；`--plan` 另外寫出發布計劃                                                 |
+| `checksums <附件目錄> [產物目錄] [--plan <檔案>]`                  | 僅產生 `SHA256SUMS.txt`（用於 `dry-run` 模式）；`--plan` 回讀發布計劃並核對附件                                                                                             |
+| `publish <附件目錄> [產物目錄] [--plan <檔案>]`                    | 原子發布 GitHub Release。`--plan` 只認發布計劃與核對過的附件，不需要專案的設定與相依                                                                                        |
+| `native-smoke --arch <arch> --electron <路徑> [--bridge <原始碼>]` | 在指定 Electron 執行檔上編譯並冒煙載入原生橋（支援 `--bridge` 測試自訂橋）                                                                                                  |
 
 ---
 
@@ -160,13 +160,13 @@ import {
 } from 'electron-release-kit/sparkle'
 ```
 
-| 匯出函式                                         | 說明                                                                                         |
-| ------------------------------------------------ | -------------------------------------------------------------------------------------------- |
-| `prepareSparkleSdk({ projectDir, log? })`        | 下載並驗證 `sdk/sparkle.json` 釘死的 Sparkle SDK，回傳解壓縮目錄                             |
-| `signArchive(file, sdkRoot)`                     | 呼叫官方 `sign_update` 給更新 ZIP 簽章（私鑰從環境變數 `SPARKLE_PRIVATE_KEY` 經 stdin 傳入） |
-| `renderAppcast(input)`                           | 渲染 kit 約定的單版本 `appcast` XML 字串                                                     |
-| `releaseUrls(repository)`                        | 回傳 GitHub Release 的 `feed(arch)`、`download(version)` 與 `releases` URL                   |
-| `validateArchive(file, expected)`                | 驗證更新 ZIP 內的 `Info.plist` 與主程序架構等是否與目標逐項一致                              |
-| `validateAppcast(directory, expected, options?)` | 逐字重建比對 `appcast`，並驗證壓縮檔大小與 EdDSA 簽章                                        |
+| 匯出函式                                         | 說明                                                                                                                        |
+| ------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------- |
+| `prepareSparkleSdk({ projectDir, log? })`        | 下載並驗證 `sdk/sparkle.json` 釘死的 Sparkle SDK，回傳解壓縮目錄                                                            |
+| `signArchive(file, sdkRoot, { privateKey }?)`    | 呼叫官方 `sign_update` 給更新 ZIP 簽章。私鑰取自參數或環境變數 `SPARKLE_PRIVATE_KEY`，只經 stdin 傳入；子程序的环境裡沒有它 |
+| `renderAppcast(input)`                           | 渲染 kit 約定的單版本 `appcast` XML 字串                                                                                    |
+| `releaseUrls(repository)`                        | 回傳 GitHub Release 的 `feed(arch)`、`download(version)` 與 `releases` URL                                                  |
+| `validateArchive(file, expected)`                | 驗證更新 ZIP 內的 `Info.plist` 與主程序架構等是否與目標逐項一致                                                             |
+| `validateAppcast(directory, expected, options?)` | 逐字重建比對 `appcast`，並驗證壓縮檔大小與 EdDSA 簽章                                                                       |
 
 該子路徑僅提供 ES Module 匯入，完整型別定義見套件內 [`src/sparkle/index.d.ts`](../../src/sparkle/index.d.ts)。

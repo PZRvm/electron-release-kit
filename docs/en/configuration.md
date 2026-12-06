@@ -13,9 +13,12 @@ When you want to customize behavior, place a config file in your **app root dire
 
 For local trial builds or dry-runs, you can also point `ERK_KIT_CONFIG` to an alternate config file (overriding the automatic lookup above); the matching workflow input is `kit-config`.
 
+The same goes for the electron-builder config this guide refers to (`electron-builder.yml`, the `build` field of `package.json`, and so on): a config given to `erk build --config <file>` can be reused by the later `erk mac-artifacts` / `erk artifact-list` calls through the same `--config` argument or the `ERK_BUILDER_CONFIG` environment variable. Without it, electron-builder's own lookup order applies (the `build` field of `package.json` first, then files such as `electron-builder.yml`). `extends` and the JSON5 / TOML / TypeScript config formats are not supported and fail with an explicit error.
+
 ## Table of Contents
 
 - [Full Configuration Schema](#full-configuration-schema)
+- [Dependency Support Matrix](#dependency-support-matrix)
 - [Field Reference](#field-reference)
 - [Common Configuration Recipes](#common-configuration-recipes)
 - [Workflow Inputs & Secrets](#workflow-inputs--secrets)
@@ -63,6 +66,18 @@ Every field is optional and falls back to the defaults below. Unknown keys or mi
 
 ---
 
+## Dependency Support Matrix
+
+At the start of `erk build` the kit checks the major versions of your dependencies and prints a reminder (never a failure) when they fall outside the verified range.
+
+| Dependency                     | Supported range                     | Verified versions                                         | Notes                                                                                                     |
+| ------------------------------ | ----------------------------------- | --------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
+| Node.js (build machine)        | ≥ 20                                | 22 (CI), 26                                               | The version gate and friends use only Node built-ins, so they run before `npm ci`                         |
+| electron-builder               | 26.x                                | 26.18.0                                                   | Other majors may format packaging config or update manifests differently than the kit expects             |
+| Electron                       | 33 – 45                             | 33, 45 (native bridge load smoke); 45.3.0 (full pipeline) | The bridge is compiled against pinned headers, decoupled from the Electron version                        |
+| electron-updater (in your app) | ≥ 6.6.4 when publishing `win-arm64` | 6.6.4                                                     | Older versions install the x64 package on ARM devices; `erk build --win --arm64` fails with a clear error |
+| Sparkle                        | 2.10.1 (pinned)                     | 2.10.1                                                    | Version and SHA-256 are recorded in `sdk/sparkle.json`                                                    |
+
 ## Field Reference
 
 ### `targets` · Release Targets
@@ -81,10 +96,10 @@ Every field is optional and falls back to the defaults below. Unknown keys or mi
 
 ### `releaseInputs` · Version Bump Input Scope
 
-| Field    | Default                                           | Description                                                                                     |
-| -------- | ------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
-| `paths`  | `[]`                                              | Allowlist of packaging input paths; empty means all tracked files except `ignore`               |
-| `ignore` | `["**/*.md", "docs/**", ".github/**", "LICENSE"]` | If the version tag already exists and only these paths changed, the build & release are skipped |
+| Field    | Default                                           | Description                                                                                                                                                                                                                                                                                                              |
+| -------- | ------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `paths`  | `[]`                                              | Allowlist of packaging input paths, relative to the repository root; empty means every repository file except `ignore`. Change detection covers the whole repository (in a monorepo, a changed shared package or root lockfile must trigger a release too); list an app's own inputs here to scope detection to that app |
+| `ignore` | `["**/*.md", "docs/**", ".github/**", "LICENSE"]` | If the version tag already exists and only these paths changed, the build & release are skipped                                                                                                                                                                                                                          |
 
 ### `artifacts` · Naming & Version Overrides
 
@@ -104,16 +119,16 @@ Every field is optional and falls back to the defaults below. Unknown keys or mi
 
 ### `sparkle` · macOS Sparkle & Native Bridge
 
-| Field                   | Default  | Description                                                                                                                                           |
-| ----------------------- | -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `bridge`                | `""`     | Path to a custom Objective-C bridge source file (`.m`, relative to the app dir); empty uses the kit's minimal bridge                                  |
-| `deploymentTarget`      | `"13.0"` | Minimum macOS version (e.g. `13.0`), written to both clang flags and `Info.plist`                                                                     |
-| `patchExecutableUUID`   | `true`   | Derives a deterministic `LC_UUID` from `appId` so ad-hoc signed updates preserve macOS Local Network permissions                                      |
-| `localizedDisplayNames` | `{}`     | Writes localized app names into `*.lproj/InfoPlist.strings`, e.g. `{ "en": "Example App", "zh_CN": "示例应用" }`                                      |
-| `infoPlist`             | `{}`     | Adds or overrides Sparkle `Info.plist` keys (string/boolean/number); `SUPublicEDKey`, `SUFeedURL`, and `LSMinimumSystemVersion` are reserved          |
-| `headers`               | `"kit"`  | Electron headers strategy for compiling the native bridge; see [Electron Headers Strategy](./how-it-works.md#electron-headers-strategy)               |
-| `loadSmoke`             | `"warn"` | Post-pack bridge load test on the built `.app`: `warn` \| `required` \| `off`                                                                         |
-| `allowInsecureFeed`     | `false`  | Allows non-HTTPS `SPARKLE_FEED_URL` (e.g. `http://127.0.0.1`) at build time; only for [Local Update Debugging](./faq.md#local-update-debugging-guide) |
+| Field                   | Default  | Description                                                                                                                                                                                                                                                                     |
+| ----------------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `bridge`                | `""`     | Path to a custom Objective-C bridge source file (`.m`, relative to the app dir); empty uses the kit's minimal bridge                                                                                                                                                            |
+| `deploymentTarget`      | `"13.0"` | Minimum macOS version (e.g. `13.0`). The effective value is the highest of three — the minimum system version the app itself declares (set by Electron), this setting, and the kit's floor (13.0) — and that one value goes into the clang flags, `Info.plist`, and the appcast |
+| `patchExecutableUUID`   | `true`   | Derives a deterministic `LC_UUID` from `appId` so ad-hoc signed updates preserve macOS Local Network permissions                                                                                                                                                                |
+| `localizedDisplayNames` | `{}`     | Writes localized app names into `*.lproj/InfoPlist.strings`, e.g. `{ "en": "Example App", "zh_CN": "示例应用" }`                                                                                                                                                                |
+| `infoPlist`             | `{}`     | Adds or overrides Sparkle `Info.plist` keys (string/boolean/number); `SUPublicEDKey`, `SUFeedURL`, and `LSMinimumSystemVersion` are reserved; `SURequireSignedFeed` cannot be enabled (the kit does not sign the appcast, so the app would reject its own feed)                 |
+| `headers`               | `"kit"`  | Electron headers strategy for compiling the native bridge; see [Electron Headers Strategy](./how-it-works.md#electron-headers-strategy)                                                                                                                                         |
+| `loadSmoke`             | `"warn"` | Post-pack bridge load test on the built `.app`: `warn` \| `required` \| `off`                                                                                                                                                                                                   |
+| `allowInsecureFeed`     | `false`  | Allows non-HTTPS `SPARKLE_FEED_URL` (e.g. `http://127.0.0.1`) at build time; only for [Local Update Debugging](./faq.md#local-update-debugging-guide)                                                                                                                           |
 
 ---
 
@@ -192,11 +207,12 @@ To build two temporary versions pointing at a local HTTP update server, create a
 }
 ```
 
-Point `ERK_KIT_CONFIG` to it during packaging:
+Point `ERK_KIT_CONFIG` to it during packaging. `SPARKLE_FEED_URL` changes the feed the app reads; `SPARKLE_DOWNLOAD_URL` also points the asset URLs inside the appcast (update archive and release notes) at the local server — changing only the former means the app fetches the appcast locally and then downloads a version that does not exist from GitHub:
 
 ```bash
 ERK_KIT_CONFIG=./release-kit.trial.json \
 SPARKLE_FEED_URL="http://127.0.0.1:8787/appcast-<arch>.xml" \
+SPARKLE_DOWNLOAD_URL="http://127.0.0.1:8787" \
 npx erk build --mac --arm64
 ```
 

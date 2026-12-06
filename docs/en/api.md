@@ -132,16 +132,16 @@ Options for `init`: `--branch` (default `main`), `--head-branch` (restrict sourc
 
 These commands are invoked inside the reusable GitHub Actions workflow and CI self-tests:
 
-| Command                                                          | Purpose                                                                                                |
-| ---------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
-| `version [--dry-run]`                                            | Version gate run before `npm ci` (Node built-ins only); outputs `version` and `publish`                |
-| `workflow-check`                                                 | Verifies the installed `electron-release-kit` major version matches the calling workflow               |
-| `mac-artifacts <arm64\|x64>`                                     | macOS finalization: `codesign` verify, bridge load smoke, `appcast-*.xml` generation, `hdiutil verify` |
-| `artifact-list <mac\|win\|linux> <arch>`                         | Lists build artifacts to upload for the target                                                         |
-| `collect <artifacts-dir> <output-dir>`                           | Collects and cross-validates every declared target build                                               |
-| `checksums <assets-dir> [artifacts-dir]`                         | Generates `SHA256SUMS.txt` only (used in `dry-run` mode)                                               |
-| `publish <assets-dir> [artifacts-dir]`                           | Atomically publishes the GitHub Release                                                                |
-| `native-smoke --arch <arch> --electron <path> [--bridge <file>]` | Compiles the native bridge and load-smokes it in the specified Electron binary                         |
+| Command                                                          | Purpose                                                                                                                                                                                                                                                                    |
+| ---------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `version [--dry-run]`                                            | Version gate run before `npm ci` (Node built-ins only); outputs `version` and `publish`                                                                                                                                                                                    |
+| `workflow-check`                                                 | Verifies the installed `electron-release-kit` matches the calling workflow: same major, and it recognizes every CLI capability the workflow declares (`ERK_WORKFLOW_REQUIRES`, e.g. `release-plan@1.4.0`)                                                                  |
+| `mac-artifacts <arm64\|x64> [--config <file>]`                   | macOS finalization: cross-check the app inside the update ZIP and the DMG, `codesign` verify, bridge load smoke, `appcast-*.xml` generation, `hdiutil verify`. The private key is used only here and handed to `sign_update` via stdin — never passed to any child process |
+| `artifact-list <mac\|win\|linux> <arch> [--config <file>]`       | Lists build artifacts to upload for the target                                                                                                                                                                                                                             |
+| `collect <artifacts-dir> <output-dir> [--plan <file>]`           | Collects and cross-validates every declared target build, then compares against the previous public release (dropping an architecture or raising the minimum macOS version is rejected); `--plan` also writes a release plan                                               |
+| `checksums <assets-dir> [artifacts-dir] [--plan <file>]`         | Generates `SHA256SUMS.txt` only (used in `dry-run` mode); `--plan` re-reads the release plan and verifies the assets against it                                                                                                                                            |
+| `publish <assets-dir> [artifacts-dir] [--plan <file>]`           | Atomically publishes the GitHub Release. With `--plan` it trusts only the release plan and the verified assets and needs none of the project's config or dependencies                                                                                                      |
+| `native-smoke --arch <arch> --electron <path> [--bridge <file>]` | Compiles the native bridge and load-smokes it in the specified Electron binary                                                                                                                                                                                             |
 
 ---
 
@@ -160,13 +160,13 @@ import {
 } from 'electron-release-kit/sparkle'
 ```
 
-| Export                                           | Description                                                                                              |
-| ------------------------------------------------ | -------------------------------------------------------------------------------------------------------- |
-| `prepareSparkleSdk({ projectDir, log? })`        | Downloads and verifies the pinned Sparkle SDK from `sdk/sparkle.json`, returning its extracted directory |
-| `signArchive(file, sdkRoot)`                     | Signs an update ZIP with official `sign_update` (reads `SPARKLE_PRIVATE_KEY` via stdin)                  |
-| `renderAppcast(input)`                           | Renders the single-version `appcast` XML expected by the kit                                             |
-| `releaseUrls(repository)`                        | Returns GitHub Release `feed(arch)`, `download(version)`, and `releases` URLs                            |
-| `validateArchive(file, expected)`                | Validates `Info.plist` and main binary architecture inside an update ZIP                                 |
-| `validateAppcast(directory, expected, options?)` | Byte-for-byte compares `appcast` XML and verifies archive size & EdDSA signature                         |
+| Export                                           | Description                                                                                                                                                                                       |
+| ------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `prepareSparkleSdk({ projectDir, log? })`        | Downloads and verifies the pinned Sparkle SDK from `sdk/sparkle.json`, returning its extracted directory                                                                                          |
+| `signArchive(file, sdkRoot, { privateKey }?)`    | Signs an update ZIP with official `sign_update`. The private key comes from the argument or `SPARKLE_PRIVATE_KEY` and is passed via stdin only; it is absent from the child process's environment |
+| `renderAppcast(input)`                           | Renders the single-version `appcast` XML expected by the kit                                                                                                                                      |
+| `releaseUrls(repository)`                        | Returns GitHub Release `feed(arch)`, `download(version)`, and `releases` URLs                                                                                                                     |
+| `validateArchive(file, expected)`                | Validates `Info.plist` and main binary architecture inside an update ZIP                                                                                                                          |
+| `validateAppcast(directory, expected, options?)` | Byte-for-byte compares `appcast` XML and verifies archive size & EdDSA signature                                                                                                                  |
 
 This subpath is ESM-only. Full type declarations are in [`src/sparkle/index.d.ts`](../../src/sparkle/index.d.ts).

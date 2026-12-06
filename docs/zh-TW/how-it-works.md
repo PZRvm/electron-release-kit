@@ -53,10 +53,13 @@
 ## 關鍵工程與安全約定
 
 - **權限最小化**：版本門禁、打包、安裝包冒煙、彙總驗證都只需要讀權限；只有最後建立標籤與 Release 的發布任務持有寫權限，演練模式下它根本不執行。
-- **私鑰嚴格隔離**：`SPARKLE_PRIVATE_KEY` 僅注入 macOS 的建置與簽章步驟，Windows / Linux 任務和版本門禁均無法讀取它；呼叫官方 `sign_update` 時私鑰僅透過 `stdin` 傳入，不出現在命令列參數或日誌中。
+- **私鑰嚴格隔離**：`SPARKLE_PRIVATE_KEY` 僅注入 macOS 的收尾步驟（`erk mac-artifacts`），Windows / Linux 任務、打包過程與版本門禁均無法讀取它——打包只需要寫進應用程式的公鑰。收尾指令把私鑰從自己的環境裡取走後經 `stdin` 傳給官方 `sign_update`，之後啟動的子程序（驗簽、冒煙用的 Electron、hdiutil）環境裡都沒有它。
 - **不覆蓋已發布版本**：如果目標版本 tag 的 Release 已正式公開，發布流程會拒絕覆蓋。如果是因網路抖動留下的草稿 Release，重新執行工作流程可透過分頁列表介面依 `tag_name` 找回並繼續對帳完成發布。
 - **純文件異動自動跳過**：當 `package.json` 對應版本 tag 已存在且指向更早的提交時，門禁會檢查 git diff；如果只改動了 `**/*.md`、`docs/**`、`.github/**`、`LICENSE`（可在 `releaseInputs` 自訂），則自動跳過建置與發布。
 - **不為 DMG 計算 blockmap**：Sparkle 只讀 appcast，kit 也不發布 blockmap，所以打包時直接關掉這一步（`dmg.writeUpdateInfo: false`），省下 Intel 建置機上約 70 秒；DMG 檔案本身不變。
+- **帶寫權限的任務不執行專案程式碼**：正式發布由一個只檢出 kit 自己、只安裝 kit 相依的任務執行：它讀取彙總任務寫好的發布計劃（含每個附件的大小與 SHA-256），核對附件後發布。安裝消費方相依、執行消費方建置指令碼的任務只有讀權限。
+- **發布設定與實際發布位置一致**：electron-builder 會把 `publish` 的第一個 provider 寫進應用程式內的 `app-update.yml`，應用程式之後就去那裡查更新。kit 因此要求第一個 provider 就是這次發布要用的 GitHub 儲存庫，並拒絕設定裡的 token / password（它們會隨設定打進安裝套件）。
+- **停發架構需要顯式確認**：發布前與上一個公開版本比較，少了某個架構、或提高了 macOS 的最低系統版本都會被拒絕——那部分舊用戶將再也收不到更新；確認影響後在設定裡放行。
 - **原有 `afterPack` 鉤子自動保留**：kit 的鉤子會先執行你專案原有的 `afterPack`，確保原有鉤子看到的是原始打包產物，再把發布說明寫進輸出目錄並嵌入 Sparkle。發布說明因此在每個平台都有，只發 Windows / Linux 時同樣是發布附件。
 - **跨平台 CLI 參數相容**：工作流程統一使用 `--config` 傳參，不使用 `-c.` 點屬性寫法（Windows PowerShell 會剝掉 `-c` 前綴）。
 - **尊重專案鏡像設定**：kit 不覆蓋任何 Electron 下載鏡像環境變數，完全遵循專案自身的 `.npmrc`。

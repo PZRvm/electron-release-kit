@@ -26,7 +26,7 @@ macOS 不需要 Apple 開發者憑證即可使用官方 Sparkle + EdDSA 自動�
 
 開始前，請確認你的專案符合以下條件：
 
-- 使用 `electron-builder` 打包，且有一條產出正式建置的指令（如 `npm run build`）。
+- 使用 `electron-builder` 26.x 打包，且有一條產出正式建置的指令（如 `npm run build`）。完整的相依版本範圍見設定指南的[相依版本支援矩陣](https://github.com/PZRvm/electron-release-kit/blob/main/docs/zh-TW/configuration.md#相依版本支援矩陣)。
 - `package.json` 的 `version` 為穩定版本號（`X.Y.Z`）。
 - GitHub 儲存庫已宣告在 `electron-builder` 設定的 `publish` 欄位或 `package.json` 的 `repository` 欄位中。
 - CI 環境為 Node.js 20 或更新版本。
@@ -216,7 +216,8 @@ Windows arm64 與 Linux 預設不建置，寫上才會發布：
 | 加 Windows arm64（選用）                                 | ✅                  |
 | 加 Linux AppImage，x64 / arm64（選用，也可以只發 Linux） | ✅                  |
 | `targets` 為空                                           | ❌ 至少宣告一個目標 |
-| 其它 Linux 套件格式（deb、rpm、snap、Flatpak）           | ❌ 只發 AppImage    |
+
+**更新的信任模型**：macOS 的更新套件由 Sparkle 用 EdDSA 驗證來源（更新套件裡的應用程式另有 ad-hoc 或開發者簽章）；Windows 與 Linux 的安裝套件**沒有**獨立的來源驗證——應用程式裡的 `electron-updater` 只核對發布清單裡的 SHA-512 與檔名。這兩個平台的更新來源就是 GitHub Release 本身：能改寫儲存庫 Release 的人就能替換安裝套件。需要更強的來源保證時，設定 Windows 程式碼簽章憑證（見設定指南的選用 Secret）；Linux 目前只有校驗和這一層。
 
 `targets` 需要 electron-release-kit 1.2.0 及以上版本；只發單一平台（或 `targets` 裡沒有 macOS）需要 1.4.0 及以上版本；`win-arm64` 與 Linux 目標需要 1.3.0 及以上版本，舊版本會把它當作未知設定項報錯。完整說明見[設定指南](https://github.com/PZRvm/electron-release-kit/blob/main/docs/zh-TW/configuration.md#完整設定結構)。
 

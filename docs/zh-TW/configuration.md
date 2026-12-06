@@ -13,9 +13,12 @@
 
 本地試用或演練時，也可以透過環境變數 `ERK_KIT_CONFIG` 指定另一份設定檔路徑（會覆蓋上述自動尋找）；工作流程中對應的輸入是 `kit-config`。
 
+這份指南裡說的 electron-builder 設定（`electron-builder.yml`、`package.json` 的 `build` 欄位等）同理：`erk build --config <檔案>` 指定的設定，後續的 `erk mac-artifacts` / `erk artifact-list` 可以用同樣的 `--config` 參數或環境變數 `ERK_BUILDER_CONFIG` 沿用；不指定時按 electron-builder 自己的順序尋找（先看 `package.json` 的 `build` 欄位，再找 `electron-builder.yml` 等檔案）。`extends` 以及 JSON5 / TOML / TypeScript 格式的設定目前不支援，會直接報錯。
+
 ## 目錄
 
 - [完整設定結構](#完整設定結構)
+- [相依版本支援矩陣](#相依版本支援矩陣)
 - [設定項詳解](#設定項詳解)
 - [常見場景設定配方](#常見場景設定配方)
 - [工作流程輸入與機密](#工作流程輸入與機密)
@@ -63,6 +66,18 @@
 
 ---
 
+## 相依版本支援矩陣
+
+kit 在 `erk build` 開始時檢查相依的大版本，超出已驗證範圍時給出提醒（不阻斷）。
+
+| 相依                           | 支援範圍                       | 已驗證版本                                 | 說明                                                                             |
+| ------------------------------ | ------------------------------ | ------------------------------------------ | -------------------------------------------------------------------------------- |
+| Node.js（建置機）              | ≥ 20                           | 22（CI）、26                               | 版本門禁等指令只相依 Node 內建模組，可在 `npm ci` 之前執行                       |
+| electron-builder               | 26.x                           | 26.18.0                                    | 其它大版本的打包設定、更新清單格式可能與約定不一致                               |
+| Electron                       | 33 – 45                        | 33、45（原生橋載入冒煙）；45.3.0（全流程） | 原生橋用釘死的 headers 編譯，與 Electron 版本解耦                                |
+| electron-updater（應用程式內） | ≥ 6.6.4（發布 `win-arm64` 時） | 6.6.4                                      | 更早的版本在 ARM 裝置上會裝成 x64 安裝套件，`erk build --win --arm64` 會直接報錯 |
+| Sparkle                        | 2.10.1（釘死）                 | 2.10.1                                     | 版本與 SHA-256 記錄在 `sdk/sparkle.json`                                         |
+
 ## 設定項詳解
 
 ### `targets` · 發布目標
@@ -81,10 +96,10 @@
 
 ### `releaseInputs` · 觸發版本更新的輸入範圍
 
-| 欄位     | 預設值                                            | 說明                                                                  |
-| -------- | ------------------------------------------------- | --------------------------------------------------------------------- |
-| `paths`  | `[]`                                              | 打包輸入路徑白名單；留空表示除 `ignore` 外的儲存庫全部檔案            |
-| `ignore` | `["**/*.md", "docs/**", ".github/**", "LICENSE"]` | 僅這些路徑發生變更且版本 tag 已存在時，視為純文件異動，跳過建置與發布 |
+| 欄位     | 預設值                                            | 說明                                                                                                                                                                                                            |
+| -------- | ------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `paths`  | `[]`                                              | 打包輸入路徑白名單，相對倉庫根目錄；留空表示除 `ignore` 外的倉庫全部檔案。變更檢測覆蓋整個倉庫（Monorepo 裡共享套件、根 lockfile 變了也要重新發布），只想把檢測限定到某個應用程式自己的輸入時在這裡列出它的路徑 |
+| `ignore` | `["**/*.md", "docs/**", ".github/**", "LICENSE"]` | 僅這些路徑發生變更且版本 tag 已存在時，視為純文件異動，跳過建置與發布                                                                                                                                           |
 
 ### `artifacts` · 安裝檔命名與版本策略
 
@@ -104,16 +119,16 @@
 
 ### `sparkle` · macOS Sparkle 與原生橋
 
-| 欄位                    | 預設值   | 說明                                                                                                                                  |
-| ----------------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------- |
-| `bridge`                | `""`     | 自訂 Objective-C 原生橋原始碼路徑（`.m`，相對於應用程式目錄）；留空則使用 kit 內建的最小橋                                            |
-| `deploymentTarget`      | `"13.0"` | macOS 最低支援版本（形如 `13.0`），同步寫入編譯參數與 `Info.plist`                                                                    |
-| `patchExecutableUUID`   | `true`   | 依據 `appId` 派生穩定的 `LC_UUID`，避免 ad-hoc 簽章在版本升級後遺失 macOS 本地網路等權限                                              |
-| `localizedDisplayNames` | `{}`     | 寫入應用程式 `*.lproj/InfoPlist.strings` 的在地化名稱，例：`{ "zh_TW": "範例應用", "en": "Example App" }`                             |
-| `infoPlist`             | `{}`     | 追加或覆蓋 `Info.plist` 中的鍵（值支援字串 / 布林 / 數字）；`SUPublicEDKey`、`SUFeedURL`、`LSMinimumSystemVersion` 為保留鍵，不能覆蓋 |
-| `headers`               | `"kit"`  | 編譯原生橋使用的 Electron headers 來源，詳見 [Electron headers 策略](./how-it-works.md#electron-headers-策略)                         |
-| `loadSmoke`             | `"warn"` | 打包後用成品 `.app` 載入 `bridge.node` 的冒煙策略：`warn` \| `required` \| `off`                                                      |
-| `allowInsecureFeed`     | `false`  | 允許建置期透過 `SPARKLE_FEED_URL` 指定非 HTTPS（如 `http://127.0.0.1`）更新來源，僅用於[本地聯調更新](./faq.md#本地聯調更新完整指南)  |
+| 欄位                    | 預設值   | 說明                                                                                                                                                                                                                          |
+| ----------------------- | -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `bridge`                | `""`     | 自訂 Objective-C 原生橋原始碼路徑（`.m`，相對於應用程式目錄）；留空則使用 kit 內建的最小橋                                                                                                                                    |
+| `deploymentTarget`      | `"13.0"` | macOS 最低支援版本（形如 `13.0`）。實際取三個值的最高者——應用程式自帶的最低系統版本（由 Electron 決定）、這個設定、kit 的下限（13.0）——同一個值寫入編譯參數、`Info.plist` 與 appcast                                          |
+| `patchExecutableUUID`   | `true`   | 依據 `appId` 派生穩定的 `LC_UUID`，避免 ad-hoc 簽章在版本升級後遺失 macOS 本地網路等權限                                                                                                                                      |
+| `localizedDisplayNames` | `{}`     | 寫入應用程式 `*.lproj/InfoPlist.strings` 的在地化名稱，例：`{ "zh_TW": "範例應用", "en": "Example App" }`                                                                                                                     |
+| `infoPlist`             | `{}`     | 追加或覆蓋 `Info.plist` 中的鍵（值支援字串 / 布林 / 數字）；`SUPublicEDKey`、`SUFeedURL`、`LSMinimumSystemVersion` 為保留鍵，不能覆蓋；`SURequireSignedFeed` 不能開啟（kit 不簽 appcast，啟用後應用程式會拒絕自己的更新來源） |
+| `headers`               | `"kit"`  | 編譯原生橋使用的 Electron headers 來源，詳見 [Electron headers 策略](./how-it-works.md#electron-headers-策略)                                                                                                                 |
+| `loadSmoke`             | `"warn"` | 打包後用成品 `.app` 載入 `bridge.node` 的冒煙策略：`warn` \| `required` \| `off`                                                                                                                                              |
+| `allowInsecureFeed`     | `false`  | 允許建置期透過 `SPARKLE_FEED_URL` 指定非 HTTPS（如 `http://127.0.0.1`）更新來源，僅用於[本地聯調更新](./faq.md#本地聯調更新完整指南)                                                                                          |
 
 ---
 
@@ -192,11 +207,12 @@ kit 內建橋採用極簡設計：使用官方 `SPUStandardUserDriver` 標準更
 }
 ```
 
-打包時透過環境變數指向這份設定即可：
+打包時透過環境變數指向這份設定。`SPARKLE_FEED_URL` 改應用程式讀取的更新來源；`SPARKLE_DOWNLOAD_URL` 讓 appcast 裡的附件位址（更新套件與發布說明）也指向本地服務——只改前者的話，應用程式會從本地拿到 appcast、卻按裡面的位址去 GitHub 下一個並不存在的版本：
 
 ```bash
 ERK_KIT_CONFIG=./release-kit.trial.json \
 SPARKLE_FEED_URL="http://127.0.0.1:8787/appcast-<arch>.xml" \
+SPARKLE_DOWNLOAD_URL="http://127.0.0.1:8787" \
 npx erk build --mac --arm64
 ```
 

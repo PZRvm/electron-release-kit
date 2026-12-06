@@ -38,7 +38,7 @@
 
 ### 4. 我有 Apple 开发者证书，怎么配合本工具使用？
 
-- **解决方法**：在项目的 `electron-builder` 配置里设置 `mac.identity`，并按 `electron-builder` 文档配置证书环境变量（如 `CSC_LINK` 和 `CSC_KEY_PASSWORD`）。kit 只在**未提供证书材料**时才默认使用 `mac.identity: "-"`（ad-hoc 签名）。
+- **解决方法**：在项目的 `electron-builder` 配置里设置 `mac.identity`。本地打包时按 `electron-builder` 文档设置证书环境变量（`CSC_LINK`、`CSC_KEY_PASSWORD`）；在 GitHub Actions 里，仓库 Secret 不会自动变成环境变量——把证书（p12 的 Base64）与密码填进仓库 Secrets，再在调用可复用工作流时通过 `secrets.macos-certificate` / `secrets.macos-certificate-password` 传入，它们只会注入 macOS 的打包步骤。Windows 证书同理（`windows-certificate` / `windows-certificate-password`）。kit 只在 **macOS 没有提供证书材料**时才默认使用 `mac.identity: "-"`（ad-hoc 签名）；只提供 Windows 证书不影响 macOS。
 
 ### 5. CI 里 macOS 签名校验失败
 
@@ -96,18 +96,32 @@
 
 ### 第 2 步：构建旧版本与新版本
 
-通过 `SPARKLE_FEED_URL`（模板支持 `<arch>` 占位符）指向本地 HTTP 服务，并用 `ERK_KIT_CONFIG` 指定试用配置：
+`SPARKLE_FEED_URL`（模板支持 `<arch>` 占位符）让应用读取本地的更新源，`SPARKLE_DOWNLOAD_URL` 让 appcast 里的附件地址（更新包与发布说明）也指向本地服务，`ERK_KIT_CONFIG` 指定试用配置：
 
 ```bash
 export ERK_KIT_CONFIG=./release-kit.trial.json
 export SPARKLE_PUBLIC_ED_KEY="<你的测试公钥>"
 export SPARKLE_PRIVATE_KEY="<你的测试私钥>"
 export SPARKLE_FEED_URL="http://127.0.0.1:8787/appcast-<arch>.xml"
+export SPARKLE_DOWNLOAD_URL="http://127.0.0.1:8787"
+feed=$(mktemp -d)   # 本地服务目录；appcast 里的附件地址是 <SPARKLE_DOWNLOAD_URL>/v<版本>/…
 
-# 构建旧版（例如 1.0.0）与新版（例如 1.0.1），打包后用 mac-artifacts 生成 appcast
+# 旧版（例如 1.0.0）：安装它，用来演练“发现更新 → 下载 → 验签 → 替换重启”
 npx erk build --mac --arm64 -c.extraMetadata.version=1.0.0
-# 将新版产物与 appcast-arm64.xml 放到本地 HTTP 服务目录并在 8787 端口启动服务
+npx erk mac-artifacts arm64
+
+# 新版（例如 1.0.1）：打包、签发 appcast，再把新版的产物放进本地服务目录
+npx erk build --mac --arm64 -c.extraMetadata.version=1.0.1
+npx erk mac-artifacts arm64
+mkdir -p "$feed/v1.0.1"
+cp dist/appcast-arm64.xml "$feed/"
+cp dist/<包名>-1.0.1-mac-arm64.zip dist/release-notes-v1.0.1.md "$feed/v1.0.1/"
+
+# 在 8787 端口启动服务：服务根目录就是 appcast 里附件地址的基址
+python3 -m http.server 8787 --directory "$feed"
 ```
+
+`SPARKLE_DOWNLOAD_URL` 不可省略：只改 `SPARKLE_FEED_URL` 的话，应用会从本地拿到 appcast，却按里面指向 GitHub 的地址去下载一个并不存在的版本。
 
 如需在自定义脚本中为打补丁后的测试归档重新签名与生成 `appcast`，可使用 [`electron-release-kit/sparkle`](./api.md#本地试用底层接口electron-release-kitsparkle)。
 
