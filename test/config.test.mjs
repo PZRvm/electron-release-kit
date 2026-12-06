@@ -7,6 +7,7 @@ import {
   defaultConfig,
   fill,
   loadKitConfig,
+  resolveDownloadBase,
   resolveFeedUrl,
   resolveRepository,
   resolveTargets
@@ -204,6 +205,97 @@ test('resolveFeedUrl：默认指向 Latest Release，构建期可覆盖，非 HT
     env: local
   })
   assert.equal(allowed.insecure, true)
+})
+
+// 隐患 9：electron-builder 把 publish 的第一个 provider 写进应用（app-update.yml），应用以后就去那里查更新。
+test('resolveRepository：publish 的第一个 provider 必须是 GitHub；配置里的凭证会被打进安装包，直接拒绝', () => {
+  const generic = { provider: 'generic', url: 'https://mirror.example' }
+  const github = { provider: 'github', owner: 'a', repo: 'b' }
+  // kit 会把附件发到 a/b，应用却会去 mirror.example 查更新。
+  assert.throws(
+    () => resolveRepository({ publish: [generic, github], env: {} }),
+    /第一个 provider（generic）写进应用.*github 放在 publish 的第一项/
+  )
+  assert.throws(
+    () => resolveRepository({ publish: { provider: 's3', bucket: 'x' }, env: {} }),
+    /第一个 provider（s3）/
+  )
+  // token / password 会随 provider 配置写进应用内的 app-update.yml。
+  assert.throws(
+    () => resolveRepository({ publish: { ...github, token: 'ghp_secret' }, env: {} }),
+    /不能写 token.*随安装包分发/
+  )
+  assert.throws(
+    () => resolveRepository({ publish: [{ ...generic, password: 'secret' }, github], env: {} }),
+    /不能写 password/
+  )
+  // github 在第一位时照常；"github" 不带 owner / repo 时回退到 package.json 的 repository，与 electron-builder 一致。
+  assert.deepEqual(resolveRepository({ publish: [github, generic], env: {} }), {
+    owner: 'a',
+    repo: 'b',
+    source: 'publish'
+  })
+  assert.equal(
+    resolveRepository({
+      publish: { provider: 'github' },
+      pkg: { repository: 'github:c/d' },
+      env: {}
+    }).repo,
+    'd'
+  )
+})
+
+// 隐患 30：kit 不签 appcast，打开 SURequireSignedFeed 的应用会拒绝自己的更新源。
+test('sparkle.infoPlist 不能设置 SURequireSignedFeed', async () => {
+  const dir = configDir('release-kit.config.json', {
+    sparkle: { infoPlist: { SURequireSignedFeed: true } }
+  })
+  await assert.rejects(loadKitConfig(dir), /SURequireSignedFeed.*不签 appcast/)
+  // 关闭它是允许的（也是默认值）。
+  const off = configDir('release-kit.config.json', {
+    sparkle: { infoPlist: { SURequireSignedFeed: false } }
+  })
+  assert.equal((await loadKitConfig(off)).config.sparkle.infoPlist.SURequireSignedFeed, false)
+})
+
+test('兼容性开关默认关闭，只接受布尔值', async () => {
+  assert.deepEqual(defaultConfig().release, {
+    bodyFooter: '',
+    allowDroppedTargets: false,
+    allowRaisedMinimumSystemVersion: false
+  })
+  const dir = configDir('release-kit.config.json', { release: { allowDroppedTargets: true } })
+  assert.equal((await loadKitConfig(dir)).config.release.allowDroppedTargets, true)
+  const wrong = configDir('release-kit.config.json', { release: { allowDroppedTargets: 'yes' } })
+  await assert.rejects(loadKitConfig(wrong), /应为布尔值/)
+})
+
+test('resolveDownloadBase：本地联调时 appcast 的附件地址跟着指向本地服务', () => {
+  const config = defaultConfig()
+  assert.equal(resolveDownloadBase({ config, env: {} }), undefined)
+  assert.equal(
+    resolveDownloadBase({ config, env: { SPARKLE_DOWNLOAD_URL: 'https://cdn.example/releases/' } }),
+    'https://cdn.example/releases'
+  )
+  assert.throws(
+    () => resolveDownloadBase({ config, env: { SPARKLE_DOWNLOAD_URL: 'http://127.0.0.1:8787' } }),
+    /不是 HTTPS.*allowInsecureFeed/
+  )
+  assert.equal(
+    resolveDownloadBase({
+      config: { ...config, sparkle: { ...config.sparkle, allowInsecureFeed: true } },
+      env: { SPARKLE_DOWNLOAD_URL: 'http://127.0.0.1:8787' }
+    }),
+    'http://127.0.0.1:8787'
+  )
+  assert.throws(
+    () => resolveDownloadBase({ config, env: { SPARKLE_DOWNLOAD_URL: 'cdn.example' } }),
+    /必须是 http\(s\) 地址/
+  )
+  assert.throws(
+    () => resolveDownloadBase({ config, env: { SPARKLE_DOWNLOAD_URL: 'https://x/"<script>' } }),
+    /必须是 http\(s\) 地址/
+  )
 })
 
 test('fill 替换占位符并拒绝未知占位符', () => {

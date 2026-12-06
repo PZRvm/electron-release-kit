@@ -160,6 +160,62 @@ test('标签在别的提交且只有文档变化时跳过发布', () => {
   assert.match(result.reason, /跳过/)
 })
 
+// 隐患 25：monorepo 里应用的子目录之外（共享包、根 lockfile）的变化也是这个应用的打包输入。
+test('monorepo：应用目录之外的共享包变化不算纯文档改动', () => {
+  const repo = tempDir('erk-gate-')
+  initRepo(repo)
+  const app = join(repo, 'apps', 'desktop')
+  write(join(repo, 'packages', 'shared', 'index.js'), 'v1\n')
+  write(
+    join(app, 'package.json'),
+    `${JSON.stringify({ name: 'desktop', version: '1.0.0' }, null, 2)}\n`
+  )
+  write(join(app, 'changelogs', 'release-notes-v1.0.0.md'), '首个版本')
+  commitAll(repo, 'init')
+  gitIn(repo, 'tag', 'v1.0.0')
+  // 应用目录一个字都没改，改的是它依赖的共享包与根目录的 lockfile。
+  write(join(repo, 'packages', 'shared', 'index.js'), 'v2：修了一个崩溃\n')
+  write(join(repo, 'package-lock.json'), '{}')
+  commitAll(repo, 'fix shared package')
+  // 以前：在 apps/desktop 里跑门禁，git diff 只看当前目录，被当成“无变化”而跳过发布。
+  assert.throws(
+    () => checkVersion({ config: defaultConfig(), cwd: app }),
+    /v1\.0\.0 已被使用且应用或打包文件发生变化.*(packages\/shared\/index\.js|package-lock\.json)/
+  )
+  // 只有文档变化时照常跳过。
+  const docs = tempDir('erk-gate-')
+  initRepo(docs)
+  write(
+    join(docs, 'apps', 'desktop', 'package.json'),
+    `${JSON.stringify({ name: 'desktop', version: '1.0.0' }, null, 2)}\n`
+  )
+  write(join(docs, 'apps', 'desktop', 'changelogs', 'release-notes-v1.0.0.md'), '首个版本')
+  commitAll(docs, 'init')
+  gitIn(docs, 'tag', 'v1.0.0')
+  write(join(docs, 'packages', 'shared', 'README.md'), '# 文档')
+  commitAll(docs, 'docs only')
+  assert.equal(
+    checkVersion({ config: defaultConfig(), cwd: join(docs, 'apps', 'desktop') }).publish,
+    false
+  )
+  // releaseInputs.paths 相对仓库根目录：用它把检测范围限定到这个应用自己的输入。
+  const scoped = tempDir('erk-gate-')
+  initRepo(scoped)
+  write(
+    join(scoped, 'apps', 'desktop', 'package.json'),
+    `${JSON.stringify({ name: 'desktop', version: '1.0.0' }, null, 2)}\n`
+  )
+  write(join(scoped, 'apps', 'desktop', 'changelogs', 'release-notes-v1.0.0.md'), '首个版本')
+  write(join(scoped, 'apps', 'mobile', 'index.js'), 'mobile v1\n')
+  commitAll(scoped, 'init')
+  gitIn(scoped, 'tag', 'v1.0.0')
+  write(join(scoped, 'apps', 'mobile', 'index.js'), 'mobile v2\n')
+  commitAll(scoped, 'mobile change')
+  const config = defaultConfig()
+  config.releaseInputs.paths = ['apps/desktop']
+  assert.equal(checkVersion({ config, cwd: join(scoped, 'apps', 'desktop') }).publish, false)
+})
+
 test('标签在别的提交且打包输入变化时要求更新版本', () => {
   const dir = project()
   gitIn(dir, 'tag', 'v1.0.0')
