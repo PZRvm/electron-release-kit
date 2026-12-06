@@ -217,7 +217,7 @@ Windows arm64 and Linux are opt-in: list them to build and publish them.
 | Empty `targets`                                                   | ❌ declare at least one target |
 | Other Linux package formats (deb, rpm, snap, Flatpak)             | ❌ AppImage only               |
 
-## `targets` requires electron-release-kit 1.2.0 or later; a single-platform release (or any `targets` list without macOS) requires 1.4.0 or later; `win-arm64` and the Linux targets require 1.3.0 or later. Older versions reject unknown keys. See [Configuration](https://github.com/PZRvm/electron-release-kit/blob/main/docs/en/configuration.md#full-configuration-schema) for the full reference.
+`targets` requires electron-release-kit 1.2.0 or later; a single-platform release (or any `targets` list without macOS) requires 1.4.0 or later; `win-arm64` and the Linux targets require 1.3.0 or later. Older versions reject unknown keys. See [Configuration](https://github.com/PZRvm/electron-release-kit/blob/main/docs/en/configuration.md#full-configuration-schema) for the full reference.
 
 ## Common workflow inputs
 

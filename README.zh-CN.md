@@ -218,7 +218,7 @@ Windows arm64 与 Linux 默认不构建，写上才会发布：
 | `targets` 为空                                           | ❌ 至少声明一个目标 |
 | 其它 Linux 包格式（deb、rpm、snap、Flatpak）             | ❌ 只发 AppImage    |
 
-## `targets` 需要 electron-release-kit 1.2.0 及以上版本；只发单一平台（或 `targets` 里没有 macOS）需要 1.4.0 及以上版本；`win-arm64` 与 Linux 目标需要 1.3.0 及以上版本，旧版本会把它当作未知配置项报错。完整说明见[配置指南](https://github.com/PZRvm/electron-release-kit/blob/main/docs/configuration.md#完整配置结构)。
+`targets` 需要 electron-release-kit 1.2.0 及以上版本；只发单一平台（或 `targets` 里没有 macOS）需要 1.4.0 及以上版本；`win-arm64` 与 Linux 目标需要 1.3.0 及以上版本，旧版本会把它当作未知配置项报错。完整说明见[配置指南](https://github.com/PZRvm/electron-release-kit/blob/main/docs/configuration.md#完整配置结构)。
 
 ## 常用工作流输入
 

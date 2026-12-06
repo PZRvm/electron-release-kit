@@ -218,7 +218,7 @@ Windows arm64 與 Linux 預設不建置，寫上才會發布：
 | `targets` 為空                                           | ❌ 至少宣告一個目標 |
 | 其它 Linux 套件格式（deb、rpm、snap、Flatpak）           | ❌ 只發 AppImage    |
 
-## `targets` 需要 electron-release-kit 1.2.0 及以上版本；只發單一平台（或 `targets` 裡沒有 macOS）需要 1.4.0 及以上版本；`win-arm64` 與 Linux 目標需要 1.3.0 及以上版本，舊版本會把它當作未知設定項報錯。完整說明見[設定指南](https://github.com/PZRvm/electron-release-kit/blob/main/docs/zh-TW/configuration.md#完整設定結構)。
+`targets` 需要 electron-release-kit 1.2.0 及以上版本；只發單一平台（或 `targets` 裡沒有 macOS）需要 1.4.0 及以上版本；`win-arm64` 與 Linux 目標需要 1.3.0 及以上版本，舊版本會把它當作未知設定項報錯。完整說明見[設定指南](https://github.com/PZRvm/electron-release-kit/blob/main/docs/zh-TW/configuration.md#完整設定結構)。
 
 ## 常用的工作流程輸入
 
