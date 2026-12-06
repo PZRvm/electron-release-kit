@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
 import {
+  existsSync,
   lstatSync,
   mkdirSync,
   readdirSync,
@@ -401,6 +402,118 @@ test('可复用工作流声明了必需输入与机密，权限只降不升', ()
   }
 })
 
+test('私钥只出现在 macOS 收尾这一步；可选的代码签名证书只注入对应平台的打包步骤', () => {
+  const parsed = yaml.load(readFileSync(join('.github', 'workflows', 'release.yml'), 'utf8'))
+  const { jobs } = parsed
+  const { secrets } = parsed.on.workflow_call
+  const stepsUsing = (secret) =>
+    Object.entries(jobs).flatMap(([job, definition]) =>
+      [definition.env, ...(definition.steps || []).map((step) => step.env)]
+        .filter(Boolean)
+        .filter((env) => Object.values(env).includes(`\${{ secrets.${secret} }}`))
+        .map(() => job)
+    )
+  // 只有构建任务里的收尾这一步拿到私钥。打包步骤以前也拿着它：electron-builder、项目配置与钩子都能读到。
+  assert.deepEqual(stepsUsing('SPARKLE_PRIVATE_KEY'), ['build'])
+  const build = jobs.build.steps
+  const package_ = build.filter((step) => step.name?.startsWith('生成安装包'))
+  assert.equal(package_.length, 2)
+  for (const step of package_) {
+    assert.equal(JSON.stringify(step.env).includes('SPARKLE_PRIVATE_KEY'), false)
+  }
+  const finalize = build.find((step) => step.name === '校验 macOS 产物并生成 appcast')
+  assert.equal(finalize.env.SPARKLE_PRIVATE_KEY, '\${{ secrets.SPARKLE_PRIVATE_KEY }}')
+  // 证书都是可选的，并且只交给对应平台。
+  for (const name of [
+    'macos-certificate',
+    'macos-certificate-password',
+    'windows-certificate',
+    'windows-certificate-password'
+  ]) {
+    assert.equal(secrets[name].required, false)
+  }
+  const macStep = package_.find((step) => step.if == "runner.os == 'macOS'")
+  const otherStep = package_.find((step) => step.if == "runner.os != 'macOS'")
+  assert.deepEqual(macStep.env, {
+    CSC_LINK: '\${{ secrets.macos-certificate }}',
+    CSC_KEY_PASSWORD: '\${{ secrets.macos-certificate-password }}'
+  })
+  assert.deepEqual(otherStep.env, {
+    WIN_CSC_LINK: '\${{ secrets.windows-certificate }}',
+    WIN_CSC_KEY_PASSWORD: '\${{ secrets.windows-certificate-password }}'
+  })
+})
+
+test('直接调用可复用工作流时，没合并的 PR 进不了正式发布；工作流声明它需要的 CLI 能力', () => {
+  const parsed = yaml.load(readFileSync(join('.github', 'workflows', 'release.yml'), 'utf8'))
+  const guard = parsed.jobs.prepare.if
+  // 演练模式跳过来源判断。
+  assert.match(guard, /^inputs\.dry-run \|\|/)
+  assert.match(guard, /github\.event\.pull_request\.merged == true/)
+  assert.match(guard, /github\.event\.pull_request\.head\.repo\.full_name == github\.repository/)
+  const check = parsed.jobs.build.steps.find((step) => step.name === '校验 kit 与工作流版本一致')
+  assert.equal(check.env.ERK_WORKFLOW_REQUIRES, 'release-plan@1.4.0')
+  // 其它任务都依赖版本门禁，门禁不放行时它们不会运行。
+  for (const name of ['build', 'collect']) {
+    assert.ok(parsed.jobs[name].needs.includes('prepare'))
+  }
+  assert.ok(parsed.jobs.publish.needs.includes('prepare'))
+})
+
+test('带写权限的发布任务不检出消费方的仓库、不运行项目代码；命令里的路径经环境变量传入', () => {
+  const parsed = yaml.load(readFileSync(join('.github', 'workflows', 'release.yml'), 'utf8'))
+  const { publish, collect } = parsed.jobs
+  // 发布任务只检出 kit 自己（与工作流同一个提交），只安装 kit 的生产依赖。
+  const checkout = publish.steps.find((step) => String(step.uses).startsWith('actions/checkout@'))
+  assert.equal(checkout.with.repository, '\${{ job.workflow_repository }}')
+  assert.equal(
+    checkout.with.ref,
+    '\${{ inputs.dry-run && github.event.pull_request.head.repo.full_name == job.workflow_repository && github.event.pull_request.head.sha || job.workflow_sha }}'
+  )
+  assert.ok(
+    publish.steps.some(
+      (step) => step.run === 'npm ci --prefix .release-kit-src --omit=dev --no-audit --no-fund'
+    )
+  )
+  assert.equal(JSON.stringify(publish).includes('inputs.install-command'), false)
+  assert.equal(JSON.stringify(publish).includes('inputs.build-command'), false)
+  // 令牌只交给发布这一步。
+  const tokenSteps = publish.steps.filter((step) => JSON.stringify(step).includes('github.token'))
+  assert.deepEqual(
+    tokenSteps.map((step) => step.name),
+    ['发布']
+  )
+  assert.match(
+    tokenSteps[0].run,
+    /publish "\$ERK_OUTPUT_DIRECTORY\/release-assets" --plan "\$ERK_OUTPUT_DIRECTORY\/release-plan\.json"/
+  )
+  // 汇总任务里，运行项目代码的步骤拿不到令牌；令牌只交给 erk collect（兼容性检查要读上一个 Release）。
+  assert.equal(collect.permissions, undefined)
+  const collectToken = collect.steps.filter((step) => JSON.stringify(step).includes('github.token'))
+  assert.deepEqual(
+    collectToken.map((step) => step.name),
+    ['合并并校验更新附件']
+  )
+  // 任何 shell 命令都不直接拼接目录类输入（引号、命令替换会被 shell 执行）。
+  for (const [name, job] of Object.entries(parsed.jobs)) {
+    for (const step of job.steps || []) {
+      if (typeof step.run !== 'string') continue
+      for (const input of ['output-directory', 'working-directory']) {
+        assert.equal(step.run.includes(`\${{ inputs.${input} }}`), false, `${name}: ${step.name}`)
+      }
+    }
+  }
+  assert.equal(collect.env.ERK_OUTPUT_DIRECTORY, '\${{ inputs.output-directory }}')
+  assert.equal(publish.env.ERK_OUTPUT_DIRECTORY, '\${{ inputs.output-directory }}')
+  assert.match(
+    collect.steps.find((step) => step.name === '合并并校验更新附件').run,
+    /collect "\$ERK_OUTPUT_DIRECTORY\/update-artifacts" "\$ERK_OUTPUT_DIRECTORY\/release-assets" --plan "\$ERK_OUTPUT_DIRECTORY\/release-plan\.json"/
+  )
+  // 正式发布在整个仓库内串行。
+  assert.equal(publish.concurrency.group, 'release-publish')
+  assert.equal(publish.concurrency['cancel-in-progress'], false)
+})
+
 test('可复用工作流的阶段依赖：冒烟只等构建，汇总与冒烟并行，正式发布等两者都通过', () => {
   const { jobs } = yaml.load(readFileSync(join('.github', 'workflows', 'release.yml'), 'utf8'))
   const needs = (name) => jobs[name].needs.map((job) => String(job))
@@ -450,30 +563,28 @@ test('可复用工作流的阶段依赖：冒烟只等构建，汇总与冒烟�
     /format\('release-pr-\{0\}', github\.event\.pull_request\.number \|\| github\.run_id\)/
   )
   assert.equal(group['cancel-in-progress'], false)
-  // 汇总任务把校验过的附件和构建清单一起交给发布任务。
-  const upload = jobs.collect.steps.find((step) =>
+  // 汇总任务把校验过的附件和发布计划一起交给发布任务；发布任务原样下载。
+  const upload = jobs.collect.steps.find(
+    (step) => step.id !== 'version' && step.run?.includes('upload-artifact')
+  )
+  const uploads = jobs.collect.steps.filter((step) =>
     String(step.uses).startsWith('actions/upload-artifact@')
   )
-  assert.equal(upload.with.name, 'release-assets')
-  assert.match(upload.with.path, /release-assets\n.*erk-manifest-\*\.json/)
-  const download = jobs.publish.steps.find((step) =>
+  assert.equal(uploads.length, 1)
+  assert.equal(uploads[0].with.name, 'release-assets')
+  assert.match(uploads[0].with.path, /release-assets\n.*release-plan\.json/)
+  const downloads = jobs.publish.steps.filter((step) =>
     String(step.uses).startsWith('actions/download-artifact@')
   )
-  assert.equal(download.with.name, 'release-assets')
-  // 带写权限的发布任务里只有发布这一步拿到令牌。
-  const tokenSteps = jobs.publish.steps.filter((step) =>
-    JSON.stringify(step).includes('github.token')
-  )
-  assert.deepEqual(
-    tokenSteps.map((step) => step.name),
-    ['发布']
-  )
+  assert.equal(downloads[0].with.name, 'release-assets')
 })
 
-test('冒烟任务定位安装包的脚本：按扩展名找到的路径是真实存在的绝对路径', () => {
+test('冒烟任务定位安装包的脚本：目录名经环境变量传入，找到的是真实存在的绝对路径', () => {
   const step = yaml
     .load(readFileSync(join('.github', 'workflows', 'release.yml'), 'utf8'))
-    .jobs.smoke.steps.find((step) => step.id === 'installer').run
+    .jobs.smoke.steps.find((step) => step.id === 'installer')
+  // 脚本里不出现工作流输入：目录名与扩展名都经环境变量传入，输入里有引号或命令替换也不会被 shell 执行。
+  assert.doesNotMatch(step.run, /\$\{\{/)
   // 模拟一个 monorepo：工作区根目录与应用目录（working-directory）不是同一个目录。
   const workspace = tempDir('erk-smoke-path-')
   const folder = join(workspace, 'apps', 'desktop', 'dist', 'smoke', 'installer-linux-x64')
@@ -483,22 +594,35 @@ test('冒烟任务定位安装包的脚本：按扩展名找到的路径是真�
   // 同目录里还有清单与发布说明，不能被当成安装包。
   writeFileSync(join(folder, 'latest-linux.yml'), 'x')
   writeFileSync(join(folder, 'release-notes-v1.2.3.md'), 'x')
-  const script = step
-    .replaceAll('${{ inputs.working-directory }}', 'apps/desktop')
-    .replaceAll('${{ inputs.output-directory }}', 'dist')
-    .replaceAll('${{ matrix.platform }}', 'linux')
-    .replaceAll('${{ matrix.arch }}', 'x64')
-    .replaceAll('${{ matrix.ext }}', 'AppImage')
   const output = join(workspace, 'output')
-  const result = spawnSync('bash', ['-e', '-o', 'pipefail', '-c', script], {
+  const result = spawnSync('bash', ['-e', '-o', 'pipefail', '-c', step.run], {
     cwd: join(workspace, 'apps', 'desktop'),
-    env: { PATH: process.env.PATH, GITHUB_WORKSPACE: workspace, GITHUB_OUTPUT: output },
+    env: {
+      PATH: process.env.PATH,
+      GITHUB_WORKSPACE: workspace,
+      GITHUB_OUTPUT: output,
+      ERK_SMOKE_DIR: 'apps/desktop/dist/smoke/installer-linux-x64',
+      ERK_SMOKE_EXT: 'AppImage'
+    },
     encoding: 'utf8'
   })
   assert.equal(result.status, 0, result.stderr)
   // 第一次 CI 就是这里错了：拼出来的路径漏了应用目录，冒烟脚本找不到安装包。
   assert.equal(readFileSync(output, 'utf8'), `path=${installer}\n`)
-  assert.equal(statSync(installer).isFile(), true)
+  // 目录名里带着引号与命令替换时也只是路径，不会被 shell 执行。
+  const hostile = spawnSync('bash', ['-e', '-o', 'pipefail', '-c', step.run], {
+    cwd: workspace,
+    env: {
+      PATH: process.env.PATH,
+      GITHUB_WORKSPACE: workspace,
+      GITHUB_OUTPUT: join(workspace, 'output2'),
+      ERK_SMOKE_DIR: 'apps/"; touch pwned; echo "',
+      ERK_SMOKE_EXT: 'AppImage'
+    },
+    encoding: 'utf8'
+  })
+  assert.equal(hostile.status, 0, hostile.stderr)
+  assert.equal(existsSync(join(workspace, 'pwned')), false)
 })
 
 test('发布到 npm 的工作流只被版本标签触发', () => {
