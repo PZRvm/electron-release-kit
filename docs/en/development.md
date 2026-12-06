@@ -53,13 +53,13 @@ Requires Node.js >= 20 and uses Node's built-in test runner:
 ![Kit self-test CI pipeline](../assets/en/github-actions-pipeline.png)
 
 1. **Unit tests & static checks**: Runs `npm test`, `npm run format:check`, and `actionlint`.
-2. **4-matrix native bridge smoke tests**: Compiles both the built-in bridge and `test/fixtures/custom-bridge.m` using the pinned headers in `sdk/sparkle.json`, then load-tests them in **Electron 33 and Electron 45 (macOS arm64 + x64)**.
-3. **Ephemeral keys + end-to-end `dry-run` release**: Generates throwaway Sparkle EdDSA keys on the fly and runs `release.yml` end-to-end against `examples/plain` with all six targets declared (without creating tags or GitHub Releases).
-4. **Installer launch smoke**: Downloads the Windows (x64 / arm64) and Linux AppImage (x64 / arm64) installers from the rehearsal onto runners of the matching architecture, installs them silently or launches them directly, and expects the app to exit cleanly on its own via `ERK_EXAMPLE_QUIT_AFTER_MS` — a stand-in for physical test machines.
+2. **Release config schema check**: Validates the config the kit generates against the electron-builder version pinned by the example app, so an unknown or misplaced key is caught here.
+3. **4-matrix native bridge smoke tests**: Compiles both the built-in bridge and `test/fixtures/custom-bridge.m` using the pinned headers in `sdk/sparkle.json`, then load-tests them in **Electron 33 and Electron 45 (macOS arm64 + x64)**.
+4. **Ephemeral keys + `dry-run` release drill**: Generates throwaway Sparkle EdDSA keys on the fly and runs `release.yml`'s version gate and per-target builds against `examples/plain` with all six targets declared (without creating tags or GitHub Releases). The drill only waits for the keys and runs in parallel with the items above: the Intel Mac build is the slowest, so the earlier it starts the better.
+5. **Installer launch smoke**: As soon as a target's build finishes, its Windows (x64 / arm64) or Linux AppImage (x64 / arm64) installer is downloaded onto a runner of the matching architecture, installed silently or launched directly (`examples/plain/scripts/smoke.mjs`). The app checks `process.arch`, and only after its page finishes loading does it quit cleanly on its own via `ERK_EXAMPLE_QUIT_AFTER_MS` — exit code 0 means pass; a failed page load or a mismatched architecture exits non-zero. It runs in parallel with the next step.
+6. **Collection**: Once every build has finished, `erk collect` merges and cross-validates the assets; in dry-run mode `erk checksums` then writes the checksum file. It neither waits for the smoke tests nor is waited on by them.
 
-In addition, [Single-platform self-test](../../.github/workflows/selftest-single-platform.yml) runs a separate **Windows-only release drill** on the same triggers: it declares just the two Windows targets via `examples/plain/release-kit.win-only.json` and provides no Sparkle keys at all, exercising the version gate, both Windows builds, and the collection step. It is a separate run because artifact names must be unique within one run.
-
----
+## The whole pipeline is bounded by the slowest build (Intel Mac); smoke tests and collection no longer queue up behind it in sequence.
 
 ## Publishing a New Release (Maintainers)
 
@@ -101,4 +101,4 @@ In addition, [Single-platform self-test](../../.github/workflows/selftest-single
 
 ## Example App
 
-[`examples/plain`](../../examples/plain) is a minimal bundler-free HTML Electron app demonstrating `initSparkle()` integration and serving as the build target for `selftest.yml`'s `dry-run` release pipeline.
+[`examples/plain`](../../examples/plain) is a minimal bundler-free HTML Electron app demonstrating `initSparkle()` integration and serving as the build target for `selftest.yml`'s `dry-run` release pipeline. `src/ci-smoke.js` and `scripts/smoke.mjs` exist only for the CI smoke tests: the former checks the process architecture inside the app and quits automatically only after the page has loaded; the latter installs and launches the installer on the runner.

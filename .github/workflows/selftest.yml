@@ -133,7 +133,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           list="repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/artifacts?per_page=100"
-          for id in $(gh api "$list" --paginate --jq '.artifacts[] | select(.name | startswith("installer-")) | .id'); do
+          for id in $(gh api "$list" --paginate --jq '.artifacts[] | select((.name | startswith("installer-")) or .name == "release-assets") | .id'); do
             gh api -X DELETE "repos/$GITHUB_REPOSITORY/actions/artifacts/$id" \
               || echo "::warning::无法删除旧产物 $id（令牌可能没有写权限）"
           done
@@ -146,9 +146,10 @@ jobs:
             echo "private=$(grep -E "$pattern" "$RUNNER_TEMP/keys.txt" | tail -n 1)"
           } >> "$GITHUB_OUTPUT"
 
+  # 演练只依赖一次性密钥，与单元测试、原生桥冒烟并行：最慢的是 Intel Mac 的打包，越早开工越好。
   release:
     name: 发布流程演练（不发布）
-    needs: [unit, native, keys]
+    needs: [keys]
     uses: ./.github/workflows/release.yml
     permissions:
       contents: write
@@ -157,71 +158,10 @@ jobs:
       # 示例用 file:../.. 链接本仓库，npm 不会替被链接的包安装它自己的依赖，需要单独装一次。
       install-command: npm ci && npm ci --prefix ../.. --omit=dev
       build-command: npm run build
+      # 演练产出的安装包在真实的 Windows / Linux 上装一遍、启动一次，代替手头没有的实体机。
+      # macOS 的启动与原生桥加载已在构建任务的收尾步骤里验证，不重复。
+      smoke-command: node scripts/smoke.mjs
       sparkle-public-ed-key: ${{ needs.keys.outputs.public }}
       dry-run: true
     secrets:
       SPARKLE_PRIVATE_KEY: ${{ needs.keys.outputs.private }}
-
-  # 演练产出的安装包在真实的 Windows / Linux 上装一遍、启动一次，代替手头没有的实体机。
-  # macOS 的启动与原生桥加载已在构建任务的收尾步骤里验证，这里不再重复。
-  smoke:
-    name: 安装包启动冒烟（${{ matrix.platform }}-${{ matrix.arch }}）
-    needs: release
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - os: windows-2025
-            platform: win
-            arch: x64
-          - os: windows-11-arm
-            platform: win
-            arch: arm64
-          - os: ubuntu-24.04
-            platform: linux
-            arch: x64
-          - os: ubuntu-24.04-arm
-            platform: linux
-            arch: arm64
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 10
-    env:
-      # 示例应用启动后到这个时间自动正常退出：以 0 退出就说明安装包能装、能启动。
-      ERK_EXAMPLE_QUIT_AFTER_MS: '8000'
-    steps:
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          name: installer-${{ matrix.platform }}-${{ matrix.arch }}
-          path: artifacts
-      # electron-builder 的默认安装包支持静默安装；/D 指定安装目录，它必须是最后一个参数且不能加引号。
-      - name: 静默安装并启动（Windows）
-        if: runner.os == 'Windows'
-        shell: pwsh
-        run: |
-          $installer = (Get-ChildItem artifacts -Filter *-setup.exe | Select-Object -First 1).FullName
-          $target = Join-Path $env:RUNNER_TEMP erk-smoke
-          Start-Process -Wait -FilePath $installer -ArgumentList "/S /D=$target"
-          $app = Get-ChildItem $target -Filter 'ERK Example.exe' -Recurse | Select-Object -First 1
-          if (-not $app) { throw "安装目录里没有找到应用：$target" }
-          $process = Start-Process -FilePath $app.FullName -PassThru
-          if (-not $process.WaitForExit(90000)) {
-            Stop-Process -Id $process.Id -Force
-            throw '应用没有在限定时间内退出'
-          }
-          if ($process.ExitCode -ne 0) { throw "应用退出码：$($process.ExitCode)" }
-      # CI 上没有可用的沙箱，应用带 --no-sandbox 启动；用户日常使用不需要这个参数。
-      - name: 启动 AppImage（Linux）
-        if: runner.os == 'Linux'
-        shell: bash
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends xvfb
-          # Electron 运行需要的系统库。逐个安装：某个包名在某个架构上不存在时只告警，是否缺库由后面的启动结果说话。
-          for pkg in libnss3 libatk-bridge2.0-0t64 libgtk-3-0t64 libgbm1 libasound2t64 libxss1 \
-            libcups2t64 libxkbcommon0 libxcomposite1 libxdamage1 libxfixes3 libxrandr2 \
-            libpango-1.0-0t64 libcairo2 libatk1.0-0t64 libatspi2.0-0t64 libglib2.0-0t64; do
-            sudo apt-get install -y --no-install-recommends "$pkg" || echo "::warning::未能安装 $pkg"
-          done
-          appimage=$(ls artifacts/*.AppImage)
-          chmod +x "$appimage"
-          timeout 90s xvfb-run -a "$appimage" --no-sandbox --disable-gpu

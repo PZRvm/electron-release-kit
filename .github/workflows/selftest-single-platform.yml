@@ -26,6 +26,8 @@ jobs:
       # 示例用 file:../.. 链接本仓库，npm 不会替被链接的包安装它自己的依赖，需要单独装一次。
       install-command: npm ci && npm ci --prefix ../.. --omit=dev
       build-command: npm run build
+      # 两个 Windows 安装包也各做一次启动冒烟：没有 macOS 目标时这条路径同样要能装、能启动。
+      smoke-command: node scripts/smoke.mjs
       # 这份配置只声明 Windows 目标；不传公钥输入，也不传私钥机密。
       kit-config: release-kit.win-only.json
       dry-run: true

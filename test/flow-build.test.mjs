@@ -43,6 +43,8 @@ test('发布配置补全签名、目标、命名、更新日志与钩子', () =>
   assert.deepEqual(config.linux.target, ['AppImage'])
   assert.equal(config.mac.artifactName, 'demo-app-${version}-mac-${arch}.${ext}')
   assert.equal(config.dmg.artifactName, config.mac.artifactName)
+  // DMG 的 blockmap 不发布，也不计算：Sparkle 只读 appcast。
+  assert.equal(config.dmg.writeUpdateInfo, false)
   // electron-builder 的 schema 没有顶层 zip：macOS 的 zip 目标直接用 mac.artifactName，kit 不另造一个 zip 段。
   assert.equal('zip' in config, false)
   assert.equal(config.nsis.artifactName, 'demo-app-${version}-win-${arch}-setup.${ext}')

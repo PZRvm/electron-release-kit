@@ -52,9 +52,11 @@ Every production release publishes the following standardized asset set to GitHu
 
 ## Security Boundaries & Conventions
 
+- **Least privilege**: the version gate, builds, installer smoke tests, and collection only need read access; only the final job that creates the tag and Release holds write access, and in dry-run mode it never runs.
 - **Strict private key isolation**: `SPARKLE_PRIVATE_KEY` is only passed to the macOS build and signing steps—Windows and Linux jobs and the version gate never have access to it. When calling `sign_update`, the key is passed via `stdin` only.
 - **Immutable published releases**: Once a Release is published for a tag, it is never overwritten. If an upload fails mid-way, the draft Release is located via the paginated Releases list API by `tag_name` on retry.
 - **Doc-only PRs skip packaging**: When the tag for `package.json`'s version already exists on an earlier commit, the gate checks `git diff`; if only `**/*.md`, `docs/**`, `.github/**`, or `LICENSE` changed (configurable via `releaseInputs`), packaging and release are skipped.
+- **No blockmap for the DMG**: Sparkle reads the appcast and the kit never publishes blockmaps, so packaging skips computing the DMG blockmap (`dmg.writeUpdateInfo: false`) — about 70 seconds saved on the Intel runner. The DMG itself is unchanged.
 - **Existing `afterPack` hooks preserved**: The kit's hook runs your existing `afterPack` hook first on the raw build output, then writes the release notes into the output directory and embeds Sparkle. That is why the notes exist on every platform and remain a release asset for Windows-only / Linux-only releases.
 - **PowerShell-safe CLI arguments**: The workflow always passes `--config` rather than `-c.` dot-property flags (which Windows PowerShell strips).
 - **Respects your `.npmrc`**: No Electron mirror environment variables are overridden.

@@ -263,23 +263,24 @@ npx erk build --mac --arm64
 
 ### 可选参数
 
-| 输入                   | 默认值               | 说明                                                                                                               |
-| ---------------------- | -------------------- | ------------------------------------------------------------------------------------------------------------------ |
-| `lint-command`         | `""`                 | 构建前运行的检查命令（如 `npm run lint`），留空则跳过                                                              |
-| `install-command`      | `"npm ci"`           | 安装依赖的命令（支持替换为 `pnpm install --frozen-lockfile` 等）                                                   |
-| `node-version`         | `"22"`               | 传给 `actions/setup-node` 的 Node.js 版本                                                                          |
-| `node-cache`           | `"npm"`              | 传给 `actions/setup-node` 的缓存类型，留空则不缓存                                                                 |
-| `working-directory`    | `"."`                | 应用所在目录，Monorepo 项目使用                                                                                    |
-| `output-directory`     | `"dist"`             | `electron-builder` 的输出目录                                                                                      |
-| `head-branch`          | `""`                 | 只允许来自该分支的已合并 PR 触发发布，留空则不限制来源分支                                                         |
-| `kit-config`           | `""`                 | 另一份 release-kit 配置文件的路径（相对 `working-directory`），对应环境变量 `ERK_KIT_CONFIG`；留空用项目自己的配置 |
-| `macos-arm64-runner`   | `"macos-15"`         | macOS arm64 构建 runner                                                                                            |
-| `macos-x64-runner`     | `"macos-15-intel"`   | macOS x64 构建 runner；`targets` 未包含 `mac-x64` 时不构建；声明了而此处留空，版本门禁会报错                       |
-| `windows-runner`       | `"windows-2025"`     | Windows x64 构建 runner                                                                                            |
-| `windows-arm64-runner` | `"windows-11-arm"`   | Windows arm64 构建 runner；`targets` 未包含 `win-arm64` 时不构建；声明了而此处留空，版本门禁会报错                 |
-| `linux-x64-runner`     | `"ubuntu-24.04"`     | Linux x64 构建 runner；`targets` 未包含 `linux-x64` 时不构建；声明了而此处留空，版本门禁会报错                     |
-| `linux-arm64-runner`   | `"ubuntu-24.04-arm"` | Linux arm64 构建 runner；`targets` 未包含 `linux-arm64` 时不构建；声明了而此处留空，版本门禁会报错                 |
-| `dry-run`              | `false`              | 只执行版本门禁、各目标构建与产物校验，不创建 tag 和 GitHub Release                                                 |
+| 输入                   | 默认值               | 说明                                                                                                                                                                                                                                                                |
+| ---------------------- | -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `lint-command`         | `""`                 | 构建前运行的检查命令（如 `npm run lint`），留空则跳过                                                                                                                                                                                                               |
+| `install-command`      | `"npm ci"`           | 安装依赖的命令（支持替换为 `pnpm install --frozen-lockfile` 等）                                                                                                                                                                                                    |
+| `node-version`         | `"22"`               | 传给 `actions/setup-node` 的 Node.js 版本                                                                                                                                                                                                                           |
+| `node-cache`           | `"npm"`              | 传给 `actions/setup-node` 的缓存类型，留空则不缓存                                                                                                                                                                                                                  |
+| `working-directory`    | `"."`                | 应用所在目录，Monorepo 项目使用                                                                                                                                                                                                                                     |
+| `output-directory`     | `"dist"`             | `electron-builder` 的输出目录                                                                                                                                                                                                                                       |
+| `head-branch`          | `""`                 | 只允许来自该分支的已合并 PR 触发发布，留空则不限制来源分支                                                                                                                                                                                                          |
+| `kit-config`           | `""`                 | 另一份 release-kit 配置文件的路径（相对 `working-directory`），对应环境变量 `ERK_KIT_CONFIG`；留空用项目自己的配置                                                                                                                                                  |
+| `smoke-command`        | `""`                 | 可选的安装包冒烟命令：工作流把每个 Windows / Linux 安装包下载到对应架构的机器上，带着环境变量 `ERK_INSTALLER_PATH`（安装包路径）与 `ERK_EXPECT_ARCH`（期望的进程架构）执行它，例如 `node scripts/smoke.mjs`。留空则跳过；设置了时正式发布会等冒烟通过才公开 Release |
+| `macos-arm64-runner`   | `"macos-15"`         | macOS arm64 构建 runner                                                                                                                                                                                                                                             |
+| `macos-x64-runner`     | `"macos-15-intel"`   | macOS x64 构建 runner；`targets` 未包含 `mac-x64` 时不构建；声明了而此处留空，版本门禁会报错                                                                                                                                                                        |
+| `windows-runner`       | `"windows-2025"`     | Windows x64 构建 runner                                                                                                                                                                                                                                             |
+| `windows-arm64-runner` | `"windows-11-arm"`   | Windows arm64 构建 runner；`targets` 未包含 `win-arm64` 时不构建；声明了而此处留空，版本门禁会报错                                                                                                                                                                  |
+| `linux-x64-runner`     | `"ubuntu-24.04"`     | Linux x64 构建 runner；`targets` 未包含 `linux-x64` 时不构建；声明了而此处留空，版本门禁会报错                                                                                                                                                                      |
+| `linux-arm64-runner`   | `"ubuntu-24.04-arm"` | Linux arm64 构建 runner；`targets` 未包含 `linux-arm64` 时不构建；声明了而此处留空，版本门禁会报错                                                                                                                                                                  |
+| `dry-run`              | `false`              | 只执行版本门禁、各目标构建与产物校验，不创建 tag 和 GitHub Release                                                                                                                                                                                                  |
 
 > **命令的执行环境**：`install-command`、`lint-command`、`build-command` 都在 `bash` 中执行（Windows runner 上是 Git Bash），跨平台只需写一种语法，也可以用 `VAR=value command` 给单条命令传环境变量。
 
