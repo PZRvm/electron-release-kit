@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
-import { existsSync, readFileSync, rmSync } from 'node:fs'
-import { join } from 'node:path'
+import { spawnSync } from 'node:child_process'
+import { chmodSync, cpSync, existsSync, readFileSync, rmSync } from 'node:fs'
+import { delimiter, join } from 'node:path'
 import { test } from 'node:test'
 import { checksumsCommand, collectCommand, publishCommand } from '../src/lib/flow-release.mjs'
 import { prepareUpdateAssets } from '../src/lib/update-assets.mjs'
@@ -262,6 +263,86 @@ test('计划模式下附件被改动、多出文件或计划与附件对不上�
   write(planFile, JSON.stringify({ ...plan, version: '9.9.9' }))
   await assert.rejects(publish(), /发布计划与附件不一致.*v9\.9\.9/)
 })
+
+// 隐患 22：带写权限的发布任务不检出消费方的仓库，只运行 kit 自己。这里按 release.yml 的原样命令、
+// 在同样的目录条件下走一遍：工作目录里只有下载下来的附件与发布计划，没有 package.json、node_modules，
+// 也不是 git 仓库。gh 是假的（test/fixtures/fake-gh.cjs），不访问 GitHub。
+test(
+  '发布任务的原样命令：在没有项目文件的目录里按发布计划发布，计划与附件对不上时一次都不调用 gh',
+  async (t) => {
+    const { dir, assets, artifacts, commit } = await releaseProject(t, TWO_TARGETS, {
+      collect: false
+    })
+    const planFile = join(dir, 'dist', 'release-plan.json')
+    await collectCommand(artifacts, assets, { planFile, api: fakeApi() })
+    const written = JSON.parse(readFileSync(planFile, 'utf8'))
+
+    const job = tempDir('erk-publish-job-')
+    cpSync(assets, join(job, 'dist', 'release-assets'), { recursive: true })
+    cpSync(planFile, join(job, 'dist', 'release-plan.json'))
+    const bin = tempDir('erk-publish-job-bin-')
+    const stateFile = join(bin, 'state.json')
+    cpSync(join(import.meta.dirname, 'fixtures', 'fake-gh.cjs'), join(bin, 'gh'))
+    chmodSync(join(bin, 'gh'), 0o755)
+    const runJob = () => {
+      json(stateFile, { commit, tagExists: false, releases: [], latest: null, nextAssetId: 100 })
+      return spawnSync(
+        process.execPath,
+        [
+          join(import.meta.dirname, '..', 'cli.mjs'),
+          'publish',
+          'dist/release-assets',
+          '--plan',
+          'dist/release-plan.json'
+        ],
+        {
+          cwd: job,
+          encoding: 'utf8',
+          // 没有 Sparkle 密钥，也没有项目的任何环境：发布计划里已经有发布所需的一切。
+          env: {
+            PATH: `${bin}${delimiter}${process.env.PATH}`,
+            HOME: process.env.HOME,
+            GH_TOKEN: 'test',
+            FAKE_GH_STATE: stateFile
+          }
+        }
+      )
+    }
+
+    // 附件被改动了一个字节：发布任务拒绝，并且没有向 GitHub 发出任何请求。
+    const dmg = join(job, 'dist', 'release-assets', 'demo-app-1.2.3-mac-arm64.dmg')
+    const original = readFileSync(dmg)
+    write(dmg, Buffer.from([original[0] ^ 0xff, ...original.subarray(1)]))
+    const refused = runJob()
+    assert.notEqual(refused.status, 0)
+    assert.match(`${refused.stdout}${refused.stderr}`, /与发布计划不一致.*mac-arm64\.dmg/)
+    assert.equal(existsSync(join(bin, 'gh.log')), false)
+    write(dmg, original)
+
+    const published = runJob()
+    assert.equal(published.status, 0, `${published.stdout}${published.stderr}`)
+    assert.match(
+      published.stdout,
+      /已发布：https:\/\/github\.com\/octo\/app\/releases\/tag\/v1\.2\.3/
+    )
+    const state = JSON.parse(readFileSync(stateFile, 'utf8'))
+    assert.equal(state.latest.draft, false)
+    assert.deepEqual(
+      state.latest.assets.map((asset) => asset.name).sort(),
+      [...written.files.map((entry) => entry.name), 'SHA256SUMS.txt'].sort()
+    )
+    const calls = readFileSync(join(bin, 'gh.log'), 'utf8').trim().split('\n')
+    assert.equal(
+      calls.filter((line) => line.startsWith('release upload')).length,
+      written.files.length + 1
+    )
+    assert.match(
+      calls.find((line) => line.includes('--method PATCH')),
+      /draft=false.*make_latest=true/
+    )
+  },
+  { skip: process.platform === 'win32' }
+)
 
 test('演练模式回读 erk collect 写好的计划并核对附件；没有计划时 checksums 会补写', async (t) => {
   const { dir, assets, artifacts } = await releaseProject(t, WIN_ONLY, { collect: false })
