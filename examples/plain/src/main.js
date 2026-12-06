@@ -8,7 +8,9 @@ const { applySmokeChecks } = require('./ci-smoke')
 
 function createWindow() {
   const window = new BrowserWindow({ width: 640, height: 420 })
-  window.loadFile('../index.html')
+  // loadFile 的路径相对于应用根目录（打包后是 app.asar 的根）：index.html 就在那里。
+  // 写成 '../index.html' 会解析到 resources/index.html，窗口是一片空白。
+  window.loadFile('index.html')
   return window
 }
 
