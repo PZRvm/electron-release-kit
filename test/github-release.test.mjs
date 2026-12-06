@@ -146,26 +146,39 @@ test('retry 只重试值得重试的失败', async () => {
   }
 })
 
-test('GitHub 请求有超时：卡住的 gh 会在限定时间内被终止，并按可重试的失败处理', async (t) => {
-  const bin = tempDir('erk-slow-gh-')
-  // 一个永远不返回的假 gh。
-  write(join(bin, 'gh'), '#!/bin/sh\nexec sleep 30\n')
-  const { spawnSync } = await import('node:child_process')
-  spawnSync('chmod', ['+x', join(bin, 'gh')])
-  t.after(() => spawnSync('pkill', ['-f', 'sleep 30']))
-  const api = createApi({ timeoutMs: 500 })
-  const started = Date.now()
-  let error
-  try {
-    api.get('repos/octo/app/releases/latest')
-  } catch (caught) {
-    error = caught
-  }
-  assert.ok(error, '应当超时失败')
-  assert.ok(Date.now() - started < 5000, '不应等到 gh 自己结束')
-  assert.match(error.message, /超过 1 秒没有返回|超过 0 秒没有返回/)
-  assert.equal(isTransientGhError(error), true)
-})
+test(
+  'GitHub 请求有超时：卡住的 gh 会在限定时间内被终止，并按可重试的失败处理',
+  async (t) => {
+    const bin = tempDir('erk-slow-gh-')
+    // 一个永远不返回的假 gh。exec 之后这个进程就是 sleep 本身，被终止时不会留下孤儿进程。
+    write(join(bin, 'gh'), '#!/bin/sh\nexec /bin/sleep 30\n')
+    const { spawnSync } = await import('node:child_process')
+    spawnSync('chmod', ['+x', join(bin, 'gh')])
+    // 查找 gh 的目录里只放这个假 gh，测的才是超时本身：机器上如果装着真的 gh，
+    // 它可能立刻报错，也可能因为网络慢而恰好超过时限。找不到 gh 时错误码是 ENOENT，
+    // 所以“错误码是 ETIMEDOUT”同时说明被启动并被终止的就是它。
+    const path = process.env.PATH
+    process.env.PATH = bin
+    t.after(() => {
+      process.env.PATH = path
+    })
+    const api = createApi({ timeoutMs: 500 })
+    const began = Date.now()
+    let error
+    try {
+      api.get('repos/octo/app/releases/latest')
+    } catch (caught) {
+      error = caught
+    }
+    assert.ok(error, '应当超时失败')
+    assert.equal(error.code, 'ETIMEDOUT')
+    assert.ok(Date.now() - began < 5000, '不应等到 gh 自己结束')
+    // 超时时间原样写进错误里（半秒也照实说）。
+    assert.match(error.message, /超过 0\.5 秒没有返回/)
+    assert.equal(isTransientGhError(error), true)
+  },
+  { skip: process.platform === 'win32' }
+)
 
 // ---------------------------------------------------------------------------
 // publishRelease：用假的 GitHub 接口观察调用序列

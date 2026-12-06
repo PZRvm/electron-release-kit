@@ -266,7 +266,7 @@ export function assertNoBuildVersion(builderConfig, env = process.env) {
       : `构建机的环境变量 ${fromEnv}`
   if (option || builderConfig.mac?.bundleVersion || fromEnv) {
     throw new Error(
-      `kit 不支持构建号（检测到${source}）：它会让应用的 CFBundleVersion 与版本号不一致，更新包无法签发。请去掉构建号，或只给 macOS 目标之外的平台使用；若这是构建机自带的环境变量，请在打包前清掉它`
+      `kit 不支持构建号（检测到 ${source}）：它会让应用的 CFBundleVersion 与版本号不一致，更新包无法签发。请去掉构建号，或只给 macOS 目标之外的平台使用；若这是构建机自带的环境变量，请在打包前清掉它`
     )
   }
 }

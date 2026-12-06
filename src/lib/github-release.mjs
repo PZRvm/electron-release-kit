@@ -27,7 +27,7 @@ function ghError(args, result, timeoutMs) {
     result.stderr?.trim() ||
     `退出码 ${result.status}${result.signal ? `（${result.signal}）` : ''}`
   const error = new Error(
-    `gh ${args.slice(0, 3).join(' ')}${timedOut ? `（超过 ${Math.round(timeoutMs / 1000)} 秒没有返回）` : ''}：${detail}`
+    `gh ${args.slice(0, 3).join(' ')}${timedOut ? `（超过 ${(timeoutMs / 1000).toFixed(1).replace(/\.0$/, '')} 秒没有返回）` : ''}：${detail}`
   )
   error.stderr = result.stderr || ''
   error.signal = result.signal
