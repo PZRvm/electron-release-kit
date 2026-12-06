@@ -460,6 +460,37 @@ test('可复用工作流的阶段依赖：冒烟只等构建，汇总与冒烟�
   )
 })
 
+test('冒烟任务定位安装包的脚本：按扩展名找到的路径是真实存在的绝对路径', () => {
+  const step = yaml
+    .load(readFileSync(join('.github', 'workflows', 'release.yml'), 'utf8'))
+    .jobs.smoke.steps.find((step) => step.id === 'installer').run
+  // 模拟一个 monorepo：工作区根目录与应用目录（working-directory）不是同一个目录。
+  const workspace = tempDir('erk-smoke-path-')
+  const folder = join(workspace, 'apps', 'desktop', 'dist', 'smoke', 'installer-linux-x64')
+  mkdirSync(folder, { recursive: true })
+  const installer = join(folder, 'demo-app-1.2.3-linux-x86_64.AppImage')
+  writeFileSync(installer, 'x')
+  // 同目录里还有清单与发布说明，不能被当成安装包。
+  writeFileSync(join(folder, 'latest-linux.yml'), 'x')
+  writeFileSync(join(folder, 'release-notes-v1.2.3.md'), 'x')
+  const script = step
+    .replaceAll('${{ inputs.working-directory }}', 'apps/desktop')
+    .replaceAll('${{ inputs.output-directory }}', 'dist')
+    .replaceAll('${{ matrix.platform }}', 'linux')
+    .replaceAll('${{ matrix.arch }}', 'x64')
+    .replaceAll('${{ matrix.ext }}', 'AppImage')
+  const output = join(workspace, 'output')
+  const result = spawnSync('bash', ['-e', '-o', 'pipefail', '-c', script], {
+    cwd: join(workspace, 'apps', 'desktop'),
+    env: { PATH: process.env.PATH, GITHUB_WORKSPACE: workspace, GITHUB_OUTPUT: output },
+    encoding: 'utf8'
+  })
+  assert.equal(result.status, 0, result.stderr)
+  // 第一次 CI 就是这里错了：拼出来的路径漏了应用目录，冒烟脚本找不到安装包。
+  assert.equal(readFileSync(output, 'utf8'), `path=${installer}\n`)
+  assert.equal(statSync(installer).isFile(), true)
+})
+
 test('发布到 npm 的工作流只被版本标签触发', () => {
   const parsed = yaml.load(readFileSync(join('.github', 'workflows', 'publish-npm.yml'), 'utf8'))
   const pattern = parsed.on.push.tags[0]

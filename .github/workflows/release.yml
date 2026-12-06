@@ -307,9 +307,9 @@ jobs:
         working-directory: ${{ inputs.working-directory }}
         shell: bash
         run: |
-          dir="${{ inputs.output-directory }}/smoke/installer-${{ matrix.platform }}-${{ matrix.arch }}"
+          dir="${GITHUB_WORKSPACE}/${{ inputs.working-directory }}/${{ inputs.output-directory }}/smoke/installer-${{ matrix.platform }}-${{ matrix.arch }}"
           installer=("${dir}"/*.${{ matrix.ext }})
-          echo "path=${GITHUB_WORKSPACE}/${installer[0]}" >> "${GITHUB_OUTPUT}"
+          echo "path=${installer[0]}" >> "${GITHUB_OUTPUT}"
       - name: 安装包冒烟
         working-directory: ${{ inputs.working-directory }}
         env:
