@@ -19,6 +19,8 @@
 ```text
 electron-release-kit/
 ├── cli.mjs                  # erk / electron-release-kit CLI entrypoint
+├── AGENTS.md                # Notes for coding agents: the long-lived docs live under docs/ and what to read first
+├── docs/                    # Docs in three languages; the branch & merge workflow lives in docs/workflow/git-workflow.md
 ├── sdk/sparkle.json         # Pinned Sparkle SDK & default Electron headers versions and SHA-256s
 ├── native/sparkle/bridge.m  # macOS Objective-C native bridge source (Node-API v8)
 ├── src/
@@ -63,7 +65,7 @@ Requires Node.js >= 20 and uses Node's built-in test runner:
 
 ### 1. Standard Release Flow
 
-1. Bump the version and lockfile, then merge a PR to `main`:
+1. Bump the version and lockfile, merge the PR into `dev`, then merge `dev` into `main` (see [Git workflow](workflow/git-workflow.md), in Simplified Chinese):
 
    ```bash
    npm version <version> --no-git-tag-version

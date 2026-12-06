@@ -19,6 +19,8 @@
 ```text
 electron-release-kit/
 ├── cli.mjs                  # erk / electron-release-kit 命令列入口
+├── AGENTS.md                # 給自動化代理的說明：長期文件都在 docs/ 下，開工前先讀哪些
+├── docs/                    # 三語文件；分支與合併的工作流程在 docs/workflow/git-workflow.md
 ├── sdk/sparkle.json         # 釘死的 Sparkle SDK 與預設 Electron headers 版本及 SHA-256
 ├── native/sparkle/bridge.m  # macOS Objective-C 原生橋原始碼（Node-API v8）
 ├── src/
@@ -63,7 +65,7 @@ electron-release-kit/
 
 ### 1. 常規發布步驟
 
-1. 更新版本號並同步 lockfile，合併 PR 到 `main`：
+1. 更新版本號並同步 lockfile，PR 合併到 `dev`，再把 `dev` 合併進 `main`（分支怎麼走見 [Git 工作流程](workflow/git-workflow.md)）：
 
    ```bash
    npm version <版本號> --no-git-tag-version
