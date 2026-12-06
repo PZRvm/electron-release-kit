@@ -92,6 +92,7 @@ const { initSparkle } = require('electron-release-kit/main')
 ### `SparkleOptions`
 
 - `onEvent?: (event: SparkleEvent) => void`：監聽所有更新事件（也可以之後透過 `sparkle.on()` 訂閱）。
+- `interactive?: boolean`：無介面模式（預設 `true`）。為 `false` 時所有 Sparkle 詢問自動應答「安裝」，不發出任何 UI；供 CI 的升級測試與腳本化演練使用，事件照常發出。
 - `bridgePath?: () => string`：自訂橋檔案路徑（預設 `process.resourcesPath/sparkle/bridge.node`）。
 - `load?: (bridgePath: string) => unknown` / `platform?: string`：主要用於測試注入。
 

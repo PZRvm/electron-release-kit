@@ -17,8 +17,9 @@ const { initSparkle, createSparkle } = require('../src/main/index.cjs')
 
 function fakeNative(state = {}) {
   return {
-    init(callback) {
+    init(callback, options) {
       state.emit = callback
+      state.initOptions = options
     },
     checkForUpdates: () => state.check ?? true,
     canCheckForUpdates: () => state.can ?? false
@@ -97,6 +98,24 @@ test('加载成功后事件分发给 init 的回调与 on 的订阅者', () => {
   // 重复 init 不会再次加载。
   assert.equal(sparkle.init(), true)
   assert.deepEqual(loaded, ['/app/Resources/sparkle/bridge.node'])
+})
+
+test('initSparkle 把 interactive 选项透传给原生桥：缺省 true，false 交给无界面驱动', () => {
+  const headless = {}
+  initSparkle({
+    platform: 'darwin',
+    bridgePath: () => '/app/Resources/sparkle/bridge.node',
+    load: () => fakeNative(headless),
+    interactive: false
+  })
+  assert.deepEqual(headless.initOptions, { interactive: false })
+  const interactive = {}
+  initSparkle({
+    platform: 'darwin',
+    bridgePath: () => '/app/Resources/sparkle/bridge.node',
+    load: () => fakeNative(interactive)
+  })
+  assert.deepEqual(interactive.initOptions, { interactive: true })
 })
 
 test('原生模块接口不完整或加载失败时标记原因，不抛错', (t) => {

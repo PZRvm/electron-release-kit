@@ -95,9 +95,13 @@ function createSparkle(options = {}) {
           ) {
             return unavailable('bridge-invalid')
           }
-          loaded.init((json) => {
-            for (const dispatcher of dispatchers) dispatcher(json)
-          })
+          loaded.init(
+            (json) => {
+              for (const dispatcher of dispatchers) dispatcher(json)
+            },
+            // 无界面模式：所有 Sparkle 询问自动应答“安装”，不发 UI（自动化升级演练用）。
+            { interactive: options.interactive !== false }
+          )
           native = loaded
           shared = { file, load, native }
         }
