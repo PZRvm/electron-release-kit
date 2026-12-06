@@ -85,9 +85,11 @@ defaults:
   run:
     shell: bash
 
-# 被调用方的 github.workflow 是调用方的名字，并发组只用 PR 号和运行号。
+# 正式发布按 PR 号串行：同一个 PR 的多次触发不会并发上传，也不取消进行中的发布。
+# 演练不发布任何东西，按运行号分组：同一个 PR 上可能同时有多个演练（例如本仓库的全量演练与单平台演练），
+# 共用一个组会让它们互相排队——门禁任务要等另一个演练整个跑完才能开始。
 concurrency:
-  group: release-pr-${{ github.event.pull_request.number || github.run_id }}
+  group: ${{ inputs.dry-run && format('release-dry-run-{0}', github.run_id) || format('release-pr-{0}', github.event.pull_request.number || github.run_id) }}
   cancel-in-progress: false
 
 jobs:

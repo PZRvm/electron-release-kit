@@ -440,6 +440,16 @@ test('可复用工作流的阶段依赖：冒烟只等构建，汇总与冒烟�
   const checksums = jobs.collect.steps.find((step) => step.name?.startsWith('演练模式'))
   assert.equal(checksums.if, '${{ inputs.dry-run }}')
   assert.match(checksums.run, /cli\.mjs checksums/)
+  // 并发组：正式发布按 PR 号串行；演练按运行号分组，同一个 PR 上的多个演练才不会互相排队。
+  const group = yaml.load(
+    readFileSync(join('.github', 'workflows', 'release.yml'), 'utf8')
+  ).concurrency
+  assert.match(group.group, /inputs\.dry-run && format\('release-dry-run-\{0\}', github\.run_id\)/)
+  assert.match(
+    group.group,
+    /format\('release-pr-\{0\}', github\.event\.pull_request\.number \|\| github\.run_id\)/
+  )
+  assert.equal(group['cancel-in-progress'], false)
   // 汇总任务把校验过的附件和构建清单一起交给发布任务。
   const upload = jobs.collect.steps.find((step) =>
     String(step.uses).startsWith('actions/upload-artifact@')
