@@ -59,7 +59,7 @@ electron-release-kit/
 5. **安装包启动冒烟**：某个目标的构建一结束，就把它的 Windows（x64 / arm64）或 Linux AppImage（x64 / arm64）安装包下载到对应架构的 runner 上，静默安装或直接启动（`examples/plain/scripts/smoke.mjs`）。应用核对 `process.arch`，页面加载成功后才按 `ERK_EXAMPLE_QUIT_AFTER_MS` 自动正常退出，以 0 退出才算通过；页面加载失败或架构不符都以非零码退出。冒烟与下一步并行。
 6. **汇总校验**：全部构建完成后 `erk collect` 合并并交叉校验附件，演练模式再由 `erk checksums` 生成校验和。它不等的冒烟，也不被冒烟等。
 
-## 整条流水线由最慢的 Intel Mac 构建决定；冒烟与汇总校验不在它后面串行排队。
+整条流水线由最慢的 Intel Mac 构建决定；冒烟与汇总校验不在它后面串行排队。
 
 ## 发布新版本（维护者指南）
 

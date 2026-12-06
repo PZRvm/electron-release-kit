@@ -59,7 +59,7 @@ Requires Node.js >= 20 and uses Node's built-in test runner:
 5. **Installer launch smoke**: As soon as a target's build finishes, its Windows (x64 / arm64) or Linux AppImage (x64 / arm64) installer is downloaded onto a runner of the matching architecture, installed silently or launched directly (`examples/plain/scripts/smoke.mjs`). The app checks `process.arch`, and only after its page finishes loading does it quit cleanly on its own via `ERK_EXAMPLE_QUIT_AFTER_MS` — exit code 0 means pass; a failed page load or a mismatched architecture exits non-zero. It runs in parallel with the next step.
 6. **Collection**: Once every build has finished, `erk collect` merges and cross-validates the assets; in dry-run mode `erk checksums` then writes the checksum file. It neither waits for the smoke tests nor is waited on by them.
 
-## The whole pipeline is bounded by the slowest build (Intel Mac); smoke tests and collection no longer queue up behind it in sequence.
+The whole pipeline is bounded by the slowest build (Intel Mac); smoke tests and collection no longer queue up behind it in sequence.
 
 ## Publishing a New Release (Maintainers)
 
