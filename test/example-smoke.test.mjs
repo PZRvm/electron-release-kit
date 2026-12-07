@@ -1,6 +1,7 @@
 // 示例应用的 CI 冒烟：示例是发布演练的真实构建对象，冒烟本身的判定逻辑在这里单独验证。
 //   examples/plain/src/ci-smoke.js   应用内的开关：核对进程架构、页面加载成功后才自动退出
 //   examples/plain/scripts/smoke.mjs 构建机上的脚本：静默安装并启动，把结果翻译成通过或失败
+//   examples/plain/src/electron-updater-check.js  应用内的开关：让 electron-updater 指向本地服务做升级演练
 import assert from 'node:assert/strict'
 import { EventEmitter } from 'node:events'
 import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
@@ -12,6 +13,7 @@ import { checkLaunch, installLinuxPackages, smoke } from '../examples/plain/scri
 
 const require = createRequire(import.meta.url)
 const { applySmokeChecks } = require('../examples/plain/src/ci-smoke.js')
+const { applyUpdaterCheck } = require('../examples/plain/src/electron-updater-check.js')
 
 /** 假的 Electron app 与窗口：记下 exit / quit，窗口只提供事件。 */
 function fakeApp() {
@@ -153,4 +155,103 @@ test('smoke.mjs：Linux 系统库先一次装完，失败时逐个装并只告�
   )
   assert.equal(warnings.length, 1)
   assert.match(warnings[0], /libgbm1/)
+})
+
+/** 假的 autoUpdater：一个事件源，记下 setFeedURL、checkForUpdates、quitAndInstall 的调用。 */
+function fakeUpdater() {
+  const updater = new EventEmitter()
+  updater.calls = { feeds: [], checks: 0, installs: [] }
+  updater.setFeedURL = (options) => updater.calls.feeds.push(options)
+  updater.checkForUpdates = () => {
+    updater.calls.checks += 1
+    return Promise.resolve({ updateInfo: null })
+  }
+  updater.quitAndInstall = (...args) => updater.calls.installs.push(args)
+  return updater
+}
+
+test('ERK_EXAMPLE_EU_FEED 没有设置，或是 macOS：不加载 electron-updater，也不碰 autoUpdater', () => {
+  for (const [env, platform] of [
+    [{}, 'win32'],
+    [{ ERK_EXAMPLE_EU_FEED: '' }, 'linux'],
+    [{ ERK_EXAMPLE_EU_FEED: 'http://127.0.0.1:8787' }, 'darwin']
+  ]) {
+    let loads = 0
+    const updater = fakeUpdater()
+    assert.equal(
+      applyUpdaterCheck({ load: () => (loads++, updater), env, platform, log: () => {} }),
+      false,
+      `${platform} / ${JSON.stringify(env)}`
+    )
+    assert.equal(loads, 0, '开关不开时不应加载 electron-updater')
+    assert.equal(updater.listenerCount('error'), 0)
+    assert.equal(updater.calls.checks, 0)
+  }
+})
+
+test('ERK_EXAMPLE_EU_FEED 打开：指向本地服务，事件进日志，下载完成后静默安装并重启', () => {
+  const updater = fakeUpdater()
+  const events = []
+  assert.equal(
+    applyUpdaterCheck({
+      load: () => updater,
+      env: { ERK_EXAMPLE_EU_FEED: 'http://127.0.0.1:8787/' },
+      platform: 'win32',
+      log: (event) => events.push(event)
+    }),
+    true
+  )
+  assert.deepEqual(updater.calls.feeds, [{ provider: 'generic', url: 'http://127.0.0.1:8787/' }])
+  assert.equal(updater.calls.checks, 1)
+
+  updater.emit('update-available', { version: '1.0.1' })
+  // 进度事件很密：每过 25% 才记一次。
+  for (const percent of [0, 3, 24, 25, 26, 50, 99, 100]) {
+    updater.emit('download-progress', { percent })
+  }
+  updater.emit('update-downloaded', {
+    version: '1.0.1',
+    downloadedFile: '/cache/pending/setup.exe'
+  })
+  updater.emit('update-not-available', { version: '1.0.1' })
+
+  assert.deepEqual(
+    events.map((event) => event.type),
+    [
+      'eu-update-available',
+      'eu-download-progress',
+      'eu-download-progress',
+      'eu-download-progress',
+      'eu-download-progress',
+      'eu-download-progress',
+      'eu-update-downloaded',
+      'eu-update-not-available'
+    ]
+  )
+  assert.deepEqual(
+    events.filter((event) => event.type === 'eu-download-progress').map((event) => event.percent),
+    [0, 25, 50, 99, 100]
+  )
+  assert.equal(events.at(-2).file, '/cache/pending/setup.exe')
+  // 静默安装，并在安装后重新启动。
+  assert.deepEqual(updater.calls.installs, [[true, true]])
+})
+
+test('更新出错时记成事件，不抛出来：被改坏的安装包会以校验失败结束', () => {
+  const updater = fakeUpdater()
+  const events = []
+  applyUpdaterCheck({
+    load: () => updater,
+    env: { ERK_EXAMPLE_EU_FEED: 'http://127.0.0.1:8787' },
+    platform: 'linux',
+    log: (event) => events.push(event)
+  })
+  assert.doesNotThrow(() =>
+    updater.emit('error', new Error('sha512 checksum mismatch, expected AAA, got BBB'))
+  )
+  assert.deepEqual(events, [
+    { type: 'eu-error', message: 'sha512 checksum mismatch, expected AAA, got BBB' }
+  ])
+  // 没有下载完成，就不会安装。
+  assert.deepEqual(updater.calls.installs, [])
 })

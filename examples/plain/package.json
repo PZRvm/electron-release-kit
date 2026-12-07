@@ -16,5 +16,8 @@
     "electron": "45.3.0",
     "electron-builder": "^26.0.12",
     "electron-release-kit": "file:../.."
+  },
+  "dependencies": {
+    "electron-updater": "6.6.4"
   }
 }
