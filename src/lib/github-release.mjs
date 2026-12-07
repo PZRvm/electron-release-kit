@@ -7,6 +7,7 @@ import { setTimeout } from 'node:timers/promises'
 import { fill } from './config.mjs'
 import { hashFile } from './sparkle-sdk.mjs'
 import { CHECKSUMS_FILE } from './update-assets.mjs'
+import { compareVersions } from './version-compare.mjs'
 
 // gh 调用的超时：普通请求 30 秒；上传安装包可能要几分钟。
 // 没有超时的话，网络一卡住整个发布任务会一直挂着，直到被平台终止。
@@ -175,15 +176,6 @@ export function renderReleaseBody({
     `${notes}\n\n---\n\n${productName} v${version}\n\n` +
     `源码提交：[${commit.slice(0, 7)}](${url}/commit/${commit})\n\n${tail}\n`
   )
-}
-
-const compareVersions = (a, b) => {
-  const left = a.split('.').map(Number)
-  const right = b.split('.').map(Number)
-  for (let index = 0; index < 3; index++) {
-    if (left[index] !== right[index]) return left[index] > right[index] ? 1 : -1
-  }
-  return 0
 }
 
 /**

@@ -31,6 +31,7 @@ import {
   targetArtifacts
 } from './plan.mjs'
 import { readReleaseNotes } from './release-notes.mjs'
+import { compareVersions } from './version-compare.mjs'
 import {
   cacheDir,
   kitVersion,
@@ -654,15 +655,6 @@ export const WORKFLOW_CAPABILITIES = new Set(['release-plan'])
 // 逐一确认过工作流声明的能力后打印的确认行，工作流以它为准。能力检查本身是后来才加的：更早的 CLI 不认识
 // ERK_WORKFLOW_REQUIRES，不报错、也不打印这一行——工作流不能把“没有报错”当成“配套”。
 export const WORKFLOW_CAPABILITIES_OK = 'erk-workflow-capabilities: ok'
-
-const compareVersions = (a, b) => {
-  const left = String(a).split('.').map(Number)
-  const right = String(b).split('.').map(Number)
-  for (let index = 0; index < 3; index++) {
-    if (left[index] !== right[index]) return left[index] > right[index] ? 1 : -1
-  }
-  return 0
-}
 
 /**
  * 核对调用方工作流与项目安装的 kit 是否配套。

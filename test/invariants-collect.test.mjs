@@ -1,7 +1,7 @@
 // 不变量 5 在汇总一侧的回归：appcast 的发布时间取自构建清单，汇总时逐字核对。
 // 夹具与真实产物同构：清单带 builtAt，appcast 的 pubDate 等于它。
 import assert from 'node:assert/strict'
-import { existsSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { test } from 'node:test'
 import { prepareUpdateAssets } from '../src/lib/update-assets.mjs'
@@ -137,4 +137,18 @@ test('汇总之后目录里的 appcast 与清单都没被改动：原样复制',
   const { appcastFile, collect, output } = fixture(t)
   await collect()
   assert.equal(readFileSync(join(output, APPCAST), 'utf8'), readFileSync(appcastFile, 'utf8'))
+})
+
+test('同样的产物汇总两次，输出目录逐字节相同', async (t) => {
+  const { collect, output } = fixture(t)
+  const snapshot = (dir) =>
+    Object.fromEntries(
+      readdirSync(dir)
+        .sort()
+        .map((name) => [name, readFileSync(join(dir, name))])
+    )
+  await collect()
+  const first = snapshot(output)
+  await collect()
+  assert.deepEqual(snapshot(output), first)
 })

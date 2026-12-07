@@ -6,6 +6,8 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { test } from 'node:test'
 import { renderAppcast, validateAppcast } from '../src/lib/appcast.mjs'
+import { defaultConfig, resolveFeedUrl } from '../src/lib/config.mjs'
+import { appcastTarget } from '../src/lib/flow-build.mjs'
 import { makeKeys, signEd25519, tempDir, write } from './helpers.mjs'
 
 const repository = { owner: 'octo', repo: 'app' }
@@ -156,3 +158,76 @@ test('appcast 超过 8192 字节时拒绝，签名或 length 格式非法时拒�
   assert.throws(() => withKey(keys.publicKey, () => validateAppcast(dir, expected)), /appcast 格式/)
   void text
 })
+
+// 不变量 14：应用里的更新源、appcast 里的附件地址、实际的发布位置，三者指向同一个仓库。
+// 从清单到 appcast 走一遍真实的路径：appcastTarget 取自清单，SUFeedURL 取自 resolveFeedUrl（写进 Info.plist 的那个）。
+test('更新源、附件地址与发布仓库三者一致（任意仓库、两个架构、本地联调的下载基址）', () => {
+  const random = prng(14)
+  const alphabet = 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789.-_'
+  const word = () =>
+    Array.from(
+      { length: 1 + Math.floor(random() * 12) },
+      () => alphabet[Math.floor(random() * alphabet.length)]
+    ).join('')
+  const keys = makeKeys()
+  for (let round = 0; round < 60; round++) {
+    const arch = round % 2 ? 'arm64' : 'x64'
+    const repository = { owner: word(), repo: word() }
+    const base = `https://github.com/${repository.owner}/${repository.repo}/releases`
+    const feed = resolveFeedUrl({ arch, repository, config: defaultConfig(), env: {} })
+    assert.equal(feed.url, `${base}/latest/download/appcast-${arch}.xml`)
+    const target = appcastTarget(
+      { projectDir: '/' },
+      {
+        appId: 'com.octo.demo',
+        baseName: 'demo-app',
+        productName: 'Demo App',
+        version: '1.2.3',
+        repository,
+        minimumSystemVersion: '13.0',
+        builtAt: DATE,
+        sparkle: {
+          feedUrl: feed.url,
+          publicKey: keys.publicKey,
+          policy: {},
+          downloadBase: undefined
+        }
+      },
+      arch,
+      'notes'
+    )
+    const render = (overrides) =>
+      renderAppcast({
+        ...target,
+        ...overrides,
+        length: 10,
+        signature: 'A'.repeat(86) + '==',
+        date: DATE
+      })
+    const urls = (text) => ({
+      enclosure: /<enclosure url="([^"]+)"/.exec(text)[1],
+      notes: /<sparkle:releaseNotesLink>([^<]+)</.exec(text)[1]
+    })
+    assert.deepEqual(urls(render({})), {
+      enclosure: `${base}/download/v1.2.3/demo-app-1.2.3-mac-${arch}.zip`,
+      notes: `${base}/download/v1.2.3/release-notes-v1.2.3.md`
+    })
+    // 本地联调：附件地址改指向本地服务，版本号与文件名不变。
+    assert.equal(
+      urls(render({ downloadBase: 'http://127.0.0.1:8787' })).enclosure,
+      `http://127.0.0.1:8787/v1.2.3/demo-app-1.2.3-mac-${arch}.zip`
+    )
+  }
+})
+
+/** 确定性随机数（mulberry32）。 */
+function prng(seed) {
+  let state = seed >>> 0
+  return () => {
+    state = (state + 0x6d2b79f5) >>> 0
+    let t = state
+    t = Math.imul(t ^ (t >>> 15), t | 1)
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61)
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296
+  }
+}
