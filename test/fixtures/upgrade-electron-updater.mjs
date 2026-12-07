@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 // Windows / Linux 真实升级测试（Kit self-test 的 upgrade-win-linux 任务），在对应架构的 runner 上运行。
-// 旧版 1.0.0 与新版 1.0.1 都由这个任务现场构建：一次性版本号，不改仓库里的版本号。
+// 旧版 1.0.0 与新版 1.0.1 都在本次运行现场构建，使用独立的测试版本号。
 //   build-old  构建旧版
-//   build-new  构建新版；Windows 顺带构建另一个 Windows 架构，用来得到两个架构合并后的 latest.yml（与真实发布一致）
+//   build-new  只构建当前架构的新版；Windows 的两个升级任务共享这两份新版产物。
 //   test       用 kit 的汇总逻辑合并并校验新版的更新清单，起本地服务提供清单与安装包，然后：
 //              反例：把新版的安装包改坏一个字节，electron-updater 必须拒绝（校验和不符），应用仍是旧版；
 //              正例：换回完好的安装包，旧版发现 → 下载 → 校验 → 安装 → 重启，重启后的进程是新版本，
@@ -599,8 +599,7 @@ async function test() {
   }
 }
 
-function buildOld() {
-  rmSync(WORK, { recursive: true, force: true })
+function prepareBuild() {
   mkdirSync(WORK, { recursive: true })
   writeFileSync(
     TRIAL_CONFIG,
@@ -608,19 +607,24 @@ function buildOld() {
   )
   // 示例应用不带打包器：先把 kit 的主进程模块复制到 out/（与 npm run build 相同，直接调脚本以免依赖 npm 的可执行名）。
   run(process.execPath, [join(APP, 'scripts', 'build.mjs')], { cwd: APP })
+}
+
+function buildOld() {
+  rmSync(WORK, { recursive: true, force: true })
+  prepareBuild()
   build(OLD_VERSION, ARCH, join(WORK, 'old'))
 }
 
 function buildNew() {
+  if (!existsSync(TRIAL_CONFIG)) prepareBuild()
   build(NEW_VERSION, ARCH, join(WORK, 'new'))
-  if (OTHER_WINDOWS_ARCH) build(NEW_VERSION, OTHER_WINDOWS_ARCH, join(WORK, 'new'))
 }
 
 const phase = process.argv[2]
 if (!PLATFORM || !HOST_PLATFORM[PLATFORM] || !LINUX_ARCH[ARCH]) {
   fail('请用 ERK_TARGET_PLATFORM=win|linux 与 ERK_TARGET_ARCH=x64|arm64 指定要测试的目标')
 }
-process.env.ERK_CACHE_DIR = join(process.env.RUNNER_TEMP || '/tmp', 'erk-cache')
+process.env.ERK_CACHE_DIR ||= join(process.env.RUNNER_TEMP || '/tmp', 'erk-cache')
 
 if (phase === 'build-old') buildOld()
 else if (phase === 'build-new') buildNew()

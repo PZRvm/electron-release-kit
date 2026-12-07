@@ -21,7 +21,7 @@ ZIP="${NAME}-${NEW_VERSION}-mac-arm64.zip"
 
 cd "${APP}"
 # Sparkle SDK 与 headers 的缓存放在 runner 的临时目录：三次调用共享同一份。
-export ERK_CACHE_DIR="${RUNNER_TEMP:-${TMPDIR:-/tmp}}/erk-cache"
+export ERK_CACHE_DIR="${ERK_CACHE_DIR:-${RUNNER_TEMP:-${TMPDIR:-/tmp}}/erk-cache}"
 
 version() {
   plutil -extract CFBundleShortVersionString raw "${1}/Contents/Info.plist"
@@ -84,7 +84,7 @@ launch_old() {
   local dir="${1}"
   ( set +e; pkill -f "${dir}/${BUNDLE}" 2>/dev/null || true )
   sleep 1
-  rm -rf "${dir}/${BUNDLE}"
+  rm -rf "${dir:?}/${BUNDLE}"
   cp -R "${WORK}/old-app-backup/${BUNDLE}" "${dir}/${BUNDLE}"
   ERK_EXAMPLE_CHECK=1 ERK_EXAMPLE_HEADLESS=1 ERK_EXAMPLE_EVENT_LOG="${2}" \
     "${dir}/${MAIN}" >>"${3}" 2>&1 &
@@ -98,9 +98,10 @@ case "${PHASE}" in
     # 发布说明不用另写：kit 读的是 package.json 版本号对应的那一份（示例里是 v0.0.1），
     # 钩子按实际打包的版本号把它写成 release-notes-v<版本>.md。
     npm run build
-    node node_modules/electron-release-kit/cli.mjs build --mac --arm64 "-c.extraMetadata.version=${OLD_VERSION}" --publish never
+    node node_modules/electron-release-kit/cli.mjs build --mac --arm64 --dir "-c.extraMetadata.version=${OLD_VERSION}" --publish never
     cp -R "dist/mac-arm64/${BUNDLE}" "${WORK}/old-app-backup/${BUNDLE}"
-    echo "旧版构建完成，版本号（应为 ${OLD_VERSION}）：$(version "${WORK}/old-app-backup/${BUNDLE}")"
+    codesign --verify --deep --strict "${WORK}/old-app-backup/${BUNDLE}"
+    [[ "$(version "${WORK}/old-app-backup/${BUNDLE}")" == "${OLD_VERSION}" ]]
     ;;
 
   build-new)
@@ -164,6 +165,7 @@ case "${PHASE}" in
     BEFORE=$(shasum -a 256 "${TAMPERED}" | cut -d' ' -f1)
     # 只改一个字节：把偏移 1000000 处的值加 1（模 256）。不用固定的字符，避免原值恰好相同、等于没改。
     BYTE=$(dd if="${TAMPERED}" bs=1 skip=1000000 count=1 2>/dev/null | od -An -tu1 | tr -d ' ')
+    # shellcheck disable=SC2059 # Bash 3.2 printf needs the generated octal escape as its format.
     printf "$(printf '\\%03o' $(( (BYTE + 1) % 256 )))" | dd of="${TAMPERED}" bs=1 seek=1000000 conv=notrunc 2>/dev/null
     AFTER=$(shasum -a 256 "${TAMPERED}" | cut -d' ' -f1)
     if [[ "${BEFORE}" == "${AFTER}" ]]; then

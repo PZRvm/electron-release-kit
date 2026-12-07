@@ -53,13 +53,14 @@ export function installLinuxPackages(
 }
 
 async function smokeLinux(installer, env, waitMs) {
-  installLinuxPackages()
+  if (env.ERK_SMOKE_LIBS_READY !== '1') installLinuxPackages()
   // CI 的 runner 没有显示服务器：在 xvfb 里再跑一遍自己，由那一次来启动应用。
   if (!process.env.DISPLAY) {
     const wrapped = spawnSync(
       'xvfb-run',
       ['-a', process.execPath, fileURLToPath(import.meta.url)],
       {
+        env: { ...env, ERK_SMOKE_LIBS_READY: '1' },
         stdio: 'inherit'
       }
     )

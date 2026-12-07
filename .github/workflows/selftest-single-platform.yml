@@ -16,7 +16,15 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  paths:
+    uses: ./.github/workflows/selftest-paths.yml
+    permissions:
+      contents: read
+      pull-requests: read
+
   release:
+    needs: paths
+    if: needs.paths.outputs.heavy == 'true'
     name: 只发 Windows 的发布流程演练（不发布）
     uses: ./.github/workflows/release.yml
     permissions:

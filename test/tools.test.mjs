@@ -353,6 +353,7 @@ test('仓库里的工作流都能解析，action 全部钉到提交', () => {
   assert.deepEqual(sources.sort(), [
     'publish-npm.yml',
     'release.yml',
+    'selftest-paths.yml',
     'selftest-signing.yml',
     'selftest-single-platform.yml',
     'selftest.yml'
@@ -375,7 +376,14 @@ test('可复用工作流声明了必需输入与机密，权限只降不升', ()
   assert.equal(inputs['sparkle-public-ed-key'].required, false)
   assert.equal(secrets.SPARKLE_PRIVATE_KEY.required, false)
   assert.deepEqual(parsed.permissions, { contents: 'read' })
-  assert.deepEqual(Object.keys(parsed.jobs), ['prepare', 'build', 'smoke', 'collect', 'publish'])
+  assert.deepEqual(Object.keys(parsed.jobs), [
+    'prepare',
+    'build',
+    'build-mac',
+    'smoke',
+    'collect',
+    'publish'
+  ])
   // 版本门禁拿不到私钥本身：它只通过“是否提供”的布尔值做存在性检查。
   const gateEnv = [parsed.jobs.prepare.env, ...parsed.jobs.prepare.steps.map((step) => step.env)]
     .filter(Boolean)
@@ -399,16 +407,16 @@ test('可复用工作流声明了必需输入与机密，权限只降不升', ()
     for (const value of Object.values(node)) walk(value)
   }
   walk(parsed.jobs)
-  assert.equal(refs.length, 6)
+  assert.equal(refs.length, 7)
   for (const ref of refs.filter((item) => item !== '${{ needs.prepare.outputs.ref }}')) {
     assert.match(ref, /inputs\.dry-run && .*github\.event\.pull_request\.head\.sha/)
   }
-  assert.equal(refs.filter((item) => item === '${{ needs.prepare.outputs.ref }}').length, 3)
+  assert.equal(refs.filter((item) => item === '${{ needs.prepare.outputs.ref }}').length, 4)
 })
 
 test('版本门禁读 Release 状态：令牌只交给这一步、任务只有读权限；补发时后面的任务检出标签所在的提交', () => {
   const parsed = yaml.load(readFileSync(join('.github', 'workflows', 'release.yml'), 'utf8'))
-  const { prepare, build, smoke, collect } = parsed.jobs
+  const { prepare, build, 'build-mac': buildMac, smoke, collect } = parsed.jobs
   // 令牌只交给读 Release 状态的那一步，门禁任务只有读权限：调用方给的是写权限也不升级。
   assert.deepEqual(prepare.permissions, { contents: 'read' })
   const withToken = prepare.steps.filter((step) => step.env?.GH_TOKEN)
@@ -424,7 +432,7 @@ test('版本门禁读 Release 状态：令牌只交给这一步、任务只有�
   assert.match(ref.env.DEFAULT_REF, /inputs\.dry-run && .*github\.event\.pull_request\.head\.sha/)
   assert.equal(ref.run, 'echo "ref=${RESUME_REF:-${DEFAULT_REF}}" >> "$GITHUB_OUTPUT"')
   // 构建、冒烟、汇总检出的是同一个提交：补发时就是标签所在的提交。
-  for (const job of [build, smoke, collect]) {
+  for (const job of [build, buildMac, smoke, collect]) {
     const checkout = job.steps.find((step) => String(step.uses).startsWith('actions/checkout@'))
     assert.equal(checkout.with.ref, '${{ needs.prepare.outputs.ref }}')
   }
@@ -442,7 +450,8 @@ test('私钥只出现在 macOS 收尾这一步；可选的代码签名证书只�
         .map(() => job)
     )
   // 只有构建任务里的收尾这一步拿到私钥。打包步骤以前也拿着它：electron-builder、项目配置与钩子都能读到。
-  assert.deepEqual(stepsUsing('SPARKLE_PRIVATE_KEY'), ['build'])
+  assert.deepEqual(stepsUsing('SPARKLE_PRIVATE_KEY'), ['build', 'build-mac'])
+  assert.strictEqual(jobs.build.steps, jobs['build-mac'].steps)
   const build = jobs.build.steps
   const package_ = build.filter((step) => step.name?.startsWith('生成安装包'))
   assert.equal(package_.length, 2)
@@ -450,6 +459,7 @@ test('私钥只出现在 macOS 收尾这一步；可选的代码签名证书只�
     assert.equal(JSON.stringify(step.env).includes('SPARKLE_PRIVATE_KEY'), false)
   }
   const finalize = build.find((step) => step.name === '校验 macOS 产物并生成 appcast')
+  assert.equal(finalize.if, "runner.os == 'macOS'")
   assert.equal(finalize.env.SPARKLE_PRIVATE_KEY, '\${{ secrets.SPARKLE_PRIVATE_KEY }}')
   // 证书都是可选的，并且只交给对应平台。
   for (const name of [
@@ -485,7 +495,7 @@ test('直接调用可复用工作流时，没合并的 PR 进不了正式发布�
   assert.deepEqual(required, ['release-plan@1.4.0', 'resume-release@1.4.0'])
   for (const item of required) assert.ok(WORKFLOW_CAPABILITIES.has(item.split('@')[0]), item)
   // 其它任务都依赖版本门禁，门禁不放行时它们不会运行。
-  for (const name of ['build', 'collect']) {
+  for (const name of ['build', 'build-mac', 'collect']) {
     assert.ok(parsed.jobs[name].needs.includes('prepare'))
   }
   assert.ok(parsed.jobs.publish.needs.includes('prepare'))
@@ -603,14 +613,22 @@ test('可复用工作流的阶段依赖：冒烟只等构建，汇总与冒烟�
   // 汇总任务没有自己的 permissions：继承工作流级的只读权限。
   assert.equal(jobs.collect.permissions, undefined)
   assert.equal(jobs.smoke.permissions?.contents, undefined)
-  // 冒烟与汇总都只依赖构建：Intel Mac 的构建结束后两者同时开工，不必一个等另一个。
+  // Windows/Linux 冒烟只等对应的构建组，汇总则要求所有声明的构建组成功。
   assert.deepEqual(
     needs('smoke').filter((job) => job !== 'prepare'),
     ['build']
   )
   assert.deepEqual(
     needs('collect').filter((job) => job !== 'prepare'),
-    ['build']
+    ['build', 'build-mac']
+  )
+  assert.match(
+    jobs.collect.if,
+    /needs\.prepare\.outputs\.non-mac == 'none' \|\| needs\.build\.result == 'success'/
+  )
+  assert.match(
+    jobs.collect.if,
+    /needs\.prepare\.outputs\.mac == 'none' \|\| needs\.build-mac\.result == 'success'/
   )
   // 冒烟是可选的：没有给命令、或没有 Windows / Linux 目标时整组跳过。
   assert.match(jobs.smoke.if, /inputs\.smoke-command != ''/)
@@ -624,7 +642,11 @@ test('可复用工作流的阶段依赖：冒烟只等构建，汇总与冒烟�
   // 发布只发生在非演练模式，且冒烟不能失败；冒烟被跳过时照常发布。
   assert.deepEqual(needs('publish'), ['prepare', 'collect', 'smoke'])
   assert.match(jobs.publish.if, /!inputs\.dry-run/)
-  assert.match(jobs.publish.if, /needs\.smoke\.result != 'failure'/)
+  assert.match(jobs.publish.if, /needs\.collect\.result == 'success'/)
+  assert.match(
+    jobs.publish.if,
+    /inputs\.smoke-command == '' \|\| needs\.prepare\.outputs\.smoke == 'none' \|\| needs\.smoke\.result == 'success'/
+  )
   // 演练不创建任何东西：发布任务不会运行，汇总任务只生成校验和。
   const checksums = jobs.collect.steps.find((step) => step.name?.startsWith('演练模式'))
   assert.equal(checksums.if, '${{ inputs.dry-run }}')
@@ -766,11 +788,11 @@ test('构建矩阵：声明的目标必须有 runner，否则在版本门禁就�
   const keys = { public: 'ZBe+bqOe6N6fyjKwVSFWusy+FzeTuSzk6Szhxf0SL24=', private: true }
   const built = matrix({ 'mac-arm64': true, 'mac-x64': false, 'win-x64': true }, { runners, keys })
   assert.equal(built.status, 0, built.stderr)
-  assert.deepEqual(JSON.parse(outputOf(built, 'matrix')), {
-    include: [
-      { platform: 'mac', arch: 'arm64', os: 'macos-15' },
-      { platform: 'win', arch: 'x64', os: 'windows-2025' }
-    ]
+  assert.deepEqual(JSON.parse(outputOf(built, 'mac')), {
+    include: [{ platform: 'mac', arch: 'arm64', os: 'macos-15' }]
+  })
+  assert.deepEqual(JSON.parse(outputOf(built, 'non-mac')), {
+    include: [{ platform: 'win', arch: 'x64', os: 'windows-2025' }]
   })
   // 声明了 win-arm64 却没给 runner：现在就报错，而不是跳过它、等其余目标跑完再在汇总时失败。
   const blank = matrix({ 'mac-arm64': true, 'win-x64': true, 'win-arm64': true }, { runners, keys })
@@ -851,6 +873,7 @@ test('构建矩阵同时给出冒烟矩阵：只含 Windows / Linux 目标，没
   const macOnly = matrix({ 'mac-arm64': true }, { runners, keys })
   assert.equal(macOnly.status, 0, macOnly.stderr)
   assert.equal(smokeOf(macOnly), 'none')
+  assert.equal(outputOf(macOnly, 'non-mac'), 'none')
 })
 
 test('构建矩阵：只发 Windows / Linux 时不需要任何 Sparkle 密钥', () => {
@@ -864,7 +887,8 @@ test('构建矩阵：只发 Windows / Linux 时不需要任何 Sparkle 密钥', 
     { runners, keys: { public: '', private: false } }
   )
   assert.equal(windows.status, 0, windows.stderr)
-  assert.deepEqual(JSON.parse(outputOf(windows, 'matrix')), {
+  assert.equal(outputOf(windows, 'mac'), 'none')
+  assert.deepEqual(JSON.parse(outputOf(windows, 'non-mac')), {
     include: [
       { platform: 'win', arch: 'x64', os: 'windows-2025' },
       { platform: 'win', arch: 'arm64', os: 'windows-11-arm' }
