@@ -262,7 +262,7 @@ List them in `targets`. Targets that are not listed are neither built nor publis
 
 ## Workflow Inputs & Secrets
 
-The reusable workflow `PZRvm/electron-release-kit/.github/workflows/release.yml@v1` accepts:
+The reusable workflow `PZRvm/electron-release-kit/.github/workflows/release.yml@<ref>` accepts: the ref may be the moving `v<major>` tag (e.g. `@v1`) or the immutable version tag created at release time (e.g. `@v1.3.0`). `erk init` defaults to the latter (falling back to `@v<major>` with a notice when the kit version is not a stable release); pass `--workflow-ref` to choose explicitly. The moving tag follows the latest minor on each release; the immutable tag must be updated manually after upgrading the kit (migration notes in the README, step 2). `workflow-check` only checks the major version, so both refs pass.
 
 ### Required Inputs & Secrets
 

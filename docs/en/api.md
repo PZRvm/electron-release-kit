@@ -127,7 +127,7 @@ Installing the package exposes two identical CLI commands: `npx erk <command>` a
 | `build [args]`      | Invokes `electron-builder` with the generated release config, forwarding all flags                                                                                              | `npx erk build --mac --arm64`                            |
 | `headers <version>` | Downloads Electron headers and prints SHA-256 for `sparkle.headers.sha256`                                                                                                      | `npx erk headers 33.4.11`                                |
 
-Options for `init`: `--branch` (default `main`), `--head-branch` (restrict source PR branch), `--working-directory` (default `.`), `--build-command` (default `npm run build`), `--lang <zh-CN|zh-TW|en>`, `--print`.
+Options for `init`: `--branch` (default `main`), `--head-branch` (restrict source PR branch), `--working-directory` (default `.`), `--build-command` (default `npm run build`), `--workflow-ref` (workflow ref; defaults to the immutable `v<full kit version>` tag, falling back to `v<major>` with a notice when the kit version is not a stable release), `--lang <zh-CN|zh-TW|en>`, `--print`.
 
 ### Workflow-Internal & Self-Test Commands
 
