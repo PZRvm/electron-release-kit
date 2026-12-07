@@ -2,19 +2,11 @@
 // 只使用 Node 内置模块，可在 npm ci 之前运行。
 import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { BASE_NAME, resolveTargets } from './config.mjs'
+import { resolveBaseName, resolveTargets } from './config.mjs'
 import { createApi, git, getReleaseByTag } from './github-release.mjs'
 import { readReleaseNotes } from './release-notes.mjs'
 import { STABLE_VERSION } from './sparkle-sdk.mjs'
-
-function compareVersions(a, b) {
-  const left = a.split('.').map(BigInt)
-  const right = b.split('.').map(BigInt)
-  for (let i = 0; i < 3; i++) {
-    if (left[i] !== right[i]) return left[i] > right[i] ? 1 : -1
-  }
-  return 0
-}
+import { compareVersions } from './version-compare.mjs'
 
 /** 应用所在仓库的根目录；当前目录不在 git 仓库里时返回它本身。 */
 function repoRoot(cwd) {
@@ -129,12 +121,7 @@ export function checkVersion({
   if (typeof pkg.version !== 'string' || !STABLE_VERSION.test(pkg.version)) {
     throw new Error(`发布需要稳定版本号，例如 1.0.2（当前：${pkg.version}）`)
   }
-  const baseName = config.artifacts.baseName || pkg.name
-  if (!BASE_NAME.test(baseName)) {
-    throw new Error(
-      `包名 "${baseName}" 不能用于安装包文件名：请改用字母、数字、-、_、. 组成的无作用域包名，或在 release-kit.config.json 设置 artifacts.baseName`
-    )
-  }
+  const baseName = resolveBaseName(config, pkg)
   const lockFile = join(cwd, 'package-lock.json')
   if (existsSync(lockFile)) {
     const lock = JSON.parse(readFileSync(lockFile, 'utf8'))

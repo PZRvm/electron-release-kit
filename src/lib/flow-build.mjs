@@ -12,15 +12,18 @@ import {
   statSync,
   writeFileSync
 } from 'node:fs'
-import { randomBytes } from 'node:crypto'
 import { createRequire } from 'node:module'
 import { join, relative, resolve } from 'node:path'
 import { tmpdir } from 'node:os'
 import { pathToFileURL } from 'node:url'
-import { envWithoutPrivateKey, generateAppcast, validateArchive } from './appcast.mjs'
+import {
+  appcastExpectation,
+  envWithoutPrivateKey,
+  generateAppcast,
+  validateArchive
+} from './appcast.mjs'
 import { assertSupportedBuildNumber } from './build-version.mjs'
-import { assertSerializableConfig, loadBuilderConfig } from './builder-config.mjs'
-import { loadKitConfig } from './config.mjs'
+import { assertSerializableConfig } from './builder-config.mjs'
 import { ED_KEY } from './keys.mjs'
 import { manifestPath, readManifest } from './manifest.mjs'
 import { assertUpdateSource } from './update-source.mjs'
@@ -28,29 +31,23 @@ import {
   artifactNames,
   artifactTemplates,
   installerOf,
-  readPackage,
-  resolvePlan,
+  loadPlan,
   targetArtifacts
 } from './plan.mjs'
-import { readReleaseNotes } from './release-notes.mjs'
+import { readPlanReleaseNotes } from './release-notes.mjs'
 import { compareVersions } from './version-compare.mjs'
 import {
   cacheDir,
   kitVersion,
   loadBridgeSmoke,
   readInstalledElectron,
-  runAsNodeEnabled
+  runAsNodeEnabled,
+  sha256
 } from './sparkle-sdk.mjs'
 
 const requireFromKit = createRequire(import.meta.url)
 const KIT_HOOK = realpathSync(requireFromKit.resolve('../hooks/after-pack.cjs'))
 export const KIT_HOOK_SPECIFIER = 'electron-release-kit/after-pack'
-
-async function loadContext() {
-  const projectDir = process.cwd()
-  const { config: kitConfig } = await loadKitConfig(projectDir)
-  return { projectDir, kitConfig, pkg: readPackage(projectDir) }
-}
 
 // --config / -c 由 erk 消费，其余参数原样转给 electron-builder。
 function splitArgs(args) {
@@ -255,10 +252,25 @@ export function buildPlatforms(args, host = process.platform) {
 // 已在 kit 里跑过完整发布流程的版本。其它版本不阻断，只提醒。
 const VERIFIED = { builderMajor: 26, electronMin: 33, electronMax: 45, updaterMin: 6 }
 
+/**
+ * 项目依赖里某个包的版本；没装（或解析不出）时为 null。
+ * 优先直接解析它的 package.json；包用 exports 限制导出时这条路会被拒，改从包的入口文件反推。
+ */
 function installedVersion(projectDir, name) {
   try {
-    const entry = createRequire(join(projectDir, 'package.json')).resolve(`${name}/package.json`)
-    const version = JSON.parse(readFileSync(entry, 'utf8')).version
+    const require = createRequire(join(projectDir, 'package.json'))
+    let file
+    try {
+      file = require.resolve(`${name}/package.json`)
+    } catch {
+      const entry = require.resolve(name)
+      const marker = entry.match(
+        new RegExp(`node_modules[\\\\/]${name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}[\\\\/]`)
+      )
+      if (!marker) return null
+      file = join(entry.slice(0, marker.index), 'node_modules', name, 'package.json')
+    }
+    const version = JSON.parse(readFileSync(file, 'utf8')).version
     return typeof version === 'string' ? version : null
   } catch {
     return null
@@ -320,14 +332,9 @@ export function packagingEnv(env = process.env, extra = {}) {
  * 只通过 --config 传配置，不传 -c. 点属性参数（Windows PowerShell 会剥掉 -c 前缀）。
  */
 export async function buildCommand(args, { run = defaultRun } = {}) {
-  const { projectDir, kitConfig, pkg } = await loadContext()
   const { explicit, forward } = splitArgs(args)
-  const loaded = await loadBuilderConfig(projectDir, explicit)
-  const plan = resolvePlan({ builderConfig: loaded.config, pkg, kitConfig, projectDir })
-  const { body } = readReleaseNotes(plan.version, kitConfig.releaseNotes, {
-    root: projectDir,
-    repository: plan.repository
-  })
+  const { projectDir, kitConfig, builder: loaded, plan } = await loadPlan(explicit)
+  const { body } = readPlanReleaseNotes({ projectDir, kitConfig, plan })
   const platforms = buildPlatforms(forward)
   // Sparkle 公钥只与 macOS 安装包有关：按要打包的平台判断，而不是按宿主系统，
   // 在 macOS 上只打 Windows / Linux 时同样不需要它。
@@ -398,21 +405,9 @@ export function assertWindowsArm64Updater(plan, projectDir) {
       `包名 ${plan.baseName} 里含有 arm64：electron-updater 靠文件名里的架构名选安装包，x64 的安装包也会被 ARM 设备选中。请在 release-kit.config.json 里用 artifacts.baseName 换一个包名`
     )
   }
-  let version
-  try {
-    const entry = createRequire(join(projectDir, 'package.json')).resolve('electron-updater')
-    const marker = entry.match(/node_modules[\\/]electron-updater[\\/]/)
-    if (!marker) return
-    const pkg = join(
-      entry.slice(0, marker.index),
-      'node_modules',
-      'electron-updater',
-      'package.json'
-    )
-    version = JSON.parse(readFileSync(pkg, 'utf8')).version
-  } catch {
-    return
-  }
+  // 应用没有安装 electron-updater：更新由应用自己负责，kit 不介入。
+  const version = installedVersion(projectDir, 'electron-updater')
+  if (!version) return
   const current = String(version).split('.').map(Number)
   const minimum = [6, 6, 4]
   const firstDiff = current.findIndex((part, index) => part !== minimum[index])
@@ -434,9 +429,6 @@ export function verifySignature(app) {
   }
 }
 
-const sha256Of = (file) =>
-  execFileSync('shasum', ['-a', '256', file], { encoding: 'utf8' }).split(/\s/)[0]
-
 /** 在目录树里找到名为 name 的目录，不跟随符号链接。 */
 function findDirectory(root, name) {
   for (const entry of readdirSync(root, { withFileTypes: true })) {
@@ -452,7 +444,7 @@ function findDirectory(root, name) {
 /** 两份应用的主程序必须逐字节相同。 */
 function assertSameExecutable(other, app, manifest, label) {
   const executable = join('Contents', 'MacOS', manifest.executable)
-  if (sha256Of(join(other, executable)) !== sha256Of(join(app, executable))) {
+  if (sha256(join(other, executable)) !== sha256(join(app, executable))) {
     throw new Error(
       `${label}主程序与输出目录里的应用不一致：被签名、被打包的不是同一份应用，拒绝继续`
     )
@@ -515,20 +507,14 @@ function runSmoke({ executable, bridge, mode, customBridge }) {
   )
 }
 
-/** generateAppcast 的目标逐项取自构建清单：被签名、被校验的就是写进应用的那份配置。 */
+/**
+ * generateAppcast 的目标：被签名、被校验的就是写进应用的那份配置，所以逐项取自刚写出的构建清单。
+ * notes 是发布说明正文。
+ */
 export function appcastTarget(plan, manifest, arch, notes) {
   return {
+    ...appcastExpectation(manifest, arch, manifest),
     appId: manifest.appId,
-    baseName: manifest.baseName,
-    productName: manifest.productName,
-    version: manifest.version,
-    // 带构建号时的 CFBundleVersion；不带构建号的清单没有这一项，目标与以前逐项相同。
-    ...(manifest.buildVersion !== undefined && { buildVersion: manifest.buildVersion }),
-    arch,
-    repository: manifest.repository,
-    minimumSystemVersion: manifest.minimumSystemVersion,
-    // appcast 的发布时间取自清单，不取收尾那一刻的时钟。
-    date: manifest.builtAt,
     // 本地联调时 appcast 里的附件地址跟着指向本地服务（构建时由 SPARKLE_DOWNLOAD_URL 记进清单）。
     downloadBase: manifest.sparkle.downloadBase,
     sparkle: manifest.sparkle,
@@ -573,15 +559,11 @@ export async function macArtifactsCommand(arch, configPath) {
   if (process.platform !== 'darwin') throw new Error('erk mac-artifacts 只能在 macOS 上运行')
   // 私钥只用于这一步里的签名：先从环境里摘掉，下面启动的子进程（codesign、ditto、Electron、hdiutil）都拿不到它。
   const privateKey = takePrivateKey()
-  const { projectDir, kitConfig, pkg } = await loadContext()
-  const { config } = await loadBuilderConfig(projectDir, configPath)
-  const plan = resolvePlan({ builderConfig: config, pkg, kitConfig, projectDir })
+  const context = await loadPlan(configPath)
+  const { kitConfig, plan } = context
   const { manifest, plan: built } = loadBuiltPlan(plan, 'darwin', arch)
   const app = join(manifest.appOutDir, manifest.appName)
-  const { body } = readReleaseNotes(plan.version, kitConfig.releaseNotes, {
-    root: projectDir,
-    repository: plan.repository
-  })
+  const { body } = readPlanReleaseNotes(context)
   const target = appcastTarget(plan, manifest, arch, body)
   const zip = join(plan.outDir, built.artifacts.mac(arch).zip)
   // 被签名、被 Sparkle 安装的是 ZIP：先核对 ZIP 里的应用，再对输出目录里的应用做加载冒烟。
@@ -608,9 +590,7 @@ export async function macArtifactsCommand(arch, configPath) {
 
 /** 列出需要上传的构建产物，每行一个相对 GitHub 工作区根目录的路径。 */
 export async function artifactListCommand(platform, arch, configPath) {
-  const { projectDir, kitConfig, pkg } = await loadContext()
-  const { config } = await loadBuilderConfig(projectDir, configPath)
-  const plan = resolvePlan({ builderConfig: config, pkg, kitConfig, projectDir })
+  const { projectDir, builder, plan } = await loadPlan(configPath)
   // Windows / Linux 的成品里带着实际写进应用的更新源（app-update.yml）：与发布计划比对，不一致就失败。
   if (platform !== 'darwin') {
     assertUpdateSource({
@@ -618,7 +598,7 @@ export async function artifactListCommand(platform, arch, configPath) {
       platform,
       arch,
       repository: plan.repository,
-      config
+      config: builder.config
     })
   }
   const { plan: built } = loadBuiltPlan(plan, platform, arch)

@@ -13,7 +13,7 @@ import {
 } from 'node:fs'
 import { basename, dirname, join } from 'node:path'
 import { createRequire } from 'node:module'
-import { assertManifestMatchesArchive, validateAppcast } from './appcast.mjs'
+import { appcastExpectation, assertManifestMatchesArchive, validateAppcast } from './appcast.mjs'
 import { isBuildVersion } from './build-version.mjs'
 import { defaultTargets } from './config.mjs'
 import { isManifest, manifestName, readManifest } from './manifest.mjs'
@@ -121,17 +121,8 @@ export async function validateUpdateAssets(
   if (stored !== notes) throw new Error('release-notes 附件与发布说明不一致')
   const macArchs = targets.flatMap((target) => (target.platform === 'darwin' ? [target.arch] : []))
   for (const arch of macArchs) {
-    validateAppcast(directory, {
-      baseName: plan.baseName,
-      productName: plan.productName,
-      version: plan.version,
-      arch,
-      repository: plan.repository,
-      minimumSystemVersion: appcasts[arch]?.minimumSystemVersion ?? plan.deploymentTarget,
-      // 清单里记了构建版本（带构建号）时，appcast 的 sparkle:version 必须是它。
-      buildVersion: appcasts[arch]?.buildVersion,
-      date: appcasts[arch]?.builtAt
-    })
+    // 清单里记了构建版本（带构建号）时，appcast 的 sparkle:version 必须是它。
+    validateAppcast(directory, appcastExpectation(plan, arch, appcasts[arch] ?? {}))
   }
   const required = [
     ...macArchs.flatMap((arch) => [
@@ -243,16 +234,8 @@ export async function prepareUpdateAssets(input, output, plan, notes, targets = 
           })
         })
       } else {
-        validateAppcast(directory, {
-          baseName: plan.baseName,
-          productName: plan.productName,
-          version: plan.version,
-          arch: target.arch,
-          repository: plan.repository,
-          minimumSystemVersion: manifest.minimumSystemVersion,
-          buildVersion: manifest.buildVersion,
-          date: manifest.builtAt
-        })
+        // 这次发布是谁以当前的发布计划为准：清单与 appcast 一起被改动、指向别的包名或仓库时，这里能发现。
+        validateAppcast(directory, appcastExpectation(plan, target.arch, manifest))
         // 清单是没有签名的 JSON，刚才却是校验 appcast 的依据。再把它用到的每一项与已验签的更新 ZIP
         // 里的 Info.plist 比对：清单与 appcast 一起被改动时，这里能发现。
         assertManifestMatchesArchive(join(directory, names.mac(target.arch).zip), manifest)

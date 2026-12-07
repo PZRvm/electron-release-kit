@@ -19,6 +19,7 @@ import {
   sparklePin
 } from './sparkle-sdk.mjs'
 import { ED_KEY } from './keys.mjs'
+import { compareVersions } from './version-compare.mjs'
 
 export const ARCH_BY_NUMBER = { 1: 'x64', 3: 'arm64' }
 // 更新策略默认值：只做用户主动检查，不自动检查、下载或安装。可用 sparkle.infoPlist 覆盖。
@@ -77,21 +78,22 @@ function getPlist(info, name) {
   }
 }
 
-function setPlist(info, name, type, value) {
+// 删除一个键；本来就没有时不算错误。
+function deletePlist(info, name) {
   try {
     runPlist(`Delete :${name}`, info)
   } catch (error) {
     if (!String(error.stderr).includes('Does Not Exist')) throw error
   }
+}
+
+function setPlist(info, name, type, value) {
+  deletePlist(info, name)
   runPlist(`Add :${name} ${type} ${escapePlist(value)}`, info)
 }
 
 function setPlistArray(info, name, values) {
-  try {
-    runPlist(`Delete :${name}`, info)
-  } catch (error) {
-    if (!String(error.stderr).includes('Does Not Exist')) throw error
-  }
+  deletePlist(info, name)
   runPlist(`Add :${name} array`, info)
   values.forEach((value, index) =>
     runPlist(`Add :${name}:${index} string ${escapePlist(value)}`, info)
@@ -108,21 +110,10 @@ export function resolveDeploymentTarget({
   configured = sparklePin.deploymentTarget,
   floor = sparklePin.deploymentTarget
 }) {
+  // 相等时取后出现的那个（写法可能不同，如 13.0 与 13.0.0）。
   return [appMinimum, configured, floor]
     .filter(Boolean)
-    .reduce((highest, next) => (maxVersion(highest, next) === next ? next : highest))
-}
-
-// 取两个版本号中较高的一个，不低于桥的部署目标。
-function maxVersion(a, b) {
-  const left = String(a || '0')
-    .split('.')
-    .map(Number)
-  const right = String(b).split('.').map(Number)
-  for (let i = 0; i < Math.max(left.length, right.length); i++) {
-    if ((left[i] || 0) !== (right[i] || 0)) return (left[i] || 0) > (right[i] || 0) ? a : b
-  }
-  return b
+    .reduce((highest, next) => (compareVersions(highest, next) <= 0 ? next : highest))
 }
 
 function baseManifest(context, plan, platform, arch) {

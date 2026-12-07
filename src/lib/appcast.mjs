@@ -84,6 +84,26 @@ export function renderAppcast({
 }
 
 /**
+ * appcast 必须与之一致的内容（renderAppcast 与 validateAppcast 的输入）。
+ * identity 给出这次发布是谁（baseName、productName、version、repository）：收尾步骤用刚写出的构建清单，
+ * 汇总用当前的发布计划；manifest 是该架构的构建清单，可以只带核对用到的几项（minimumSystemVersion、
+ * builtAt、buildVersion）。附件地址不在这里：始终由 repository 推出的 GitHub Release 地址，不取自清单。
+ */
+export function appcastExpectation(identity, arch, manifest = {}) {
+  return {
+    baseName: identity.baseName,
+    productName: identity.productName,
+    version: identity.version,
+    // 带构建号时的 CFBundleVersion；不带构建号的清单没有这一项。
+    ...(manifest.buildVersion !== undefined && { buildVersion: manifest.buildVersion }),
+    arch,
+    repository: identity.repository,
+    minimumSystemVersion: manifest.minimumSystemVersion ?? identity.deploymentTarget,
+    date: manifest.builtAt
+  }
+}
+
+/**
  * 仅接受 kit 生成的单版本规范格式：逐字重建比较，拒绝实体、额外条目、重复字段与任意 URL，
  * 再核对归档大小与 EdDSA 签名。
  */
@@ -235,24 +255,14 @@ export function generateAppcast(
   const archive = join(outDir, names.mac(expected.arch).zip)
   validateArchive(archive, expected)
   const signature = signArchive(archive, sdkRoot, { privateKey })
-  if (
-    !expected.notes?.trim() ||
-    (expected.maxNotesLength && expected.notes.length > expected.maxNotesLength)
-  ) {
-    throw new Error('版本更新日志为空或过长')
-  }
+  // 长度上限由 readReleaseNotes 按 releaseNotes.maxLength 把关；这里只拦空内容。
+  if (!expected.notes?.trim()) throw new Error('版本更新日志为空')
   writeFileSync(join(outDir, names.notes), expected.notes)
   writeFileSync(
     join(outDir, names.mac(expected.arch).appcast),
+    // renderAppcast 只取它认识的字段：expected 里多出来的 appId、sparkle 等不影响渲染。
     renderAppcast({
-      baseName: expected.baseName,
-      productName: expected.productName,
-      version: expected.version,
-      buildVersion: expected.buildVersion,
-      arch: expected.arch,
-      repository: expected.repository,
-      minimumSystemVersion: expected.minimumSystemVersion,
-      downloadBase: expected.downloadBase,
+      ...expected,
       length: statSync(archive).size,
       signature,
       date: expected.date ?? new Date().toUTCString()

@@ -5,7 +5,7 @@ import { createHash } from 'node:crypto'
 import { readFileSync, writeFileSync } from 'node:fs'
 
 /** 就地改写 Mach-O 的 LC_UUID，返回改写的架构切片数。全部校验通过才会写入。 */
-export function patchMacAppUuid(binary, appId, createHash) {
+export function patchMacAppUuid(binary, appId) {
   if (typeof appId !== 'string' || !appId.trim()) throw new Error('应用 appId 不能为空')
   const patches = []
 
@@ -95,7 +95,7 @@ export function patchMacAppUuid(binary, appId, createHash) {
 /** 读取可执行文件、改写 LC_UUID 并写回，返回改写的架构切片数。 */
 export function patchExecutableUuid(executable, appId) {
   const binary = readFileSync(executable)
-  const slices = patchMacAppUuid(binary, appId, createHash)
+  const slices = patchMacAppUuid(binary, appId)
   writeFileSync(executable, binary)
   return slices
 }

@@ -2,7 +2,6 @@
 // version 是版本门禁，只用 Node 内置模块，可在 npm ci 之前运行。
 import { appendFileSync, existsSync, readFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
-import { loadBuilderConfig } from './builder-config.mjs'
 import { TARGETS, loadKitConfig, resolveTargets } from './config.mjs'
 import { checkCompatibility } from './compatibility.mjs'
 import {
@@ -13,8 +12,8 @@ import {
   renderReleaseBody
 } from './github-release.mjs'
 import { manifestPath } from './manifest.mjs'
-import { readPackage, resolvePlan } from './plan.mjs'
-import { readReleaseNotes } from './release-notes.mjs'
+import { loadPlan } from './plan.mjs'
+import { readPlanReleaseNotes } from './release-notes.mjs'
 import { readReleasePlan, verifyPlannedAssets, writeReleasePlan } from './release-plan.mjs'
 import { kitVersion } from './sparkle-sdk.mjs'
 import { assertPublicRepository } from './update-source.mjs'
@@ -60,24 +59,16 @@ export async function versionCommand({ dryRun = false, api, repository } = {}) {
 }
 
 async function loadReleaseContext() {
-  const projectDir = process.cwd()
-  const { config: kitConfig } = await loadKitConfig(projectDir)
-  const { config } = await loadBuilderConfig(projectDir)
-  const plan = resolvePlan({
-    builderConfig: config,
-    pkg: readPackage(projectDir),
-    kitConfig,
-    projectDir
-  })
-  const { body } = readReleaseNotes(plan.version, kitConfig.releaseNotes, {
-    root: projectDir,
-    repository: plan.repository
-  })
-  return { projectDir, kitConfig, plan, body, targets: resolveTargets(kitConfig) }
+  const context = await loadPlan()
+  return {
+    ...context,
+    body: readPlanReleaseNotes(context).body,
+    targets: resolveTargets(context.kitConfig)
+  }
 }
 
 // appcast 的最低系统版本与发布时间以各构建写下的清单为准；带构建号时还有构建版本（应用的 CFBundleVersion）。
-function appcastsFrom(artifactsDir, plan, targets) {
+function appcastsFrom(artifactsDir, targets) {
   const appcasts = {}
   for (const target of targets) {
     if (target.platform !== 'darwin') continue
@@ -109,7 +100,7 @@ function releaseBodyOf(context, commit) {
 }
 
 const appcastsFor = (artifactsDir, context) =>
-  artifactsDir ? appcastsFrom(resolve(artifactsDir), context.plan, context.targets) : {}
+  artifactsDir ? appcastsFrom(resolve(artifactsDir), context.targets) : {}
 
 // 与上一个公开版本比较：停发某个架构、提高 macOS 的最低系统版本，都会让老客户端收不到更新，默认拒绝。
 function checkClientCompatibility(context, appcasts, api) {

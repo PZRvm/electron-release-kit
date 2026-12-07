@@ -4,14 +4,12 @@
 import { lstatSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { isBuildVersion } from './build-version.mjs'
-import { TARGETS } from './config.mjs'
+import { TARGETS, isPlainObject } from './config.mjs'
 import { STABLE_VERSION, hashFile, kitVersion } from './sparkle-sdk.mjs'
 import { CHECKSUMS_FILE } from './update-assets.mjs'
 
 export const PLAN_VERSION = 1
 
-const isPlainObject = (value) =>
-  value !== null && typeof value === 'object' && !Array.isArray(value)
 const MAC_TARGETS = TARGETS.filter((target) => target.platform === 'darwin').map(
   (target) => target.id
 )

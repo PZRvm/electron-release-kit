@@ -92,3 +92,10 @@ export function readReleaseNotes(version, releaseNotes, { root = process.cwd(), 
   }
   return { body: text, source: 'file', file }
 }
+
+/** 这次发布的发布说明：版本号与仓库取自发布计划（loadPlan 的返回值）。 */
+export const readPlanReleaseNotes = ({ projectDir, kitConfig, plan }) =>
+  readReleaseNotes(plan.version, kitConfig.releaseNotes, {
+    root: projectDir,
+    repository: plan.repository
+  })
