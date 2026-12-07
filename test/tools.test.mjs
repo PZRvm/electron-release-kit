@@ -353,6 +353,7 @@ test('仓库里的工作流都能解析，action 全部钉到提交', () => {
   assert.deepEqual(sources.sort(), [
     'publish-npm.yml',
     'release.yml',
+    'selftest-signing.yml',
     'selftest-single-platform.yml',
     'selftest.yml'
   ])
