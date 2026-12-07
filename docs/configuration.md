@@ -258,6 +258,13 @@ npx erk build --mac --arm64
 - **没有 macOS 时**：Release 里没有 `.dmg`、`.zip` 与 `appcast-*.xml`，`initSparkle()` 在 Windows / Linux 上照旧返回不可用。
 - **停发某个架构前请确认**：已经装了该架构旧版本的用户将收不到后续更新。
 
+### 9. 更新源与私有仓库
+
+kit 从两个方向保证「应用里的更新源 = 实际发布位置」：
+
+- **成品校验（需要 1.4.0 或更高版本）**：每个 Windows / Linux 构建任务在 `erk artifact-list` 时读取 `win-unpacked` / `linux-unpacked` 下 `resources/app-update.yml`（electron-builder 把 `publish` 的第一个 provider 写在那里，应用以后就去那里查更新），与发布计划的仓库比对；不一致或文件缺失都会让构建失败，不会悄悄放过。
+- **私有仓库明确拒绝（需要 1.4.0 或更高版本）**：`erk collect` 会查询仓库可见性（只需读权限）。私有仓库无法提供自动更新：Sparkle 与 electron-updater 的更新源都是公开下载地址（`…/releases/latest/download/<文件>`），对私有仓库返回 404，已安装的客户端收不到任何更新；把访问令牌写进更新源配置又会随安装包分发，kit 不会这样做。演练模式同样拒绝。
+
 ---
 
 ## 工作流输入与机密

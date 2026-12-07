@@ -78,6 +78,11 @@
 
 - **Fix**: Avoid editing `package.json` by hand—run `npm version <new-version> --no-git-tag-version` to bump both `package.json` and `package-lock.json` together.
 
+### 10. Release rejected: the repository is private (or the update source in the built app differs from the plan)
+
+- **Private repository**: auto-update requires a public repository. The update sources of Sparkle and electron-updater are public download URLs (`…/releases/latest/download/<file>`) that return 404 on private repositories, so installed clients would never receive an update; baking an access token into the update source would ship it inside every installer. `erk collect` queries the repository's visibility during collection (read access only) and fails on private repositories. **Fix**: publish to a public repository.
+- **Update source mismatch (Windows / Linux)**: `erk artifact-list` reads `resources/app-update.yml` from `win-unpacked` / `linux-unpacked` and compares it with the release plan; a mismatch or a missing file (electron-builder resolved no GitHub update source) fails the build job. **Fix**: check the electron-builder `publish` config (github must be the first entry with owner/repo), or point package.json's `repository` at GitHub, then rebuild.
+
 ---
 
 ## Local Update Debugging Guide

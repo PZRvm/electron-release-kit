@@ -17,6 +17,7 @@ import { readPackage, resolvePlan } from './plan.mjs'
 import { readReleaseNotes } from './release-notes.mjs'
 import { readReleasePlan, verifyPlannedAssets, writeReleasePlan } from './release-plan.mjs'
 import { kitVersion } from './sparkle-sdk.mjs'
+import { assertPublicRepository } from './update-source.mjs'
 import { installerFolder, prepareUpdateAssets, validateUpdateAssets } from './update-assets.mjs'
 import { checkVersion } from './version-gate.mjs'
 
@@ -158,6 +159,8 @@ async function writePlan(planFile, context, { directory, files, compatibility })
 export async function collectCommand(input, output, { planFile, api = createApi() } = {}) {
   const context = await loadReleaseContext()
   const { plan, body, targets } = context
+  // 私有仓库发不出自动更新：在写任何输出之前明确拒绝（与兼容性检查一样，只用读权限的令牌）。
+  assertPublicRepository(api, plan.repository)
   // 先与上一个公开版本比较：不通过时不产生任何输出，也不留下半成品。
   const compatibility = checkClientCompatibility(context, appcastsFor(input, context), api)
   const { assets } = await prepareUpdateAssets(resolve(input), resolve(output), plan, body, targets)

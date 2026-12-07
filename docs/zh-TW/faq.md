@@ -78,6 +78,11 @@
 
 - **解決方法**：不要只手改 `package.json`，請使用 `npm version <新版本> --no-git-tag-version` 同時更新 `package.json` 和 `package-lock.json` 後提交。
 
+### 10. 發布被拒絕：儲存庫是私有的（或成品裡的更新來源與發布計劃不一致）
+
+- **私有儲存庫**：自動更新要求儲存庫公開。Sparkle 與 electron-updater 的更新來源都是公開下載位址（`…/releases/latest/download/<檔案>`），對私有儲存庫回傳 404，已安裝的用戶端將收不到任何更新；把存取權杖寫進更新來源設定又會隨安裝套件散布，kit 不會這樣做。`erk collect` 在彙總階段查詢儲存庫可見性（只需讀權限），私有即失敗。**解決方法**：把發布目標換成公開儲存庫。
+- **成品更新來源不一致（Windows / Linux）**：`erk artifact-list` 會從 `win-unpacked` / `linux-unpacked` 讀出實際寫進應用程式的 `resources/app-update.yml` 並與發布計劃比對；不一致、或檔案缺失（electron-builder 沒有解析出 GitHub 更新來源）都會讓建置工作失敗。**解決方法**：檢查 electron-builder 設定的 `publish`（github 必須是第一項、帶 owner/repo），或讓 package.json 的 `repository` 指向 GitHub，再重新打包。
+
 ---
 
 ## 本地聯調更新完整指南

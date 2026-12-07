@@ -258,6 +258,13 @@ List them in `targets`. Targets that are not listed are neither built nor publis
 - **Without macOS**: the Release has no `.dmg`, `.zip`, or `appcast-*.xml`, and `initSparkle()` keeps reporting unavailable on Windows / Linux.
 - **Check before dropping an architecture**: users who installed an older build for that architecture will no longer receive updates.
 
+### 9. Update sources and private repositories
+
+The kit verifies "the update source baked into the app = where this release actually publishes" in two ways:
+
+- **Built-artifact check (requires 1.4.0 or later)**: every Windows / Linux build job reads `resources/app-update.yml` from `win-unpacked` / `linux-unpacked` in `erk artifact-list` (electron-builder writes the first `publish` provider there, and the app will look for updates there) and compares it with the release plan. A mismatch or a missing file fails the build instead of being silently passed.
+- **Private repositories are rejected explicitly (requires 1.4.0 or later)**: `erk collect` queries the repository's visibility (read access only). A private repository cannot serve auto-updates: the update sources of Sparkle and electron-updater are public download URLs (`…/releases/latest/download/<file>`) that return 404 on private repositories, so installed clients would never receive an update; baking an access token into the update source would ship it inside every installer. Dry runs are rejected the same way.
+
 ---
 
 ## Workflow Inputs & Secrets
