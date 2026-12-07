@@ -299,6 +299,8 @@ kit 从两个方向保证「应用里的更新源 = 实际发布位置」：
 
 留空时 macOS 做 ad-hoc 签名，Windows 不签名。证书只注入对应平台的打包步骤，互不可见。
 
+Windows 的更新校验还取决于发布者：把证书的发布者写进 `publish.publisherName`（数组），它才会进 `app-update.yml`，electron-updater 才会在更新时核对安装包的 Authenticode 签名；不写就跳过这一步。自签证书能做什么、不能做什么（过不了 Gatekeeper / SmartScreen）、以及 `win.signtoolOptions.publisherName` 该写在哪，见[常见问题](./faq.md#自签证书能验证打包签名吗)。
+
 ### 可选参数
 
 | 输入                   | 默认值               | 说明                                                                                                                                                                                                                                                                |

@@ -58,15 +58,32 @@
 }
 ```
 
+### 7. 自簽憑證能驗證打包簽章嗎？
+
+- **能驗證程式路徑，不能用於散布**：自簽憑證可以把「設定了憑證」這條路徑完整跑一遍——`CSC_LINK` 匯入鑰匙圈、`codesign` 用指定身分簽章、`Get-AuthenticodeSignature` 與 electron-updater 讀回發行者。但它過不了 Gatekeeper（macOS 提示「無法驗證開發者」），也過不了 SmartScreen（Windows 提示「未知發行者」），只適合自測與 CI。
+- **macOS：憑證要先設為受信任根**。electron-builder 只認鑰匙圈裡「有效」的身分（`security find-identity -v`）；未受信任的自簽憑證會被過濾掉，打包會**跳過簽章而不報錯**，日誌裡是 `skipped macOS application code signing … 0 valid identities found`。CI 裡先執行 `sudo security add-trusted-cert -d -r trustRoot -k /Library/Keychains/System.keychain cert.pem`。
+- **Windows：發行者要寫在兩處**。`win.signtoolOptions.publisherName`（electron-builder 26 的合法位置，頂層的 `win.publisherName` 過不了 schema），以及 `publish.publisherName`（**陣列**）。後者決定 `app-update.yml` 裡有沒有 `publisherName`：app-builder-lib 只在 `win.forceCodeSigning` 打開時才把憑證的發行者自動寫進去，否則要明確設定。缺了它，electron-updater 的 `verifySignature()` 直接回傳 `null`——**更新時根本不校驗發行者**。
+
+```yaml
+win:
+  signtoolOptions:
+    publisherName: 'My Company Ltd'
+publish:
+  publisherName:
+    - 'My Company Ltd'
+```
+
+- **參考實作**：`.github/workflows/selftest-signing.yml` 配 `examples/plain/signing-builder.yml`（憑證現場產生，私鑰不進儲存庫）。注意 electron-builder 26 在 macOS 上簽章時總會帶 `--timestamp`（`@electron/osx-sign` 的行為，`mac.timestamp` 關不掉），應用程式裡每個巢狀二進位都會請求一次 Apple 的時間戳伺服器，這一步可能佔掉自測的大部分時間。
+
 ---
 
 ## 網路與版本門禁
 
-### 7. 網路環境需要走自訂鏡像時如何加速 Electron 下載？
+### 8. 網路環境需要走自訂鏡像時如何加速 Electron 下載？
 
 - **說明**：Sparkle 框架與編譯期 headers 分別從 GitHub Releases 和 Electron 官方位址下載（可透過 `release-kit.config.json` 的 `sparkle.headers.url` 自訂）；應用程式相依套件安裝與 Electron 執行檔下載完全遵循專案自己的 `.npmrc` 鏡像設定，kit 不會強行覆蓋任何鏡像變數。
 
-### 8. 只改了 README 或文件，合併 PR 會重複發布嗎？
+### 9. 只改了 README 或文件，合併 PR 會重複發布嗎？
 
 - **不會**，前提是這個版本已經發布過。如果 `package.json` 目前版本對應的 tag（如 `v1.2.0`）已存在，版本門禁會比對異動檔案；若全部異動都位於 `**/*.md`、`docs/**`、`.github/**`、`LICENSE`（可透過 `releaseInputs` 自訂），門禁再去讀取 GitHub 上這個 tag 的 Release 狀態：
   - **已公開**：跳過打包與發布，工作流程直接綠燈通過。
@@ -74,11 +91,11 @@
 - 讀取 Release 狀態需要 GitHub 的讀取權限：工作流程只把唯讀的 token 交給版本門禁這一步。本機手動執行 `erk version` 需要 `GH_TOKEN` 或已登入的 `gh`；只想核對版本號可以用 `erk version --dry-run`。讀不到狀態時門禁會報錯，不會當成「跳過」。
 - 標籤指向的提交不在目前分支的提交歷史裡，或那個提交裡的版本號與標籤不符時，門禁拒絕補發，並提示刪除標籤後重新執行。
 
-### 9. 版本門禁報錯：`package.json 与 package-lock.json 版本不一致`
+### 10. 版本門禁報錯：`package.json 与 package-lock.json 版本不一致`
 
 - **解決方法**：不要只手改 `package.json`，請使用 `npm version <新版本> --no-git-tag-version` 同時更新 `package.json` 和 `package-lock.json` 後提交。
 
-### 10. 發布被拒絕：儲存庫是私有的（或成品裡的更新來源與發布計劃不一致）
+### 11. 發布被拒絕：儲存庫是私有的（或成品裡的更新來源與發布計劃不一致）
 
 - **私有儲存庫**：自動更新要求儲存庫公開。Sparkle 與 electron-updater 的更新來源都是公開下載位址（`…/releases/latest/download/<檔案>`），對私有儲存庫回傳 404，已安裝的用戶端將收不到任何更新；把存取權杖寫進更新來源設定又會隨安裝套件散布，kit 不會這樣做。`erk collect` 在彙總階段查詢儲存庫可見性（只需讀權限），私有即失敗。**解決方法**：把發布目標換成公開儲存庫。
 - **成品更新來源不一致（Windows / Linux）**：`erk artifact-list` 會從 `win-unpacked` / `linux-unpacked` 讀出實際寫進應用程式的 `resources/app-update.yml` 並與發布計劃比對；不一致、或檔案缺失（electron-builder 沒有解析出 GitHub 更新來源）都會讓建置工作失敗。**解決方法**：檢查 electron-builder 設定的 `publish`（github 必須是第一項、帶 owner/repo），或讓 package.json 的 `repository` 指向 GitHub，再重新打包。

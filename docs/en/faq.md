@@ -58,15 +58,32 @@
 }
 ```
 
+### 7. Can a self-signed certificate verify the signing pipeline?
+
+- **It exercises the code path; it cannot be shipped.** A self-signed certificate runs the "certificate configured" path end to end: `CSC_LINK` imported into a keychain, `codesign` signing with that identity, `Get-AuthenticodeSignature` and electron-updater reading the publisher back. But it fails Gatekeeper ("cannot verify the developer") and SmartScreen ("unknown publisher"), so it is for self-tests and CI only.
+- **macOS: trust the certificate first.** electron-builder only accepts "valid" identities (`security find-identity -v`). An untrusted self-signed certificate is filtered out and packaging **skips signing instead of failing** — the log says `skipped macOS application code signing … 0 valid identities found`. Run `sudo security add-trusted-cert -d -r trustRoot -k /Library/Keychains/System.keychain cert.pem` before building in CI.
+- **Windows: the publisher goes in two places.** `win.signtoolOptions.publisherName` (the valid location in electron-builder 26; top-level `win.publisherName` fails schema validation) and `publish.publisherName` (**an array**). The latter decides whether `app-update.yml` carries a `publisherName`: app-builder-lib only writes the certificate's publisher automatically when `win.forceCodeSigning` is on, so set it explicitly. Without it electron-updater's `verifySignature()` returns `null` and **the publisher is not verified at update time at all**.
+
+```yaml
+win:
+  signtoolOptions:
+    publisherName: 'My Company Ltd'
+publish:
+  publisherName:
+    - 'My Company Ltd'
+```
+
+- **Reference implementation**: `.github/workflows/selftest-signing.yml` with `examples/plain/signing-builder.yml` (certificates generated on the fly, no private key in the repo). Note that electron-builder 26 always passes `--timestamp` when signing on macOS (`@electron/osx-sign` behaviour; `mac.timestamp` cannot turn it off), so every nested binary asks Apple's timestamp server once — that step can dominate a self-test run.
+
 ---
 
 ## Networking & Version Gate
 
-### 7. Customizing download mirrors (e.g. `.npmrc`)
+### 8. Customizing download mirrors (e.g. `.npmrc`)
 
 - **Note**: Sparkle and compile-time headers are fetched from GitHub Releases and Electron's official URLs (overridable via `sparkle.headers.url`). Dependency installation and Electron binary downloads honor your project's own `.npmrc` settings—the kit never overrides mirror environment variables.
 
-### 8. Will merging a docs-only PR trigger a duplicate release?
+### 9. Will merging a docs-only PR trigger a duplicate release?
 
 - **No**, provided that version has already been published. If the tag for the current `package.json` version (e.g. `v1.2.0`) already exists, the version gate inspects `git diff`; if all changes fall under `**/*.md`, `docs/**`, `.github/**`, or `LICENSE` (customizable via `releaseInputs`), the gate then reads the state of that tag's Release on GitHub:
   - **Published**: packaging and release are skipped and the workflow goes green.
@@ -74,11 +91,11 @@
 - Reading the Release state requires read access to GitHub: the workflow hands a read-only token to the version gate step only. Running `erk version` by hand needs `GH_TOKEN` or a logged-in `gh`; to check the version number only, use `erk version --dry-run`. If the state cannot be read, the gate fails instead of treating it as "skip".
 - If the tagged commit is not in the current branch's history, or its version number does not match the tag, the gate refuses to resume and asks you to delete the tag and run again.
 
-### 9. Version gate error: `package.json` and `package-lock.json` versions mismatch
+### 10. Version gate error: `package.json` and `package-lock.json` versions mismatch
 
 - **Fix**: Avoid editing `package.json` by hand—run `npm version <new-version> --no-git-tag-version` to bump both `package.json` and `package-lock.json` together.
 
-### 10. Release rejected: the repository is private (or the update source in the built app differs from the plan)
+### 11. Release rejected: the repository is private (or the update source in the built app differs from the plan)
 
 - **Private repository**: auto-update requires a public repository. The update sources of Sparkle and electron-updater are public download URLs (`…/releases/latest/download/<file>`) that return 404 on private repositories, so installed clients would never receive an update; baking an access token into the update source would ship it inside every installer. `erk collect` queries the repository's visibility during collection (read access only) and fails on private repositories. **Fix**: publish to a public repository.
 - **Update source mismatch (Windows / Linux)**: `erk artifact-list` reads `resources/app-update.yml` from `win-unpacked` / `linux-unpacked` and compares it with the release plan; a mismatch or a missing file (electron-builder resolved no GitHub update source) fails the build job. **Fix**: check the electron-builder `publish` config (github must be the first entry with owner/repo), or point package.json's `repository` at GitHub, then rebuild.
