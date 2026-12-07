@@ -3,7 +3,7 @@
 import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { BASE_NAME, resolveTargets } from './config.mjs'
-import { git } from './github-release.mjs'
+import { createApi, git, getReleaseByTag } from './github-release.mjs'
 import { readReleaseNotes } from './release-notes.mjs'
 import { STABLE_VERSION } from './sparkle-sdk.mjs'
 
@@ -26,10 +26,105 @@ function repoRoot(cwd) {
 }
 
 /**
- * dryRun 供发布流程演练使用：跳过与 tag 相关的判断，其余校验照常。
- * 返回 { version, baseName, publish, targets, reason }。
+ * 门禁读 Release 状态的仓库。发布由工作流所在仓库的令牌完成，令牌也只对它有效，
+ * 所以优先用 GITHUB_REPOSITORY（Actions 里始终存在）；本地运行时退回 origin 远程地址。
  */
-export function checkVersion({ config, cwd = process.cwd(), dryRun = false }) {
+export function resolveGateRepository({ env = process.env, cwd = process.cwd() } = {}) {
+  const name = env.GITHUB_REPOSITORY
+  if (typeof name === 'string' && /^[\w.-]+\/[\w.-]+$/.test(name)) {
+    const [owner, repo] = name.split('/')
+    return { owner, repo }
+  }
+  let url = ''
+  try {
+    url = git(['remote', 'get-url', 'origin'], { cwd })
+  } catch {
+    url = ''
+  }
+  const match = url.match(
+    /^(?:https?:\/\/|ssh:\/\/)?(?:[\w.-]+@)?github\.com[/:]([\w.-]+)\/([\w.-]+?)(?:\.git|\/)?$/
+  )
+  if (match) return { owner: match[1], repo: match[2] }
+  throw new Error(
+    '无法确定发布到哪个 GitHub 仓库：请设置 GITHUB_REPOSITORY，或给仓库配置 origin 远程地址'
+  )
+}
+
+function isAncestor(commit, cwd) {
+  try {
+    git(['merge-base', '--is-ancestor', commit, 'HEAD'], { cwd })
+    return true
+  } catch {
+    return false
+  }
+}
+
+/**
+ * 标签已在别的提交上、发布输入也没有变化：要不要发布取决于 GitHub 上这个版本的 Release 处在哪种状态。
+ *   已公开    跳过。
+ *   只有标签 / 还是草稿   上次发布建好标签后中断了。不跳过：从标签所在的提交补发，
+ *            发布任务自己会续上已有的草稿、只补传缺的附件。
+ * 注意：CI 里门禁的令牌只有 contents:read，GitHub 的 Release 列表接口对没有推送权限的调用者
+ * 不返回草稿，所以 CI 里草稿会被认成“只有标签”。两种状态的处置相同（都从标签所在的提交补发），
+ * 发布任务续上已有草稿、只补传缺的附件；文案的差异只在本地带推送权限令牌的运行里出现。
+ * 补发构建的是标签所在的提交，所以它必须在当前分支的历史里，版本号也必须与标签一致。
+ */
+function decideAfterTag({ tag, version, cwd, api, repository }) {
+  let release
+  try {
+    release = getReleaseByTag(api, `repos/${repository.owner}/${repository.repo}`, tag)
+  } catch (error) {
+    throw new Error(
+      `无法确认 ${tag} 的 Release 是否已公开：${error.message}。确认它需要 GitHub 的读取权限，请提供只读的 GH_TOKEN；本地只看版本号可以用 --dry-run`,
+      { cause: error }
+    )
+  }
+  if (release && !release.draft) {
+    return {
+      publish: false,
+      ref: '',
+      reason: `${tag} 已发布，应用与打包文件无变化，跳过安装包构建与 Release`
+    }
+  }
+  const ref = git(['rev-parse', `${tag}^{}`], { cwd })
+  if (!isAncestor(ref, cwd)) {
+    throw new Error(
+      `${tag} 的标签所在的提交不在当前分支的历史里，拒绝补发：请删除这个标签后重新运行`
+    )
+  }
+  // 应用目录相对仓库根目录的路径（monorepo 里是子目录），用它取标签所在提交里的 package.json。
+  let prefix = ''
+  try {
+    prefix = git(['rev-parse', '--show-prefix'], { cwd })
+  } catch {
+    prefix = ''
+  }
+  const tagged = JSON.parse(git(['show', `${ref}:${prefix}package.json`], { cwd }))
+  if (tagged.version !== version) {
+    throw new Error(
+      `${tag} 的标签所在的提交里版本号是 ${tagged.version}，与标签不符，拒绝补发：请删除这个标签后重新运行`
+    )
+  }
+  const state = release ? 'Release 还是草稿、没有公开' : '只有标签、没有 Release'
+  return {
+    publish: true,
+    ref,
+    reason: `${tag} 的标签已存在，但${state}：应用与打包文件无变化，从标签所在的提交 ${ref.slice(0, 7)} 补发`
+  }
+}
+
+/**
+ * dryRun 供发布流程演练使用：跳过与 tag 相关的判断，其余校验照常。
+ * 返回 { version, baseName, publish, ref, targets, reason }，ref 是补发时要构建的提交，其余情况为空。
+ */
+export function checkVersion({
+  config,
+  cwd = process.cwd(),
+  dryRun = false,
+  api = createApi(),
+  repository,
+  env = process.env
+}) {
   const pkg = JSON.parse(readFileSync(join(cwd, 'package.json'), 'utf8'))
   if (typeof pkg.version !== 'string' || !STABLE_VERSION.test(pkg.version)) {
     throw new Error(`发布需要稳定版本号，例如 1.0.2（当前：${pkg.version}）`)
@@ -55,6 +150,7 @@ export function checkVersion({ config, cwd = process.cwd(), dryRun = false }) {
   const { version } = pkg
   const tag = `v${version}`
   let publish = true
+  let ref = ''
   const gitIn = (args) => git(args, { cwd })
   const head = gitIn(['rev-parse', 'HEAD'])
   let reason = `发布版本：${tag}，提交：${head}`
@@ -75,8 +171,17 @@ export function checkVersion({ config, cwd = process.cwd(), dryRun = false }) {
           `${tag} 已被使用且应用或打包文件发生变化，请先更新版本号。变化的文件：${files.slice(0, 5).join('、')}${files.length > 5 ? ' 等' : ''}`
         )
       }
-      publish = false
-      reason = `${tag} 已存在且应用与打包文件无变化，跳过安装包构建与 Release`
+      // 标签在、发布输入没变：只有这个版本已经公开才跳过，否则是上次发布中断了，要补发。
+      const decided = decideAfterTag({
+        tag,
+        version,
+        cwd,
+        api,
+        repository: repository ?? resolveGateRepository({ env, cwd })
+      })
+      publish = decided.publish
+      ref = decided.ref
+      reason = decided.reason
     }
     for (const existing of tags) {
       const previous = existing.slice(1)
@@ -89,6 +194,7 @@ export function checkVersion({ config, cwd = process.cwd(), dryRun = false }) {
     version,
     baseName,
     publish,
+    ref,
     targets: resolveTargets(config).map((target) => target.id),
     reason
   }

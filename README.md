@@ -20,7 +20,7 @@ Ship official Sparkle + EdDSA auto-updates on macOS **without an Apple Developer
 | **Three targets built separately with mismatched manifests** | One workflow builds `macOS arm64`, `macOS x64`, and `Windows x64` in parallel (plus optional Windows arm64 and Linux), then cross-checks `appcast-*.xml` and `latest*.yml`        |
 | **Partial uploads or overwritten releases on CI failure**    | **Atomic publishing**: uploads everything to a draft Release first, verifies remote file sizes and SHA-256 digests, and only then publishes; never overwrites an existing release |
 | **Framework or bundler lock-in**                             | Zero runtime dependencies in the main-process wrapper; works with ESM or CommonJS, React, Vue, Svelte, or plain HTML without touching your `electron-builder` config              |
-| **Doc-only PRs triggering redundant builds**                 | Runs a zero-dependency **version gate** before `npm ci` and skips packaging automatically when the tag already exists and only docs changed                                       |
+| **Doc-only PRs triggering redundant builds**                 | Runs a zero-dependency **version gate** before `npm ci` and skips packaging automatically when the tag already exists, that version is published, and only docs changed           |
 
 ## Prerequisites
 

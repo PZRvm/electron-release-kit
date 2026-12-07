@@ -650,7 +650,9 @@ export async function artifactListCommand(platform, arch, configPath) {
 
 // 这份 CLI 认识的工作流能力。可复用工作流声明它用到了哪些（以及各自从哪个版本开始有），
 // 项目安装的版本不认识其中任何一项，就说明它比工作流旧。
-export const WORKFLOW_CAPABILITIES = new Set(['release-plan'])
+//   release-plan    erk collect --plan 写出发布计划，erk publish --plan 只认计划与核对过的附件。
+//   resume-release  版本门禁区分 Release 的三种状态，没公开时补发，并给出要构建的提交（erk version 的 ref 输出）。
+export const WORKFLOW_CAPABILITIES = new Set(['release-plan', 'resume-release'])
 
 // 逐一确认过工作流声明的能力后打印的确认行，工作流以它为准。能力检查本身是后来才加的：更早的 CLI 不认识
 // ERK_WORKFLOW_REQUIRES，不报错、也不打印这一行——工作流不能把“没有报错”当成“配套”。

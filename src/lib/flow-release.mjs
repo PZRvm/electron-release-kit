@@ -29,16 +29,21 @@ const PLATFORM_LABELS = {
   'linux-arm64': 'Linux arm64（AppImage）'
 }
 
-/** 版本门禁：输出 version、base_name、publish、kit_major 与各目标的开关，供后续任务使用。 */
-export async function versionCommand({ dryRun = false } = {}) {
+/**
+ * 版本门禁：输出 version、base_name、publish、kit_major 与各目标的开关，供后续任务使用。
+ * 补发时再输出 ref（标签所在的提交），工作流据此决定检出哪个提交。
+ */
+export async function versionCommand({ dryRun = false, api, repository } = {}) {
   const { config } = await loadKitConfig(process.cwd())
-  const result = checkVersion({ config, dryRun })
+  const result = checkVersion({ config, dryRun, api, repository })
   if (process.env.GITHUB_OUTPUT) {
     const kitMajor = kitVersion.split('.')[0]
     appendFileSync(
       process.env.GITHUB_OUTPUT,
       `version=${result.version}\nbase_name=${result.baseName}\npublish=${result.publish}\nkit_major=${kitMajor}\nreason=${result.reason}\n`
     )
+    // 只在补发时写出 ref：没有这一行时，工作流沿用默认的检出规则。
+    if (result.ref) appendFileSync(process.env.GITHUB_OUTPUT, `ref=${result.ref}\n`)
     // 工作流据此跳过未声明目标的构建任务。
     for (const { id } of TARGETS) {
       appendFileSync(

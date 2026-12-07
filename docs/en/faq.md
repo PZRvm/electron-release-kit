@@ -68,7 +68,11 @@
 
 ### 8. Will merging a docs-only PR trigger a duplicate release?
 
-- **No**. If the tag for the current `package.json` version (e.g. `v1.2.0`) already exists, the version gate inspects `git diff`. If all changes fall under `**/*.md`, `docs/**`, `.github/**`, or `LICENSE` (customizable via `releaseInputs`), packaging and release are skipped automatically.
+- **No**, provided that version has already been published. If the tag for the current `package.json` version (e.g. `v1.2.0`) already exists, the version gate inspects `git diff`; if all changes fall under `**/*.md`, `docs/**`, `.github/**`, or `LICENSE` (customizable via `releaseInputs`), the gate then reads the state of that tag's Release on GitHub:
+  - **Published**: packaging and release are skipped and the workflow goes green.
+  - **Tag only, or the Release is still a draft**: the previous release was interrupted after the tag was created. The gate does not skip: the following jobs check out the tagged commit, rebuild, and resume the release. An existing draft only gets its missing assets uploaded before it is published.
+- Reading the Release state requires read access to GitHub: the workflow hands a read-only token to the version gate step only. Running `erk version` by hand needs `GH_TOKEN` or a logged-in `gh`; to check the version number only, use `erk version --dry-run`. If the state cannot be read, the gate fails instead of treating it as "skip".
+- If the tagged commit is not in the current branch's history, or its version number does not match the tag, the gate refuses to resume and asks you to delete the tag and run again.
 
 ### 9. Version gate error: `package.json` and `package-lock.json` versions mismatch
 
