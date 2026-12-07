@@ -18,6 +18,7 @@ import { join, relative, resolve } from 'node:path'
 import { tmpdir } from 'node:os'
 import { pathToFileURL } from 'node:url'
 import { envWithoutPrivateKey, generateAppcast, validateArchive } from './appcast.mjs'
+import { assertSupportedBuildNumber } from './build-version.mjs'
 import { assertSerializableConfig, loadBuilderConfig } from './builder-config.mjs'
 import { loadKitConfig } from './config.mjs'
 import { ED_KEY } from './keys.mjs'
@@ -251,36 +252,6 @@ export function buildPlatforms(args, host = process.platform) {
   return platforms.size ? [...platforms] : [host]
 }
 
-// electron-builder 在这些环境变量里找构建号；GitHub Actions 不设置它们。
-const BUILD_NUMBER_ENVS = [
-  'BUILD_NUMBER',
-  'TRAVIS_BUILD_NUMBER',
-  'APPVEYOR_BUILD_NUMBER',
-  'CIRCLE_BUILD_NUM',
-  'BUILD_BUILDNUMBER',
-  'CI_PIPELINE_IID'
-]
-
-/**
- * 带构建号的应用在 macOS 上会把 CFBundleVersion 写成“版本号.构建号”，与版本号不一致：
- * kit 用同一个版本号做 Sparkle 的版本比较，这样的包要到签发 appcast 时才会失败。
- * 打包一开始就说清楚，而不是等 macOS 构建机跑完才发现。
- */
-export function assertNoBuildVersion(builderConfig, env = process.env) {
-  const option = builderConfig.buildVersion || builderConfig.buildNumber
-  const fromEnv = BUILD_NUMBER_ENVS.find((key) => env[key])
-  const source = option
-    ? `electron-builder 配置里的 ${builderConfig.buildVersion ? 'buildVersion' : 'buildNumber'}`
-    : builderConfig.mac?.bundleVersion
-      ? 'electron-builder 配置里的 mac.bundleVersion'
-      : `构建机的环境变量 ${fromEnv}`
-  if (option || builderConfig.mac?.bundleVersion || fromEnv) {
-    throw new Error(
-      `kit 不支持构建号（检测到 ${source}）：它会让应用的 CFBundleVersion 与版本号不一致，更新包无法签发。请去掉构建号，或只给 macOS 目标之外的平台使用；若这是构建机自带的环境变量，请在打包前清掉它`
-    )
-  }
-}
-
 // 已在 kit 里跑过完整发布流程的版本。其它版本不阻断，只提醒。
 const VERIFIED = { builderMajor: 26, electronMin: 33, electronMax: 45, updaterMin: 6 }
 
@@ -367,7 +338,16 @@ export async function buildCommand(args, { run = defaultRun } = {}) {
         '正式 macOS 构建缺少有效的 SPARKLE_PUBLIC_ED_KEY（32 字节 Ed25519 公钥的 Base64）'
       )
     }
-    assertNoBuildVersion(loaded.config)
+    // 配置了构建号时，写出来的 CFBundleVersion 必须是受控的格式：打包一开始就说清楚，
+    // 而不是等 macOS 构建机跑完、签发 appcast 时才发现。
+    const buildNumber = assertSupportedBuildNumber(loaded.config)
+    if (buildNumber) {
+      console.warn(
+        `[erk] 已启用 macOS 构建号（${buildNumber.source}）：CFBundleVersion 将是 ${
+          buildNumber.suffix ? `<发布版本>.${buildNumber.value}` : buildNumber.value
+        }，写进 appcast 的 sparkle:version 供 Sparkle 比较新旧；sparkle:shortVersionString 仍是发布版本 ${plan.version}`
+      )
+    }
   }
   for (const warning of toolchainWarnings(projectDir)) console.warn(`[erk] 提醒：${warning}`)
   // Windows 的各架构共用一份 latest.yml，ARM 设备装哪个安装包由应用里的 electron-updater 决定。
@@ -542,6 +522,8 @@ export function appcastTarget(plan, manifest, arch, notes) {
     baseName: manifest.baseName,
     productName: manifest.productName,
     version: manifest.version,
+    // 带构建号时的 CFBundleVersion；不带构建号的清单没有这一项，目标与以前逐项相同。
+    ...(manifest.buildVersion !== undefined && { buildVersion: manifest.buildVersion }),
     arch,
     repository: manifest.repository,
     minimumSystemVersion: manifest.minimumSystemVersion,

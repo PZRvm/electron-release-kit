@@ -3,6 +3,7 @@ import { execFileSync } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
 import { copyFileSync, cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
+import { recordedBuildVersion } from './build-version.mjs'
 import { resolveDownloadBase, resolveFeedUrl } from './config.mjs'
 import { patchExecutableUuid } from './mac-uuid.mjs'
 import { writeManifest } from './manifest.mjs'
@@ -182,6 +183,10 @@ export function embedSparkle(context, { kitConfig, arch, log = console.log }) {
   const appName = `${context.packager.appInfo.productFilename}.app`
   const contents = join(context.appOutDir, appName, 'Contents')
   const info = join(contents, 'Info.plist')
+  // electron-builder 已经把版本写进 Info.plist。带构建号时 CFBundleVersion 与发布版本不同：
+  // 以应用里实际写着的为准记进清单，appcast 的 sparkle:version、归档校验与回退检查都用它。
+  // 格式不受支持的在这里就拒绝，不必等到编译完原生桥、签发 appcast 时才发现。
+  const buildVersion = recordedBuildVersion(getPlist(info, 'CFBundleVersion'), plan.version)
 
   const sdkRoot = prepareSparkleSdk({ projectDir: plan.projectDir, log })
   const includeDir = prepareElectronHeaders(plan.headers, { projectDir: plan.projectDir, log })
@@ -281,6 +286,8 @@ export function embedSparkle(context, { kitConfig, arch, log = console.log }) {
     // appcast 的发布时间在打包完成时定下，收尾与汇总都照它渲染和核对：
     // 日期有了清单这个出处，appcast 里就没有只能由它自己说了算的内容。
     builtAt: new Date().toUTCString(),
+    // 仅带构建号时记下：不带构建号的清单与以前完全一样。
+    ...(buildVersion !== undefined && { buildVersion }),
     sparkle: {
       feedUrl: feed.url,
       publicKey: key,

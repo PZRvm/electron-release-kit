@@ -3,6 +3,8 @@
 // 也就不会在有写权限的环境里运行项目代码。
 import { lstatSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { isBuildVersion } from './build-version.mjs'
+import { TARGETS } from './config.mjs'
 import { STABLE_VERSION, hashFile, kitVersion } from './sparkle-sdk.mjs'
 import { CHECKSUMS_FILE } from './update-assets.mjs'
 
@@ -10,6 +12,9 @@ export const PLAN_VERSION = 1
 
 const isPlainObject = (value) =>
   value !== null && typeof value === 'object' && !Array.isArray(value)
+const MAC_TARGETS = TARGETS.filter((target) => target.platform === 'darwin').map(
+  (target) => target.id
+)
 
 /** 计划文件的结构检查：缺字段、类型不对、格式版本不认识，都在这里拦下。 */
 export function parseReleasePlan(text) {
@@ -49,6 +54,17 @@ export function parseReleasePlan(text) {
       throw new Error(`发布计划里的附件记录无效：${JSON.stringify(entry)}`)
     }
   }
+  // buildVersions：带构建号的 macOS 目标各自的构建版本（应用的 CFBundleVersion）。不带构建号时没有这一项。
+  if (plan.buildVersions !== undefined && !isPlainObject(plan.buildVersions)) {
+    throw new Error('发布计划里的 macOS 构建版本记录无效：应为目标到构建版本的对象')
+  }
+  for (const [id, buildVersion] of Object.entries(plan.buildVersions ?? {})) {
+    if (!MAC_TARGETS.includes(id) || !isBuildVersion(buildVersion)) {
+      throw new Error(
+        `发布计划里的 macOS 构建版本记录无效：${id} → ${JSON.stringify(buildVersion)}`
+      )
+    }
+  }
   return plan
 }
 
@@ -69,6 +85,7 @@ export async function writeReleasePlan(file, release) {
     body: release.body,
     targets: release.targets,
     compatibility: release.compatibility ?? null,
+    ...(release.buildVersions && { buildVersions: release.buildVersions }),
     files: await Promise.all(release.files.map(entryOf))
   }
   parseReleasePlan(JSON.stringify(plan))
@@ -105,6 +122,22 @@ export async function verifyPlannedAssets(directory, plan) {
     (name) => !expected.has(name) && name !== CHECKSUMS_FILE
   )
   if (extra.length) throw new Error(`附件目录里有发布计划之外的文件：${extra.join('、')}`)
+  // 带构建号时计划里记着各 macOS 架构的构建版本：附件里的 appcast 必须写着同一个 sparkle:version，
+  // 两个记录出自同一次汇总，对不上说明计划被改动过。
+  for (const [id, buildVersion] of Object.entries(plan.buildVersions ?? {})) {
+    const file = `appcast-${id.slice('mac-'.length)}.xml`
+    const path = join(directory, file)
+    // 文件缺失或不是普通文件由下面的逐个核对去报。
+    const present = expected.has(file) && lstatSync(path, { throwIfNoEntry: false })?.isFile()
+    const actual = present
+      ? /<sparkle:version>([^<]*)<\/sparkle:version>/.exec(readFileSync(path, 'utf8'))?.[1]
+      : undefined
+    if (present && actual !== buildVersion) {
+      throw new Error(
+        `发布计划与附件不一致：${file} 的 sparkle:version 是 ${actual}，计划里记录的构建版本是 ${buildVersion}`
+      )
+    }
+  }
   for (const [name, entry] of expected) {
     const path = join(directory, name)
     const stat = lstatSync(path, { throwIfNoEntry: false })

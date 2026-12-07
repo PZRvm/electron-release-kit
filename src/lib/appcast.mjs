@@ -4,6 +4,7 @@ import { verify } from 'node:crypto'
 import { readFileSync, statSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { createRequire } from 'node:module'
+import { isBuildVersion } from './build-version.mjs'
 import { publicKey, validateSigningKeys } from './keys.mjs'
 import { readPlistDict, sameScalar } from './plist.mjs'
 import { artifactNames } from './plan.mjs'
@@ -33,17 +34,25 @@ function xml(value) {
   )
 }
 
-function checkedNames(baseName, version, arch) {
+function checkedNames(baseName, version, arch, buildVersion) {
+  if (buildVersion !== undefined && !isBuildVersion(buildVersion)) {
+    throw new Error(`appcast 的构建版本（CFBundleVersion）无效：${buildVersion}`)
+  }
   if (!STABLE_VERSION.test(version) || !ARCHS.includes(arch)) {
     throw new Error('无效的 appcast 版本或架构')
   }
   return artifactNames(baseName, version)
 }
 
+/**
+ * buildVersion 是应用实际的 CFBundleVersion（带构建号时与发布版本不同）：Sparkle 按它比较新旧。
+ * 不给出时与发布版本相同，渲染结果与不带构建号时逐字节一样。
+ */
 export function renderAppcast({
   baseName,
   productName,
   version,
+  buildVersion,
   arch,
   length,
   signature,
@@ -52,7 +61,7 @@ export function renderAppcast({
   minimumSystemVersion,
   downloadBase
 }) {
-  const names = checkedNames(baseName, version, arch)
+  const names = checkedNames(baseName, version, arch, buildVersion)
   const urls = releaseUrls(repository, { downloadBase })
   const base = urls.download(version)
   return `<?xml version="1.0" encoding="utf-8"?>
@@ -62,7 +71,7 @@ export function renderAppcast({
     <item>
       <title>${xml(version)}</title>
       <pubDate>${xml(date)}</pubDate>
-      <sparkle:version>${xml(version)}</sparkle:version>
+      <sparkle:version>${xml(buildVersion ?? version)}</sparkle:version>
       <sparkle:shortVersionString>${xml(version)}</sparkle:shortVersionString>
       <sparkle:minimumSystemVersion>${xml(minimumSystemVersion)}</sparkle:minimumSystemVersion>
       <sparkle:fullReleaseNotesLink>${xml(urls.releases)}</sparkle:fullReleaseNotesLink>
@@ -79,7 +88,12 @@ export function renderAppcast({
  * 再核对归档大小与 EdDSA 签名。
  */
 export function validateAppcast(directory, expected, { key } = {}) {
-  const names = checkedNames(expected.baseName, expected.version, expected.arch)
+  const names = checkedNames(
+    expected.baseName,
+    expected.version,
+    expected.arch,
+    expected.buildVersion
+  )
   const mac = names.mac(expected.arch)
   const text = readFileSync(join(directory, mac.appcast), 'utf8')
   if (text.length > 8192) throw new Error(`appcast 过大：${mac.appcast}`)
@@ -121,12 +135,13 @@ function appInfoPlist(file) {
 
 /**
  * 归档应用的 Info.plist 必须与之一致的键，逐项取自目标（构建清单）。
+ * CFBundleVersion 取自 buildVersion（应用实际的 CFBundleVersion，带构建号时才有）；不给出时必须等于发布版本。
  * CFBundleIdentifier 取自 appId：kit 的发布流程总是给出它；validateArchive 也对外导出给本地试用工具，
  * 已发布的接口里没有这个字段，所以没给时不比对。
  */
 const expectedPlistOf = (target) => ({
   ...(target.appId !== undefined && { CFBundleIdentifier: target.appId }),
-  CFBundleVersion: target.version,
+  CFBundleVersion: target.buildVersion ?? target.version,
   CFBundleShortVersionString: target.version,
   LSMinimumSystemVersion: target.minimumSystemVersion,
   SUPublicEDKey: target.sparkle.publicKey,
@@ -211,7 +226,12 @@ export function generateAppcast(
 ) {
   validateSigningKeys({ privateKey })
   const sdkRoot = prepareSparkleSdk({ projectDir: expected.projectDir })
-  const names = checkedNames(expected.baseName, expected.version, expected.arch)
+  const names = checkedNames(
+    expected.baseName,
+    expected.version,
+    expected.arch,
+    expected.buildVersion
+  )
   const archive = join(outDir, names.mac(expected.arch).zip)
   validateArchive(archive, expected)
   const signature = signArchive(archive, sdkRoot, { privateKey })
@@ -228,6 +248,7 @@ export function generateAppcast(
       baseName: expected.baseName,
       productName: expected.productName,
       version: expected.version,
+      buildVersion: expected.buildVersion,
       arch: expected.arch,
       repository: expected.repository,
       minimumSystemVersion: expected.minimumSystemVersion,

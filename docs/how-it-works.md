@@ -60,6 +60,7 @@
 - **带写权限的任务不运行项目代码**：正式发布由一个只检出 kit 自己、只安装 kit 依赖的任务执行：它读取汇总任务写好的发布计划（含每个附件的大小与 SHA-256），核对附件后发布。安装消费方依赖、运行消费方构建脚本的任务只有读权限。
 - **发布配置与实际发布位置一致**：electron-builder 会把 `publish` 的第一个 provider 写进应用内的 `app-update.yml`，应用以后就去那里查更新。kit 因此要求第一个 provider 就是这次发布要用的 GitHub 仓库，并拒绝配置里的 token / password（它们会随配置打进安装包）。这个一致性还有成品层面的校验：每个 Windows / Linux 构建在 `erk artifact-list` 时从 `win-unpacked` / `linux-unpacked` 读出实际写进应用的更新源并与发布计划比对，不一致或缺失直接失败；仓库还必须公开——`erk collect` 查询仓库可见性，私有时明确拒绝，因为公开下载地址对私有仓库返回 404，已安装的客户端将收不到更新。
 - **停发架构需要显式确认**：发布前与上一个公开版本比较，少了某个架构、或提高了 macOS 的最低系统版本都会被拒绝——那部分老用户将再也收不到更新；确认影响后在配置里放行。
+- **构建版本与发布版本分开记录**：macOS 应用的 `CFBundleVersion` 可以带构建号（electron-builder 的 `buildVersion` / `buildNumber` / `mac.bundleVersion`）。Sparkle 按它判断新旧，所以构建清单把它（`buildVersion`）与发布版本（`version`）分开记：appcast 的 `sparkle:version` 用应用实际的 `CFBundleVersion`，`sparkle:shortVersionString` 用发布版本；归档校验核对更新 ZIP 里的应用确实写着这个值，发布计划按架构记下它。构建版本只能是以点分隔的非负整数，并且 `erk collect` 会与上一个公开版本逐个架构比较——回退就拒绝，没有放行开关，因为 Sparkle 只在它更大时才提示更新。不带构建号的项目一切照旧。
 - **原有 `afterPack` 钩子自动保留**：kit 的钩子会先执行你项目原有的 `afterPack`，确保原有钩子看到的是原始打包产物，再把发布说明写进输出目录并嵌入 Sparkle。发布说明因此在每个平台都有，只发 Windows / Linux 时同样是发布附件。
 - **跨平台 CLI 参数兼容**：工作流统一使用 `--config` 传参，不使用 `-c.` 点属性写法（Windows PowerShell 会剥掉 `-c` 前缀）。
 - **尊重项目镜像配置**：kit 不覆盖任何 Electron 下载镜像环境变量，完全遵循项目自身的 `.npmrc`。

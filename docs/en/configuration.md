@@ -267,6 +267,24 @@ The kit verifies "the update source baked into the app = where this release actu
 - **Built-artifact check (requires 1.4.0 or later)**: every Windows / Linux build job reads `resources/app-update.yml` from `win-unpacked` / `linux-unpacked` in `erk artifact-list` (electron-builder writes the first `publish` provider there, and the app will look for updates there) and compares it with the release plan. A mismatch or a missing file fails the build instead of being silently passed.
 - **Private repositories are rejected explicitly (requires 1.4.0 or later)**: `erk collect` queries the repository's visibility (read access only). A private repository cannot serve auto-updates: the update sources of Sparkle and electron-updater are public download URLs (`…/releases/latest/download/<file>`) that return 404 on private repositories, so installed clients would never receive an update; baking an access token into the update source would ship it inside every installer. Dry runs are rejected the same way.
 
+### 10. Build numbers for macOS packages
+
+To decide whether an update is available, Sparkle compares the app's `CFBundleVersion` (the appcast's `sparkle:version`); what users see is the release version (`sparkle:shortVersionString`). Without a build number both are the `package.json` version (e.g. `1.2.3`), nothing needs configuring, and the kit behaves exactly as before. To give every build a distinct `CFBundleVersion` (e.g. aligned with your CI's counter), use electron-builder's own options (requires 1.4.0 or later):
+
+```yaml
+# electron-builder.yml
+buildNumber: '7' # CFBundleVersion becomes "<version>.<buildNumber>": 1.2.3.7
+# Or choose the whole value yourself; it is written to CFBundleVersion verbatim:
+# buildVersion: "20261207"
+# mac:
+#   bundleVersion: "20261207" # macOS only; takes precedence over the two above
+```
+
+- **Sources and precedence match electron-builder**: `mac.bundleVersion` → `buildVersion` → `buildNumber` (from the config, or the first non-empty one among the build machine's `BUILD_NUMBER`, `TRAVIS_BUILD_NUMBER`, `APPVEYOR_BUILD_NUMBER`, `CIRCLE_BUILD_NUM`, `BUILD_BUILDNUMBER`, `CI_PIPELINE_IID`). GitHub Actions sets none of them; to use the run number, put `echo "BUILD_NUMBER=$GITHUB_RUN_NUMBER" >> "$GITHUB_ENV"` in `build-command` so the packaging step can read it. For several macOS architectures, prefer a value from the config or shared by the whole run so the architectures agree.
+- **The format is constrained**: a build version consists of period-separated non-negative integers only — no leading zeros in a component and no component above `9223372036854775807` (Sparkle compares component by component as 64-bit integers). Examples: `7`, `1.2.3.7`, `20261207`. Values such as `1.2.3-rc.7` or `01` are rejected before `erk build` starts packaging; values passed on the command line (e.g. `-c.buildNumber=…`) are rejected in the afterPack hook, before the native bridge is compiled. Apple's convention for `CFBundleVersion` is one to three period-separated integers; the `buildNumber` form has four components (electron-builder's default, and the form the kit's real upgrade test covers) — use `buildVersion` or `mac.bundleVersion` if you need to follow the convention strictly.
+- **How the kit uses it**: the build manifest records the release version (`version`) and the app's actual `CFBundleVersion` (`buildVersion`) separately. The appcast's `sparkle:version` uses the latter, its `sparkle:shortVersionString` and title the former; archive validation checks that the app inside the update ZIP really carries the recorded build version; the release plan (`erk collect --plan`) records it per architecture in `buildVersions`, and publishing checks it against the shipped appcast once more.
+- **No regressions**: `erk collect` compares this release's build version with the previous public release's `sparkle:version`, architecture by architecture, and rejects anything not strictly greater. **There is no override**: Sparkle only offers an update when the value is greater, so a regressed build version would never reach users on the previous release. Common causes: a bare-counter `buildVersion` that is lower than or equal to the previous one (e.g. a value written once and forgotten), a reset counter on the build machine, or dropping the build number after a release that had one. The version-suffix form (`buildNumber`) cannot run into this.
+
 ---
 
 ## Workflow Inputs & Secrets

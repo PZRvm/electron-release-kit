@@ -14,6 +14,7 @@ import {
 import { basename, dirname, join } from 'node:path'
 import { createRequire } from 'node:module'
 import { assertManifestMatchesArchive, validateAppcast } from './appcast.mjs'
+import { isBuildVersion } from './build-version.mjs'
 import { defaultTargets } from './config.mjs'
 import { isManifest, manifestName, readManifest } from './manifest.mjs'
 import { artifactNames, installerOf, targetArtifacts } from './plan.mjs'
@@ -103,7 +104,8 @@ export async function validateChannelYml(directory, { file, files, version, note
 
 /**
  * 校验汇总目录恰好是一份完整的发布附件：声明的每个目标都在，没声明的目标不出现。
- * appcasts 按架构给出构建时实际写入的最低系统版本与发布时间（builtAt），缺省取发布计划。
+ * appcasts 按架构给出构建时实际写入的最低系统版本与发布时间（builtAt），缺省取发布计划；
+ * 带构建号时再给出构建版本 buildVersion（应用的 CFBundleVersion）。
  * 发布说明是每次发布的附件，与声明了哪些平台无关。
  */
 export async function validateUpdateAssets(
@@ -126,6 +128,8 @@ export async function validateUpdateAssets(
       arch,
       repository: plan.repository,
       minimumSystemVersion: appcasts[arch]?.minimumSystemVersion ?? plan.deploymentTarget,
+      // 清单里记了构建版本（带构建号）时，appcast 的 sparkle:version 必须是它。
+      buildVersion: appcasts[arch]?.buildVersion,
       date: appcasts[arch]?.builtAt
     })
   }
@@ -200,6 +204,16 @@ export async function prepareUpdateAssets(input, output, plan, notes, targets = 
           `构建清单缺少 builtAt（appcast 的发布时间）：${folder}。请用当前版本的 electron-release-kit 重新构建`
         )
       }
+      // 带构建号时清单记着应用实际的 CFBundleVersion：它必须是受控的格式，Sparkle 才能按它比较新旧。
+      if (
+        target.platform === 'darwin' &&
+        manifest.buildVersion !== undefined &&
+        !isBuildVersion(manifest.buildVersion)
+      ) {
+        throw new Error(
+          `构建清单里的构建版本（CFBundleVersion）不是受支持的格式：${folder} 的 ${JSON.stringify(manifest.buildVersion)}。请用当前版本的 electron-release-kit 重新构建`
+        )
+      }
       manifests[`${target.platform}-${target.arch}`] = manifest
       const artifacts = targetArtifacts(names, target)
       const installer = installerOf(artifacts)
@@ -236,6 +250,7 @@ export async function prepareUpdateAssets(input, output, plan, notes, targets = 
           arch: target.arch,
           repository: plan.repository,
           minimumSystemVersion: manifest.minimumSystemVersion,
+          buildVersion: manifest.buildVersion,
           date: manifest.builtAt
         })
         // 清单是没有签名的 JSON，刚才却是校验 appcast 的依据。再把它用到的每一项与已验签的更新 ZIP

@@ -1,8 +1,11 @@
 #!/bin/bash
 # macOS 真实升级测试（Kit self-test 的 upgrade-macos 任务）：
-#   构建示例应用 1.0.0 与 1.0.1（一次性密钥、试用配置、本地 HTTP 服务），
+#   构建示例应用 1.0.0 与 1.0.1（一次性密钥、试用配置、本地 HTTP 服务），两个版本都带构建号
+#   （CFBundleVersion 是「版本号.构建号」：appcast 的 sparkle:version 用它比较，shortVersionString 只用于展示），
 #   安装 1.0.0，演练“发现 → 下载 → EdDSA 验签 → 替换重启”，断言重启后是新版本；
-#   反例：把更新包改坏一个字节必须被 Sparkle 拒绝，应用仍是旧版。
+#   反例一：把更新包改坏一个字节必须被 Sparkle 拒绝，应用仍是旧版；
+#   反例二：appcast 的 sparkle:version 不高于旧版的 CFBundleVersion 时 Sparkle 不提示更新，
+#          哪怕 shortVersionString 是新版本——kit 的回退检查（erk collect）正是据此拒绝这类发布。
 # 用法：bash test/fixtures/upgrade-macos.sh build-old | build-new | test
 # 前置：仓库与 examples/plain 都已 npm ci；ERK_KIT_CONFIG、SPARKLE_PUBLIC_ED_KEY、
 #       SPARKLE_FEED_URL、SPARKLE_DOWNLOAD_URL、CSC_FOR_PULL_REQUEST=true 已在环境里；
@@ -14,6 +17,11 @@ WORK="${RUNNER_TEMP}/upgrade"
 PHASE="${1:-}"
 OLD_VERSION=1.0.0
 NEW_VERSION=1.0.1
+# 新版的构建号比旧版小：sparkle:version 1.0.1.100 仍然高于 1.0.0.200（前三个分量先分出高下），照常升级。
+OLD_BUILD_NUMBER=200
+NEW_BUILD_NUMBER=100
+OLD_BUILD_VERSION="${OLD_VERSION}.${OLD_BUILD_NUMBER}"
+NEW_BUILD_VERSION="${NEW_VERSION}.${NEW_BUILD_NUMBER}"
 NAME=erk-example-plain
 BUNDLE='ERK Example.app'
 MAIN="${BUNDLE}/Contents/MacOS/ERK Example"
@@ -25,6 +33,11 @@ export ERK_CACHE_DIR="${ERK_CACHE_DIR:-${RUNNER_TEMP:-${TMPDIR:-/tmp}}/erk-cache
 
 version() {
   plutil -extract CFBundleShortVersionString raw "${1}/Contents/Info.plist"
+}
+
+# 构建版本（CFBundleVersion）：Sparkle 比较的就是它。
+build_version() {
+  plutil -extract CFBundleVersion raw "${1}/Contents/Info.plist"
 }
 
 # 第一个匹配所在的行号；没有匹配时输出空。
@@ -98,19 +111,27 @@ case "${PHASE}" in
     # 发布说明不用另写：kit 读的是 package.json 版本号对应的那一份（示例里是 v0.0.1），
     # 钩子按实际打包的版本号把它写成 release-notes-v<版本>.md。
     npm run build
-    node node_modules/electron-release-kit/cli.mjs build --mac --arm64 --dir "-c.extraMetadata.version=${OLD_VERSION}" --publish never
+    node node_modules/electron-release-kit/cli.mjs build --mac --arm64 --dir \
+      "-c.extraMetadata.version=${OLD_VERSION}" "-c.buildNumber=${OLD_BUILD_NUMBER}" --publish never
     cp -R "dist/mac-arm64/${BUNDLE}" "${WORK}/old-app-backup/${BUNDLE}"
     codesign --verify --deep --strict "${WORK}/old-app-backup/${BUNDLE}"
     [[ "$(version "${WORK}/old-app-backup/${BUNDLE}")" == "${OLD_VERSION}" ]]
+    [[ "$(build_version "${WORK}/old-app-backup/${BUNDLE}")" == "${OLD_BUILD_VERSION}" ]]
     ;;
 
   build-new)
-    node node_modules/electron-release-kit/cli.mjs build --mac --arm64 "-c.extraMetadata.version=${NEW_VERSION}" --publish never
+    node node_modules/electron-release-kit/cli.mjs build --mac --arm64 \
+      "-c.extraMetadata.version=${NEW_VERSION}" "-c.buildNumber=${NEW_BUILD_NUMBER}" --publish never
     ;;
 
   test)
     # ---- 签发 1.0.1 的更新包与 appcast（私钥只在本阶段使用）----
     node node_modules/electron-release-kit/cli.mjs mac-artifacts arm64
+    # appcast 用应用实际的 CFBundleVersion 做 Sparkle 的比较，发布版本只用于展示。
+    echo "appcast 的版本字段（sparkle:version 应为 ${NEW_BUILD_VERSION}，shortVersionString 应为 ${NEW_VERSION}）："
+    grep -o -E '<sparkle:(version|shortVersionString)>[^<]*</sparkle:[a-zA-Z]+>' dist/appcast-arm64.xml
+    grep -q "<sparkle:version>${NEW_BUILD_VERSION}</sparkle:version>" dist/appcast-arm64.xml
+    grep -q "<sparkle:shortVersionString>${NEW_VERSION}</sparkle:shortVersionString>" dist/appcast-arm64.xml
     rm -rf "${WORK}/feed"
     mkdir -p "${WORK}/feed/v${NEW_VERSION}" "${WORK}/logs"
     cp dist/appcast-arm64.xml "${WORK}/feed/appcast-arm64.xml"
@@ -122,7 +143,7 @@ case "${PHASE}" in
     # ---- 升级正例 ----
     OLD_PID=$(launch_old "${WORK}/install" "${WORK}/logs/upgrade.log" "${WORK}/logs/app-stdout.log")
     MAIN_EXE="${WORK}/install/${MAIN}"
-    echo "旧版已启动（pid ${OLD_PID}），版本号 $(version "${WORK}/install/${BUNDLE}")，等待发现 → 下载 → 验签 → 安装 → 重启…"
+    echo "旧版已启动（pid ${OLD_PID}），版本号 $(version "${WORK}/install/${BUNDLE}")（构建版本 $(build_version "${WORK}/install/${BUNDLE}")），等待发现 → 下载 → 验签 → 安装 → 重启…"
 
     # Sparkle 重启应用时不传递环境变量，新进程不会再写事件日志；
     # 所以“重启完成”的依据是：旧进程已经退出，并且新版本的主程序正在运行。
@@ -137,7 +158,7 @@ case "${PHASE}" in
     echo "等待结束：${STATUS}"
     echo '--- 事件日志 ---'
     cat "${WORK}/logs/upgrade.log" || true
-    echo "安装目录的应用版本（应为 ${NEW_VERSION}）：$(version "${WORK}/install/${BUNDLE}")"
+    echo "安装目录的应用版本（应为 ${NEW_VERSION}，构建版本 ${NEW_BUILD_VERSION}）：$(version "${WORK}/install/${BUNDLE}")（$(build_version "${WORK}/install/${BUNDLE}")）"
     if [[ "${STATUS}" != relaunched ]]; then
       echo '!!! 升级正例失败：没有等到应用重启成新版本'
       diagnose "${WORK}/logs/upgrade.log" "${WORK}/logs/app-stdout.log"
@@ -145,6 +166,10 @@ case "${PHASE}" in
     fi
     if [[ "$(version "${WORK}/install/${BUNDLE}")" != "${NEW_VERSION}" ]]; then
       echo '!!! 升级正例失败：进程重启了，但安装目录里不是新版本'
+      exit 1
+    fi
+    if [[ "$(build_version "${WORK}/install/${BUNDLE}")" != "${NEW_BUILD_VERSION}" ]]; then
+      echo '!!! 升级正例失败：安装目录里的应用不是带构建号的新版本'
       exit 1
     fi
     L_FOUND=$(line_of '"type":"found"' "${WORK}/logs/upgrade.log")
@@ -200,8 +225,44 @@ case "${PHASE}" in
       exit 1
     fi
 
+    # ---- 回退反例：sparkle:version 不高于旧版的 CFBundleVersion ----
+    # kit 只签更新包、不签 appcast：归档与签名都不动，只把 sparkle:version 改成比旧版低的 1.0.0.150。
+    # shortVersionString 仍是 1.0.1，Sparkle 却不会提示更新——它比较的是构建版本。
+    cp "dist/${ZIP}" "${TAMPERED}"
+    REGRESSED="${OLD_VERSION}.150"
+    sed "s|<sparkle:version>${NEW_BUILD_VERSION}</sparkle:version>|<sparkle:version>${REGRESSED}</sparkle:version>|" \
+      dist/appcast-arm64.xml > "${WORK}/feed/appcast-arm64.xml"
+    grep -q "<sparkle:version>${REGRESSED}</sparkle:version>" "${WORK}/feed/appcast-arm64.xml"
+    grep -q "<sparkle:shortVersionString>${NEW_VERSION}</sparkle:shortVersionString>" "${WORK}/feed/appcast-arm64.xml"
+    rm -f "${WORK}/logs/regressed.log" "${WORK}/logs/regressed-stdout.log"
+    launch_old "${WORK}/install2" "${WORK}/logs/regressed.log" "${WORK}/logs/regressed-stdout.log" >/dev/null
+    echo "回退反例已启动旧版（构建版本 $(build_version "${WORK}/install2/${BUNDLE}")），appcast 的 sparkle:version 是 ${REGRESSED}、shortVersionString 是 ${NEW_VERSION}，等待 Sparkle 判定没有更新…"
+
+    RSTATUS=timeout
+    for _ in $(seq 1 40); do
+      if grep -q '"type":"not-found"' "${WORK}/logs/regressed.log" 2>/dev/null; then
+        RSTATUS=not-offered
+        break
+      fi
+      sleep 3
+    done
+    echo "回退反例等待结束：${RSTATUS}"
+    echo '--- 回退反例事件日志 ---'
+    cat "${WORK}/logs/regressed.log" || true
+    echo "回退反例安装目录的应用版本（应仍为 ${OLD_VERSION}）：$(version "${WORK}/install2/${BUNDLE}")"
+    if [[ "${RSTATUS}" != not-offered ]]; then
+      echo '!!! 回退反例失败：没有等到 Sparkle 报告“没有更新”'
+      diagnose "${WORK}/logs/regressed.log" "${WORK}/logs/regressed-stdout.log"
+      exit 1
+    fi
+    if grep -q -E '"type":"(found|downloaded|will-install)"' "${WORK}/logs/regressed.log" \
+      || [[ "$(version "${WORK}/install2/${BUNDLE}")" != "${OLD_VERSION}" ]]; then
+      echo '!!! 回退反例失败：sparkle:version 回退的更新包被当成了新版本'
+      exit 1
+    fi
+
     cleanup
-    echo 'macOS 真实升级测试全部通过'
+    echo 'macOS 真实升级测试全部通过（含带构建号的旧版升级、篡改更新包被拒、构建版本回退不提示更新）'
     ;;
 
   *)

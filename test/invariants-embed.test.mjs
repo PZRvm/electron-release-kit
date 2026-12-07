@@ -35,16 +35,21 @@ function compileMain(dir, name) {
   return file
 }
 
-/** 与 electron-builder 交给 afterPack 的上下文同构：一个只有主程序和 Info.plist 的应用包。 */
-function packedApp(projectDir, { identity }) {
+/**
+ * 与 electron-builder 交给 afterPack 的上下文同构：一个只有主程序和 Info.plist 的应用包。
+ * compiled 为 false 时主程序只是一个占位文件，用不着 clang：给在走到主程序之前就该拒绝的用例用。
+ */
+function packedApp(projectDir, { identity, cfBundleVersion = '1.2.3', compiled = true }) {
   const outDir = join(projectDir, 'dist')
   const appOutDir = join(outDir, `mac-${ARCH}`)
   const contents = join(appOutDir, 'Demo App.app', 'Contents')
   mkdirSync(join(contents, 'MacOS'), { recursive: true })
-  copyFileSync(compileMain(projectDir, 'main'), join(contents, 'MacOS', 'Demo App'))
+  const main = join(contents, 'MacOS', 'Demo App')
+  if (compiled) copyFileSync(compileMain(projectDir, 'main'), main)
+  else write(main, Buffer.alloc(8))
   write(
     join(contents, 'Info.plist'),
-    `<?xml version="1.0" encoding="UTF-8"?>\n<plist version="1.0">\n<dict>\n  <key>CFBundleExecutable</key><string>Demo App</string>\n  <key>CFBundleIdentifier</key><string>com.octo.demo</string>\n  <key>CFBundleName</key><string>Demo App</string>\n  <key>CFBundlePackageType</key><string>APPL</string>\n  <key>CFBundleShortVersionString</key><string>1.2.3</string>\n  <key>CFBundleVersion</key><string>1.2.3</string>\n</dict>\n</plist>\n`
+    `<?xml version="1.0" encoding="UTF-8"?>\n<plist version="1.0">\n<dict>\n  <key>CFBundleExecutable</key><string>Demo App</string>\n  <key>CFBundleIdentifier</key><string>com.octo.demo</string>\n  <key>CFBundleName</key><string>Demo App</string>\n  <key>CFBundlePackageType</key><string>APPL</string>\n  <key>CFBundleShortVersionString</key><string>1.2.3</string>\n  <key>CFBundleVersion</key><string>${cfBundleVersion}</string>\n</dict>\n</plist>\n`
   )
   return {
     outDir,
@@ -145,6 +150,8 @@ mac('embedSparkle 实际跑一遍：清单与 plist 逐项有出处，私钥不�
   assert.equal(manifest.arch, ARCH)
   assert.equal(manifest.appId, 'com.octo.demo')
   assert.equal(manifest.version, '1.2.3')
+  // 不带构建号：清单里没有 buildVersion 这一项，与以前完全一样。
+  assert.equal('buildVersion' in manifest, false)
   assert.equal(manifest.baseName, 'demo-app')
   assert.equal(manifest.productName, 'Demo App')
   assert.deepEqual(manifest.repository, {
@@ -256,3 +263,59 @@ mac('embedSparkle 实际跑一遍：清单与 plist 逐项有出处，私钥不�
   }
   assert.equal(logs.join('\n').includes(keys.privateKey), false)
 })
+
+// T9a：应用实际的 CFBundleVersion 与发布版本分开记录。
+mac('embedSparkle 带构建号：清单记下应用实际的 CFBundleVersion，plist 里的版本键不动', (t) => {
+  const probe = spawnSync('clang', ['--version'], { encoding: 'utf8' })
+  if (probe.status !== 0) {
+    return t.skip(`clang 不可用，没法编译原生桥：${(probe.stderr || '').trim().split('\n')[0]}`)
+  }
+  const previous = process.env.SPARKLE_PUBLIC_ED_KEY
+  t.after(() => {
+    if (previous === undefined) delete process.env.SPARKLE_PUBLIC_ED_KEY
+    else process.env.SPARKLE_PUBLIC_ED_KEY = previous
+  })
+  process.env.SPARKLE_PUBLIC_ED_KEY = makeKeys().publicKey
+  const projectDir = project(t)
+  const { context, app } = packedApp(projectDir, { identity: '-', cfBundleVersion: '1.2.3.7' })
+  const manifest = embedSparkle(context, { kitConfig: defaultConfig(), arch: ARCH, log: () => {} })
+  assert.equal(manifest.version, '1.2.3')
+  assert.equal(manifest.buildVersion, '1.2.3.7')
+  const written = JSON.parse(
+    readFileSync(join(context.outDir, `erk-manifest-darwin-${ARCH}.json`), 'utf8')
+  )
+  assert.equal(written.buildVersion, '1.2.3.7')
+  assert.equal(written.version, '1.2.3')
+  // kit 不改写应用里的版本键：收尾与汇总时归档校验读到的就是清单记的这个值。
+  const plist = readPlistDict(readFileSync(join(app, 'Contents', 'Info.plist')))
+  assert.deepEqual(plist.get('CFBundleVersion'), { type: 'string', value: '1.2.3.7' })
+  assert.deepEqual(plist.get('CFBundleShortVersionString'), { type: 'string', value: '1.2.3' })
+})
+
+// 读 Info.plist 用的是 PlistBuddy，只有 macOS 有：这个文件里其余用例也都是 macOS 专属，这一条同样。
+mac(
+  'embedSparkle：CFBundleVersion 与发布版本不同但不是受控格式时，在编译原生桥、下载 SDK 之前拒绝',
+  (t) => {
+    const names = ['SPARKLE_PUBLIC_ED_KEY', 'ERK_CACHE_DIR']
+    const saved = names.map((name) => process.env[name])
+    t.after(() => {
+      names.forEach((name, index) => {
+        if (saved[index] === undefined) delete process.env[name]
+        else process.env[name] = saved[index]
+      })
+    })
+    process.env.SPARKLE_PUBLIC_ED_KEY = makeKeys().publicKey
+    const projectDir = project(t)
+    // 缓存目录指向一个还不存在的位置：被拒绝之后它仍然不存在，说明没有走到下载 SDK 那一步。
+    const cache = join(projectDir, 'cache')
+    process.env.ERK_CACHE_DIR = cache
+    const { context } = packedApp(projectDir, { cfBundleVersion: '1.2.3-rc.7', compiled: false })
+    assert.throws(
+      () => embedSparkle(context, { kitConfig: defaultConfig(), arch: ARCH, log: () => {} }),
+      /CFBundleVersion 是 "1\.2\.3-rc\.7"，与发布版本 1\.2\.3 不同，且不是受支持的构建版本/
+    )
+    // 没有写出构建清单，缓存目录也没有被创建。
+    assert.deepEqual(readdirSync(context.outDir), [`mac-${ARCH}`])
+    assert.equal(existsSync(cache), false)
+  }
+)

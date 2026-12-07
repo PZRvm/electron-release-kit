@@ -10,7 +10,6 @@ import { defaultConfig } from '../src/lib/config.mjs'
 import {
   KIT_HOOK_SPECIFIER,
   applyReleaseDefaults,
-  assertNoBuildVersion,
   assertWindowsArm64Updater,
   artifactListCommand,
   buildCommand,
@@ -381,25 +380,65 @@ test('erk build 打 macOS 包只要求公钥，私钥不传给打包过程', asy
   assert.deepEqual(readdirSync(cache), [])
 })
 
-test('erk build 遇到构建号时一开始就拒绝，而不是等到签发 appcast 才失败', () => {
-  assert.doesNotThrow(() => assertNoBuildVersion({}, {}))
-  assert.throws(
-    () => assertNoBuildVersion({ buildVersion: '1.2.3.7' }, {}),
-    /不支持构建号.*buildVersion/
+// T9a：构建号不再一律拒绝。格式受控的放行并提醒；不受控的（Sparkle 没法按整数比较）在调用 electron-builder 之前就拒绝。
+// 格式与来源的逐项用例在 test/build-version.test.mjs。
+test('erk build：格式不受支持的构建号在打包一开始就拒绝，受支持的放行并提醒', async (t) => {
+  const dir = buildableProject()
+  const saved = { ...process.env }
+  t.after(() => {
+    for (const key of Object.keys(process.env)) if (!(key in saved)) delete process.env[key]
+    Object.assign(process.env, saved)
+  })
+  const original = console.warn
+  const warnings = []
+  console.warn = (message) => warnings.push(message)
+  t.after(() => {
+    console.warn = original
+  })
+  const cwd = process.cwd()
+  process.chdir(dir)
+  t.after(() => process.chdir(cwd))
+  process.env.ERK_CACHE_DIR = join(dir, 'cache')
+  process.env.GITHUB_REPOSITORY = 'octo/app'
+  process.env.SPARKLE_PUBLIC_ED_KEY = 'A'.repeat(43) + '='
+  write(join(dir, 'node_modules', 'electron-builder', 'cli.js'), '')
+  const calls = []
+  const run = (...args) => calls.push(args)
+  const builderConfig = (extra) =>
+    write(
+      join(dir, 'electron-builder.yml'),
+      'appId: com.octo.app\npublish:\n  provider: github\n  owner: octo\n  repo: app\n' + extra
+    )
+
+  builderConfig('buildNumber: "1.0-beta"\n')
+  await assert.rejects(
+    buildCommand(['--mac', '--arm64', '--publish', 'never'], { run }),
+    /kit 不支持这个构建号（electron-builder 配置里的 buildNumber 的值是 "1\.0-beta"）.*CFBundleVersion/
   )
-  assert.throws(() => assertNoBuildVersion({ buildNumber: '7' }, {}), /不支持构建号.*buildNumber/)
-  assert.throws(
-    () => assertNoBuildVersion({ mac: { bundleVersion: '1.2.3.7' } }, {}),
-    /mac\.bundleVersion/
+  assert.equal(calls.length, 0)
+  assert.deepEqual(
+    warnings.filter((line) => line.includes('构建号')),
+    []
   )
-  assert.throws(
-    () => assertNoBuildVersion({}, { CI_PIPELINE_IID: '456' }),
-    /环境变量 CI_PIPELINE_IID/
+
+  builderConfig('buildNumber: "7"\n')
+  await buildCommand(['--mac', '--arm64', '--publish', 'never'], { run })
+  assert.equal(calls.length, 1)
+  assert.ok(
+    warnings.some(
+      (line) =>
+        /已启用 macOS 构建号（electron-builder 配置里的 buildNumber）/.test(line) &&
+        line.includes('<发布版本>.7') &&
+        line.includes('发布版本 1.2.3')
+    ),
+    warnings.join('\n')
   )
-  // GitHub Actions 自带的变量不算构建号。
-  assert.doesNotThrow(() =>
-    assertNoBuildVersion({}, { GITHUB_RUN_NUMBER: '456', GITHUB_SHA: 'abc' })
-  )
+
+  // 只打 Windows / Linux 时构建号与 macOS 无关：不检查，也不提醒。
+  builderConfig('buildNumber: "1.0-beta"\n')
+  await buildCommand(['--win', '--x64', '--publish', 'never'], { run })
+  assert.equal(calls.length, 2)
+  assert.equal(warnings.filter((line) => line.includes('构建号')).length, 1)
 })
 
 test('依赖版本超出已验证范围时提醒，但不阻断', (t) => {

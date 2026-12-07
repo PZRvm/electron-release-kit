@@ -10,6 +10,12 @@ export interface AppcastInput {
   baseName: string
   productName: string
   version: string
+  /**
+   * 应用实际的 CFBundleVersion。带构建号时它与 version 不同：Sparkle 按它比较新旧（`sparkle:version`），
+   * version 只用来展示（`sparkle:shortVersionString`）。不给时两者相同。
+   * 只能是以点分隔的非负整数（每个分量不带前导零、不超过有符号 64 位整数），例如 `1.2.3.7`、`20261207`。
+   */
+  buildVersion?: string
   arch: SparkleArch
   /** 更新 ZIP 的字节数。 */
   length: number
@@ -39,6 +45,8 @@ export interface AppcastTarget {
    * kit 的发布流程总是给出它。
    */
   appId?: string
+  /** 应用实际的 CFBundleVersion，取自构建清单。给出时逐项比对；不给出时它必须等于 version。 */
+  buildVersion?: string
   /** 写进应用 Info.plist 的更新配置。 */
   sparkle: { feedUrl: string; publicKey: string; policy: Record<string, boolean | number | string> }
 }

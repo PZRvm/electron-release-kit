@@ -161,13 +161,13 @@ import {
 } from 'electron-release-kit/sparkle'
 ```
 
-| 导出函数                                         | 说明                                                                                                                              |
-| ------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------- |
-| `prepareSparkleSdk({ projectDir, log? })`        | 下载并校验 `sdk/sparkle.json` 钉死的 Sparkle SDK，返回解包目录                                                                    |
-| `signArchive(file, sdkRoot, { privateKey }?)`    | 调用官方 `sign_update` 给更新 ZIP 签名。私钥取自参数或环境变量 `SPARKLE_PRIVATE_KEY`，只经 stdin 传入；子进程的环境里没有它       |
-| `renderAppcast(input)`                           | 渲染 kit 约定的单版本 `appcast` XML 字符串                                                                                        |
-| `releaseUrls(repository)`                        | 返回 GitHub Release 的 `feed(arch)`、`download(version)` 与 `releases` URL                                                        |
-| `validateArchive(file, expected)`                | 校验更新 ZIP 内的 `Info.plist` 与主程序架构等是否与目标逐项一致（类型也要相同）；目标给出 `appId` 时一并比对 `CFBundleIdentifier` |
-| `validateAppcast(directory, expected, options?)` | 逐字重建比对 `appcast`，并校验归档大小与 EdDSA 签名；`expected.date`（取自构建清单的 `builtAt`）给出时发布日期必须逐字一致        |
+| 导出函数                                         | 说明                                                                                                                                                                                                              |
+| ------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `prepareSparkleSdk({ projectDir, log? })`        | 下载并校验 `sdk/sparkle.json` 钉死的 Sparkle SDK，返回解包目录                                                                                                                                                    |
+| `signArchive(file, sdkRoot, { privateKey }?)`    | 调用官方 `sign_update` 给更新 ZIP 签名。私钥取自参数或环境变量 `SPARKLE_PRIVATE_KEY`，只经 stdin 传入；子进程的环境里没有它                                                                                       |
+| `renderAppcast(input)`                           | 渲染 kit 约定的单版本 `appcast` XML 字符串。`buildVersion` 给出时写进 `sparkle:version`（应用实际的 `CFBundleVersion`，Sparkle 按它比较），`version` 用于 `sparkle:shortVersionString` 与标题；不给时两者相同     |
+| `releaseUrls(repository)`                        | 返回 GitHub Release 的 `feed(arch)`、`download(version)` 与 `releases` URL                                                                                                                                        |
+| `validateArchive(file, expected)`                | 校验更新 ZIP 内的 `Info.plist` 与主程序架构等是否与目标逐项一致（类型也要相同）；目标给出 `appId` 时一并比对 `CFBundleIdentifier`，给出 `buildVersion` 时一并比对 `CFBundleVersion`（不给时它必须等于 `version`） |
+| `validateAppcast(directory, expected, options?)` | 逐字重建比对 `appcast`，并校验归档大小与 EdDSA 签名；`expected.date`（取自构建清单的 `builtAt`）给出时发布日期必须逐字一致，`expected.buildVersion` 给出时 `sparkle:version` 必须是它                             |
 
 该子路径仅提供 ES Module 导入，完整类型定义见包内 [`src/sparkle/index.d.ts`](../src/sparkle/index.d.ts)。

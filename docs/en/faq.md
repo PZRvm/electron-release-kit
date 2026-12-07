@@ -100,6 +100,10 @@ publish:
 - **Private repository**: auto-update requires a public repository. The update sources of Sparkle and electron-updater are public download URLs (`…/releases/latest/download/<file>`) that return 404 on private repositories, so installed clients would never receive an update; baking an access token into the update source would ship it inside every installer. `erk collect` queries the repository's visibility during collection (read access only) and fails on private repositories. **Fix**: publish to a public repository.
 - **Update source mismatch (Windows / Linux)**: `erk artifact-list` reads `resources/app-update.yml` from `win-unpacked` / `linux-unpacked` and compares it with the release plan; a mismatch or a missing file (electron-builder resolved no GitHub update source) fails the build job. **Fix**: check the electron-builder `publish` config (github must be the first entry with owner/repo), or point package.json's `repository` at GitHub, then rebuild.
 
+### 12. Release rejected: the macOS build version (`CFBundleVersion`) is not higher than the previous release
+
+This release's `CFBundleVersion` is not greater than the previous public release's. Sparkle only offers an update when the appcast's `sparkle:version` is greater than the installed app's, so this release would never reach users on the previous one — the kit therefore rejects it outright, with no override. **Fix**: raise the build number above the previous release (see [recipe 10 of the configuration guide](./configuration.md#10-build-numbers-for-macos-packages)). Common causes: a bare-counter `buildVersion` that is lower than or equal to the previous one (e.g. a value written once and forgotten), a reset counter on the build machine, or dropping the build number after a release that had one. The version-suffix form (`buildNumber`, e.g. `1.2.3.7`) cannot run into this.
+
 ---
 
 ## Local Update Debugging Guide

@@ -1,5 +1,6 @@
 // 发布前与上一个公开版本比较：停发某个架构、提高 macOS 的最低系统版本，都会让老客户端收不到更新。
 // 只使用 Node 内置模块；GitHub 的访问通过调用方传入的 api 完成，便于测试。
+import { compareBuildVersions, isBuildVersion } from './build-version.mjs'
 import { STABLE_VERSION } from './sparkle-sdk.mjs'
 import { compareVersions } from './version-compare.mjs'
 
@@ -26,6 +27,11 @@ export function publishedTargets(assetNames) {
  *
  * 两种情况都默认拒绝。确认过影响后在 release-kit.config.json 里显式放行：
  * release.allowDroppedTargets / release.allowRaisedMinimumSystemVersion。
+ *
+ * 另外核对 macOS 的构建版本（应用的 CFBundleVersion，appcast 的 sparkle:version）不回退：
+ * Sparkle 只在它比已安装应用的大时才提示更新，不高于上一版的发布对上一版的用户等于不存在。
+ * 这一种没有放行开关：回退的构建版本没有任何正当用途。清单里没有构建版本（不带构建号的项目）时，
+ * 构建版本就是发布版本，照常比较——上一版带构建号、这一版去掉，同样可能让老用户收不到更新。
  */
 export function checkCompatibility({
   repository,
@@ -50,15 +56,29 @@ export function checkCompatibility({
   const current = targets.map((target) => target.id)
   const dropped = published.filter((id) => !current.includes(id))
   const raised = []
+  const regressed = []
   for (const target of targets) {
-    const now = target.platform === 'darwin' ? appcasts[target.arch]?.minimumSystemVersion : null
+    if (target.platform !== 'darwin') continue
+    // 上一版没有发布这个架构的 appcast：无从比较。
     const feed = assets.find((asset) => asset.name === `appcast-${target.arch}.xml`)
-    if (!now || !feed) continue
-    const before = /<sparkle:minimumSystemVersion>([^<]+)</.exec(
-      api.asset(`${base}/releases/assets/${feed.id}`) || ''
-    )?.[1]
-    if (before && compareVersions(now, before) > 0)
-      raised.push({ target: target.id, from: before, to: now })
+    // 没有构建清单时构建版本无从得知：留到后面的汇总校验去报缺少清单。
+    const built = appcasts[target.arch]
+    const minimum = built?.minimumSystemVersion
+    const buildVersion = built ? (built.buildVersion ?? version) : undefined
+    if (!feed || (!minimum && buildVersion === undefined)) continue
+    const appcast = api.asset(`${base}/releases/assets/${feed.id}`) || ''
+    const before = /<sparkle:minimumSystemVersion>([^<]+)</.exec(appcast)?.[1]
+    if (minimum && before && compareVersions(minimum, before) > 0)
+      raised.push({ target: target.id, from: before, to: minimum })
+    const previousBuild = /<sparkle:version>([^<]+)</.exec(appcast)?.[1]
+    // 上一版的 appcast 里没有构建版本，或不是受控的格式：无从比较。
+    if (
+      buildVersion !== undefined &&
+      isBuildVersion(previousBuild) &&
+      compareBuildVersions(buildVersion, previousBuild) <= 0
+    ) {
+      regressed.push({ target: target.id, from: previousBuild, to: buildVersion })
+    }
   }
   const result = { previous: tagOf(previous), dropped, raised }
   if (dropped.length && !release.allowDroppedTargets) {
@@ -69,6 +89,13 @@ export function checkCompatibility({
   if (raised.length && !release.allowRaisedMinimumSystemVersion) {
     throw new Error(
       `这次发布提高了 macOS 的最低系统版本（${raised.map((item) => `${item.target}：${item.from} → ${item.to}`).join('，')}），上一版是 v${result.previous}。旧系统上的用户从此看不到更新。确认要提高，请在 release-kit.config.json 里设置 release.allowRaisedMinimumSystemVersion: true`
+    )
+  }
+  if (regressed.length) {
+    throw new Error(
+      `这次发布的 macOS 构建版本（CFBundleVersion）不高于上一版（v${result.previous}）：${regressed.map((item) => `${item.target}：${item.from} → ${item.to}`).join('，')}。` +
+        'Sparkle 只在 appcast 的 sparkle:version 比已安装应用的大时才提示更新，上一版的用户收不到这次更新。' +
+        '这一项没有放行开关：请把构建号提到比上一版大（electron-builder 的 buildVersion / buildNumber / mac.bundleVersion）'
     )
   }
   return result
