@@ -1,0 +1,170 @@
+// 第 5 批：把修过的 bug 变成属性测试。
+// 本文件覆盖"环境与密钥"一类的修复：
+//   隐患 1  私钥不进打包环境（envWithoutPrivateKey / packagingEnv）
+//   隐患 2  erk keys generate 不覆盖已有文件、不跟随符号链接、权限 0600
+//   隐患 29 assertNoBuildVersion 拒绝一切构建号来源
+//   隐患 30 sparkle.infoPlist 的 SURequireSignedFeed 被拒绝
+//   附录 B  空字符串的证书变量被整个去掉
+import assert from 'node:assert/strict'
+import { mkdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { test } from 'node:test'
+import fc from 'fast-check'
+import { envWithoutPrivateKey } from '../src/lib/appcast.mjs'
+import { assertNoBuildVersion, packagingEnv } from '../src/lib/flow-build.mjs'
+import { loadKitConfig } from '../src/lib/config.mjs'
+import { keysGenerateCommand } from '../src/lib/tools.mjs'
+import { tempDir } from './helpers.mjs'
+
+// 任意键值的环境映射；排除 Node 会特殊处理的少数键。
+const envMap = fc.dictionary(
+  fc.constantFrom(...['A', 'B', 'SPARKLE_PRIVATE_KEY']),
+  fc.oneof(fc.constant(''), fc.constantFrom('value', '/tmp/link.p12', 'CSC_LINK'))
+)
+
+test('属性（隐患 1）：无论环境里有什么，打包环境都不带 SPARKLE_PRIVATE_KEY', () => {
+  fc.assert(
+    fc.property(envMap, fc.record({ key: fc.boolean(), value: fc.string() }), (env, tweak) => {
+      const candidate = tweak.key ? { ...env, SPARKLE_PRIVATE_KEY: tweak.value } : env
+      const packaged = packagingEnv(candidate)
+      assert.equal('SPARKLE_PRIVATE_KEY' in packaged, false)
+      // 去掉私钥之外，其它键的值原样保留。
+      for (const [k, v] of Object.entries(candidate)) {
+        if (k !== 'SPARKLE_PRIVATE_KEY' && v !== '') assert.equal(packaged[k], v)
+      }
+      // envWithoutPrivateKey 同样只删这一个键。
+      assert.deepEqual(envWithoutPrivateKey(candidate), packaged)
+    }),
+    { numRuns: 200 }
+  )
+})
+
+test('属性（附录 B）：为空的证书变量被整个去掉，非空的保留、没写的不出现', () => {
+  const certKeys = ['CSC_LINK', 'CSC_KEY_PASSWORD', 'WIN_CSC_LINK', 'WIN_CSC_KEY_PASSWORD']
+  fc.assert(
+    fc.property(
+      fc.record({
+        CSC_LINK: fc.constantFrom('', 'x', '/tmp/a.p12'),
+        CSC_KEY_PASSWORD: fc.constantFrom('', 'pw'),
+        WIN_CSC_LINK: fc.constantFrom('', '/tmp/b.p12'),
+        WIN_CSC_KEY_PASSWORD: fc.constantFrom('', 'pw2')
+      }),
+      (env) => {
+        const packaged = packagingEnv(env)
+        for (const key of certKeys) {
+          // 在打包环境里的充要条件：环境里有这个键且值非空。
+          assert.equal(key in packaged, Boolean(env[key]))
+          if (key in packaged) assert.equal(packaged[key], env[key])
+        }
+      }
+    ),
+    { numRuns: 60 }
+  )
+})
+
+test('属性（隐患 2）：keys generate 拒绝覆盖任何已有文件；--force 才替换且权限 0600', () => {
+  fc.assert(
+    fc.property(fc.string({ minLength: 1 }), (existing) => {
+      const dir = tempDir('erk-prop-keys-')
+      const file = join(dir, 'sparkle.key')
+      writeFileSync(file, existing)
+      assert.throws(() => keysGenerateCommand({ out: file, lang: 'zh-CN' }), /已存在/)
+      assert.equal(readText(file), existing)
+      const result = keysGenerateCommand({ out: file, force: true, lang: 'zh-CN' })
+      assert.match(result.publicKey, /^[A-Za-z0-9+/]{43}=$/)
+      assert.equal(readText(file).length, 44 + 1) // 32 字节 seed 的 Base64（44 字符）+ 换行
+      if (process.platform !== 'win32') {
+        assert.equal(fileMode(file) & 0o777, 0o600)
+      }
+    }),
+    { numRuns: 30 }
+  )
+})
+
+test('属性（隐患 2）：keys generate 拒绝通过符号链接写入，无论链接指向哪类文件', () => {
+  fc.assert(
+    fc.property(fc.string(), (target) => {
+      const dir = tempDir('erk-prop-symlink-')
+      const real = join(dir, 'real.txt')
+      writeFileSync(real, target)
+      const link = join(dir, 'sparkle.key')
+      symlinkSync(real, link)
+      assert.throws(() => keysGenerateCommand({ out: link, lang: 'zh-CN' }), /符号链接/)
+      // 目标文件没有被写穿。
+      assert.equal(readText(real), target)
+    }),
+    { numRuns: 30 }
+  )
+})
+
+// 小工具：读文本与取权限位。
+import { readFileSync, statSync } from 'node:fs'
+const readText = (file) => readFileSync(file, 'utf8')
+const fileMode = (file) => statSync(file).mode
+
+test('属性（隐患 29）：构建号的任何来源都被拒绝，干净配置与环境通过', () => {
+  const buildNumberEnv = fc.constantFrom(
+    ...[
+      'BUILD_NUMBER',
+      'TRAVIS_BUILD_NUMBER',
+      'APPVEYOR_BUILD_NUMBER',
+      'CIRCLE_BUILD_NUM',
+      'BUILD_BUILDNUMBER',
+      'CI_PIPELINE_IID'
+    ]
+  )
+  fc.assert(
+    fc.property(
+      fc.option(fc.string({ minLength: 1 })),
+      fc.option(fc.string({ minLength: 1 })),
+      fc.option(fc.string({ minLength: 1 })),
+      buildNumberEnv,
+      fc.option(fc.string({ minLength: 1 })),
+      (buildVersion, buildNumber, bundleVersion, envKey, envValue) => {
+        const config = {}
+        if (buildVersion != null) config.buildVersion = buildVersion
+        if (buildNumber != null) config.buildNumber = buildNumber
+        if (bundleVersion != null) config.mac = { bundleVersion }
+        const env = {}
+        if (envValue != null) env[envKey] = envValue
+        const hasAny =
+          buildVersion != null || buildNumber != null || bundleVersion != null || envValue != null
+        if (!hasAny) {
+          assert.doesNotThrow(() => assertNoBuildVersion(config, env))
+          return
+        }
+        assert.throws(() => assertNoBuildVersion(config, env), /不支持构建号/)
+      }
+    ),
+    { numRuns: 200 }
+  )
+})
+
+test('属性（隐患 30）：sparkle.infoPlist 的 SURequireSignedFeed 无论配什么真值都被拒绝', async () => {
+  await fc.assert(
+    fc.asyncProperty(
+      fc.oneof(fc.constant(true), fc.string({ minLength: 1 }), fc.integer({ min: 1 })),
+      fc.dictionary(fc.string({ minLength: 1, maxLength: 12 }), fc.string()),
+      async (truthy, otherKeys) => {
+        const dir = tempDir('erk-prop-infoplist-')
+        mkdirSync(dir, { recursive: true })
+        writeFileSync(
+          join(dir, 'package.json'),
+          JSON.stringify({ name: 'demo-app', version: '1.2.3', main: 'index.js' })
+        )
+        writeFileSync(join(dir, 'index.js'), '')
+        const infoPlist = { SURequireSignedFeed: truthy }
+        for (const [k, v] of Object.entries(otherKeys)) {
+          if (/^[A-Za-z][A-Za-z0-9]*$/.test(k) && !k.startsWith('SU')) infoPlist[k] = v
+        }
+        writeFileSync(
+          join(dir, 'release-kit.config.json'),
+          JSON.stringify({ sparkle: { infoPlist } })
+        )
+        await assert.rejects(() => loadKitConfig(dir), /SURequireSignedFeed/)
+        rmSync(dir, { recursive: true, force: true })
+      }
+    ),
+    { numRuns: 40 }
+  )
+})
