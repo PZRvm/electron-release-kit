@@ -25,7 +25,12 @@ app.whenReady().then(() => {
   logEvent({ type: 'app-start', version: app.getVersion() })
 
   // 必须在 app.whenReady() 之后调用；非 macOS 和未打包的开发模式下返回 false，不做任何事。
-  const sparkle = initSparkle({ onEvent: logEvent })
+  // ERK_EXAMPLE_HEADLESS=1：无界面模式，所有 Sparkle 询问自动应答“安装”，
+  // 供脚本化的升级演练使用（本地与 CI 相同路径）；不加时弹标准更新窗口。
+  const sparkle = initSparkle({
+    onEvent: logEvent,
+    interactive: process.env.ERK_EXAMPLE_HEADLESS !== '1'
+  })
   console.log('[sparkle] available:', sparkle.available, 'reason:', sparkle.reason)
   // Sparkle 即将安装并重启应用：只做同步收尾，不要在 before-quit 里阻止退出。
   sparkle.on('will-install', () => console.log('[sparkle] 即将安装更新'))

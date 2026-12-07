@@ -1,0 +1,211 @@
+#!/bin/bash
+# macOS 真实升级测试（Kit self-test 的 upgrade-macos 任务）：
+#   构建示例应用 1.0.0 与 1.0.1（一次性密钥、试用配置、本地 HTTP 服务），
+#   安装 1.0.0，演练“发现 → 下载 → EdDSA 验签 → 替换重启”，断言重启后是新版本；
+#   反例：把更新包改坏一个字节必须被 Sparkle 拒绝，应用仍是旧版。
+# 用法：bash test/fixtures/upgrade-macos.sh build-old | build-new | test
+# 前置：仓库与 examples/plain 都已 npm ci；ERK_KIT_CONFIG、SPARKLE_PUBLIC_ED_KEY、
+#       SPARKLE_FEED_URL、SPARKLE_DOWNLOAD_URL、CSC_FOR_PULL_REQUEST=true 已在环境里；
+#       test 阶段还需要 SPARKLE_PRIVATE_KEY。
+# macOS 自带的 bash 是 3.2：变量后面紧跟中文会被并进变量名，所以一律写 ${变量}。
+set -euo pipefail
+APP="${GITHUB_WORKSPACE}/examples/plain"
+WORK="${RUNNER_TEMP}/upgrade"
+PHASE="${1:-}"
+OLD_VERSION=1.0.0
+NEW_VERSION=1.0.1
+NAME=erk-example-plain
+BUNDLE='ERK Example.app'
+MAIN="${BUNDLE}/Contents/MacOS/ERK Example"
+ZIP="${NAME}-${NEW_VERSION}-mac-arm64.zip"
+
+cd "${APP}"
+# Sparkle SDK 与 headers 的缓存放在 runner 的临时目录：三次调用共享同一份。
+export ERK_CACHE_DIR="${RUNNER_TEMP:-${TMPDIR:-/tmp}}/erk-cache"
+
+version() {
+  plutil -extract CFBundleShortVersionString raw "${1}/Contents/Info.plist"
+}
+
+# 第一个匹配所在的行号；没有匹配时输出空。
+line_of() {
+  grep -n -m1 -- "${1}" "${2}" 2>/dev/null | cut -d: -f1 || true
+}
+
+# 收尾：结束两个安装目录下的应用进程与本地服务。脚本中途失败时也会执行。
+cleanup() {
+  (
+    set +e
+    pkill -f "${WORK}/install/${BUNDLE}" 2>/dev/null
+    pkill -f "${WORK}/install2/${BUNDLE}" 2>/dev/null
+    if [[ -n "${HTTP_PID:-}" ]]; then kill "${HTTP_PID}" 2>/dev/null; fi
+    true
+  )
+}
+
+# 失败时把“卡在哪一步”打出来：事件日志、应用的标准输出、本地服务的请求记录。
+diagnose() {
+  echo '--- 事件日志（发现更新 found → 下载完成 downloaded → 即将安装 will-install）---'
+  if [[ -f "${1}" ]]; then
+    cat "${1}"
+  else
+    echo '(还没有事件日志：应用没有启动成功，或还没开始检查更新)'
+  fi
+  echo '--- 应用的标准输出（最后 30 行）---'
+  tail -30 "${2}" 2>/dev/null || true
+  echo '--- 本地服务的请求记录（最后 10 行）---'
+  tail -10 "${WORK}/logs/http.log" 2>/dev/null || true
+}
+
+# 起本地服务并等它就绪：提供 appcast 与更新包，根目录就是 appcast 里附件地址的基址。
+start_server() {
+  ( set +e; pkill -f 'http.server 8787' 2>/dev/null || true )
+  sleep 1
+  python3 -m http.server 8787 --directory "${WORK}/feed" >"${WORK}/logs/http.log" 2>&1 &
+  HTTP_PID=$!
+  trap 'cleanup' EXIT
+  echo -n 'appcast 可达性（应 200）：'
+  local code=000
+  for _ in $(seq 1 15); do
+    code=$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8787/appcast-arm64.xml || true)
+    if [[ "${code}" == 200 ]]; then break; fi
+    sleep 1
+  done
+  echo "${code}"
+  if [[ "${code}" != 200 ]]; then
+    echo '!!! 本地服务没有就绪'
+    cat "${WORK}/logs/http.log" || true
+    exit 1
+  fi
+}
+
+# 启动一个已安装的旧版：自动检查更新，无界面模式，事件写进 ${1} 指定的日志。输出主进程的 pid。
+launch_old() {
+  local dir="${1}"
+  ( set +e; pkill -f "${dir}/${BUNDLE}" 2>/dev/null || true )
+  sleep 1
+  rm -rf "${dir}/${BUNDLE}"
+  cp -R "${WORK}/old-app-backup/${BUNDLE}" "${dir}/${BUNDLE}"
+  ERK_EXAMPLE_CHECK=1 ERK_EXAMPLE_HEADLESS=1 ERK_EXAMPLE_EVENT_LOG="${2}" \
+    "${dir}/${MAIN}" >>"${3}" 2>&1 &
+  echo $!
+}
+
+case "${PHASE}" in
+  build-old)
+    rm -rf "${WORK}"
+    mkdir -p "${WORK}/install" "${WORK}/install2" "${WORK}/old-app-backup" "${WORK}/logs"
+    # 一次性版本的发布说明：测试自己生成，不进仓库（mac-artifacts 按 changelogs 模板读取）。
+    mkdir -p changelogs
+    printf '# 1.0.0\n\n升级测试的旧版：演练已安装用户的自动升级。\n' > "changelogs/release-notes-v${OLD_VERSION}.md"
+    printf '# 1.0.1\n\n升级测试的新版：appcast 与更新包由本地服务提供。\n' > "changelogs/release-notes-v${NEW_VERSION}.md"
+    npm run build
+    node node_modules/electron-release-kit/cli.mjs build --mac --arm64 "-c.extraMetadata.version=${OLD_VERSION}" --publish never
+    cp -R "dist/mac-arm64/${BUNDLE}" "${WORK}/old-app-backup/${BUNDLE}"
+    echo "旧版构建完成，版本号（应为 ${OLD_VERSION}）：$(version "${WORK}/old-app-backup/${BUNDLE}")"
+    ;;
+
+  build-new)
+    node node_modules/electron-release-kit/cli.mjs build --mac --arm64 "-c.extraMetadata.version=${NEW_VERSION}" --publish never
+    ;;
+
+  test)
+    # ---- 签发 1.0.1 的更新包与 appcast（私钥只在本阶段使用）----
+    node node_modules/electron-release-kit/cli.mjs mac-artifacts arm64
+    rm -rf "${WORK}/feed"
+    mkdir -p "${WORK}/feed/v${NEW_VERSION}" "${WORK}/logs"
+    cp dist/appcast-arm64.xml "${WORK}/feed/appcast-arm64.xml"
+    cp "dist/${ZIP}" "dist/release-notes-v${NEW_VERSION}.md" "${WORK}/feed/v${NEW_VERSION}/"
+    echo 'appcast 的附件地址（应指向 127.0.0.1:8787）：'
+    grep -o 'url="[^"]*"' "${WORK}/feed/appcast-arm64.xml"
+    start_server
+
+    # ---- 升级正例 ----
+    OLD_PID=$(launch_old "${WORK}/install" "${WORK}/logs/upgrade.log" "${WORK}/logs/app-stdout.log")
+    MAIN_EXE="${WORK}/install/${MAIN}"
+    echo "旧版已启动（pid ${OLD_PID}），版本号 $(version "${WORK}/install/${BUNDLE}")，等待发现 → 下载 → 验签 → 安装 → 重启…"
+
+    # Sparkle 重启应用时不传递环境变量，新进程不会再写事件日志；
+    # 所以“重启完成”的依据是：旧进程已经退出，并且新版本的主程序正在运行。
+    STATUS=timeout
+    for _ in $(seq 1 100); do
+      if ! kill -0 "${OLD_PID}" 2>/dev/null && pgrep -f "${MAIN_EXE}" >/dev/null; then
+        STATUS=relaunched
+        break
+      fi
+      sleep 3
+    done
+    echo "等待结束：${STATUS}"
+    echo '--- 事件日志 ---'
+    cat "${WORK}/logs/upgrade.log" || true
+    echo "安装目录的应用版本（应为 ${NEW_VERSION}）：$(version "${WORK}/install/${BUNDLE}")"
+    if [[ "${STATUS}" != relaunched ]]; then
+      echo '!!! 升级正例失败：没有等到应用重启成新版本'
+      diagnose "${WORK}/logs/upgrade.log" "${WORK}/logs/app-stdout.log"
+      exit 1
+    fi
+    if [[ "$(version "${WORK}/install/${BUNDLE}")" != "${NEW_VERSION}" ]]; then
+      echo '!!! 升级正例失败：进程重启了，但安装目录里不是新版本'
+      exit 1
+    fi
+    L_FOUND=$(line_of '"type":"found"' "${WORK}/logs/upgrade.log")
+    L_DOWNLOADED=$(line_of '"type":"downloaded"' "${WORK}/logs/upgrade.log")
+    L_WILL_INSTALL=$(line_of '"type":"will-install"' "${WORK}/logs/upgrade.log")
+    if [[ -z "${L_FOUND}" || -z "${L_DOWNLOADED}" || -z "${L_WILL_INSTALL}" ]] \
+      || (( L_FOUND >= L_DOWNLOADED || L_DOWNLOADED >= L_WILL_INSTALL )); then
+      echo '!!! 升级正例失败：事件日志里没有按顺序出现 found → downloaded → will-install'
+      exit 1
+    fi
+
+    # ---- 篡改反例 ----
+    TAMPERED="${WORK}/feed/v${NEW_VERSION}/${ZIP}"
+    if (( $(stat -f%z "${TAMPERED}") <= 1000000 )); then
+      echo '!!! 更新包比预期的小，没法在偏移 1000000 处改动'
+      exit 1
+    fi
+    BEFORE=$(shasum -a 256 "${TAMPERED}" | cut -d' ' -f1)
+    # 只改一个字节：把偏移 1000000 处的值加 1（模 256）。不用固定的字符，避免原值恰好相同、等于没改。
+    BYTE=$(dd if="${TAMPERED}" bs=1 skip=1000000 count=1 2>/dev/null | od -An -tu1 | tr -d ' ')
+    printf "$(printf '\\%03o' $(( (BYTE + 1) % 256 )))" | dd of="${TAMPERED}" bs=1 seek=1000000 conv=notrunc 2>/dev/null
+    AFTER=$(shasum -a 256 "${TAMPERED}" | cut -d' ' -f1)
+    if [[ "${BEFORE}" == "${AFTER}" ]]; then
+      echo '!!! 反例准备失败：更新包没有被改动'
+      exit 1
+    fi
+    echo "更新包已改坏一个字节：sha256 ${BEFORE} → ${AFTER}"
+    rm -f "${WORK}/logs/tamper.log" "${WORK}/logs/tamper-stdout.log"
+    launch_old "${WORK}/install2" "${WORK}/logs/tamper.log" "${WORK}/logs/tamper-stdout.log" >/dev/null
+    echo "反例已启动旧版，版本号 $(version "${WORK}/install2/${BUNDLE}")，等待验签失败…"
+
+    TSTATUS=timeout
+    for _ in $(seq 1 80); do
+      if grep -q '"signature":true' "${WORK}/logs/tamper.log" 2>/dev/null; then
+        TSTATUS=rejected
+        break
+      fi
+      sleep 3
+    done
+    echo "反例等待结束：${TSTATUS}"
+    echo '--- 反例事件日志 ---'
+    cat "${WORK}/logs/tamper.log" || true
+    TVERSION=$(version "${WORK}/install2/${BUNDLE}")
+    echo "反例安装目录的应用版本（应仍为 ${OLD_VERSION}）：${TVERSION}"
+    if [[ "${TSTATUS}" != rejected ]]; then
+      echo '!!! 篡改反例失败：没有等到 Sparkle 拒绝更新包'
+      diagnose "${WORK}/logs/tamper.log" "${WORK}/logs/tamper-stdout.log"
+      exit 1
+    fi
+    if [[ "${TVERSION}" != "${OLD_VERSION}" ]] || grep -q '"type":"will-install"' "${WORK}/logs/tamper.log"; then
+      echo '!!! 篡改反例失败：被改坏的更新包走到了安装这一步'
+      exit 1
+    fi
+
+    cleanup
+    echo 'macOS 真实升级测试全部通过'
+    ;;
+
+  *)
+    echo "用法：upgrade-macos.sh build-old | build-new | test" >&2
+    exit 64
+    ;;
+esac

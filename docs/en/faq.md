@@ -131,10 +131,11 @@ If your script patches binaries and needs to re-sign archives or regenerate `app
 
 ### Step 3: Example app test switches (optional)
 
-The bundled `examples/plain` app supports three environment flags for automated local testing:
+The bundled `examples/plain` app supports four environment flags for automated local testing:
 
-| Variable                         | Effect                                                                                                       |
-| -------------------------------- | ------------------------------------------------------------------------------------------------------------ |
-| `ERK_EXAMPLE_CHECK=1`            | Automatically calls `sparkle.checkForUpdates()` once ready                                                   |
-| `ERK_EXAMPLE_QUIT_ON=downloaded` | Quits automatically upon receiving the named event (e.g. `downloaded`) to exercise install & relaunch        |
-| `ERK_EXAMPLE_EVENT_LOG=<file>`   | Appends every Sparkle event synchronously to a file (stdout can be lost when Sparkle relaunches the process) |
+| Variable                       | Effect                                                                                                                                                                                                                                   |
+| ------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `ERK_EXAMPLE_CHECK=1`          | Automatically calls `sparkle.checkForUpdates()` once ready                                                                                                                                                                               |
+| `ERK_EXAMPLE_HEADLESS=1`       | Headless mode: every Sparkle prompt is answered with “Install” automatically and no dialog is shown; for scripted upgrade rehearsals (same path locally and in CI)                                                                       |
+| `ERK_EXAMPLE_QUIT_ON=<event>`  | Quits automatically upon receiving the named event (e.g. `downloaded`). Note: quitting discards the unconfirmed update and does not trigger installation — install via the standard dialog's “Install” button or the headless mode above |
+| `ERK_EXAMPLE_EVENT_LOG=<file>` | Appends every Sparkle event synchronously to a file (stdout can be lost when Sparkle relaunches the process)                                                                                                                             |

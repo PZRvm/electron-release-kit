@@ -92,6 +92,7 @@ Full TypeScript declarations live in [`src/main/index.d.ts`](../../src/main/inde
 ### `SparkleOptions`
 
 - `onEvent?: (event: SparkleEvent) => void` — Listener invoked for every update event (you can also subscribe later via `sparkle.on()`).
+- `interactive?: boolean` — Headless mode (default `true`). When `false`, every Sparkle prompt is answered with “Install” automatically and no UI is shown; for the CI upgrade test and scripted rehearsals. Events are still emitted.
 - `bridgePath?: () => string` — Override path to `bridge.node` (defaults to `process.resourcesPath/sparkle/bridge.node`).
 - `load?: (bridgePath: string) => unknown` / `platform?: string` — Primarily for test injection.
 
