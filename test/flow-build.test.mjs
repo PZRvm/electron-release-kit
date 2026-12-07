@@ -631,3 +631,44 @@ test('deleteMacGenericFiles：删通用 mac 清单与 mac blockmap，不动别�
     'demo-app-1.2.3-win-x64-setup.exe.blockmap'
   ])
 })
+
+test('试用构建的版本覆盖：构建配置的 releaseInfo 与 afterPack 写出的说明同源（都按实际版本）', async (t) => {
+  const dir = tempDir('erk-notes-version-')
+  initRepo(dir)
+  json(join(dir, 'package.json'), { name: 'demo-app', version: '1.2.3', main: 'index.js' })
+  write(
+    join(dir, 'electron-builder.yml'),
+    'appId: com.octo.app\npublish:\n  provider: github\n  owner: octo\n  repo: app\n'
+  )
+  write(join(dir, 'changelogs', 'release-notes-v1.2.3.md'), '默认版本的说明')
+  write(join(dir, 'changelogs', 'release-notes-v9.9.9.md'), '覆盖版本的说明')
+  mkdirSync(join(dir, 'node_modules', 'electron-builder'), { recursive: true })
+  write(join(dir, 'node_modules', 'electron-builder', 'cli.js'), '')
+  write(
+    join(dir, 'node_modules', 'electron-builder', 'package.json'),
+    JSON.stringify({ name: 'electron-builder', version: '26.18.0' })
+  )
+  commitAll(dir, 'app')
+  const cwd = process.cwd()
+  process.chdir(dir)
+  const saved = { ...process.env }
+  process.env.SPARKLE_PUBLIC_ED_KEY = 'A'.repeat(43) + '='
+  t.after(() => {
+    process.chdir(cwd)
+    for (const key of Object.keys(process.env)) if (!(key in saved)) delete process.env[key]
+    Object.assign(process.env, saved)
+  })
+  const configs = []
+  const run = (exe, args) => {
+    configs.push(readFileSync(args[args.indexOf('--config') + 1], 'utf8'))
+    return ''
+  }
+  await buildCommand(
+    ['--mac', '--arm64', '--dir', '-c.extraMetadata.version=9.9.9', '--publish', 'never'],
+    { run }
+  )
+  assert.match(configs[0], /"releaseNotes":"覆盖版本的说明"/)
+  // 不给覆盖时按 package.json 的版本读，行为不变。
+  await buildCommand(['--mac', '--arm64', '--publish', 'never'], { run })
+  assert.match(configs[1], /"releaseNotes":"默认版本的说明"/)
+})

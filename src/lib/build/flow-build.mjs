@@ -35,7 +35,7 @@ import {
   loadPlan,
   targetArtifacts
 } from '../plan/plan.mjs'
-import { readPlanReleaseNotes } from '../update/release-notes.mjs'
+import { readPlanReleaseNotes, readReleaseNotes } from '../update/release-notes.mjs'
 import { compareVersions } from '../plan/version-compare.mjs'
 import {
   cacheDir,
@@ -364,7 +364,18 @@ export async function buildCommand(args, { run = defaultRun } = {}) {
   const { explicit, forward, buildId } = splitArgs(args)
   const { projectDir, kitConfig, builder: loaded, plan } = await loadPlan(explicit)
   const outDir = withBuildId(plan, buildId).outDir
-  const { body } = readPlanReleaseNotes({ projectDir, kitConfig, plan })
+  // -c.extraMetadata.version 覆盖实际打包的版本号（试用构建）：写进构建配置的 releaseInfo
+  // 必须与 afterPack 写出的说明文件一致（文件名与正文都按实际版本），否则汇总校验会
+  // 报"更新日志与发布说明不一致"。
+  const overridden = forward
+    .map((arg) => /^-c\.extraMetadata\.version=(.+)$/.exec(arg)?.[1])
+    .find(Boolean)
+  const { body } = overridden
+    ? readReleaseNotes(overridden, kitConfig.releaseNotes, {
+        root: projectDir,
+        repository: plan.repository
+      })
+    : readPlanReleaseNotes({ projectDir, kitConfig, plan })
   const platforms = buildPlatforms(forward)
   // Sparkle 公钥只与 macOS 安装包有关：按要打包的平台判断，而不是按宿主系统，
   // 在 macOS 上只打 Windows / Linux 时同样不需要它。
