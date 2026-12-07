@@ -687,12 +687,13 @@ async function droppedArchCase({ server, exe, installDir }) {
     if (bad.length) fail(`${label}：本地服务被下载了安装包（${bad.join('、')}）`)
   }
   // 正例（有过渡条目）：启动 ARM 旧版，它挑到自己的条目（1.0.0 = 已安装版本），不提供更新、不下载任何安装包。
-  let requests2
-  const { server: server2 } = await startServer(carried, PORT + 1)
+  // 服务必须起在应用更新源指向的同一个端口（8787）：换端口应用根本连不上；requests 要从这个服务拿。
+  const { server: server2, requests: requests2 } = await startServer(carried, PORT)
   try {
+    stopApp(installDir)
     clearUpdaterCache()
     rmSync(join(WORK, 'logs', 'dropped.log'), { force: true })
-    const pid = launch(exe, join(WORK, 'logs', 'dropped.log'))
+    launch(exe, join(WORK, 'logs', 'dropped.log'))
     const events = await waitForEvents(
       join(WORK, 'logs', 'dropped.log'),
       (list) => list.some((event) => event.type === 'eu-update-not-available'),
