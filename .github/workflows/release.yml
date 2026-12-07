@@ -128,7 +128,8 @@ jobs:
       publish: ${{ steps.version.outputs.publish }}
       kit_major: ${{ steps.version.outputs.kit_major }}
       ref: ${{ steps.ref.outputs.ref }}
-      matrix: ${{ steps.matrix.outputs.matrix }}
+      mac: ${{ steps.matrix.outputs.mac }}
+      non-mac: ${{ steps.matrix.outputs.non-mac }}
       smoke: ${{ steps.matrix.outputs.smoke }}
     steps:
       # 正式发布检出合并进发布分支的那个提交；演练检出触发它的最新提交。
@@ -136,7 +137,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ inputs.dry-run && github.event.pull_request.head.sha || github.event.pull_request.merge_commit_sha || github.ref }}
-          fetch-depth: 0
+          fetch-depth: ${{ inputs.dry-run && '1' || '0' }}
           persist-credentials: false
       # 门禁必须先于 npm ci，此时消费方还没有 node_modules：把 kit 自己检出到工作区内的独立目录运行。
       # job.workflow_repository / job.workflow_sha 指向被调用工作流所在的仓库与提交（GitHub 文档给出的写法）。
@@ -219,7 +220,13 @@ jobs:
               )
             }
           }
-          console.log(`matrix=${JSON.stringify({ include: include.map(({ id, ...target }) => target) })}`)
+          for (const [key, targets] of [
+            ['mac', mac],
+            ['non-mac', include.filter(({ platform }) => platform !== 'mac')]
+          ]) {
+            const matrix = targets.map(({ id, ...target }) => target)
+            console.log(`${key}=${matrix.length ? JSON.stringify({ include: matrix }) : 'none'}`)
+          }
           // 冒烟只针对 Windows / Linux 的安装包（macOS 的启动与桥加载已在构建任务里验证）。
           // 没有这样的目标时输出一个固定值，冒烟任务据此整组跳过，不展开空矩阵。
           const smoke = include.filter((target) => target.platform !== 'mac')
@@ -242,32 +249,119 @@ jobs:
   build:
     name: 构建 ${{ matrix.platform }}-${{ matrix.arch }}
     needs: prepare
-    if: needs.prepare.outputs.publish == 'true'
+    if: needs.prepare.outputs.publish == 'true' && needs.prepare.outputs.non-mac != 'none'
     strategy:
       fail-fast: false
-      matrix: ${{ fromJSON(needs.prepare.outputs.matrix) }}
+      matrix: ${{ fromJSON(needs.prepare.outputs.non-mac) }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 35
-    env:
+    env: &build-env
       # 由已合并的 PR 触发时 electron-builder 默认跳过签名，连 mac.identity 为 "-" 的 ad-hoc 签名
       # 也不执行，必须显式开启。
       CSC_FOR_PULL_REQUEST: 'true'
       SPARKLE_PUBLIC_ED_KEY: ${{ inputs.sparkle-public-ed-key }}
       ERK_KIT_CONFIG: ${{ inputs.kit-config }}
-    steps:
-      # Windows runner 的 git 默认把 LF 改写成 CRLF；打包必须用仓库里的原始行尾。
-      - run: git config --global core.autocrlf false
+    steps: &build-steps # Windows runner 的 git 默认把 LF 改写成 CRLF；打包必须用仓库里的原始行尾。
+      - if: runner.os == 'Windows'
+        run: git config --global core.autocrlf false
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           # 由版本门禁决定：补发时是标签所在的提交，否则是合并提交（演练时是最新提交）。
           ref: ${{ needs.prepare.outputs.ref }}
           persist-credentials: false
+      - name: 查找应用与工作区的依赖锁文件
+        id: locks
+        working-directory: ${{ inputs.working-directory }}
+        env:
+          NODE_CACHE: ${{ inputs.node-cache }}
+        run: |
+          case "$NODE_CACHE" in
+            npm) patterns=(package-lock.json npm-shrinkwrap.json) ;;
+            yarn) patterns=(yarn.lock) ;;
+            pnpm) patterns=(pnpm-lock.yaml) ;;
+            '') patterns=() ;;
+            *) echo "::error::不支持的 node-cache：$NODE_CACHE"; exit 1 ;;
+          esac
+          root=$(cd "$GITHUB_WORKSPACE" && pwd -P)
+          dir=$(pwd -P)
+          paths=()
+          hashes=()
+          while [[ "$dir" == "$root" || "$dir" == "$root/"* ]]; do
+            relative=${dir#"$root"}
+            for lock in package-lock.json npm-shrinkwrap.json yarn.lock pnpm-lock.yaml; do
+              [[ -f "$dir/$lock" ]] || continue
+              hashes+=("$(git hash-object -- "$dir/$lock")")
+              for pattern in "${patterns[@]}"; do
+                if [[ "$lock" == "$pattern" ]]; then
+                  paths+=("${relative#/}${relative:+/}$lock")
+                fi
+              done
+            done
+            [[ "$dir" == "$root" ]] && break
+            dir=${dir%/*}
+          done
+          if [[ ${#hashes[@]} == 0 && -f package.json ]]; then
+            hashes+=("$(git hash-object -- package.json)")
+          fi
+          {
+            echo 'paths<<LOCKS'
+            if [[ ${#paths[@]} != 0 ]]; then printf '%s\n' "${paths[@]}"; fi
+            echo LOCKS
+            printf '%s\n' "${hashes[@]}" | git hash-object --stdin | sed 's/^/toolchain=/'
+          } >> "$GITHUB_OUTPUT"
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: ${{ inputs.node-version }}
-          cache: ${{ inputs.node-cache }}
+          cache: ${{ steps.locks.outputs.paths != '' && inputs.node-cache || '' }}
+          cache-dependency-path: ${{ steps.locks.outputs.paths }}
+          package-manager-cache: false
+      # 可执行工具缓存只在演练中恢复，正式签名和发布沿用原本的下载路径。
+      - name: 设置演练的工具下载缓存目录
+        if: inputs.dry-run
+        id: download-cache
+        run: |
+          node <<'NODE'
+          const { appendFileSync } = require('node:fs')
+          const { homedir, tmpdir } = require('node:os')
+          const { join } = require('node:path')
+          const { GITHUB_ENV, GITHUB_OUTPUT, LOCALAPPDATA, RUNNER_TEMP, XDG_CACHE_HOME } = process.env
+          const root = {
+            darwin: join(homedir(), 'Library', 'Caches', 'electron'),
+            win32: join(LOCALAPPDATA || join(homedir(), 'AppData', 'Local'), 'electron', 'Cache'),
+            linux: join(XDG_CACHE_HOME || join(homedir(), '.cache'), 'electron')
+          }[process.platform]
+          const temp = RUNNER_TEMP || tmpdir()
+          // electron-builder 26 uses @electron/get's platform default for the Electron ZIP.
+          appendFileSync(GITHUB_OUTPUT, `electron=${root}\n`)
+          appendFileSync(GITHUB_ENV, [
+            `ELECTRON_CACHE=${root}`,
+            `electron_config_cache=${root}`,
+            `ELECTRON_BUILDER_CACHE=${join(temp, 'erk-electron-builder')}`,
+            `ERK_CACHE_DIR=${join(temp, 'erk-cache')}`
+          ].join('\n') + '\n')
+          NODE
+      - name: 缓存 Electron 与打包工具下载
+        if: inputs.dry-run
+        uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5
+        with:
+          path: |
+            ${{ steps.download-cache.outputs.electron }}
+            ${{ runner.temp }}/erk-electron-builder
+          key: erk-tools-v2-${{ runner.os }}-${{ runner.arch }}-${{ matrix.arch }}-${{ steps.locks.outputs.toolchain }}
+          restore-keys: |
+            erk-tools-v2-${{ runner.os }}-${{ runner.arch }}-${{ matrix.arch }}-
       - run: ${{ inputs.install-command }}
         working-directory: ${{ inputs.working-directory }}
+      - name: 缓存 Sparkle 和 Electron headers 的官方压缩包
+        if: inputs.dry-run && runner.os == 'macOS' && matrix.platform == 'mac'
+        uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5
+        with:
+          path: |
+            ${{ runner.temp }}/erk-cache/sparkle-sdk/*.tar.xz
+            ${{ runner.temp }}/erk-cache/electron-headers/*.tar.gz
+          key: erk-sdk-v1-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles(format('{0}/node_modules/electron-release-kit/sdk/sparkle.json', inputs.working-directory)) }}-${{ steps.locks.outputs.toolchain }}
+          restore-keys: |
+            erk-sdk-v1-${{ runner.os }}-${{ runner.arch }}-
       # 工作流与消费方安装的 kit 可能来自不同提交。只比较主版本号挡不住协议上的不兼容（工作流更新了，项目还装着旧版 CLI），
       # 所以工作流还要声明它用到的 CLI 能力（ERK_WORKFLOW_REQUIRES：名字@最低版本），由 CLI 判断认不认识。
       # 能力检查是后来才加的：更早的 CLI 不认识这个变量，不报错，也不确认。所以这里不把“没有报错”当成“配套”，
@@ -331,8 +425,21 @@ jobs:
           compression-level: 0
           retention-days: 14
 
+  # 复用构建步骤。Windows / Linux 冒烟可以在 Mac 仍在打包时启动。
+  build-mac:
+    name: 构建 ${{ matrix.platform }}-${{ matrix.arch }}
+    needs: prepare
+    if: needs.prepare.outputs.publish == 'true' && needs.prepare.outputs.mac != 'none'
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.prepare.outputs.mac) }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 35
+    env: *build-env
+    steps: *build-steps
+
   # 可选：把安装包下载到对应架构的机器上执行调用方给的命令，例如静默安装并启动一次。
-  # 只依赖构建，与汇总校验并行；正式发布要等它通过。
+  # 只依赖 Windows / Linux 构建；正式发布要等它通过。
   smoke:
     name: 安装包冒烟（${{ matrix.platform }}-${{ matrix.arch }}）
     needs: [prepare, build]
@@ -379,8 +486,11 @@ jobs:
   # 合并并校验更新附件，并写出发布计划。只需要读权限：安装依赖、运行项目代码都在这个任务里。
   collect:
     name: 合并并校验更新附件
-    needs: [prepare, build]
-    if: needs.prepare.outputs.publish == 'true'
+    needs: [prepare, build, build-mac]
+    if: >-
+      !cancelled() && needs.prepare.outputs.publish == 'true' &&
+      (needs.prepare.outputs.non-mac == 'none' || needs.build.result == 'success') &&
+      (needs.prepare.outputs.mac == 'none' || needs.build-mac.result == 'success')
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     env:
@@ -393,7 +503,7 @@ jobs:
         with:
           # 与构建任务检出同一个提交（由版本门禁决定）：汇总的就是刚构建的那一份。
           ref: ${{ needs.prepare.outputs.ref }}
-          fetch-depth: 0
+          fetch-depth: 1
           persist-credentials: false
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
@@ -438,7 +548,10 @@ jobs:
     name: 发布 GitHub Release
     needs: [prepare, collect, smoke]
     # 冒烟失败时不发布；没有配置冒烟时冒烟任务被跳过，不影响发布。
-    if: ${{ !inputs.dry-run && needs.prepare.outputs.publish == 'true' && needs.smoke.result != 'failure' }}
+    if: >-
+      !cancelled() && !inputs.dry-run && needs.prepare.outputs.publish == 'true' &&
+      needs.collect.result == 'success' &&
+      (inputs.smoke-command == '' || needs.prepare.outputs.smoke == 'none' || needs.smoke.result == 'success')
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     permissions:

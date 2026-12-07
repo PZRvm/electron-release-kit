@@ -50,7 +50,7 @@ Requires Node.js >= 20 and uses Node's built-in test runner:
 
 ## CI Self-Test Suite
 
-[Kit self-test](../../.github/workflows/selftest.yml) runs automatically on every push to `main` and every pull request without requiring pre-configured secrets:
+[Kit self-test](../../.github/workflows/selftest.yml) runs on pushes to `main`, pull requests, and manual dispatch without pre-configured secrets. Changes limited to docs, the license, or Prettier configuration run unit tests and static checks. Manual runs always run the full suite.
 
 ![Kit self-test CI pipeline](../assets/en/github-actions-pipeline.png)
 
@@ -58,10 +58,12 @@ Requires Node.js >= 20 and uses Node's built-in test runner:
 2. **Release config schema check**: Validates the config the kit generates against the electron-builder version pinned by the example app, so an unknown or misplaced key is caught here.
 3. **4-matrix native bridge smoke tests**: Compiles both the built-in bridge and `test/fixtures/custom-bridge.m` using the pinned headers in `sdk/sparkle.json`, then load-tests them in **Electron 33 and Electron 45 (macOS arm64 + x64)**.
 4. **Ephemeral keys + `dry-run` release drill**: Generates throwaway Sparkle EdDSA keys on the fly and runs `release.yml`'s version gate and per-target builds against `examples/plain` with all six targets declared (without creating tags or GitHub Releases). The drill only waits for the keys and runs in parallel with the items above: the Intel Mac build is the slowest, so the earlier it starts the better.
-5. **Installer launch smoke**: As soon as a target's build finishes, its Windows (x64 / arm64) or Linux AppImage (x64 / arm64) installer is downloaded onto a runner of the matching architecture, installed silently or launched directly (`examples/plain/scripts/smoke.mjs`). The app checks `process.arch`, and only after its page finishes loading does it quit cleanly on its own via `ERK_EXAMPLE_QUIT_AFTER_MS` — exit code 0 means pass; a failed page load or a mismatched architecture exits non-zero. It runs in parallel with the next step.
+5. **Installer launch smoke**: Once the Windows and Linux builds finish, each Windows (x64 / arm64) or Linux AppImage (x64 / arm64) installer is downloaded onto a runner of the matching architecture, installed silently or launched directly (`examples/plain/scripts/smoke.mjs`). The app checks `process.arch`, and only after its page finishes loading does it quit cleanly on its own via `ERK_EXAMPLE_QUIT_AFTER_MS` — exit code 0 means pass; a failed page load or a mismatched architecture exits non-zero.
 6. **Collection**: Once every build has finished, `erk collect` merges and cross-validates the assets, compares against the previous public release (dropping an architecture or raising the minimum macOS version is rejected), and writes a release plan (with every asset's size and SHA-256); in dry-run mode `erk checksums` re-reads the plan and verifies the assets. It neither waits for the smoke tests nor is waited on by them. The production release runs in its own job: it checks out only the kit, trusts only the plan and the verified assets, and never runs project code.
 
-The whole pipeline is bounded by the slowest build (Intel Mac); smoke tests and collection no longer queue up behind it in sequence.
+7. **Real upgrades**: macOS uses a signed old app and a new Sparkle update ZIP. Windows and Linux use native installers. Windows builds both versions for both architectures in parallel, and the two upgrade runners share the new installers. The macOS example drill and upgrade test use the archive settings in `electron-builder.ci.yml`. The tests confirm that a tampered installer is rejected and the intact one upgrades and restarts the app.
+
+The drills cache Electron, packaging tools, and the Sparkle SDK and Electron headers archives. The kit verifies the SDK and headers against their pinned SHA-256 even on a cache hit.
 
 ## Publishing a New Release (Maintainers)
 
