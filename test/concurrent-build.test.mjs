@@ -1,0 +1,118 @@
+// 同一个检出里并发构建互不影响（T12b）：--build-id 给每次构建一个独占的输出子目录。
+import assert from 'node:assert/strict'
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { test } from 'node:test'
+import { buildCommand } from '../src/lib/build/flow-build.mjs'
+import { commitAll, initRepo, json, tempDir, write } from './helpers.mjs'
+
+// 一个能调用 erk build 的最小项目（与 flow-build.test.mjs 的 buildableProject 相同的做法）。
+function project() {
+  const dir = tempDir('erk-t12b-')
+  initRepo(dir)
+  json(join(dir, 'package.json'), { name: 'demo-app', version: '1.2.3', main: 'index.js' })
+  write(
+    join(dir, 'electron-builder.yml'),
+    'appId: com.octo.app\npublish:\n  provider: github\n  owner: octo\n  repo: app\n'
+  )
+  write(join(dir, 'changelogs', 'release-notes-v1.2.3.md'), '## 改进\n- 修复若干问题')
+  mkdirSync(join(dir, 'node_modules', 'electron-builder'), { recursive: true })
+  write(join(dir, 'node_modules', 'electron-builder', 'cli.js'), '')
+  write(
+    join(dir, 'node_modules', 'electron-builder', 'package.json'),
+    JSON.stringify({ name: 'electron-builder', version: '26.18.0' })
+  )
+  commitAll(dir, 'app')
+  return dir
+}
+
+const ENV = () => ({
+  SPARKLE_PUBLIC_ED_KEY: 'A'.repeat(43) + '=',
+  SPARKLE_PRIVATE_KEY: 'B'.repeat(43) + '=',
+  GITHUB_REPOSITORY: 'octo/app',
+  ERK_CACHE_DIR: undefined
+})
+
+test('--build-id 让两次构建的产物进各自独占的子目录，互不覆盖', async (t) => {
+  const dir = project()
+  const cwd = process.cwd()
+  process.chdir(dir)
+  const saved = { ...process.env }
+  process.env.SPARKLE_PUBLIC_ED_KEY = ENV().SPARKLE_PUBLIC_ED_KEY
+  process.env.SPARKLE_PRIVATE_KEY = ENV().SPARKLE_PRIVATE_KEY
+  process.env.GITHUB_REPOSITORY = ENV().GITHUB_REPOSITORY
+  t.after(() => {
+    process.chdir(cwd)
+    for (const key of Object.keys(process.env)) if (!(key in saved)) delete process.env[key]
+    Object.assign(process.env, saved)
+  })
+  // 伪 run：读出生成配置指向的输出目录，在里面写下“产物”占位文件。两次调用休眠一小段，
+  // 模拟并发：并行的两次构建在各自目录里写文件，谁也不会覆盖谁。
+  const markers = []
+  const run = (exe, args, options) => {
+    const config = args[args.indexOf('--config') + 1]
+    const text = readFileSync(config, 'utf8')
+    const match = /output: "(.+?)"/.exec(text)
+    assert.ok(match, '生成的配置里应当写明独占的输出目录')
+    mkdirSync(match[1], { recursive: true })
+    const marker = join(match[1], 'demo-app-1.2.3-mac-arm64.zip')
+    writeFileSync(marker, 'zip')
+    markers.push(marker)
+    return Buffer.alloc(0)
+  }
+  await Promise.all([
+    buildCommand(['--mac', '--arm64', '--build-id', 'build-1', '--publish', 'never'], { run }),
+    buildCommand(['--mac', '--arm64', '--build-id', 'build-2', '--publish', 'never'], { run })
+  ])
+  // 两个独占目录都存在，产物互不覆盖；目录都是 outDir 下的子目录。
+  assert.equal(markers.length, 2)
+  for (const marker of markers) {
+    assert.ok(existsSync(marker))
+    assert.ok(marker.includes('dist'), '输出目录应当在 outDir 下')
+  }
+  assert.notEqual(markers[0], markers[1])
+})
+
+test('不给 --build-id 时输出目录与以前完全一样', async (t) => {
+  const dir = project()
+  const cwd = process.cwd()
+  process.chdir(dir)
+  const saved = { ...process.env }
+  process.env.SPARKLE_PUBLIC_ED_KEY = ENV().SPARKLE_PUBLIC_ED_KEY
+  process.env.GITHUB_REPOSITORY = ENV().GITHUB_REPOSITORY
+  t.after(() => {
+    process.chdir(cwd)
+    for (const key of Object.keys(process.env)) if (!(key in saved)) delete process.env[key]
+    Object.assign(process.env, saved)
+  })
+  const run = (exe, args) => {
+    const config = args[args.indexOf('--config') + 1]
+    const text = readFileSync(config, 'utf8')
+    assert.equal(/output: "/.test(text), false, '不带 build-id 时不覆盖 directories.output')
+    return Buffer.alloc(0)
+  }
+  await buildCommand(['--mac', '--arm64', '--publish', 'never'], { run })
+  assert.equal(existsSync(join(dir, 'dist')), false)
+})
+
+test('--build-id 的格式受控：不安全或过长的名字在打包开始前拒绝', async (t) => {
+  const dir = project()
+  const cwd = process.cwd()
+  process.chdir(dir)
+  const saved = { ...process.env }
+  process.env.SPARKLE_PUBLIC_ED_KEY = ENV().SPARKLE_PUBLIC_ED_KEY
+  process.env.GITHUB_REPOSITORY = ENV().GITHUB_REPOSITORY
+  t.after(() => {
+    process.chdir(cwd)
+    for (const key of Object.keys(process.env)) if (!(key in saved)) delete process.env[key]
+    Object.assign(process.env, saved)
+  })
+  await assert.rejects(
+    buildCommand(['--mac', '--arm64', '--build-id', '../escape'], { run: () => Buffer.alloc(0) }),
+    /--build-id 只能用/
+  )
+  await assert.rejects(
+    buildCommand(['--mac', '--arm64', '--build-id', '.'], { run: () => Buffer.alloc(0) }),
+    /--build-id 只能用/
+  )
+})

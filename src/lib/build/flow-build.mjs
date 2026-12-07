@@ -46,23 +46,46 @@ import {
   sha256
 } from '../sparkle/sparkle-sdk.mjs'
 
+// 同一个检出里并发构建用的独占输出目录标识：必须是安全的文件名成分。
+const BUILD_ID = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/
+
+/**
+ * 给了 --build-id 时，这次构建的产物进 outDir 下的子目录（例如 dist/build-1/）：
+ * 同一个检出里并发的两次构建互不覆盖。不给时与以前完全一样。
+ */
+function withBuildId(plan, buildId) {
+  if (!buildId) return plan
+  if (!BUILD_ID.test(buildId)) {
+    throw new Error(
+      `--build-id 只能用字母、数字、-、_、.（字母或数字开头，64 字符以内）：${buildId}`
+    )
+  }
+  return { ...plan, outDir: join(plan.outDir, buildId) }
+}
+
 const requireFromKit = createRequire(import.meta.url)
 const KIT_HOOK = realpathSync(requireFromKit.resolve('../../hooks/after-pack.cjs'))
 export const KIT_HOOK_SPECIFIER = 'electron-release-kit/after-pack'
 
-// --config / -c 由 erk 消费，其余参数原样转给 electron-builder。
+// --config / -c 与 --build-id 由 erk 消费，其余参数原样转给 electron-builder。
 function splitArgs(args) {
   const forward = []
   let explicit
+  let buildId
   for (let i = 0; i < args.length; i++) {
-    const match = args[i].match(/^(?:--config|-c)(?:=(.*))?$/)
-    if (!match) {
-      forward.push(args[i])
+    const configMatch = args[i].match(/^(?:--config|-c)(?:=(.*))?$/)
+    if (configMatch) {
+      explicit = configMatch[1] ?? args[++i]
       continue
     }
-    explicit = match[1] ?? args[++i]
+    const idMatch = args[i].match(/^--build-id(?:=(.*))?$/)
+    if (idMatch) {
+      buildId = idMatch[1] ?? args[++i]
+      continue
+    }
+    forward.push(args[i])
   }
-  return { explicit, forward }
+  return { explicit, forward, buildId }
 }
 
 // electron-builder 的 target 可以写成字符串，也可以写成 { target, arch } 对象。
@@ -157,7 +180,7 @@ export function applyReleaseDefaults(config, plan, notes) {
   }
 }
 
-const overrideExpression = (base, release) =>
+const overrideExpression = (base, release, output) =>
   [
     '{',
     `  ...${base},`,
@@ -169,13 +192,18 @@ const overrideExpression = (base, release) =>
     `  appImage: ${JSON.stringify(release.appImage)},`,
     `  releaseInfo: ${JSON.stringify(release.releaseInfo)},`,
     `  afterPack: ${JSON.stringify(KIT_HOOK_SPECIFIER)}`,
+    ...(output
+      ? [
+          `  directories: { ...(consumerConfig.directories || {}), output: ${JSON.stringify(output)} }`
+        ]
+      : []),
     '}'
   ].join('\n')
 
 // 消费方的 JS 配置通过 require / import 引入，保留其中的函数；
 // 其它格式（YAML、JSON、JSON5、TOML、TypeScript、package.json#build）内嵌委托加载器
 // 合并后的有效配置字面量——含 extends 合并结果。release 是补全后的 electron-builder 配置对象本身。
-export function writeGeneratedConfig({ dir, loaded, release }) {
+export function writeGeneratedConfig({ dir, loaded, release, output }) {
   // 字面量内嵌保不住函数值（比如 extends 的 JS 父配置里的钩子）：先明确报错。
   assertSerializableConfig(loaded.config, loaded)
   const esm = loaded.format === 'js' && loaded.file.endsWith('.mjs')
@@ -187,7 +215,7 @@ export function writeGeneratedConfig({ dir, loaded, release }) {
     writeFileSync(
       file,
       `import ${imported} from ${JSON.stringify(pathToFileURL(loaded.file).href)}\n` +
-        `export default ${overrideExpression(imported, release)}\n`
+        `export default ${overrideExpression(imported, release, output)}\n`
     )
   } else {
     // 数据格式（YAML / JSON / JSON5 / TOML / package.json#build）内嵌委托加载器合并后的有效配置。
@@ -199,7 +227,7 @@ export function writeGeneratedConfig({ dir, loaded, release }) {
         : JSON.stringify({ ...loaded.config, extends: undefined }, null, 2)
     writeFileSync(
       file,
-      `'use strict'\nconst consumerConfig = ${base}\nmodule.exports = ${overrideExpression('consumerConfig', release)}\n`
+      `'use strict'\nconst consumerConfig = ${base}\nmodule.exports = ${overrideExpression('consumerConfig', release, output)}\n`
     )
   }
   return file
@@ -333,8 +361,9 @@ export function packagingEnv(env = process.env, extra = {}) {
  * 只通过 --config 传配置，不传 -c. 点属性参数（Windows PowerShell 会剥掉 -c 前缀）。
  */
 export async function buildCommand(args, { run = defaultRun } = {}) {
-  const { explicit, forward } = splitArgs(args)
+  const { explicit, forward, buildId } = splitArgs(args)
   const { projectDir, kitConfig, builder: loaded, plan } = await loadPlan(explicit)
+  const outDir = withBuildId(plan, buildId).outDir
   const { body } = readPlanReleaseNotes({ projectDir, kitConfig, plan })
   const platforms = buildPlatforms(forward)
   // Sparkle 公钥只与 macOS 安装包有关：按要打包的平台判断，而不是按宿主系统，
@@ -369,9 +398,20 @@ export async function buildCommand(args, { run = defaultRun } = {}) {
   mkdirSync(cache, { recursive: true })
   const dir = mkdtempSync(join(cache, 'config-'))
   try {
-    const generated = writeGeneratedConfig({ dir, loaded, release: release.config })
+    const generated = writeGeneratedConfig({
+      dir,
+      loaded,
+      release: release.config,
+      output: buildId ? outDir : undefined
+    })
     const chain = writeChain(dir, loaded, projectDir)
     console.log(`[erk] 发布配置已生成：${generated}`)
+    if (buildId) {
+      console.log(`[erk] 这次构建的输出目录：${outDir}（--build-id ${buildId}）`)
+      console.warn(
+        `[erk] 后续的 erk mac-artifacts / artifact-list 请同样带上 --build-id ${buildId}`
+      )
+    }
     if (explicit) {
       console.warn(
         `[erk] 后续的 erk mac-artifacts / artifact-list 请同样加上 --config ${explicit}，或设置 ERK_BUILDER_CONFIG=${explicit}，否则它们会读取默认配置`
@@ -593,13 +633,13 @@ function loadBuiltPlan(plan, platform, arch) {
  * DMG 的校验与更新 ZIP 的那一路并行（见 verifyDmg）；两路都通过才算完成。
  * configPath 是 erk build 用过的 --config，后续命令要沿用同一份配置。
  */
-export async function macArtifactsCommand(arch, configPath) {
+export async function macArtifactsCommand(arch, configPath, buildId) {
   if (process.platform !== 'darwin') throw new Error('erk mac-artifacts 只能在 macOS 上运行')
   // 私钥只用于这一步里的签名：先从环境里摘掉，下面启动的子进程（codesign、ditto、Electron、hdiutil）都拿不到它。
   const privateKey = takePrivateKey()
   const context = await loadPlan(configPath)
   const { kitConfig, plan } = context
-  const { manifest, plan: built } = loadBuiltPlan(plan, 'darwin', arch)
+  const { manifest, plan: built } = loadBuiltPlan(withBuildId(plan, buildId), 'darwin', arch)
   const app = join(manifest.appOutDir, manifest.appName)
   const { body } = readPlanReleaseNotes(context)
   const target = appcastTarget(plan, manifest, arch, body)
@@ -635,19 +675,19 @@ export async function macArtifactsCommand(arch, configPath) {
 }
 
 /** 列出需要上传的构建产物，每行一个相对 GitHub 工作区根目录的路径。 */
-export async function artifactListCommand(platform, arch, configPath) {
+export async function artifactListCommand(platform, arch, configPath, buildId) {
   const { projectDir, builder, plan } = await loadPlan(configPath)
   // Windows / Linux 的成品里带着实际写进应用的更新源（app-update.yml）：与发布计划比对，不一致就失败。
   if (platform !== 'darwin') {
     assertUpdateSource({
-      outDir: plan.outDir,
+      outDir: withBuildId(plan, buildId).outDir,
       platform,
       arch,
       repository: plan.repository,
       config: builder.config
     })
   }
-  const { plan: built } = loadBuiltPlan(plan, platform, arch)
+  const { plan: built } = loadBuiltPlan(withBuildId(plan, buildId), platform, arch)
   const artifacts = targetArtifacts(built.artifacts, { platform, arch })
   const installer = installerOf(artifacts)
   // 发布说明由 afterPack 钩子在每个平台的输出目录里写出，每个目标都要上传。
