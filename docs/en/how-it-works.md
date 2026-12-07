@@ -106,7 +106,7 @@ No mode ever downloads headers without SHA-256 verification, backed by three run
 
 1. **Build manifest logging**: Records and prints both the headers version and your Electron version.
 2. **Post-pack load smoke**: Launches your packaged `.app` to load `bridge.node` (`sparkle.loadSmoke`, default `warn`), proving compatibility with your real Electron binary.
-3. **Cross-version CI matrix**: The kit's own CI compiles with the pinned headers and runs load smoke tests on **Electron 33 and Electron 45 (arm64 + x64)** on every push.
+3. **Cross-version CI matrix**: The kit's own CI compiles with the pinned headers and runs load smoke tests on **Electron 33 and Electron 45 (arm64 + x64)** on every push that changes code.
 
 To look up the SHA-256 for a specific Electron version's headers (cross-check against Electron's official `SHASUMS256.txt` before pinning):
 

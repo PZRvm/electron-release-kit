@@ -117,7 +117,7 @@ src/lib/
 | `electron-release-kit/sparkle`                      | `src/sparkle/index.mjs`    | 本地试用工具要自己下载 SDK、签名、渲染 appcast 时 |
 | `electron-release-kit/after-pack`                   | `src/hooks/after-pack.cjs` | electron-builder 配置里的 `afterPack`             |
 
-除了测试，`src/lib` 之外引用它的只有这三处入口和仓库根目录的 `cli.mjs`。npm 包的 `files` 只带 `cli.mjs`、`src/`、`native/`、`sdk/`，`src/lib` 的目录结构会原样进包。
+除了测试，`src/lib` 之外引用它的只有这三处入口和仓库根目录的 `cli.mjs`。npm 包的 `files` 只带 `cli.mjs`、`src/`、`native/`、`sdk/`、`LICENSE` 和 `README.md`，`src/lib` 的目录结构会原样进包。
 
 有两处是按文件自身的位置找路径的，移动文件时要跟着改：
 
