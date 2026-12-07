@@ -131,6 +131,9 @@ await bench(
   20
 )
 if (process.platform !== 'darwin') process.exit(0)
+// 筛选只命中启动阶段的（如「启动」）时，后面没有要计时的了：直接退出。否则会继续为收尾与
+// 整条命令准备真实产物（现场打包、伪造安装包），既慢又会因为没有签发 appcast 而失败。
+if (filter.startsWith('启动')) process.exit(0)
 
 // ---- 真实产物：没有可复用的就用一次性密钥打包示例应用 ----
 const dist = join(example, 'dist')
