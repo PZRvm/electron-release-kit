@@ -719,6 +719,8 @@ async function droppedArchCase({ server, exe, installDir }) {
     clearUpdaterCache()
     rmSync(join(WORK, 'logs', 'dropped-control.log'), { force: true })
     stopApp(installDir)
+    // 正例的升级把安装目录变成了 1.0.1；反证要看的是“上一版设备被推 x64”，先装回旧版 1.0.0。
+    installOld()
     const pid2 = launch(exe, join(WORK, 'logs', 'dropped-control.log'))
     const controlEvents = await waitForEvents(
       join(WORK, 'logs', 'dropped-control.log'),
