@@ -221,7 +221,7 @@ SPARKLE_DOWNLOAD_URL="http://127.0.0.1:8787" \
 npx erk build --mac --arm64
 ```
 
-打开 `allowVersionOverride` 后，构建清单与 appcast 会以应用实际写入的版本号（如 `extraMetadata.version`）为准。
+打开 `allowVersionOverride` 后，构建清单、appcast 与发布说明都会以应用实际写入的版本号（如 `extraMetadata.version`）为准。
 
 ### 6. 暂不支持 Intel Mac：只发 Apple Silicon 与 Windows
 

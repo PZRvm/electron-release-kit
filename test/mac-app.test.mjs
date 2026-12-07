@@ -5,8 +5,8 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { createRequire } from 'node:module'
 import { test } from 'node:test'
-import { infoPlistPolicy, resolveDeploymentTarget } from '../src/lib/build/mac-app.mjs'
 import { defaultConfig } from '../src/lib/config/config.mjs'
+import { infoPlistPolicy, resolveDeploymentTarget, writeReleaseNotes } from '../src/lib/build/mac-app.mjs'
 import { kitRoot, sparklePin } from '../src/lib/sparkle/sparkle-sdk.mjs'
 
 const require = createRequire(import.meta.url)
@@ -86,4 +86,63 @@ test('infoPlistPolicy：默认不写这两个键，infoPlist 里的其它键原�
     sparkle: { ...base.sparkle, infoPlist: { SUShowReleaseNotes: false } }
   })
   assert.equal(custom.SUShowReleaseNotes, false)
+})
+
+test('writeReleaseNotes 按实际打包的版本号读说明：版本覆盖时文件名与正文一致', () => {
+  const { mkdtempSync, mkdirSync, writeFileSync, rmSync } = require('node:fs')
+  const { tmpdir } = require('node:os')
+  const dir = mkdtempSync(join(tmpdir(), 'erk-notes-'))
+  try {
+    mkdirSync(join(dir, 'changelogs'))
+    writeFileSync(
+      join(dir, 'package.json'),
+      JSON.stringify({
+        name: 'demo',
+        version: '1.0.0',
+        repository: { url: 'https://github.com/octo/app' }
+      })
+    )
+    writeFileSync(join(dir, 'changelogs', 'release-notes-v1.0.0.md'), 'package.json 版本的说明')
+    writeFileSync(join(dir, 'changelogs', 'release-notes-v9.9.9.md'), '覆盖版本的说明')
+    const base = defaultConfig()
+    const kitConfig = { ...base, artifacts: { ...base.artifacts, allowVersionOverride: true } }
+    const context = {
+      packager: { projectDir: dir, appInfo: { version: '9.9.9' }, config: {} },
+      outDir: join(dir, 'dist')
+    }
+    mkdirSync(context.outDir, { recursive: true })
+    writeReleaseNotes(context, kitConfig)
+    const body = readFileSync(join(context.outDir, 'release-notes-v9.9.9.md'), 'utf8')
+    assert.equal(body, '覆盖版本的说明')
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('版本号相同时 writeReleaseNotes 输出逐字节不变', () => {
+  const { mkdtempSync, mkdirSync, writeFileSync, rmSync } = require('node:fs')
+  const { tmpdir } = require('node:os')
+  const dir = mkdtempSync(join(tmpdir(), 'erk-notes-'))
+  try {
+    mkdirSync(join(dir, 'changelogs'))
+    writeFileSync(
+      join(dir, 'package.json'),
+      JSON.stringify({
+        name: 'demo',
+        version: '1.2.3',
+        repository: { url: 'https://github.com/octo/app' }
+      })
+    )
+    writeFileSync(join(dir, 'changelogs', 'release-notes-v1.2.3.md'), '正常的说明\n\n第二段')
+    const context = {
+      packager: { projectDir: dir, appInfo: { version: '1.2.3' }, config: {} },
+      outDir: join(dir, 'dist')
+    }
+    mkdirSync(context.outDir, { recursive: true })
+    writeReleaseNotes(context, defaultConfig())
+    const bytes = readFileSync(join(context.outDir, 'release-notes-v1.2.3.md'))
+    assert.ok(bytes.equals(Buffer.from('正常的说明\n\n第二段')))
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
 })

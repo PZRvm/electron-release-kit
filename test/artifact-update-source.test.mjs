@@ -3,10 +3,10 @@
 // 应用以后就去那里查更新——成品里的更新源必须与发布计划一致，否则老用户收不到更新。
 import assert from 'node:assert/strict'
 import { createRequire } from 'node:module'
-import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
+import { mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { tmpdir } from 'node:os'
 import { test } from 'node:test'
+import { tempDir } from './helpers.mjs'
 import {
   assertPublicRepository,
   assertUpdateSource,
@@ -17,7 +17,7 @@ const require = createRequire(import.meta.url)
 const yaml = require('js-yaml')
 
 function unpackedDir(extraYml, folder = 'win-unpacked') {
-  const dir = mkdtempSync(join(tmpdir(), 'erk-app-update-'))
+  const dir = tempDir('erk-app-update-')
   const resources = join(dir, folder, 'resources')
   mkdirSync(resources, { recursive: true })
   writeFileSync(join(resources, 'app-update.yml'), extraYml)
@@ -88,7 +88,7 @@ test('不一致：provider 不是 github、owner/repo 与计划不同，都要�
 })
 
 test('缺文件：明确报错，不悄悄放过（CI 里构建失败而不是发出去一个收不到更新的应用）', () => {
-  const dir = mkdtempSync(join(tmpdir(), 'erk-app-update-missing-'))
+  const dir = tempDir('erk-app-update-missing-')
   assert.throws(
     () => assertUpdateSource({ outDir: dir, platform: 'win32', repository: expected }),
     /app-update\.yml/

@@ -8,7 +8,7 @@
 // （中断 + 按 curl 语义追加补齐）。真实 curl + Range 的行为由 invariants-download.test.mjs 覆盖。
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
-import { existsSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
@@ -97,7 +97,7 @@ test('属性（隐患 14）：流式哈希与一次性哈希一致（sha256 / sh
       fc.constantFrom('sha256', 'sha512'),
       fc.constantFrom('hex', 'base64'),
       async (bytes, algorithm, encoding) => {
-        const dir = mkdtempSync(join(tmpdir(), 'erk-prop-hash-'))
+        const dir = tempDir('erk-prop-hash-')
         const file = join(dir, 'blob')
         if (bytes.length) writeFileSync(file, bytes)
         else writeFileSync(file, Buffer.alloc(0))

@@ -8,7 +8,8 @@
 #          哪怕 shortVersionString 是新版本——kit 的回退检查（erk collect）正是据此拒绝这类发布；
 #   反例三：sparkle.signedFeed 打开时更新源自身带 EdDSA 签名，内容被改一个字节必须被拒绝
 #          （应用带 SURequireSignedFeed，对照 Sparkle 2.10.1 的 SUAppcastDriver.m）；
-#   正例（签名更新源）：未被篡改的签名更新源照常提供更新——打开 signedFeed 不影响升级链路。
+#   正例（签名更新源）：未被篡改的签名更新源照常提供更新——打开 signedFeed 不影响升级链路；
+#   收尾时逐字节扫描本次构建产物（更新 ZIP 与解包目录），不含这次的一次性私钥。
 # 用法：bash test/fixtures/upgrade-macos.sh build-old | build-new | test
 # 前置：仓库与 examples/plain 都已 npm ci；ERK_KIT_CONFIG、SPARKLE_PUBLIC_ED_KEY、
 #       SPARKLE_FEED_URL、SPARKLE_DOWNLOAD_URL、CSC_FOR_PULL_REQUEST=true 已在环境里；
@@ -406,8 +407,47 @@ PYRAISED
       exit 1
     fi
 
+    # ---- 私钥逐字节扫描（R1 事项 9）：本次构建出的更新 ZIP 与解包目录不得含这次的一次性私钥 ----
+    # 比对 32 字节原始种子与它的 Base64 文本，任一命中即失败；所有输出都只有文件路径与数量，不含密钥内容。
+    SCAN_ZIP="dist/${ZIP}" SCAN_DIR="dist/mac-arm64/${BUNDLE}" node - <<'ERKKEYSCAN'
+const { lstatSync, readdirSync, readFileSync } = require('node:fs')
+const { join } = require('node:path')
+const raw = process.env.SPARKLE_PRIVATE_KEY || ''
+const key = Buffer.from(raw, 'base64')
+if (key.length !== 32) {
+  console.error('私钥扫描：环境里的 SPARKLE_PRIVATE_KEY 不是 32 字节种子')
+  process.exit(2)
+}
+const needles = [key, Buffer.from(raw, 'utf8')]
+const files = []
+const walk = (dir) => {
+  for (const name of readdirSync(dir)) {
+    const p = join(dir, name)
+    const st = lstatSync(p)
+    if (st.isDirectory()) walk(p)
+    else if (st.isFile()) files.push(p)
+  }
+}
+walk(process.env.SCAN_DIR)
+let hits = []
+for (const p of [process.env.SCAN_ZIP, ...files]) {
+  const bytes = readFileSync(p)
+  if (needles.some((needle) => bytes.includes(needle))) hits.push(p)
+}
+if (hits.length) {
+  console.error('私钥扫描失败：以下文件含有本次一次性私钥：')
+  for (const p of hits) console.error('  ' + p)
+  process.exit(1)
+}
+console.log(`私钥扫描：更新 ZIP 与解包目录共 ${files.length + 1} 个文件，未发现本次私钥`)
+ERKKEYSCAN
+    if (( $? != 0 )); then
+      echo '!!! 私钥扫描失败：构建产物里发现了本次的一次性私钥'
+      exit 1
+    fi
+
     cleanup
-    echo 'macOS 真实升级测试全部通过（含带构建号的旧版升级、篡改更新包被拒、构建版本回退不提示更新、篡改的签名更新源被拒、签名更新源照常提供更新、提高最低系统版本时旧系统不被推装不上的版本）'
+    echo 'macOS 真实升级测试全部通过（含带构建号的旧版升级、篡改更新包被拒、构建版本回退不提示更新、篡改的签名更新源被拒、签名更新源照常提供更新、提高最低系统版本时旧系统不被推装不上的版本、构建产物无本次私钥）'
     ;;
 
   *)

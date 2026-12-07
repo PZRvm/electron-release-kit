@@ -221,7 +221,7 @@ SPARKLE_DOWNLOAD_URL="http://127.0.0.1:8787" \
 npx erk build --mac --arm64
 ```
 
-When `allowVersionOverride` is enabled, manifests and appcasts use the app's actual version (e.g. via `extraMetadata.version`).
+When `allowVersionOverride` is enabled, manifests, appcasts, and release notes use the app's actual version (e.g. via `extraMetadata.version`).
 
 ### 6. No Intel Mac Support: Ship Apple Silicon and Windows Only
 

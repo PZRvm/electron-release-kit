@@ -615,7 +615,19 @@ export function takePrivateKey(env = process.env) {
  * 读取构建清单，并给出与它一致的计划。
  * 试用构建允许应用版本与 package.json 不同，产物文件名以清单记录的实际版本为准。
  */
-function loadBuiltPlan(plan, platform, arch) {
+/** electron-builder 的通用 mac 更新清单与 blockmap 不发布，Sparkle 只读 appcast。收尾时删掉。 */
+export function deleteMacGenericFiles(outDir) {
+  rmSync(join(outDir, 'latest-mac.yml'), { force: true })
+  for (const file of readdirSync(outDir)) {
+    if (file.endsWith('.blockmap') && file.includes('-mac-')) rmSync(join(outDir, file))
+  }
+}
+
+/**
+ * 读取构建清单，并给出与它一致的计划。
+ * 试用构建允许应用版本与 package.json 不同，产物文件名以清单记录的实际版本为准。
+ */
+export function loadBuiltPlan(plan, platform, arch) {
   const manifest = readManifest(plan.outDir, platform, arch)
   if (manifest.version === plan.version) return { manifest, plan }
   return {
@@ -660,11 +672,7 @@ export async function macArtifactsCommand(arch, configPath, buildId) {
       customBridge: kitConfig.sparkle.bridge
     })
     generateAppcast(plan.outDir, target, { privateKey })
-    // electron-builder 的通用 mac 更新清单与 blockmap 不发布，Sparkle 只读 appcast。
-    rmSync(join(plan.outDir, 'latest-mac.yml'), { force: true })
-    for (const file of readdirSync(plan.outDir)) {
-      if (file.endsWith('.blockmap') && file.includes('-mac-')) rmSync(join(plan.outDir, file))
-    }
+    deleteMacGenericFiles(plan.outDir)
   } catch (error) {
     // ZIP 这一路失败：等 DMG 那一路收尾（子进程要结束、挂上的卷要卸载），再报这一路的错。
     await dmgCheck.catch(() => {})

@@ -200,6 +200,7 @@ jobs:
           node -e "
             const { verifySignature } = require('electron-updater/out/windowsExecutableCodeSignatureVerifier');
             const fs = require('node:fs');
+            const os = require('node:os');
             const path = require('node:path');
             const logger = { info: () => {}, warn: () => {}, debug: () => {} };
             const exe = fs.readdirSync('dist').filter((name) => name.endsWith('.exe'))
@@ -209,6 +210,15 @@ jobs:
               if (good !== null) { console.error('正例失败：', good); process.exit(1) }
               const bad = await verifySignature(['Someone Else'], exe, logger);
               if (bad === null) { console.error('反例错误：别的发布者也通过了'); process.exit(1) }
-              console.log('electron-updater 校验器：正例通过、反例被拒');
+              // 反例二（R1 事项 1）：签名后的安装包改一个字节，WinVerifyTrust 的哈希对不上，
+              // 校验器必须拒绝——发布者匹配也不能放行被篡改的文件。
+              const tampered = path.join(os.tmpdir(), 'erk-signing-tampered.exe');
+              const bytes = fs.readFileSync(exe);
+              const mid = bytes.length >> 1;
+              bytes[mid] ^= 0xff;
+              fs.writeFileSync(tampered, bytes);
+              const flip = await verifySignature(['ERK Signing Test'], tampered, logger);
+              if (flip === null) { console.error('反例错误：改一个字节的安装包通过了'); process.exit(1) }
+              console.log('electron-updater 校验器：正例通过、别的发布者被拒、改字节的被拒');
             })().catch((error) => { console.error(error); process.exit(1) })
           "
