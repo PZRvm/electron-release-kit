@@ -1,0 +1,62 @@
+// 只读 ZIP 里需要的条目：解析中央目录，按需解压指定条目，不把整个压缩包读进内存。
+// Ed25519 验签必须拿到完整的文件内容，但 Info.plist 与主程序这样零散的条目不必整包读入。
+import { closeSync, fstatSync, openSync, readSync } from 'node:fs'
+import { inflateRawSync } from 'node:zlib'
+
+const EOCD = 0x06054b50
+const CENTRAL = 0x02014b50
+const LOCAL = 0x04034b50
+
+/**
+ * 读出 ZIP 里匹配的条目（同步）。
+ * matcher 是条目名到布尔值的函数；返回 { name: Buffer }。只从磁盘读中央目录与这些条目的字节段。
+ */
+export function readZipEntries(file, matcher) {
+  const fd = openSync(file, 'r')
+  try {
+    const size = fstatSync(fd).size
+    const tailSize = Math.min(size, 65558)
+    const tail = Buffer.alloc(tailSize)
+    readSync(fd, tail, 0, tailSize, size - tailSize)
+    // 从后往前找 EOCD（ZIP 注释最长 65535 字节）。
+    let eocd = -1
+    for (let i = tail.length - 22; i >= 0; i--) {
+      if (tail.readUInt32LE(i) === EOCD) {
+        eocd = i
+        break
+      }
+    }
+    if (eocd === -1) throw new Error('不是 ZIP 文件（找不到中央目录结尾）')
+    const count = tail.readUInt16LE(eocd + 10)
+    const cdSize = tail.readUInt32LE(eocd + 12)
+    const cdOffset = tail.readUInt32LE(eocd + 16)
+    const central = Buffer.alloc(cdSize)
+    readSync(fd, central, 0, cdSize, cdOffset)
+    const entries = {}
+    let offset = 0
+    for (let i = 0; i < count; i++) {
+      if (central.readUInt32LE(offset) !== CENTRAL) throw new Error('ZIP 中央目录损坏')
+      const method = central.readUInt16LE(offset + 10)
+      const compressedSize = central.readUInt32LE(offset + 20)
+      const nameLength = central.readUInt16LE(offset + 28)
+      const extraLength = central.readUInt16LE(offset + 30)
+      const commentLength = central.readUInt16LE(offset + 32)
+      const localOffset = central.readUInt32LE(offset + 42)
+      const name = central.toString('utf8', offset + 46, offset + 46 + nameLength)
+      offset += 46 + nameLength + extraLength + commentLength
+      if (!matcher(name)) continue
+      // 本地文件头里的大小可能是 0（流式压缩时写在数据描述符里）：以中央目录的值为准。
+      const local = Buffer.alloc(30)
+      readSync(fd, local, 0, 30, localOffset)
+      if (local.readUInt32LE(0) !== LOCAL) throw new Error(`ZIP 本地文件头损坏：${name}`)
+      const localExtra = local.readUInt16LE(28)
+      const dataStart = localOffset + 30 + localExtra + nameLength
+      const compressed = Buffer.alloc(compressedSize)
+      readSync(fd, compressed, 0, compressedSize, dataStart)
+      entries[name] = method === 0 ? compressed : inflateRawSync(compressed)
+    }
+    return entries
+  } finally {
+    closeSync(fd)
+  }
+}

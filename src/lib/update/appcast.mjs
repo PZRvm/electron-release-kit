@@ -3,14 +3,12 @@ import { execFileSync } from 'node:child_process'
 import { verify } from 'node:crypto'
 import { readFileSync, statSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { createRequire } from 'node:module'
 import { isBuildVersion } from '../plan/build-version.mjs'
+import { readZipEntries } from './zip-entries.mjs'
 import { publicKey, validateSigningKeys } from '../sparkle/keys.mjs'
 import { readPlistDict, sameScalar } from '../sparkle/plist.mjs'
 import { artifactNames } from '../plan/plan.mjs'
 import { ARCHS, prepareSparkleSdk, STABLE_VERSION } from '../sparkle/sparkle-sdk.mjs'
-
-const requireKit = createRequire(import.meta.url)
 
 /**
  * 更新源里的各个地址。downloadBase 是更新包与发布说明的下载基址：
@@ -132,6 +130,39 @@ export function appcastExpectation(identity, arch, manifest = {}) {
 }
 
 /**
+ * 大文件的 Ed25519 验签挪到子进程：kit 进程不把几百 MB 的更新包读进内存，峰值内存不随更新包
+ * 大小增长。小文件（不超过 VERIFY_INLINE_LIMIT）直接在进程内验，省掉一次进程启动。
+ */
+const VERIFY_INLINE_LIMIT = 16 * 1024 * 1024
+const VERIFY_CHILD_SCRIPT = `
+const { createPublicKey, verify } = require('node:crypto')
+const { readFileSync } = require('node:fs')
+const [file, signature, spki] = process.argv.slice(1)
+const key = createPublicKey({ key: Buffer.from(spki, 'base64'), format: 'der', type: 'spki' })
+process.exit(verify(null, readFileSync(file), key, Buffer.from(signature, 'base64')) ? 0 : 1)
+`
+
+/** 验更新 ZIP 的 EdDSA 签名；返回 false 或抛错都算验签失败。 */
+function verifyArchiveSignature(file, signature, key) {
+  const size = statSync(file).size
+  if (size <= VERIFY_INLINE_LIMIT) {
+    return verify(null, readFileSync(file), publicKey(key), Buffer.from(signature, 'base64'))
+  }
+  execFileSync(
+    process.execPath,
+    [
+      '-e',
+      VERIFY_CHILD_SCRIPT,
+      file,
+      signature,
+      publicKey(key).export({ type: 'spki', format: 'der' }).toString('base64')
+    ],
+    { stdio: ['ignore', 'ignore', 'pipe'], env: envWithoutPrivateKey() }
+  )
+  return true
+}
+
+/**
  * 仅接受 kit 生成的单版本规范格式：逐字重建比较，拒绝实体、额外条目、重复字段与任意 URL，
  * 签名的 Base64 还要求是规范写法，再核对归档大小与 EdDSA 签名。
  *
@@ -222,11 +253,10 @@ export function validateAppcast(directory, expected, { key } = {}) {
   ) {
     throw new Error(`appcast 格式、版本或 URL 不符：${mac.appcast}`)
   }
-  // Ed25519 验签需要完整的文件内容，归档要整个读进内存；大小则直接问文件系统。
-  const bytes = readFileSync(join(directory, mac.zip))
+  // Ed25519 验签需要完整的文件内容：小文件直接在进程内验，大文件挪到子进程（见 verifyArchiveSignature）。
   if (
     statSync(join(directory, mac.zip)).size !== Number(length) ||
-    !verify(null, bytes, publicKey(key), Buffer.from(signature, 'base64'))
+    !verifyArchiveSignature(join(directory, mac.zip), signature, key)
   ) {
     throw new Error(`Sparkle 归档大小或 EdDSA 签名不符：${mac.zip}`)
   }
@@ -254,14 +284,13 @@ function parseFeedSignatureBlock(text) {
   }
 }
 
-/** 更新 ZIP 里唯一那个顶层应用的 Info.plist：所在的 ZIP、条目名与读出的内容。 */
+/** 更新 ZIP 里唯一那个顶层应用的 Info.plist：条目名与读出的内容。只读这一个条目，不整包读入。 */
 function appInfoPlist(file) {
-  const zip = new (requireKit('adm-zip'))(file)
-  const infos = zip
-    .getEntries()
-    .filter((entry) => /^[^/]+\.app\/Contents\/Info\.plist$/.test(entry.entryName))
-  if (infos.length !== 1) throw new Error('更新 ZIP 必须包含唯一的顶层应用包')
-  return { zip, info: infos[0].entryName, entries: readPlistDict(infos[0].getData()) }
+  const entries = readZipEntries(file, (name) => /^[^/]+\.app\/Contents\/Info\.plist$/.test(name))
+  const names = Object.keys(entries)
+  if (names.length !== 1) throw new Error('更新 ZIP 必须包含唯一的顶层应用包')
+  const info = names[0]
+  return { info, entries: readPlistDict(entries[info]) }
 }
 
 /**
@@ -300,9 +329,12 @@ export function validateArchive(file, expected) {
   if (executable?.type !== 'string' || !executable.value || /[/\\]/.test(executable.value)) {
     throw new Error('无效的主程序路径')
   }
-  const entry = zip.getEntry(info.replace('Info.plist', `MacOS/${executable.value}`))
-  if (!entry) throw new Error('归档缺少主程序')
-  const binary = entry.getData()
+  const executableEntry = readZipEntries(
+    file,
+    (name) => name === info.replace('Info.plist', `MacOS/${executable.value}`)
+  )
+  const binary = Object.values(executableEntry)[0]
+  if (!binary) throw new Error('归档缺少主程序')
   if (
     binary.length < 8 ||
     binary.readUInt32LE(0) !== 0xfeedfacf ||
