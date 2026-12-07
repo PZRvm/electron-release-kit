@@ -1,0 +1,8 @@
+{
+  "artifacts": { "allowVersionOverride": true },
+  "sparkle": {
+    "allowInsecureFeed": true,
+    "signedFeed": true,
+    "infoPlist": { "MSBSparkleTestBuild": true }
+  }
+}

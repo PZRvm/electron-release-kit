@@ -47,6 +47,13 @@ function checkedNames(baseName, version, arch, buildVersion) {
 /**
  * buildVersion 是应用实际的 CFBundleVersion（带构建号时与发布版本不同）：Sparkle 按它比较新旧。
  * 不给出时与发布版本相同，渲染结果与不带构建号时逐字节一样。
+ *
+ * sparkle.signedFeed 打开时还带三样（对照 Sparkle 2.10.1 的源码 common_cli/Signing.swift 与
+ * Sparkle/SUAppcastItem.m）：
+ *   - notesSignature / notesLength：发布说明的 EdDSA 签名与大小，写在 sparkle:releaseNotesLink 的
+ *     sparkle:edSignature / length 属性里（SUAppcastItem.m 的 releaseNotesLinkDictionary 解析）。
+ *   - feedSignature：更新源自身的 EdDSA 签名。Sparkle 的官方工具把它嵌在文件末尾的
+ *     `<!-- sparkle-signatures: -->` 注释块里，签名覆盖注释块之前的全部字节；kit 照这个格式渲染。
  */
 export function renderAppcast({
   baseName,
@@ -59,12 +66,19 @@ export function renderAppcast({
   date,
   repository,
   minimumSystemVersion,
-  downloadBase
+  downloadBase,
+  notesSignature,
+  notesLength,
+  feedSignature
 }) {
   const names = checkedNames(baseName, version, arch, buildVersion)
   const urls = releaseUrls(repository, { downloadBase })
   const base = urls.download(version)
-  return `<?xml version="1.0" encoding="utf-8"?>
+  const notesAttributes =
+    notesSignature !== undefined
+      ? ` sparkle:edSignature="${notesSignature}" length="${notesLength}"`
+      : ''
+  const content = `<?xml version="1.0" encoding="utf-8"?>
 <rss version="2.0" xmlns:sparkle="http://www.andymatuschak.org/xml-namespaces/sparkle">
   <channel>
     <title>${xml(productName)}</title>
@@ -75,12 +89,17 @@ export function renderAppcast({
       <sparkle:shortVersionString>${xml(version)}</sparkle:shortVersionString>
       <sparkle:minimumSystemVersion>${xml(minimumSystemVersion)}</sparkle:minimumSystemVersion>
       <sparkle:fullReleaseNotesLink>${xml(urls.releases)}</sparkle:fullReleaseNotesLink>
-      <sparkle:releaseNotesLink>${xml(`${base}/${names.notes}`)}</sparkle:releaseNotesLink>
+      <sparkle:releaseNotesLink${notesAttributes}>${xml(`${base}/${names.notes}`)}</sparkle:releaseNotesLink>
       <enclosure url="${xml(`${base}/${names.mac(arch).zip}`)}" length="${length}" type="application/octet-stream" sparkle:edSignature="${signature}" />
     </item>
   </channel>
 </rss>
 `
+  if (feedSignature === undefined) return content
+  // 签名块的格式与 Sparkle 的 sign_update 一致（Signing.swift 的 signAppcast）：签名覆盖注释块
+  // 之前的全部字节，length 是这些字节的个数，块以换行结尾。框架只认注释块本身，警告注释可有可无。
+  const feedLength = Buffer.byteLength(content)
+  return `${content}<!-- sparkle-signatures:\nedSignature: ${feedSignature}\nlength: ${feedLength}\n-->\n`
 }
 
 /**
@@ -99,13 +118,21 @@ export function appcastExpectation(identity, arch, manifest = {}) {
     arch,
     repository: identity.repository,
     minimumSystemVersion: manifest.minimumSystemVersion ?? identity.deploymentTarget,
-    date: manifest.builtAt
+    date: manifest.builtAt,
+    // signedFeed 从构建清单透传：打开时 appcast 校验要求末尾有 Sparkle 的签名块。
+    ...(manifest.sparkle?.signedFeed !== undefined && {
+      sparkle: { signedFeed: manifest.sparkle.signedFeed === true }
+    })
   }
 }
 
 /**
  * 仅接受 kit 生成的单版本规范格式：逐字重建比较，拒绝实体、额外条目、重复字段与任意 URL，
  * 签名的 Base64 还要求是规范写法，再核对归档大小与 EdDSA 签名。
+ *
+ * sparkle.signedFeed 打开时（expected.sparkle.signedFeed === true）还要求文件末尾有 Sparkle 的
+ * 签名块：解析出签名与内容长度，内容必须逐字重建一致、长度必须等于内容字节数、Base64 必须规范，
+ * 再用公钥验 Ed25519。这正是 Sparkle 应用端（SUAppcastDriver.m）在 SURequireSignedFeed 下做的事。
  */
 export function validateAppcast(directory, expected, { key } = {}) {
   const names = checkedNames(
@@ -117,14 +144,47 @@ export function validateAppcast(directory, expected, { key } = {}) {
   const mac = names.mac(expected.arch)
   const text = readFileSync(join(directory, mac.appcast), 'utf8')
   if (text.length > 8192) throw new Error(`appcast 过大：${mac.appcast}`)
-  const signature = text.match(/sparkle:edSignature="([A-Za-z0-9+/]{86}==)"/)?.[1]
-  const length = text.match(/length="([1-9]\d*)"/)?.[1]
-  const date = text.match(/<pubDate>([^<]+)<\/pubDate>/)?.[1]
+  const signedFeed = expected.sparkle?.signedFeed === true
+  // 签名块只在 signedFeed 打开时出现，也只能在它打开时出现：未打开时规范格式里没有签名块，
+  // 逐字重建自然拒绝多余的块，无需单独检查。
+  const block = signedFeed ? parseFeedSignatureBlock(text) : null
+  if (signedFeed && !block) {
+    throw new Error(`appcast 缺少 Sparkle 签名块：${mac.appcast}`)
+  }
+  const content = block ? block.content : text
+  // enclosure 的签名与大小只从 enclosure 元素里取：signedFeed 打开时 releaseNotesLink 也带
+  // sparkle:edSignature / length 属性（发布说明的签名与大小），先出现在文档里，泛匹配会先撞上它。
+  const enclosure = content.match(/<enclosure [^>]*\/>/)?.[0]
+  const signature = enclosure?.match(/sparkle:edSignature="([A-Za-z0-9+/]{86}==)"/)?.[1]
+  const length = enclosure?.match(/ length="([1-9]\d*)"/)?.[1]
+  const date = content.match(/<pubDate>([^<]+)<\/pubDate>/)?.[1]
   // 签名与大小由归档约束，其余内容由 expected 决定，只有发布日期原本只能取自 appcast 自己：
   // 逐字重建时把它原样放回去，改成任何合法日期都能通过。expected 给出 date（取自构建清单）时逐字比对。
   // 不给出时（没有构建清单的本地试用）只要求它是合法日期。
   // 签名另外要求是规范的 Base64：== 前那个字符只有高 2 位参与解码，落在同一组的另一种写法
   // 解码后逐字节相同、验签照样通过，但 kit 不会写出那种写法（用规范写法检查挡住它）。
+  const notesAttributes = content.match(
+    /<sparkle:releaseNotesLink sparkle:edSignature="([A-Za-z0-9+/]{86}==)" length="([1-9]\d*)">/
+  )
+  const notesSignature = notesAttributes?.[1]
+  const notesLength = notesAttributes?.[2]
+  // 先做签名块的校验（与 Sparkle 应用端一致）：内容长度必须等于块里声明的 length，签名必须
+  // 是规范的 Base64 且能用公钥验过。内容被改、长度被改都走不到后面的逐字重建——报验签失败，
+  // 而不是笼统的格式不符。
+  if (block) {
+    if (
+      Number(block.length) !== Buffer.byteLength(content, 'utf8') ||
+      Buffer.from(block.signature, 'base64').toString('base64') !== block.signature ||
+      !verify(
+        null,
+        Buffer.from(content, 'utf8'),
+        publicKey(key),
+        Buffer.from(block.signature, 'base64')
+      )
+    ) {
+      throw new Error(`appcast 的 EdDSA 签名不符：${mac.appcast}`)
+    }
+  }
   if (
     !signature ||
     !length ||
@@ -132,7 +192,19 @@ export function validateAppcast(directory, expected, { key } = {}) {
     !Number.isFinite(Date.parse(date)) ||
     (expected.date !== undefined && date !== expected.date) ||
     (signature && Buffer.from(signature, 'base64').toString('base64') !== signature) ||
-    text !== renderAppcast({ ...expected, length, signature, date })
+    content !==
+      renderAppcast({ ...expected, length, signature, date, notesSignature, notesLength }) ||
+    (block &&
+      text !==
+        renderAppcast({
+          ...expected,
+          length,
+          signature,
+          date,
+          notesSignature,
+          notesLength,
+          feedSignature: block.signature
+        }))
   ) {
     throw new Error(`appcast 格式、版本或 URL 不符：${mac.appcast}`)
   }
@@ -143,6 +215,28 @@ export function validateAppcast(directory, expected, { key } = {}) {
     !verify(null, bytes, publicKey(key), Buffer.from(signature, 'base64'))
   ) {
     throw new Error(`Sparkle 归档大小或 EdDSA 签名不符：${mac.zip}`)
+  }
+}
+
+/**
+ * 解析 Sparkle 的 feed 签名块（sign_update 的嵌入格式，SPUExtractSignedFeed.m 照此解析：
+ * 从后往前找最后一个 `<!-- sparkle-signatures:\n`，取它到其后第一个 `-->` 之间的行）。
+ * 返回 null 表示文件里没有签名块。
+ */
+function parseFeedSignatureBlock(text) {
+  const marker = '<!-- sparkle-signatures:\n'
+  const start = text.lastIndexOf(marker)
+  if (start === -1) return null
+  const end = text.indexOf('-->', start + marker.length)
+  if (end === -1) return null
+  const lines = text.slice(start + marker.length, end)
+  const signature = /^edSignature: ([A-Za-z0-9+/]{86}==)$/m.exec(lines)?.[1]
+  const lengthValue = /^length: ([1-9]\d*)$/m.exec(lines)?.[1]
+  if (!signature || !lengthValue) return null
+  return {
+    signature,
+    length: lengthValue,
+    content: text.slice(0, start)
   }
 }
 
@@ -237,6 +331,24 @@ export function signArchive(file, sdkRoot, { privateKey = process.env.SPARKLE_PR
 }
 
 /**
+ * 用官方 sign_update 签一个文件，只打印签名（-p）且不往文件里加警告注释（--disable-signing-warning）。
+ * 用于发布说明：文件保持原样，签名写进 appcast 的 releaseNotesLink 属性（对照 SUAppcastItem.m 的
+ * releaseNotesLinkDictionary：sparkle:edSignature 与 length 属性）。
+ */
+function signReleaseNotes(file, sdkRoot, privateKey) {
+  return execFileSync(
+    join(sdkRoot, 'bin', 'sign_update'),
+    ['--ed-key-file', '-', '-p', '--disable-signing-warning', file],
+    {
+      input: `${privateKey}\n`,
+      encoding: 'utf8',
+      stdio: ['pipe', 'pipe', 'pipe'],
+      env: envWithoutPrivateKey()
+    }
+  ).trim()
+}
+
+/**
  * 校验更新 ZIP、用官方工具签名、写出发布说明与 appcast，再反向校验一遍。
  * privateKey 缺省取自环境变量 SPARKLE_PRIVATE_KEY。
  * 发布日期取 expected.date（构建清单的 builtAt）：同一份清单与归档总是渲染出同一份 appcast；
@@ -261,16 +373,54 @@ export function generateAppcast(
   // 长度上限由 readReleaseNotes 按 releaseNotes.maxLength 把关；这里只拦空内容。
   if (!expected.notes?.trim()) throw new Error('版本更新日志为空')
   writeFileSync(join(outDir, names.notes), expected.notes)
+  const signedFeed = expected.sparkle?.signedFeed === true
+  const date = expected.date ?? new Date().toUTCString()
+  const length = statSync(archive).size
+  // signedFeed 打开时，发布说明也签名：签名与文件大小写进 appcast 的 releaseNotesLink 属性，
+  // 文件本身保持原样（Sparkle 应用端按 appcast 里的签名核对它）。
+  const notesSignature = signedFeed
+    ? signReleaseNotes(join(outDir, names.notes), sdkRoot, privateKey)
+    : undefined
+  const notesLength = signedFeed ? statSync(join(outDir, names.notes)).size : undefined
+  const appcastPath = join(outDir, names.mac(expected.arch).appcast)
   writeFileSync(
-    join(outDir, names.mac(expected.arch).appcast),
-    // renderAppcast 只取它认识的字段：expected 里多出来的 appId、sparkle 等不影响渲染。
-    renderAppcast({
-      ...expected,
-      length: statSync(archive).size,
-      signature,
-      date: expected.date ?? new Date().toUTCString()
-    })
+    appcastPath,
+    renderAppcast({ ...expected, length, signature, date, notesSignature, notesLength })
   )
+  if (signedFeed) {
+    // 就地签发更新源：--disable-signing-warning 让官方工具不重排 XML、不加警告注释，签名的就是
+    // kit 渲染出的原始字节。签出来的文件必须与 kit 的规范格式逐字节一致（签名块里的 length
+    // 字段与 Ed25519 验签由 validateAppcast 再核对一遍）。
+    execFileSync(
+      join(sdkRoot, 'bin', 'sign_update'),
+      ['--ed-key-file', '-', '--disable-signing-warning', appcastPath],
+      {
+        input: `${privateKey}\n`,
+        encoding: 'utf8',
+        stdio: ['pipe', 'pipe', 'pipe'],
+        env: envWithoutPrivateKey()
+      }
+    )
+    const signedText = readFileSync(appcastPath, 'utf8')
+    const feedSignature = signedText.match(/edSignature: ([A-Za-z0-9+/]{86}==)/)?.[1]
+    if (
+      !feedSignature ||
+      signedText !==
+        renderAppcast({
+          ...expected,
+          length,
+          signature,
+          date,
+          notesSignature,
+          notesLength,
+          feedSignature
+        })
+    ) {
+      throw new Error(
+        '签名后的 appcast 与 kit 的规范格式不一致：sign_update 的嵌入格式变了，请检查 Sparkle SDK 版本'
+      )
+    }
+  }
   validateAppcast(outDir, expected)
   return names.mac(expected.arch).appcast
 }

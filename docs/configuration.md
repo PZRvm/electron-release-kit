@@ -121,16 +121,17 @@ kit 在 `erk build` 开始时检查依赖的大版本，超出已验证范围时
 
 ### `sparkle` · macOS Sparkle 与原生桥
 
-| 字段                    | 默认值   | 说明                                                                                                                                                                                                                  |
-| ----------------------- | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `bridge`                | `""`     | 自定义 Objective-C 原生桥源码路径（`.m`，相对于应用目录）；留空则使用 kit 内置的最小桥                                                                                                                                |
-| `deploymentTarget`      | `"13.0"` | macOS 最低支持版本（形如 `13.0`）。实际取三个值的最高者——应用自带的最低系统版本（Electron 决定）、这个配置、kit 的下限（13.0）——同一个值写入编译参数、`Info.plist` 与 appcast                                         |
-| `patchExecutableUUID`   | `true`   | 基于 `appId` 派生稳定的 `LC_UUID`，避免 ad-hoc 签名在版本升级后丢失 macOS 本地网络等权限                                                                                                                              |
-| `localizedDisplayNames` | `{}`     | 写入应用 `*.lproj/InfoPlist.strings` 的本地化名称，例：`{ "zh_CN": "示例应用", "en": "Example App" }`                                                                                                                 |
-| `infoPlist`             | `{}`     | 追加或覆盖 `Info.plist` 中的键（值支持字符串/布尔/数字）；`SUPublicEDKey`、`SUFeedURL`、`LSMinimumSystemVersion` 为保留键，不能覆盖；`SURequireSignedFeed` 不能打开（kit 不签 appcast，启用后应用会拒绝自己的更新源） |
-| `headers`               | `"kit"`  | 编译原生桥使用的 Electron headers 来源，详见[Electron headers 策略](./how-it-works.md#electron-headers-策略)                                                                                                          |
-| `loadSmoke`             | `"warn"` | 打包后用成品 `.app` 加载 `bridge.node` 的冒烟策略：`warn` \| `required` \| `off`                                                                                                                                      |
-| `allowInsecureFeed`     | `false`  | 允许构建期通过 `SPARKLE_FEED_URL` 指定非 HTTPS（如 `http://127.0.0.1`）更新源，仅用于[本地联调更新](./faq.md#本地联调更新完整指南)                                                                                    |
+| 字段                    | 默认值   | 说明                                                                                                                                                                                                |
+| ----------------------- | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `bridge`                | `""`     | 自定义 Objective-C 原生桥源码路径（`.m`，相对于应用目录）；留空则使用 kit 内置的最小桥                                                                                                              |
+| `deploymentTarget`      | `"13.0"` | macOS 最低支持版本（形如 `13.0`）。实际取三个值的最高者——应用自带的最低系统版本（Electron 决定）、这个配置、kit 的下限（13.0）——同一个值写入编译参数、`Info.plist` 与 appcast                       |
+| `patchExecutableUUID`   | `true`   | 基于 `appId` 派生稳定的 `LC_UUID`，避免 ad-hoc 签名在版本升级后丢失 macOS 本地网络等权限                                                                                                            |
+| `localizedDisplayNames` | `{}`     | 写入应用 `*.lproj/InfoPlist.strings` 的本地化名称，例：`{ "zh_CN": "示例应用", "en": "Example App" }`                                                                                               |
+| `infoPlist`             | `{}`     | 追加或覆盖 `Info.plist` 中的键（值支持字符串/布尔/数字）；`SUPublicEDKey`、`SUFeedURL`、`LSMinimumSystemVersion` 为保留键，不能覆盖；`SURequireSignedFeed` 由 `signedFeed` 托管，不能手动设置       |
+| `headers`               | `"kit"`  | 编译原生桥使用的 Electron headers 来源，详见[Electron headers 策略](./how-it-works.md#electron-headers-策略)                                                                                        |
+| `loadSmoke`             | `"warn"` | 打包后用成品 `.app` 加载 `bridge.node` 的冒烟策略：`warn` \| `required` \| `off`                                                                                                                    |
+| `allowInsecureFeed`     | `false`  | 允许构建期通过 `SPARKLE_FEED_URL` 指定非 HTTPS（如 `http://127.0.0.1`）更新源，仅用于[本地联调更新](./faq.md#本地联调更新完整指南)                                                                  |
+| `signedFeed`            | `false`  | 让 kit 签发 appcast 与发布说明，并把 `SURequireSignedFeed` 写进应用：应用只认有 kit 签名的更新源，被篡改的更新源会被拒绝。默认关闭；需要 macOS 收尾步骤能取到 Sparkle 私钥（`SPARKLE_PRIVATE_KEY`） |
 
 ---
 

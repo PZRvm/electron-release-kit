@@ -71,7 +71,8 @@ export function defaultConfig() {
       infoPlist: {},
       headers: 'kit',
       loadSmoke: 'warn',
-      allowInsecureFeed: false
+      allowInsecureFeed: false,
+      signedFeed: false
     }
   }
 }
@@ -159,10 +160,11 @@ function validate(config, projectDir) {
       throw new Error(`sparkle.infoPlist 配置无效或为保留键：${key}`)
     }
   }
-  // kit 只给更新包签名，不给 appcast 本身签名：打开这个开关，应用会拒绝自己的更新源，再也收不到更新。
-  if (sparkle.infoPlist.SURequireSignedFeed) {
+  // SURequireSignedFeed 由 sparkle.signedFeed 托管：打开 signedFeed 时 kit 自己签发更新源并写这个键，
+  // 用户手设既多余又会跟 kit 写入的值打架。签名需要 sparkle.signedFeed: true。
+  if (sparkle.infoPlist.SURequireSignedFeed !== undefined) {
     throw new Error(
-      'sparkle.infoPlist 不能设置 SURequireSignedFeed：kit 不签 appcast，启用后应用会拒绝自己的更新源'
+      'sparkle.infoPlist 不能设置 SURequireSignedFeed：它由 sparkle.signedFeed 托管，请在 release-kit.config.json 设置 sparkle.signedFeed: true，由 kit 签发更新源并写入该键'
     )
   }
   if (sparkle.headers !== 'kit') {

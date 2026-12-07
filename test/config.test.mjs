@@ -245,17 +245,17 @@ test('resolveRepository：publish 的第一个 provider 必须是 GitHub；配�
   )
 })
 
-// 隐患 30：kit 不签 appcast，打开 SURequireSignedFeed 的应用会拒绝自己的更新源。
-test('sparkle.infoPlist 不能设置 SURequireSignedFeed', async () => {
+// 隐患 30：SURequireSignedFeed 现在由 sparkle.signedFeed 托管（T9b 起 kit 会签发更新源并写这个键），
+// 用户手设既多余又会跟 kit 写入的值打架，无论真假都拒绝。
+test('sparkle.infoPlist 不能设置 SURequireSignedFeed（由 sparkle.signedFeed 托管）', async () => {
   const dir = configDir('release-kit.config.json', {
     sparkle: { infoPlist: { SURequireSignedFeed: true } }
   })
-  await assert.rejects(loadKitConfig(dir), /SURequireSignedFeed.*不签 appcast/)
-  // 关闭它是允许的（也是默认值）。
+  await assert.rejects(loadKitConfig(dir), /SURequireSignedFeed.*sparkle\.signedFeed/)
   const off = configDir('release-kit.config.json', {
     sparkle: { infoPlist: { SURequireSignedFeed: false } }
   })
-  assert.equal((await loadKitConfig(off)).config.sparkle.infoPlist.SURequireSignedFeed, false)
+  await assert.rejects(loadKitConfig(off), /SURequireSignedFeed/)
 })
 
 test('兼容性开关默认关闭，只接受布尔值', async () => {

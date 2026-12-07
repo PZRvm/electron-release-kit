@@ -222,7 +222,12 @@ export function embedSparkle(context, { kitConfig, arch, log = console.log }) {
 
   // 桥的最低系统版本高于 Electron 默认值时抬高 LSMinimumSystemVersion，否则旧系统上无法加载桥。
   const minimumSystemVersion = deploymentTarget
-  const policy = { ...POLICY_KEYS, ...kitConfig.sparkle.infoPlist }
+  const policy = {
+    ...POLICY_KEYS,
+    // sparkle.signedFeed 托管 SURequireSignedFeed：打开 signedFeed 时应用只认 kit 签发的更新源。
+    ...(kitConfig.sparkle.signedFeed && { SURequireSignedFeed: true }),
+    ...kitConfig.sparkle.infoPlist
+  }
   setPlist(info, 'LSMinimumSystemVersion', 'string', minimumSystemVersion)
   setPlist(info, 'SUPublicEDKey', 'string', key)
   setPlist(info, 'SUFeedURL', 'string', feed.url)
@@ -283,6 +288,8 @@ export function embedSparkle(context, { kitConfig, arch, log = console.log }) {
       feedUrl: feed.url,
       publicKey: key,
       policy,
+      // sparkle.signedFeed 打开时，收尾步骤签发更新源与发布说明，校验逻辑据此要求签名块存在。
+      signedFeed: kitConfig.sparkle.signedFeed === true,
       // appcast 里的附件地址默认指向 GitHub；本地联调时记下覆盖值，收尾步骤照它渲染。
       downloadBase: resolveDownloadBase({ config: kitConfig })
     }

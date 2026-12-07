@@ -83,7 +83,9 @@ function appcastsFrom(artifactsDir, targets) {
     appcasts[target.arch] = {
       minimumSystemVersion: manifest.minimumSystemVersion,
       builtAt: manifest.builtAt,
-      buildVersion: manifest.buildVersion
+      buildVersion: manifest.buildVersion,
+      // signedFeed 打开时，appcast 校验要求签名块存在；这一项也从构建清单来。
+      ...(manifest.sparkle?.signedFeed === true && { sparkle: { signedFeed: true } })
     }
   }
   return appcasts
