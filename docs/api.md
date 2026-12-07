@@ -167,6 +167,6 @@ import {
 | `renderAppcast(input)`                           | 渲染 kit 约定的单版本 `appcast` XML 字符串                                                                                  |
 | `releaseUrls(repository)`                        | 返回 GitHub Release 的 `feed(arch)`、`download(version)` 与 `releases` URL                                                  |
 | `validateArchive(file, expected)`                | 校验更新 ZIP 内的 `Info.plist` 与主程序架构等是否与目标逐项一致                                                             |
-| `validateAppcast(directory, expected, options?)` | 逐字重建比对 `appcast`，并校验归档大小与 EdDSA 签名                                                                         |
+| `validateAppcast(directory, expected, options?)` | 逐字重建比对 `appcast`，并校验归档大小与 EdDSA 签名；`expected.date`（取自构建清单的 `builtAt`）给出时发布日期必须逐字一致  |
 
 该子路径仅提供 ES Module 导入，完整类型定义见包内 [`src/sparkle/index.d.ts`](../src/sparkle/index.d.ts)。

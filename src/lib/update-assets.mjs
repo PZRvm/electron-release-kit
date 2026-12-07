@@ -103,7 +103,7 @@ export async function validateChannelYml(directory, { file, files, version, note
 
 /**
  * 校验汇总目录恰好是一份完整的发布附件：声明的每个目标都在，没声明的目标不出现。
- * appcasts 按架构给出构建时实际写入的最低系统版本，缺省取发布计划。
+ * appcasts 按架构给出构建时实际写入的最低系统版本与发布时间（builtAt），缺省取发布计划。
  * 发布说明是每次发布的附件，与声明了哪些平台无关。
  */
 export async function validateUpdateAssets(
@@ -125,7 +125,8 @@ export async function validateUpdateAssets(
       version: plan.version,
       arch,
       repository: plan.repository,
-      minimumSystemVersion: appcasts[arch]?.minimumSystemVersion ?? plan.deploymentTarget
+      minimumSystemVersion: appcasts[arch]?.minimumSystemVersion ?? plan.deploymentTarget,
+      date: appcasts[arch]?.builtAt
     })
   }
   const required = [
@@ -190,6 +191,15 @@ export async function prepareUpdateAssets(input, output, plan, notes, targets = 
       ) {
         throw new Error(`构建清单与当前仓库配置不一致：${folder}`)
       }
+      // appcast 的发布时间取自清单，汇总时逐字核对。清单里没有它就无从核对：按缺少产物处理，不静默放行。
+      if (
+        target.platform === 'darwin' &&
+        (typeof manifest.builtAt !== 'string' || !manifest.builtAt)
+      ) {
+        throw new Error(
+          `构建清单缺少 builtAt（appcast 的发布时间）：${folder}。请用当前版本的 electron-release-kit 重新构建`
+        )
+      }
       manifests[`${target.platform}-${target.arch}`] = manifest
       const artifacts = targetArtifacts(names, target)
       const installer = installerOf(artifacts)
@@ -225,7 +235,8 @@ export async function prepareUpdateAssets(input, output, plan, notes, targets = 
           version: plan.version,
           arch: target.arch,
           repository: plan.repository,
-          minimumSystemVersion: manifest.minimumSystemVersion
+          minimumSystemVersion: manifest.minimumSystemVersion,
+          date: manifest.builtAt
         })
       }
       for (const asset of readdirSync(directory)) {

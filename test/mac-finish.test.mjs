@@ -7,7 +7,12 @@ import { copyFileSync, cpSync, mkdirSync, readFileSync, readdirSync } from 'node
 import { basename, join } from 'node:path'
 import { createRequire } from 'node:module'
 import { test } from 'node:test'
-import { generateAppcast, releaseUrls } from '../src/lib/appcast.mjs'
+import {
+  generateAppcast,
+  releaseUrls,
+  validateAppcast,
+  validateArchive
+} from '../src/lib/appcast.mjs'
 import { defaultConfig } from '../src/lib/config.mjs'
 import { appcastTarget, verifyArchivedApp, verifyDmgApp } from '../src/lib/flow-build.mjs'
 import { publicKey } from '../src/lib/keys.mjs'
@@ -32,6 +37,7 @@ function plan(projectDir) {
 }
 
 /** 与 embedSparkle 写出的清单同构。 */
+const BUILT_AT = 'Fri, 04 Dec 2026 00:00:00 GMT'
 function manifest(keys) {
   return {
     appId: 'com.octo.demo',
@@ -40,6 +46,8 @@ function manifest(keys) {
     version: '1.2.3',
     repository,
     minimumSystemVersion: '13.0',
+    // 打包完成时定下的时间；appcast 的发布时间取自它。
+    builtAt: BUILT_AT,
     sparkle: {
       feedUrl: releaseUrls(repository).feed('arm64'),
       publicKey: keys.publicKey,
@@ -126,6 +134,7 @@ test('appcast 的目标逐项取自构建清单，不另行推算', () => {
     arch: 'arm64',
     repository,
     minimumSystemVersion: '13.0',
+    date: BUILT_AT,
     downloadBase: undefined,
     sparkle: source.sparkle,
     notes,
@@ -181,6 +190,24 @@ mac('归档应用的 CFBundleIdentifier 与计划里的 appId 不一致时拒绝
     /归档应用的 CFBundleIdentifier/
   )
   assert.equal(readdirSync(outDir).includes('appcast-arm64.xml'), false)
+})
+
+mac('appcast 的发布时间取自清单：同一份清单与归档两次签发逐字节相同，改动后被拒绝', (t) => {
+  const keys = withKeys(t)
+  const source = manifest(keys)
+  const { projectDir, outDir } = dist()
+  fakeUpdateZip(outDir, { arch: 'arm64', binaryArch: 'arm64', entries: plistEntries(source) })
+  const target = appcastTarget(plan(projectDir), source, 'arm64', notes)
+  const file = join(outDir, 'appcast-arm64.xml')
+  generateAppcast(outDir, target)
+  const first = readFileSync(file, 'utf8')
+  assert.ok(first.includes(`<pubDate>${BUILT_AT}</pubDate>`))
+  // 日期不再取签发那一刻的时钟：重跑收尾得到的是同一份 appcast。
+  generateAppcast(outDir, target)
+  assert.equal(readFileSync(file, 'utf8'), first)
+  // 只改发布时间：归档与签名都没动，按清单核对时仍然拒绝。
+  write(file, first.replace(BUILT_AT, 'Sat, 05 Dec 2026 00:00:00 GMT'))
+  assert.throws(() => validateAppcast(outDir, target), /appcast 格式、版本或 URL 不符/)
 })
 
 mac('归档主程序的架构与目标不一致时拒绝', (t) => {

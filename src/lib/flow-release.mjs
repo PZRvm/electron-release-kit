@@ -70,7 +70,7 @@ async function loadReleaseContext() {
   return { projectDir, kitConfig, plan, body, targets: resolveTargets(kitConfig) }
 }
 
-// appcast 的最低系统版本以各构建写下的清单为准。
+// appcast 的最低系统版本与发布时间以各构建写下的清单为准。
 function appcastsFrom(artifactsDir, plan, targets) {
   const appcasts = {}
   for (const target of targets) {
@@ -79,7 +79,10 @@ function appcastsFrom(artifactsDir, plan, targets) {
     const file = manifestPath(folder, target.platform, target.arch)
     if (!existsSync(file)) continue
     const manifest = JSON.parse(readFileSync(file, 'utf8'))
-    appcasts[target.arch] = { minimumSystemVersion: manifest.minimumSystemVersion }
+    appcasts[target.arch] = {
+      minimumSystemVersion: manifest.minimumSystemVersion,
+      builtAt: manifest.builtAt
+    }
   }
   return appcasts
 }

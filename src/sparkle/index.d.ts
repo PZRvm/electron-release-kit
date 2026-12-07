@@ -33,6 +33,18 @@ export interface AppcastTarget {
   sparkle: { feedUrl: string; publicKey: string; policy: Record<string, boolean | number | string> }
 }
 
+/**
+ * validateAppcast 的期望值：appcast 里除签名、大小、发布时间之外的内容都由它决定，
+ * 签名与大小由归档本身约束。
+ */
+export type AppcastExpectation = Omit<AppcastInput, 'length' | 'signature' | 'date'> & {
+  /**
+   * 发布时间，取自构建清单的 builtAt。给出时逐字比对，appcast 的日期被改动就会被拒绝；
+   * 不给出时（没有构建清单的本地试用）只要求它是合法日期。
+   */
+  date?: string
+}
+
 /** 下载并校验 sdk/sparkle.json 钉死的 Sparkle SDK，返回解包后的目录。 */
 export function prepareSparkleSdk(options: {
   projectDir: string
@@ -61,6 +73,6 @@ export function validateArchive(file: string, expected: AppcastTarget): void
 /** 校验目录里的 appcast：逐字重建比较，再核对归档大小与 EdDSA 签名；不符时抛错。 */
 export function validateAppcast(
   directory: string,
-  expected: AppcastInput,
+  expected: AppcastExpectation,
   options?: { key?: string }
 ): void

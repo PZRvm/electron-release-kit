@@ -85,11 +85,15 @@ export function validateAppcast(directory, expected, { key } = {}) {
   const signature = text.match(/sparkle:edSignature="([A-Za-z0-9+/]{86}==)"/)?.[1]
   const length = text.match(/length="([1-9]\d*)"/)?.[1]
   const date = text.match(/<pubDate>([^<]+)<\/pubDate>/)?.[1]
+  // 签名与大小由归档约束，其余内容由 expected 决定，只有发布日期原本只能取自 appcast 自己：
+  // 逐字重建时把它原样放回去，改成任何合法日期都能通过。expected 给出 date（取自构建清单）时逐字比对。
+  // 不给出时（没有构建清单的本地试用）只要求它是合法日期。
   if (
     !signature ||
     !length ||
     !date ||
     !Number.isFinite(Date.parse(date)) ||
+    (expected.date !== undefined && date !== expected.date) ||
     text !== renderAppcast({ ...expected, length, signature, date })
   ) {
     throw new Error(`appcast 格式、版本或 URL 不符：${mac.appcast}`)
@@ -169,6 +173,8 @@ export function signArchive(file, sdkRoot, { privateKey = process.env.SPARKLE_PR
 /**
  * 校验更新 ZIP、用官方工具签名、写出发布说明与 appcast，再反向校验一遍。
  * privateKey 缺省取自环境变量 SPARKLE_PRIVATE_KEY。
+ * 发布日期取 expected.date（构建清单的 builtAt）：同一份清单与归档总是渲染出同一份 appcast；
+ * 没给时才用当前时间。
  */
 export function generateAppcast(
   outDir,
@@ -200,7 +206,7 @@ export function generateAppcast(
       downloadBase: expected.downloadBase,
       length: statSync(archive).size,
       signature,
-      date: new Date().toUTCString()
+      date: expected.date ?? new Date().toUTCString()
     })
   )
   validateAppcast(outDir, expected)

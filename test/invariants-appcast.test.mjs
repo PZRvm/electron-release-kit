@@ -67,11 +67,16 @@ test('XML 特殊字符被转义：含恶意 productName 的 appcast 仍能通过
 
 test('改动任意属性、换行或追加条目都被拒绝', () => {
   const { dir, keys, expected, text } = fixture()
+  // 期望值带上发布时间（取自构建清单）：appcast 里就没有只能由它自己说了算的内容。
+  const dated = { ...expected, date: DATE }
   const mutations = [
     // length 只影响大小对账，不走逐字重建的格式分支。
     ['length 改动', /大小或 EdDSA 签名不符/, text.replace('length="2048"', 'length="2047"')],
-    // pubDate 的值改动目前会被接受：逐字重建把 date 当作透明值，真正的字节级防线是
-    // 发布计划对每个附件的 SHA-256 对账（计划模式）。此反例已记录在交接报告的“需要用户决定”。
+    [
+      'pubDate 改动',
+      /appcast 格式、版本或 URL 不符/,
+      text.replace(DATE, 'Sat, 05 Dec 2026 00:00:00 GMT')
+    ],
     ['换行改为 CRLF', /appcast 格式、版本或 URL 不符/, text.replaceAll('\n', '\r\n')],
     ['尾部追加条目', /appcast 格式、版本或 URL 不符/, `${text}<item/>`],
     ['去掉一个换行', /appcast 格式、版本或 URL 不符/, text.replace('\n', '')],
@@ -86,12 +91,20 @@ test('改动任意属性、换行或追加条目都被拒绝', () => {
   ]
   for (const [name, message, mutated] of mutations) {
     write(join(dir, 'appcast-arm64.xml'), mutated)
-    assert.throws(
-      () => withKey(keys.publicKey, () => validateAppcast(dir, expected)),
-      message,
-      name
-    )
+    assert.throws(() => withKey(keys.publicKey, () => validateAppcast(dir, dated)), message, name)
   }
+})
+
+test('不给出期望日期时（没有构建清单的本地试用），只要求 pubDate 是合法日期', () => {
+  const { dir, keys, expected, text } = fixture()
+  write(join(dir, 'appcast-arm64.xml'), text.replace(DATE, 'Sat, 05 Dec 2026 00:00:00 GMT'))
+  withKey(keys.publicKey, () => validateAppcast(dir, expected))
+  // 日期本身不合法仍然拒绝。
+  write(join(dir, 'appcast-arm64.xml'), text.replace(DATE, 'not a date'))
+  assert.throws(
+    () => withKey(keys.publicKey, () => validateAppcast(dir, expected)),
+    /appcast 格式、版本或 URL 不符/
+  )
 })
 
 test('length 与归档实际大小不符时拒绝', () => {

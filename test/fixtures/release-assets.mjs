@@ -105,11 +105,13 @@ export function buildFixture(options = {}) {
       })
     )
     write(join(dir, 'release-notes-v1.2.3.md'), options.macNotes || NOTES)
+    // 真实产物的清单带 builtAt，appcast 的发布时间取自它；这里两处用同一个值。
     json(join(dir, `erk-manifest-darwin-${arch}.json`), {
       baseName: plan.baseName,
       version: plan.version,
       repository,
       minimumSystemVersion: '13.0',
+      builtAt: 'Fri, 04 Dec 2026 00:00:00 GMT',
       sparkle: { feedUrl }
     })
   }

@@ -535,6 +535,8 @@ export function appcastTarget(plan, manifest, arch, notes) {
     arch,
     repository: manifest.repository,
     minimumSystemVersion: manifest.minimumSystemVersion,
+    // appcast 的发布时间取自清单，不取收尾那一刻的时钟。
+    date: manifest.builtAt,
     // 本地联调时 appcast 里的附件地址跟着指向本地服务（构建时由 SPARKLE_DOWNLOAD_URL 记进清单）。
     downloadBase: manifest.sparkle.downloadBase,
     sparkle: manifest.sparkle,
