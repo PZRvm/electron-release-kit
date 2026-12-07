@@ -207,3 +207,52 @@ jobs:
         env:
           SPARKLE_PRIVATE_KEY: ${{ needs.keys.outputs.private }}
         run: bash "$GITHUB_WORKSPACE/test/fixtures/upgrade-macos.sh" test
+
+  # Windows / Linux 真实升级测试（electron-updater）：在对应架构的 runner 上现场构建旧版 1.0.0 与新版 1.0.1，
+  # 本地 HTTP 服务提供新版的更新清单与安装包。Windows 把两个架构的安装包都构建出来，汇总成一份
+  # latest.yml（x64 排最前）——与真实发布一致，ARM 设备要在这份清单里选到自己的安装包。
+  # 先跑反例（安装包被改坏一个字节必须被拒绝），再跑正例（旧版升级到新版并重启，进程架构与 runner 一致）。
+  # 不需要 Sparkle 密钥，也不访问 GitHub。
+  upgrade-win-linux:
+    name: ${{ matrix.platform }}-${{ matrix.arch }} 真实升级（electron-updater）
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-2025
+            platform: win
+            arch: x64
+          - os: windows-11-arm
+            platform: win
+            arch: arm64
+          - os: ubuntu-24.04
+            platform: linux
+            arch: x64
+          - os: ubuntu-24.04-arm
+            platform: linux
+            arch: arm64
+    env:
+      ERK_TARGET_PLATFORM: ${{ matrix.platform }}
+      ERK_TARGET_ARCH: ${{ matrix.arch }}
+    steps:
+      # Windows runner 的 git 默认把 LF 改写成 CRLF；打包必须用仓库里的原始行尾。
+      - run: git config --global core.autocrlf false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '22'
+          package-manager-cache: false
+      - name: 安装依赖
+        run: |
+          npm ci --no-audit --no-fund
+          npm ci --prefix examples/plain --no-audit --no-fund
+      - name: 构建旧版 1.0.0
+        run: node test/fixtures/upgrade-electron-updater.mjs build-old
+      - name: 构建新版 1.0.1
+        run: node test/fixtures/upgrade-electron-updater.mjs build-new
+      - name: 汇总清单、起本地服务并演练升级
+        run: node test/fixtures/upgrade-electron-updater.mjs test

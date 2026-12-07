@@ -95,10 +95,8 @@ case "${PHASE}" in
   build-old)
     rm -rf "${WORK}"
     mkdir -p "${WORK}/install" "${WORK}/install2" "${WORK}/old-app-backup" "${WORK}/logs"
-    # 一次性版本的发布说明：测试自己生成，不进仓库（mac-artifacts 按 changelogs 模板读取）。
-    mkdir -p changelogs
-    printf '# 1.0.0\n\n升级测试的旧版：演练已安装用户的自动升级。\n' > "changelogs/release-notes-v${OLD_VERSION}.md"
-    printf '# 1.0.1\n\n升级测试的新版：appcast 与更新包由本地服务提供。\n' > "changelogs/release-notes-v${NEW_VERSION}.md"
+    # 发布说明不用另写：kit 读的是 package.json 版本号对应的那一份（示例里是 v0.0.1），
+    # 钩子按实际打包的版本号把它写成 release-notes-v<版本>.md。
     npm run build
     node node_modules/electron-release-kit/cli.mjs build --mac --arm64 "-c.extraMetadata.version=${OLD_VERSION}" --publish never
     cp -R "dist/mac-arm64/${BUNDLE}" "${WORK}/old-app-backup/${BUNDLE}"
