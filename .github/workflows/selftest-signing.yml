@@ -67,11 +67,12 @@ jobs:
           openssl req -x509 -newkey rsa:2048 -keyout key.pem -out cert.pem -days 2 -nodes \
             -config openssl-signing.cnf
           # LibreSSL 默认导出的 p12（RC2-40 + SHA-1）能被 security 导入；OpenSSL 3+ 需要 -legacy。
-          if openssl pkcs12 -export -help 2>&1 | grep -q -- '-legacy'; then
-            LEGACY='-legacy'
-          else
-            LEGACY=''
-          fi
+          # 先存到变量再判断：pipefail 下 `… | grep -q` 会有 SIGPIPE 竞态（shellcheck SC2337）。
+          PKCS12_HELP=$(openssl pkcs12 -export -help 2>&1 || true)
+          case "$PKCS12_HELP" in
+            *-legacy*) LEGACY='-legacy' ;;
+            *) LEGACY='' ;;
+          esac
           # shellcheck disable=SC2086
           openssl pkcs12 -export ${LEGACY} -out cert.p12 -inkey key.pem -in cert.pem \
             -passout pass:erk-selfsigned
@@ -109,7 +110,9 @@ jobs:
                         "$APP/Contents/Frameworks/Sparkle.framework" \
                         "$APP"; do
             echo "== $target"
-            codesign -dv --verbose=4 "$target" 2>&1 | grep -q '^Authority=ERK Signing Test$' || {
+            # 同上：不用 `codesign … | grep -q`，先落到文件再查。
+            codesign -dv --verbose=4 "$target" > identity.txt 2>&1
+            grep -q '^Authority=ERK Signing Test$' identity.txt || {
               echo "::error::$target 不是用自签证书签的"
               exit 1
             }
@@ -118,7 +121,7 @@ jobs:
       - name: 清理现场生成的证书
         if: always()
         working-directory: examples/plain
-        run: rm -f key.pem cert.pem cert.p12 openssl-signing.cnf codesign-identity.txt
+        run: rm -f key.pem cert.pem cert.p12 openssl-signing.cnf codesign-identity.txt identity.txt
 
   windows:
     name: Windows 带证书打包与发布者核对
