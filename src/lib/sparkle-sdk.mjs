@@ -170,7 +170,7 @@ const EXTRACTED = '.erk-extracted'
  * 可能误删其它进程刚发布完的目录，或因目录中途被替换而抛 ENOTEMPTY。
  * 所以先把半成品原子挪到独占名字（rename 失败即被其它进程挪走），发布自己的目录之后才删它。
  */
-function extract(archive, dir, flags) {
+function extract(archive, dir, flags, log = console.log) {
   if (existsSync(join(dir, EXTRACTED))) return
   mkdirSync(dirname(dir), { recursive: true })
   const pending = join(dirname(dir), `.${basename(dir)}.${randomBytes(6).toString('hex')}.extract`)
@@ -208,7 +208,14 @@ function extract(archive, dir, flags) {
   } finally {
     rmSync(pending, { recursive: true, force: true })
     // 挪走的半成品在发布成功之后才删：删的始终是独占名字下的目录。
-    if (stolen) rmSync(stale, { recursive: true, force: true })
+    // 删不掉也不影响使用：新目录已经就位，留下的只是一个独占名字的旧目录。提醒一句，不让构建因为清理失败而中断。
+    if (stolen) {
+      try {
+        rmSync(stale, { recursive: true, force: true })
+      } catch (error) {
+        log(`[sparkle] 旧版本留下的缓存目录已挪走但删不掉，可以手动删除：${stale}（${error.code}）`)
+      }
+    }
   }
 }
 
@@ -219,7 +226,7 @@ export function prepareSparkleSdk({ projectDir = process.cwd(), log = console.lo
   const archive = join(root, `sparkle-${sparklePin.sparkle.version}.tar.xz`)
   obtain(archive, sparklePin.sparkle, log)
   const sdkRoot = join(root, sparklePin.sparkle.version)
-  extract(archive, sdkRoot, ['-xf'])
+  extract(archive, sdkRoot, ['-xf'], log)
   return sdkRoot
 }
 
@@ -232,7 +239,7 @@ export function prepareElectronHeaders(
   const archive = join(root, `node-v${headers.version}-headers.tar.gz`)
   obtain(archive, headers, log)
   const dir = join(root, `v${headers.version}`)
-  extract(archive, dir, ['-xzf'])
+  extract(archive, dir, ['-xzf'], log)
   return join(dir, 'node_headers', 'include', 'node')
 }
 
