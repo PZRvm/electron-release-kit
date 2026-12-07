@@ -455,7 +455,11 @@ function installedState(installDir) {
   }
 }
 
-/** 新版本启动的两种依据：重启后的进程自己写了事件日志（带着 pid 与架构），或者安装目录与运行中的进程。 */
+/**
+ * “升级完成”有两条依据，以先出现的为准：重启后的新进程自己写了 app-start（带 pid 与架构）；
+ * 或者旧进程已退出、安装目录里是新版本（环境变量没有传给新进程时用这条）。
+ * 两条都要等到有应用在运行才算完：安装程序替换文件时，安装目录会短暂没有主程序，装完新进程才起来。
+ */
 async function positiveCase({ exe, installer, installDir, requests }) {
   console.log('== 正例：旧版升级到新版并重启 ==')
   const logFile = join(WORK, 'logs', 'positive.log')
@@ -463,15 +467,21 @@ async function positiveCase({ exe, installer, installDir, requests }) {
   const pid = launch(exe, logFile)
   console.log(`旧版已启动（pid ${pid}），等待发现 → 下载 → 校验 → 安装 → 重启…`)
   const isStart = (event) => event.type === 'app-start'
-  let events = await waitForEvents(
+  const hasNewStart = (list) =>
+    list.some((event) => isStart(event) && event.version === NEW_VERSION)
+  const isInstalledNew = () =>
+    String(installedState(installDir).productVersion).startsWith(NEW_VERSION)
+  await waitForEvents(
     logFile,
-    (list) =>
-      list.some((event) => isStart(event) && event.version === NEW_VERSION) ||
-      (!alive(pid) && String(installedState(installDir).productVersion).startsWith(NEW_VERSION)),
+    (list) => hasNewStart(list) || (!alive(pid) && isInstalledNew()),
     6 * 60 * 1000
   )
+  const running = await waitFor(
+    () => hasNewStart(readEvents(logFile)) || installedState(installDir).running === true,
+    2 * 60 * 1000
+  )
   // 重启后的新进程还会再检查一次更新：版本相同，应当报告“没有可用更新”。
-  events = await waitForEvents(
+  const events = await waitForEvents(
     logFile,
     (list) => list.some((event) => event.type === 'eu-update-not-available'),
     30 * 1000
@@ -483,14 +493,13 @@ async function positiveCase({ exe, installer, installDir, requests }) {
   ) {
     problems.push('没有走到“下载完成”')
   }
-  // 首选的依据：新进程写的 app-start（pid 不同、架构与本 runner 一致）。
+  if (!running) problems.push('升级后没有应用在运行')
+  // 进程架构以新进程写的 app-start 为准：pid 不同、架构与本 runner 一致。
   const fresh = events.filter((event) => isStart(event) && event.version === NEW_VERSION)
-  if (fresh.length) {
-    if (fresh.some((event) => event.pid === pid)) problems.push('“新版本”是原来的进程')
-    const arches = [...new Set(fresh.map((event) => event.arch))]
-    if (arches.length !== 1 || arches[0] !== ARCH) {
-      problems.push(`重启后的进程架构是 ${arches.join('、')}，应为 ${ARCH}`)
-    }
+  if (fresh.some((event) => event.pid === pid)) problems.push('“新版本”是原来的进程')
+  const arches = [...new Set(fresh.map((event) => event.arch))]
+  if (arches.length > 1 || (arches.length === 1 && arches[0] !== ARCH)) {
+    problems.push(`重启后的进程架构是 ${arches.join('、')}，应为 ${ARCH}`)
   }
   if (!(await waitFor(() => !alive(pid), 60 * 1000))) problems.push('旧进程没有退出')
   // 下载到的必须是本架构的安装包，而且要完整；Windows 上不能是合并清单里另一个架构的那一个。
@@ -513,12 +522,9 @@ async function positiveCase({ exe, installer, installDir, requests }) {
   const state = installedState(installDir)
   console.log(`安装目录的状态：${JSON.stringify(state)}`)
   if (!String(state.productVersion).startsWith(NEW_VERSION)) problems.push('安装目录里不是新版本')
-  if (PLATFORM === 'win' && !state.running && !fresh.length)
-    problems.push('安装目录里是新版本，但没有应用在运行')
   if (!fresh.length) {
-    // 兜底的依据：旧进程退出、安装目录是新版本、下载的是本架构的安装包。
     console.log(
-      '提醒：重启后的进程没有写事件日志（环境变量没有传过去），版本与架构以安装目录和下载记录为准'
+      '提醒：重启后的进程没有写事件日志（环境变量没有传过去），版本以安装目录和下载记录为准'
     )
   }
   if (
