@@ -5,6 +5,7 @@
 - [`docs/workflow/git-workflow.md`](docs/workflow/git-workflow.md)：分支与合并的工作流。功能分支从 `dev` 切出，通过 PR 合并进 `dev`；`main` 只在发版时更新。
 - [`docs/development.md`](docs/development.md)：本机怎么跑测试和检查、CI 做了什么、怎么发版。
 - [`docs/configuration.md`](docs/configuration.md)：`release-kit.config.json`、工作流输入与环境变量。
+- [`docs/architecture.md`](docs/architecture.md)：代码结构。`src/lib` 按功能分了 7 个目录，目录之间只能往下依赖；改源码前先看它。
 
 面向使用者的文档有三种语言：`docs/`（简体中文）、`docs/en/`、`docs/zh-TW/`。行为有变化时三份要同步。
 

@@ -14,9 +14,8 @@ import {
 } from 'node:fs'
 import { join } from 'node:path'
 import { test } from 'node:test'
-import { pathToFileURL } from 'node:url'
 import { tempDir, write } from './helpers.mjs'
-import { download, prepareElectronHeaders } from '../src/lib/sparkle-sdk.mjs'
+import { download, prepareElectronHeaders } from '../src/lib/sparkle/sparkle-sdk.mjs'
 
 const VERSION = '33.4.11'
 const ARCHIVE = `node-v${VERSION}-headers.tar.gz`
@@ -153,7 +152,7 @@ test(
     const { url } = await serve(t, body)
     const dir = tempDir('erk-dl-race-')
     const file = join(dir, 'headers.tar.gz')
-    const module = pathToFileURL(join(process.cwd(), 'src', 'lib', 'sparkle-sdk.mjs')).href
+    const module = new URL('../src/lib/sparkle/sparkle-sdk.mjs', import.meta.url).href
     const script = `
     const { download } = await import(${JSON.stringify(module)})
     download(process.argv[1], process.argv[2], { sha256: process.argv[3], delay: () => 0 })

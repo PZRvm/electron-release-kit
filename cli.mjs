@@ -5,23 +5,23 @@ import {
   buildCommand,
   macArtifactsCommand,
   workflowCheckCommand
-} from './src/lib/flow-build.mjs'
+} from './src/lib/build/flow-build.mjs'
 import {
   checksumsCommand,
   collectCommand,
   publishCommand,
   versionCommand
-} from './src/lib/flow-release.mjs'
-import { VALUE_OPTIONS, option, parseCommandLine } from './src/lib/cli-args.mjs'
-import { getCliMessages, promptLocale, resolveLocale } from './src/lib/i18n.mjs'
-import { kitVersion } from './src/lib/sparkle-sdk.mjs'
+} from './src/lib/release/flow-release.mjs'
+import { VALUE_OPTIONS, option, parseCommandLine } from './src/lib/cli/cli-args.mjs'
+import { getCliMessages, promptLocale, resolveLocale } from './src/lib/cli/i18n.mjs'
+import { kitVersion } from './src/lib/sparkle/sparkle-sdk.mjs'
 import {
   headersCommand,
   initCommand,
   keysCheckCommand,
   keysGenerateCommand,
   nativeSmokeCommand
-} from './src/lib/tools.mjs'
+} from './src/lib/cli/tools.mjs'
 
 const PLATFORMS = { mac: 'darwin', win: 'win32', linux: 'linux' }
 

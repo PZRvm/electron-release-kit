@@ -9,8 +9,8 @@ import {
   renderAppcast,
   signArchive,
   validateAppcast
-} from '../src/lib/appcast.mjs'
-import { takePrivateKey } from '../src/lib/flow-build.mjs'
+} from '../src/lib/update/appcast.mjs'
+import { takePrivateKey } from '../src/lib/build/flow-build.mjs'
 import { makeKeys, signEd25519, tempDir, write } from './helpers.mjs'
 
 const repository = { owner: 'octo', repo: 'app' }

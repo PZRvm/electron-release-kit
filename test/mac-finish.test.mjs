@@ -13,11 +13,11 @@ import {
   releaseUrls,
   validateAppcast,
   validateArchive
-} from '../src/lib/appcast.mjs'
-import { defaultConfig } from '../src/lib/config.mjs'
-import { appcastTarget, verifyArchivedApp, verifyDmgApp } from '../src/lib/flow-build.mjs'
-import { publicKey } from '../src/lib/keys.mjs'
-import { resolvePlan } from '../src/lib/plan.mjs'
+} from '../src/lib/update/appcast.mjs'
+import { defaultConfig } from '../src/lib/config/config.mjs'
+import { appcastTarget, verifyArchivedApp, verifyDmgApp } from '../src/lib/build/flow-build.mjs'
+import { publicKey } from '../src/lib/sparkle/keys.mjs'
+import { resolvePlan } from '../src/lib/plan/plan.mjs'
 import { makeKeys, tempDir, testCacheDir, write } from './helpers.mjs'
 
 const require = createRequire(import.meta.url)

@@ -8,7 +8,7 @@ import { writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { test } from 'node:test'
 import fc from 'fast-check'
-import { renderAppcast, validateAppcast } from '../src/lib/appcast.mjs'
+import { renderAppcast, validateAppcast } from '../src/lib/update/appcast.mjs'
 import { makeKeys, signEd25519, tempDir, write } from './helpers.mjs'
 
 const repository = { owner: 'octo', repo: 'app' }

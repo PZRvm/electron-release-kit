@@ -2,7 +2,7 @@
 // version 是版本门禁，只用 Node 内置模块，可在 npm ci 之前运行。
 import { appendFileSync, existsSync, readFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
-import { TARGETS, loadKitConfig, resolveTargets } from './config.mjs'
+import { TARGETS, loadKitConfig, resolveTargets } from '../config/config.mjs'
 import { checkCompatibility } from './compatibility.mjs'
 import {
   collectAssets,
@@ -11,13 +11,17 @@ import {
   publishRelease,
   renderReleaseBody
 } from './github-release.mjs'
-import { manifestPath } from './manifest.mjs'
-import { loadPlan } from './plan.mjs'
-import { readPlanReleaseNotes } from './release-notes.mjs'
+import { manifestPath } from '../plan/manifest.mjs'
+import { loadPlan } from '../plan/plan.mjs'
+import { readPlanReleaseNotes } from '../update/release-notes.mjs'
 import { readReleasePlan, verifyPlannedAssets, writeReleasePlan } from './release-plan.mjs'
-import { kitVersion } from './sparkle-sdk.mjs'
-import { assertPublicRepository } from './update-source.mjs'
-import { installerFolder, prepareUpdateAssets, validateUpdateAssets } from './update-assets.mjs'
+import { kitVersion } from '../sparkle/sparkle-sdk.mjs'
+import { assertPublicRepository } from '../update/update-source.mjs'
+import {
+  installerFolder,
+  prepareUpdateAssets,
+  validateUpdateAssets
+} from '../update/update-assets.mjs'
 import { checkVersion } from './version-gate.mjs'
 
 const PLATFORM_LABELS = {

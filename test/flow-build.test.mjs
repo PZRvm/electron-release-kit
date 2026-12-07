@@ -5,8 +5,8 @@ import { join } from 'node:path'
 import { createRequire } from 'node:module'
 import { pathToFileURL } from 'node:url'
 import { test } from 'node:test'
-import { loadBuilderConfig } from '../src/lib/builder-config.mjs'
-import { defaultConfig } from '../src/lib/config.mjs'
+import { loadBuilderConfig } from '../src/lib/config/builder-config.mjs'
+import { defaultConfig } from '../src/lib/config/config.mjs'
 import {
   KIT_HOOK_SPECIFIER,
   applyReleaseDefaults,
@@ -20,9 +20,9 @@ import {
   WORKFLOW_CAPABILITIES_OK,
   writeChain,
   writeGeneratedConfig
-} from '../src/lib/flow-build.mjs'
-import { resolvePlan } from '../src/lib/plan.mjs'
-import { kitRoot, kitVersion } from '../src/lib/sparkle-sdk.mjs'
+} from '../src/lib/build/flow-build.mjs'
+import { resolvePlan } from '../src/lib/plan/plan.mjs'
+import { kitRoot, kitVersion } from '../src/lib/sparkle/sparkle-sdk.mjs'
 import { commitAll, initRepo, json, tempDir, write } from './helpers.mjs'
 
 const require = createRequire(import.meta.url)

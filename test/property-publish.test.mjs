@@ -9,8 +9,8 @@ import { readFileSync, writeFileSync } from 'node:fs'
 import { basename, join } from 'node:path'
 import { test } from 'node:test'
 import fc from 'fast-check'
-import { makeLatestFor, publishRelease } from '../src/lib/github-release.mjs'
-import { resolveRepository } from '../src/lib/config.mjs'
+import { makeLatestFor, publishRelease } from '../src/lib/release/github-release.mjs'
+import { resolveRepository } from '../src/lib/config/config.mjs'
 import { randomFile, tempDir } from './helpers.mjs'
 
 const COMMIT = 'a'.repeat(40)

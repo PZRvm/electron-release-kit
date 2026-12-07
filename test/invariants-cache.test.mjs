@@ -5,9 +5,8 @@ import { join } from 'node:path'
 import { test } from 'node:test'
 import { spawnSync } from 'node:child_process'
 import { copyFileSync, existsSync, mkdirSync, readdirSync, rmSync } from 'node:fs'
-import { pathToFileURL } from 'node:url'
 import { json, tempDir, testCacheDir } from './helpers.mjs'
-import { prepareSparkleSdk, sparklePin } from '../src/lib/sparkle-sdk.mjs'
+import { prepareSparkleSdk, sparklePin } from '../src/lib/sparkle/sparkle-sdk.mjs'
 
 const mac = process.platform === 'darwin' ? test : test.skip
 
@@ -30,7 +29,7 @@ async function seedStaleCache(cache) {
   mkdirSync(join(cache, 'sparkle-sdk'))
   const archive = `sparkle-${sparklePin.sparkle.version}.tar.xz`
   copyFileSync(join(testCacheDir(), 'sparkle-sdk', archive), join(cache, 'sparkle-sdk', archive))
-  const url = pathToFileURL(join(process.cwd(), 'src', 'lib', 'sparkle-sdk.mjs')).href
+  const url = new URL('../src/lib/sparkle/sparkle-sdk.mjs', import.meta.url).href
   const seedScript = `
     const { prepareSparkleSdk } = await import(${JSON.stringify(url)})
     prepareSparkleSdk({ projectDir: process.env.ERK_CACHE_DIR, log: () => {} })

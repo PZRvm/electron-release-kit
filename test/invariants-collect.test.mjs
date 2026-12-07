@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { test } from 'node:test'
-import { prepareUpdateAssets } from '../src/lib/update-assets.mjs'
+import { prepareUpdateAssets } from '../src/lib/update/update-assets.mjs'
 import { MAC_ONLY, NOTES, buildFixture, plan } from './fixtures/release-assets.mjs'
 import { json } from './helpers.mjs'
 

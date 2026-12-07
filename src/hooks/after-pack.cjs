@@ -26,9 +26,9 @@ async function loadHook(specifier, projectDir) {
 
 async function afterPack(context) {
   const projectDir = context.packager.projectDir || process.cwd()
-  const { loadKitConfig } = await lib('config.mjs')
+  const { loadKitConfig } = await lib('config/config.mjs')
   const { config } = await loadKitConfig(projectDir)
-  const app = await lib('mac-app.mjs')
+  const app = await lib('build/mac-app.mjs')
   const arch = app.ARCH_BY_NUMBER[context.arch]
   if (!arch) throw new Error(`electron-release-kit 只支持 arm64 / x64，当前架构：${context.arch}`)
   // 消费方自己的钩子先执行，之后才写入 Sparkle，保证它们看到的是原始产物。

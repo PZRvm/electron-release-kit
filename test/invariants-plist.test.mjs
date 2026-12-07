@@ -8,7 +8,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
-import { COMPOSITE, readPlistDict, sameScalar } from '../src/lib/plist.mjs'
+import { COMPOSITE, readPlistDict, sameScalar } from '../src/lib/sparkle/plist.mjs'
 
 const mac = process.platform === 'darwin' ? test : test.skip
 
@@ -346,7 +346,7 @@ mac(
       file,
       '<?xml version="1.0" encoding="UTF-8"?>\n<plist version="1.0">\n<dict>\n</dict>\n</plist>\n'
     )
-    // 与 kit（src/lib/mac-app.mjs 的 escapePlist）相同的写法：值加引号，反斜杠与引号前面再加一个反斜杠。
+    // 与 kit（src/lib/build/mac-app.mjs 的 escapePlist）相同的写法：值加引号，反斜杠与引号前面再加一个反斜杠。
     const quote = (value) => `"${String(value).replace(/[\\"]/g, (character) => `\\${character}`)}"`
     const values = [
       ['S1', 'string', 'com.octo.demo'],

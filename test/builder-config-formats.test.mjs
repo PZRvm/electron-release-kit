@@ -8,8 +8,8 @@ import { mkdirSync, symlinkSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { test } from 'node:test'
-import { assertSerializableConfig, loadBuilderConfig } from '../src/lib/builder-config.mjs'
-import { writeGeneratedConfig } from '../src/lib/flow-build.mjs'
+import { assertSerializableConfig, loadBuilderConfig } from '../src/lib/config/builder-config.mjs'
+import { writeGeneratedConfig } from '../src/lib/build/flow-build.mjs'
 import { tempDir } from './helpers.mjs'
 
 const require = createRequire(import.meta.url)

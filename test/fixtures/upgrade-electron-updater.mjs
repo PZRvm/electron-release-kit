@@ -33,9 +33,9 @@ import { createRequire } from 'node:module'
 import { homedir } from 'node:os'
 import { basename, dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { manifestName } from '../../src/lib/manifest.mjs'
-import { artifactNames, installerOf, targetArtifacts } from '../../src/lib/plan.mjs'
-import { installerFolder } from '../../src/lib/update-assets.mjs'
+import { manifestName } from '../../src/lib/plan/manifest.mjs'
+import { artifactNames, installerOf, targetArtifacts } from '../../src/lib/plan/plan.mjs'
+import { installerFolder } from '../../src/lib/update/update-assets.mjs'
 
 const REPO = fileURLToPath(new URL('../..', import.meta.url))
 const APP = join(REPO, 'examples', 'plain')
@@ -286,9 +286,13 @@ async function mergeRelease() {
     { readReleaseNotes },
     { prepareUpdateAssets }
   ] = await Promise.all(
-    ['config.mjs', 'builder-config.mjs', 'plan.mjs', 'release-notes.mjs', 'update-assets.mjs'].map(
-      (name) => import(new URL(`../../src/lib/${name}`, import.meta.url).href)
-    )
+    [
+      'config/config.mjs',
+      'config/builder-config.mjs',
+      'plan/plan.mjs',
+      'update/release-notes.mjs',
+      'update/update-assets.mjs'
+    ].map((file) => import(new URL(`../../src/lib/${file}`, import.meta.url).href))
   )
   const { config } = await loadKitConfig(APP)
   const { config: builderConfig } = await loadBuilderConfig(APP)

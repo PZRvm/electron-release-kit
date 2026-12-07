@@ -5,8 +5,8 @@ import { readFileSync } from 'node:fs'
 import { basename } from 'node:path'
 import { join } from 'node:path'
 import { test } from 'node:test'
-import { publishRelease } from '../src/lib/github-release.mjs'
-import { publishCommand } from '../src/lib/flow-release.mjs'
+import { publishRelease } from '../src/lib/release/github-release.mjs'
+import { publishCommand } from '../src/lib/release/flow-release.mjs'
 import { randomFile, tempDir, write } from './helpers.mjs'
 
 const COMMIT = 'a'.repeat(40)

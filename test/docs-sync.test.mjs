@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { createRequire } from 'node:module'
 import { test } from 'node:test'
-import { defaultConfig, TARGETS } from '../src/lib/config.mjs'
+import { defaultConfig, TARGETS } from '../src/lib/config/config.mjs'
 
 const require = createRequire(import.meta.url)
 const yaml = require('js-yaml')

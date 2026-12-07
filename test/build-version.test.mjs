@@ -11,7 +11,7 @@ import { join } from 'node:path'
 import { createRequire } from 'node:module'
 import { test } from 'node:test'
 import fc from 'fast-check'
-import { renderAppcast, validateAppcast } from '../src/lib/appcast.mjs'
+import { renderAppcast, validateAppcast } from '../src/lib/update/appcast.mjs'
 import {
   BUILD_NUMBER_ENVS,
   assertSupportedBuildNumber,
@@ -19,8 +19,8 @@ import {
   compareBuildVersions,
   isBuildVersion,
   recordedBuildVersion
-} from '../src/lib/build-version.mjs'
-import { checkCompatibility } from '../src/lib/compatibility.mjs'
+} from '../src/lib/plan/build-version.mjs'
+import { checkCompatibility } from '../src/lib/release/compatibility.mjs'
 import { makeKeys, signEd25519, tempDir, write } from './helpers.mjs'
 
 const require = createRequire(import.meta.url)

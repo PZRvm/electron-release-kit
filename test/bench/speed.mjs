@@ -34,23 +34,27 @@ import {
   signArchive,
   validateAppcast,
   validateArchive
-} from '../../src/lib/appcast.mjs'
-import { loadKitConfig, resolveTargets } from '../../src/lib/config.mjs'
+} from '../../src/lib/update/appcast.mjs'
+import { loadKitConfig, resolveTargets } from '../../src/lib/config/config.mjs'
 import {
   appcastTarget,
   macArtifactsCommand,
   verifyArchivedApp,
   verifyDmgApp,
   verifySignature
-} from '../../src/lib/flow-build.mjs'
-import { checksumsCommand, collectCommand, publishCommand } from '../../src/lib/flow-release.mjs'
-import { collectAssets } from '../../src/lib/github-release.mjs'
-import { generateSparkleKeys } from '../../src/lib/keys.mjs'
+} from '../../src/lib/build/flow-build.mjs'
+import {
+  checksumsCommand,
+  collectCommand,
+  publishCommand
+} from '../../src/lib/release/flow-release.mjs'
+import { collectAssets } from '../../src/lib/release/github-release.mjs'
+import { generateSparkleKeys } from '../../src/lib/sparkle/keys.mjs'
 import {
   readReleasePlan,
   verifyPlannedAssets,
   writeReleasePlan
-} from '../../src/lib/release-plan.mjs'
+} from '../../src/lib/release/release-plan.mjs'
 import {
   buildBridge,
   hashFile,
@@ -59,12 +63,12 @@ import {
   prepareElectronHeaders,
   prepareSparkleSdk,
   resolveElectronHeaders
-} from '../../src/lib/sparkle-sdk.mjs'
+} from '../../src/lib/sparkle/sparkle-sdk.mjs'
 import {
   prepareUpdateAssets,
   validateChannelYml,
   validateUpdateAssets
-} from '../../src/lib/update-assets.mjs'
+} from '../../src/lib/update/update-assets.mjs'
 
 const require = createRequire(import.meta.url)
 const args = process.argv.slice(2)

@@ -5,7 +5,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import fc from 'fast-check'
-import { checkCompatibility, publishedTargets } from '../src/lib/compatibility.mjs'
+import { checkCompatibility, publishedTargets } from '../src/lib/release/compatibility.mjs'
 
 const ALL_TARGETS = ['mac-arm64', 'mac-x64', 'win-x64', 'win-arm64', 'linux-x64', 'linux-arm64']
 

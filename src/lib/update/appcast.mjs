@@ -4,11 +4,11 @@ import { verify } from 'node:crypto'
 import { readFileSync, statSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { createRequire } from 'node:module'
-import { isBuildVersion } from './build-version.mjs'
-import { publicKey, validateSigningKeys } from './keys.mjs'
-import { readPlistDict, sameScalar } from './plist.mjs'
-import { artifactNames } from './plan.mjs'
-import { ARCHS, prepareSparkleSdk, STABLE_VERSION } from './sparkle-sdk.mjs'
+import { isBuildVersion } from '../plan/build-version.mjs'
+import { publicKey, validateSigningKeys } from '../sparkle/keys.mjs'
+import { readPlistDict, sameScalar } from '../sparkle/plist.mjs'
+import { artifactNames } from '../plan/plan.mjs'
+import { ARCHS, prepareSparkleSdk, STABLE_VERSION } from '../sparkle/sparkle-sdk.mjs'
 
 const requireKit = createRequire(import.meta.url)
 

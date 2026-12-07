@@ -2,7 +2,7 @@
 import { existsSync, readFileSync, statSync } from 'node:fs'
 import { basename, join, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
-import { sparklePin } from './sparkle-sdk.mjs'
+import { sparklePin } from '../sparkle/sparkle-sdk.mjs'
 
 export const CONFIG_FILES = [
   'release-kit.config.mjs',

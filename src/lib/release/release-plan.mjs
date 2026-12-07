@@ -3,10 +3,10 @@
 // 也就不会在有写权限的环境里运行项目代码。
 import { lstatSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { isBuildVersion } from './build-version.mjs'
-import { TARGETS, isPlainObject } from './config.mjs'
-import { STABLE_VERSION, hashFile, kitVersion } from './sparkle-sdk.mjs'
-import { CHECKSUMS_FILE } from './update-assets.mjs'
+import { isBuildVersion } from '../plan/build-version.mjs'
+import { TARGETS, isPlainObject } from '../config/config.mjs'
+import { STABLE_VERSION, hashFile, kitVersion } from '../sparkle/sparkle-sdk.mjs'
+import { CHECKSUMS_FILE } from '../update/update-assets.mjs'
 
 export const PLAN_VERSION = 1
 

@@ -14,18 +14,18 @@ import { join } from 'node:path'
 import { createRequire } from 'node:module'
 import { PassThrough } from 'node:stream'
 import { test } from 'node:test'
-import { WORKFLOW_CAPABILITIES } from '../src/lib/flow-build.mjs'
-import { parseLocaleChoice, promptLocale, resolveLocale } from '../src/lib/i18n.mjs'
-import { generateSparkleKeys } from '../src/lib/keys.mjs'
-import { kitVersion } from '../src/lib/sparkle-sdk.mjs'
+import { WORKFLOW_CAPABILITIES } from '../src/lib/build/flow-build.mjs'
+import { parseLocaleChoice, promptLocale, resolveLocale } from '../src/lib/cli/i18n.mjs'
+import { generateSparkleKeys } from '../src/lib/sparkle/keys.mjs'
+import { kitVersion } from '../src/lib/sparkle/sparkle-sdk.mjs'
 import {
   assertPrivateKeyMode,
   initCommand,
   keysCheckCommand,
   keysGenerateCommand,
   renderWorkflow
-} from '../src/lib/tools.mjs'
-import { validateSigningKeys } from '../src/lib/keys.mjs'
+} from '../src/lib/cli/tools.mjs'
+import { validateSigningKeys } from '../src/lib/sparkle/keys.mjs'
 import { commitAll, initRepo, tempDir } from './helpers.mjs'
 
 const require = createRequire(import.meta.url)

@@ -4,12 +4,12 @@ import { join } from 'node:path'
 import { createRequire } from 'node:module'
 import { readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { test } from 'node:test'
-import { resolveTargets } from '../src/lib/config.mjs'
+import { resolveTargets } from '../src/lib/config/config.mjs'
 import {
   prepareUpdateAssets,
   validateChannelYml,
   validateUpdateAssets
-} from '../src/lib/update-assets.mjs'
+} from '../src/lib/update/update-assets.mjs'
 import {
   ALL_TARGETS,
   BASE_TARGETS,

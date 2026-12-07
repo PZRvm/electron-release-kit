@@ -13,10 +13,10 @@ import {
 } from 'node:fs'
 import { join } from 'node:path'
 import { test } from 'node:test'
-import { defaultConfig } from '../src/lib/config.mjs'
-import { embedSparkle } from '../src/lib/mac-app.mjs'
-import { readPlistDict, COMPOSITE } from '../src/lib/plist.mjs'
-import { cacheDir, kitVersion, sparklePin } from '../src/lib/sparkle-sdk.mjs'
+import { defaultConfig } from '../src/lib/config/config.mjs'
+import { embedSparkle } from '../src/lib/build/mac-app.mjs'
+import { readPlistDict, COMPOSITE } from '../src/lib/sparkle/plist.mjs'
+import { cacheDir, kitVersion, sparklePin } from '../src/lib/sparkle/sparkle-sdk.mjs'
 import { makeKeys, tempDir, testCacheDir, write } from './helpers.mjs'
 
 const mac = process.platform === 'darwin' ? test : test.skip

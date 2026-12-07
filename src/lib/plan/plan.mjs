@@ -2,9 +2,9 @@
 // 供打包钩子、appcast 生成、附件校验和发布共用，保证各环节使用同一组名称与地址。
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
-import { loadBuilderConfig } from './builder-config.mjs'
-import { loadKitConfig, resolveBaseName, resolveRepository } from './config.mjs'
-import { resolveElectronHeaders, STABLE_VERSION } from './sparkle-sdk.mjs'
+import { loadBuilderConfig } from '../config/builder-config.mjs'
+import { loadKitConfig, resolveBaseName, resolveRepository } from '../config/config.mjs'
+import { resolveElectronHeaders, STABLE_VERSION } from '../sparkle/sparkle-sdk.mjs'
 
 export function readPackage(projectDir = process.cwd()) {
   const pkg = JSON.parse(readFileSync(resolve(projectDir, 'package.json'), 'utf8'))

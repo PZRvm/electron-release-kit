@@ -2,8 +2,8 @@
 // 六个目标的文件名对任意合法包名与版本互不冲突。
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { parseReleasePlan } from '../src/lib/release-plan.mjs'
-import { artifactNames } from '../src/lib/plan.mjs'
+import { parseReleasePlan } from '../src/lib/release/release-plan.mjs'
+import { artifactNames } from '../src/lib/plan/plan.mjs'
 
 const VALID = {
   planVersion: 1,
