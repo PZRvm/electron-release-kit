@@ -9,6 +9,10 @@ import { checkCompatibility, publishedTargets } from '../src/lib/compatibility.m
 
 const ALL_TARGETS = ['mac-arm64', 'mac-x64', 'win-x64', 'win-arm64', 'linux-x64', 'linux-arm64']
 
+// raised 的顺序由 targets 的顺序决定，断言前按目标名排序；排序两个对象数组时不能省比较函数
+// （不传时全部变成 "[object Object]"，等于没排序，mac-x64 排在 mac-arm64 前面时就会误报）。
+const byTarget = (a, b) => a.target.localeCompare(b.target)
+
 // 六个目标的安装包 / 更新清单文件名约定（plan.mjs artifactNames）。
 const assetNameFor = {
   'mac-arm64': (v) => `appcast-arm64.xml`,
@@ -121,12 +125,12 @@ test('属性（隐患 4）：checkCompatibility 的规则表——dropped 与 ra
           {
             previous: result.previous,
             dropped: [...result.dropped].sort(),
-            raised: [...result.raised].sort()
+            raised: [...result.raised].sort(byTarget)
           },
           {
             previous: previousVersion,
             dropped: [...dropped].sort(),
-            raised: raised.sort((a, b) => a.target.localeCompare(b.target))
+            raised: [...raised].sort(byTarget)
           }
         )
       }
