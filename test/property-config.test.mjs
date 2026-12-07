@@ -8,8 +8,8 @@ import { readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { test } from 'node:test'
 import fc from 'fast-check'
-import { loadBuilderConfig, BUILDER_CONFIG_ENV } from '../src/lib/builder-config.mjs'
-import { updateSourcePath } from '../src/lib/update-source.mjs'
+import { loadBuilderConfig, BUILDER_CONFIG_ENV } from '../src/lib/config/builder-config.mjs'
+import { updateSourcePath } from '../src/lib/update/update-source.mjs'
 import { tempDir } from './helpers.mjs'
 
 // 内置加载器支持的候选文件与极简有效内容（顺序即 electron-builder 的查找顺序）。

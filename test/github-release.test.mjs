@@ -12,7 +12,7 @@ import {
   publishRelease,
   renderReleaseBody,
   retry
-} from '../src/lib/github-release.mjs'
+} from '../src/lib/release/github-release.mjs'
 import { randomFile, tempDir, write } from './helpers.mjs'
 
 const COMMIT = 'a'.repeat(40)

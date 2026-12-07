@@ -3,8 +3,12 @@ import { spawnSync } from 'node:child_process'
 import { chmodSync, cpSync, existsSync, readFileSync, rmSync } from 'node:fs'
 import { delimiter, join } from 'node:path'
 import { test } from 'node:test'
-import { checksumsCommand, collectCommand, publishCommand } from '../src/lib/flow-release.mjs'
-import { prepareUpdateAssets } from '../src/lib/update-assets.mjs'
+import {
+  checksumsCommand,
+  collectCommand,
+  publishCommand
+} from '../src/lib/release/flow-release.mjs'
+import { prepareUpdateAssets } from '../src/lib/update/update-assets.mjs'
 import {
   ALL_TARGETS,
   BASE_TARGETS,

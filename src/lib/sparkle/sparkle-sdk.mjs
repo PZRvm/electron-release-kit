@@ -15,13 +15,13 @@ import {
 import { basename, dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-export const kitRoot = resolve(fileURLToPath(new URL('.', import.meta.url)), '..', '..')
+export const kitRoot = resolve(fileURLToPath(new URL('.', import.meta.url)), '..', '..', '..')
 export const kitPkg = JSON.parse(
-  readFileSync(new URL('../../package.json', import.meta.url), 'utf8')
+  readFileSync(new URL('../../../package.json', import.meta.url), 'utf8')
 )
 export const kitVersion = kitPkg.version
 export const sparklePin = JSON.parse(
-  readFileSync(new URL('../../sdk/sparkle.json', import.meta.url), 'utf8')
+  readFileSync(new URL('../../../sdk/sparkle.json', import.meta.url), 'utf8')
 )
 export const BRIDGE_SOURCE = join(kitRoot, 'native', 'sparkle', 'bridge.m')
 export const STABLE_VERSION = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/

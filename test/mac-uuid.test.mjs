@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { test } from 'node:test'
-import { patchExecutableUuid, patchMacAppUuid } from '../src/lib/mac-uuid.mjs'
+import { patchExecutableUuid, patchMacAppUuid } from '../src/lib/build/mac-uuid.mjs'
 import { tempDir } from './helpers.mjs'
 
 // 构造最小的 64 位 Mach-O：32 字节头 + 一条 LC_UUID。

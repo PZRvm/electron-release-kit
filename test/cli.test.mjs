@@ -3,8 +3,8 @@ import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
 import { join } from 'node:path'
 import { test } from 'node:test'
-import { option, parseCommandLine } from '../src/lib/cli-args.mjs'
-import { kitRoot } from '../src/lib/sparkle-sdk.mjs'
+import { option, parseCommandLine } from '../src/lib/cli/cli-args.mjs'
+import { kitRoot } from '../src/lib/sparkle/sparkle-sdk.mjs'
 
 function erk(...args) {
   const result = spawnSync(process.execPath, [join(kitRoot, 'cli.mjs'), ...args], {

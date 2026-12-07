@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { join } from 'node:path'
 import { test } from 'node:test'
-import { BUILDER_CONFIG_ENV, loadBuilderConfig } from '../src/lib/builder-config.mjs'
+import { BUILDER_CONFIG_ENV, loadBuilderConfig } from '../src/lib/config/builder-config.mjs'
 import { json, tempDir, write } from './helpers.mjs'
 
 const ORIGINAL_CWD = process.cwd()

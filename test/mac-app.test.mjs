@@ -5,8 +5,8 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { createRequire } from 'node:module'
 import { test } from 'node:test'
-import { resolveDeploymentTarget } from '../src/lib/mac-app.mjs'
-import { kitRoot, sparklePin } from '../src/lib/sparkle-sdk.mjs'
+import { resolveDeploymentTarget } from '../src/lib/build/mac-app.mjs'
+import { kitRoot, sparklePin } from '../src/lib/sparkle/sparkle-sdk.mjs'
 
 const require = createRequire(import.meta.url)
 
@@ -42,7 +42,7 @@ mac('buildBridge 把部署目标原样交给编译器；embedSparkle 传的就�
     child.execFileSync = realExecFileSync
     syncBuiltinESMExports()
   })
-  const { buildBridge } = await import('../src/lib/sparkle-sdk.mjs')
+  const { buildBridge } = await import('../src/lib/sparkle/sparkle-sdk.mjs')
   const options = {
     arch: 'arm64',
     sdkRoot: '/sdk',
@@ -56,7 +56,7 @@ mac('buildBridge 把部署目标原样交给编译器；embedSparkle 传的就�
   assert.equal(targetOf(1), '-mmacosx-version-min=14.0')
 
   // embedSparkle 用算出来的部署目标调用 buildBridge，而不是让它取默认值。
-  const source = readFileSync(join(kitRoot, 'src', 'lib', 'mac-app.mjs'), 'utf8')
+  const source = readFileSync(join(kitRoot, 'src', 'lib', 'build', 'mac-app.mjs'), 'utf8')
   const call = source.slice(
     source.indexOf('const bridgeFile = join('),
     source.indexOf('log(\n    `[erk] 原生桥已编译')

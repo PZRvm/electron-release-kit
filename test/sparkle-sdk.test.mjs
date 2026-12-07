@@ -3,7 +3,6 @@ import { join } from 'node:path'
 import { test } from 'node:test'
 import { spawnSync } from 'node:child_process'
 import { copyFileSync, existsSync, mkdirSync, readdirSync, rmSync } from 'node:fs'
-import { pathToFileURL } from 'node:url'
 import { json, tempDir, testCacheDir, write } from './helpers.mjs'
 import {
   electronHeadersUrl,
@@ -11,7 +10,7 @@ import {
   resolveElectronHeaders,
   runAsNodeEnabled,
   sparklePin
-} from '../src/lib/sparkle-sdk.mjs'
+} from '../src/lib/sparkle/sparkle-sdk.mjs'
 
 const mac = process.platform === 'darwin' ? test : test.skip
 
@@ -107,7 +106,7 @@ mac('共用缓存目录的多个构建同时解包 Sparkle SDK 时互不删文�
   const archive = `sparkle-${sparklePin.sparkle.version}.tar.xz`
   copyFileSync(join(testCacheDir(), 'sparkle-sdk', archive), join(cache, 'sparkle-sdk', archive))
   assert.equal(existsSync(join(shared, '.erk-extracted')), true)
-  const url = pathToFileURL(join(process.cwd(), 'src', 'lib', 'sparkle-sdk.mjs')).href
+  const url = new URL('../src/lib/sparkle/sparkle-sdk.mjs', import.meta.url).href
   const script = `
     const { existsSync } = await import('node:fs')
     const { join } = await import('node:path')

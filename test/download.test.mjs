@@ -7,7 +7,7 @@ import { createHash, randomBytes } from 'node:crypto'
 import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { test } from 'node:test'
-import { classifyDownloadFailure, download, hashFile } from '../src/lib/sparkle-sdk.mjs'
+import { classifyDownloadFailure, download, hashFile } from '../src/lib/sparkle/sparkle-sdk.mjs'
 import { tempDir } from './helpers.mjs'
 
 const CHUNK = 64 * 1024

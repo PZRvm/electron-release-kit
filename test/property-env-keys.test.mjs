@@ -10,16 +10,16 @@ import { mkdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { test } from 'node:test'
 import fc from 'fast-check'
-import { envWithoutPrivateKey } from '../src/lib/appcast.mjs'
+import { envWithoutPrivateKey } from '../src/lib/update/appcast.mjs'
 import {
   BUILD_NUMBER_ENVS,
   assertSupportedBuildNumber,
   buildNumberSource,
   isBuildVersion
-} from '../src/lib/build-version.mjs'
-import { packagingEnv } from '../src/lib/flow-build.mjs'
-import { loadKitConfig } from '../src/lib/config.mjs'
-import { keysGenerateCommand } from '../src/lib/tools.mjs'
+} from '../src/lib/plan/build-version.mjs'
+import { packagingEnv } from '../src/lib/build/flow-build.mjs'
+import { loadKitConfig } from '../src/lib/config/config.mjs'
+import { keysGenerateCommand } from '../src/lib/cli/tools.mjs'
 import { tempDir } from './helpers.mjs'
 
 // 任意键值的环境映射；排除 Node 会特殊处理的少数键。

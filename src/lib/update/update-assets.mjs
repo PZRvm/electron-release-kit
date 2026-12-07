@@ -14,11 +14,11 @@ import {
 import { basename, dirname, join } from 'node:path'
 import { createRequire } from 'node:module'
 import { appcastExpectation, assertManifestMatchesArchive, validateAppcast } from './appcast.mjs'
-import { isBuildVersion } from './build-version.mjs'
-import { defaultTargets } from './config.mjs'
-import { isManifest, manifestName, readManifest } from './manifest.mjs'
-import { artifactNames, installerOf, targetArtifacts } from './plan.mjs'
-import { hashFile } from './sparkle-sdk.mjs'
+import { isBuildVersion } from '../plan/build-version.mjs'
+import { defaultTargets } from '../config/config.mjs'
+import { isManifest, manifestName, readManifest } from '../plan/manifest.mjs'
+import { artifactNames, installerOf, targetArtifacts } from '../plan/plan.mjs'
+import { hashFile } from '../sparkle/sparkle-sdk.mjs'
 
 const requireKit = createRequire(import.meta.url)
 // js-yaml 到真正读写清单时才加载：version 等门禁命令在 npm ci 之前运行，那时还没有第三方包。

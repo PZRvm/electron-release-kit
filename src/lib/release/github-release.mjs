@@ -4,10 +4,10 @@ import { createHash } from 'node:crypto'
 import { lstatSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { setTimeout } from 'node:timers/promises'
-import { fill } from './config.mjs'
-import { hashFile } from './sparkle-sdk.mjs'
-import { CHECKSUMS_FILE } from './update-assets.mjs'
-import { compareVersions } from './version-compare.mjs'
+import { fill } from '../config/config.mjs'
+import { hashFile } from '../sparkle/sparkle-sdk.mjs'
+import { CHECKSUMS_FILE } from '../update/update-assets.mjs'
+import { compareVersions } from '../plan/version-compare.mjs'
 
 // gh 调用的超时：普通请求 30 秒；上传安装包可能要几分钟。
 // 没有超时的话，网络一卡住整个发布任务会一直挂着，直到被平台终止。

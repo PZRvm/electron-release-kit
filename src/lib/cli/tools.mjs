@@ -13,7 +13,7 @@ import {
 } from 'node:fs'
 import { basename, dirname, join, relative, resolve } from 'node:path'
 import { getCliMessages, resolveLocale } from './i18n.mjs'
-import { generateSparkleKeys, validateSigningKeys } from './keys.mjs'
+import { generateSparkleKeys, validateSigningKeys } from '../sparkle/keys.mjs'
 import {
   STABLE_VERSION,
   buildBridge,
@@ -28,7 +28,7 @@ import {
   prepareSparkleSdk,
   resolveElectronHeaders,
   sha256
-} from './sparkle-sdk.mjs'
+} from '../sparkle/sparkle-sdk.mjs'
 
 // 目录可能还不存在：逐级向上找到第一个存在的祖先再取真实路径。
 function realPathOf(dir) {

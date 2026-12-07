@@ -8,8 +8,8 @@ import {
   readPackage,
   resolvePlan,
   targetArtifacts
-} from '../src/lib/plan.mjs'
-import { defaultConfig } from '../src/lib/config.mjs'
+} from '../src/lib/plan/plan.mjs'
+import { defaultConfig } from '../src/lib/config/config.mjs'
 import { json, tempDir } from './helpers.mjs'
 
 const require = createRequire(import.meta.url)

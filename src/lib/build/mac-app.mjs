@@ -3,12 +3,12 @@ import { execFileSync } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
 import { copyFileSync, cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
-import { recordedBuildVersion } from './build-version.mjs'
-import { resolveDownloadBase, resolveFeedUrl } from './config.mjs'
+import { recordedBuildVersion } from '../plan/build-version.mjs'
+import { resolveDownloadBase, resolveFeedUrl } from '../config/config.mjs'
 import { patchExecutableUuid } from './mac-uuid.mjs'
-import { writeManifest } from './manifest.mjs'
-import { artifactNames, resolvePlan } from './plan.mjs'
-import { readReleaseNotes } from './release-notes.mjs'
+import { writeManifest } from '../plan/manifest.mjs'
+import { artifactNames, resolvePlan } from '../plan/plan.mjs'
+import { readReleaseNotes } from '../update/release-notes.mjs'
 import {
   buildBridge,
   cacheDir,
@@ -17,9 +17,9 @@ import {
   prepareSparkleSdk,
   readInstalledElectron,
   sparklePin
-} from './sparkle-sdk.mjs'
-import { ED_KEY } from './keys.mjs'
-import { compareVersions } from './version-compare.mjs'
+} from '../sparkle/sparkle-sdk.mjs'
+import { ED_KEY } from '../sparkle/keys.mjs'
+import { compareVersions } from '../plan/version-compare.mjs'
 
 export const ARCH_BY_NUMBER = { 1: 'x64', 3: 'arm64' }
 // 更新策略默认值：只做用户主动检查，不自动检查、下载或安装。可用 sparkle.infoPlist 覆盖。

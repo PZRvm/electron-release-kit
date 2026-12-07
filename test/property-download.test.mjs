@@ -13,7 +13,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
 import fc from 'fast-check'
-import { download, hashFile } from '../src/lib/sparkle-sdk.mjs'
+import { download, hashFile } from '../src/lib/sparkle/sparkle-sdk.mjs'
 import { tempDir } from './helpers.mjs'
 
 test('属性（隐患 6）：任意内容、任意中断点——续传完成后文件与原始字节一致，且必须带续传标志', () => {

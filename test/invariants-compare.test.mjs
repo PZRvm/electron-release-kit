@@ -1,11 +1,11 @@
 // 发布一侧的版本比较与兼容性检查的边界（不变量 2 的 Latest 规则、15 的发布一侧、16）。
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { checkCompatibility } from '../src/lib/compatibility.mjs'
-import { makeLatestFor } from '../src/lib/github-release.mjs'
-import { workflowCheckCommand } from '../src/lib/flow-build.mjs'
-import { kitVersion } from '../src/lib/sparkle-sdk.mjs'
-import { compareVersions } from '../src/lib/version-compare.mjs'
+import { checkCompatibility } from '../src/lib/release/compatibility.mjs'
+import { makeLatestFor } from '../src/lib/release/github-release.mjs'
+import { workflowCheckCommand } from '../src/lib/build/flow-build.mjs'
+import { kitVersion } from '../src/lib/sparkle/sparkle-sdk.mjs'
+import { compareVersions } from '../src/lib/plan/version-compare.mjs'
 
 // 2^53 + 1 是 Number 存不下的第一个整数：它与 2^53 在按浮点数比较时是相等的。
 const HUGE = '9007199254740993'

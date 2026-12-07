@@ -22,21 +22,21 @@ import {
   envWithoutPrivateKey,
   generateAppcast,
   validateArchive
-} from './appcast.mjs'
-import { assertSupportedBuildNumber } from './build-version.mjs'
-import { assertSerializableConfig } from './builder-config.mjs'
-import { ED_KEY } from './keys.mjs'
-import { manifestPath, readManifest } from './manifest.mjs'
-import { assertUpdateSource } from './update-source.mjs'
+} from '../update/appcast.mjs'
+import { assertSupportedBuildNumber } from '../plan/build-version.mjs'
+import { assertSerializableConfig } from '../config/builder-config.mjs'
+import { ED_KEY } from '../sparkle/keys.mjs'
+import { manifestPath, readManifest } from '../plan/manifest.mjs'
+import { assertUpdateSource } from '../update/update-source.mjs'
 import {
   artifactNames,
   artifactTemplates,
   installerOf,
   loadPlan,
   targetArtifacts
-} from './plan.mjs'
-import { readPlanReleaseNotes } from './release-notes.mjs'
-import { compareVersions } from './version-compare.mjs'
+} from '../plan/plan.mjs'
+import { readPlanReleaseNotes } from '../update/release-notes.mjs'
+import { compareVersions } from '../plan/version-compare.mjs'
 import {
   cacheDir,
   kitVersion,
@@ -44,10 +44,10 @@ import {
   readInstalledElectron,
   runAsNodeEnabled,
   sha256
-} from './sparkle-sdk.mjs'
+} from '../sparkle/sparkle-sdk.mjs'
 
 const requireFromKit = createRequire(import.meta.url)
-const KIT_HOOK = realpathSync(requireFromKit.resolve('../hooks/after-pack.cjs'))
+const KIT_HOOK = realpathSync(requireFromKit.resolve('../../hooks/after-pack.cjs'))
 export const KIT_HOOK_SPECIFIER = 'electron-release-kit/after-pack'
 
 // --config / -c 由 erk 消费，其余参数原样转给 electron-builder。

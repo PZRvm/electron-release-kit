@@ -17,10 +17,10 @@ import {
 } from 'node:fs'
 import { join } from 'node:path'
 import { test } from 'node:test'
-import { releaseUrls } from '../src/lib/appcast.mjs'
-import { macArtifactsCommand } from '../src/lib/flow-build.mjs'
-import { publicKey } from '../src/lib/keys.mjs'
-import { kitVersion, sparklePin } from '../src/lib/sparkle-sdk.mjs'
+import { releaseUrls } from '../src/lib/update/appcast.mjs'
+import { macArtifactsCommand } from '../src/lib/build/flow-build.mjs'
+import { publicKey } from '../src/lib/sparkle/keys.mjs'
+import { kitVersion, sparklePin } from '../src/lib/sparkle/sparkle-sdk.mjs'
 import { makeKeys, tempDir, testCacheDir, write } from './helpers.mjs'
 
 const mac = process.platform === 'darwin' ? test : test.skip

@@ -11,7 +11,7 @@ import {
   resolveFeedUrl,
   resolveRepository,
   resolveTargets
-} from '../src/lib/config.mjs'
+} from '../src/lib/config/config.mjs'
 import { json, tempDir, write } from './helpers.mjs'
 
 const repository = { owner: 'octo', repo: 'app' }

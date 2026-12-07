@@ -2,11 +2,11 @@
 // 只使用 Node 内置模块，可在 npm ci 之前运行。
 import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { resolveBaseName, resolveTargets } from './config.mjs'
+import { resolveBaseName, resolveTargets } from '../config/config.mjs'
 import { createApi, git, getReleaseByTag } from './github-release.mjs'
-import { readReleaseNotes } from './release-notes.mjs'
-import { STABLE_VERSION } from './sparkle-sdk.mjs'
-import { compareVersions } from './version-compare.mjs'
+import { readReleaseNotes } from '../update/release-notes.mjs'
+import { STABLE_VERSION } from '../sparkle/sparkle-sdk.mjs'
+import { compareVersions } from '../plan/version-compare.mjs'
 
 /** 应用所在仓库的根目录；当前目录不在 git 仓库里时返回它本身。 */
 function repoRoot(cwd) {

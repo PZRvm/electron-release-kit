@@ -13,8 +13,8 @@ on:
     paths:
       - '.github/workflows/selftest-signing.yml'
       - '.github/workflows/release.yml'
-      - 'src/lib/flow-build.mjs'
-      - 'src/lib/mac-app.mjs'
+      - 'src/lib/build/flow-build.mjs'
+      - 'src/lib/build/mac-app.mjs'
       - 'src/hooks/**'
       - 'examples/plain/electron-builder.yml'
       - 'examples/plain/signing-builder.yml'

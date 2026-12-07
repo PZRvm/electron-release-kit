@@ -5,9 +5,9 @@ import { createRequire } from 'node:module'
 import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { test } from 'node:test'
-import { kitVersion } from '../src/lib/sparkle-sdk.mjs'
-import { SUPPORTED_LOCALES, getCliMessages } from '../src/lib/i18n.mjs'
-import { initCommand, renderWorkflow, resolveWorkflowRef } from '../src/lib/tools.mjs'
+import { kitVersion } from '../src/lib/sparkle/sparkle-sdk.mjs'
+import { SUPPORTED_LOCALES, getCliMessages } from '../src/lib/cli/i18n.mjs'
+import { initCommand, renderWorkflow, resolveWorkflowRef } from '../src/lib/cli/tools.mjs'
 import { tempDir } from './helpers.mjs'
 
 const require = createRequire(import.meta.url)

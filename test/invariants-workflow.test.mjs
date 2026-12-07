@@ -1,13 +1,13 @@
 // 可复用工作流声明的 CLI 能力（release.yml 的 ERK_WORKFLOW_REQUIRES）与 CLI 认识的能力
-// （src/lib/flow-build.mjs 的 WORKFLOW_CAPABILITIES）是两处各写一次的登记，必须同步：
+// （src/lib/build/flow-build.mjs 的 WORKFLOW_CAPABILITIES）是两处各写一次的登记，必须同步：
 // 漏了前一处，新能力没被要求；漏了后一处，项目装着新版 CLI 也会在打包前停下。
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { join } from 'node:path'
 import { test } from 'node:test'
-import { WORKFLOW_CAPABILITIES, WORKFLOW_CAPABILITIES_OK } from '../src/lib/flow-build.mjs'
-import { kitRoot } from '../src/lib/sparkle-sdk.mjs'
+import { WORKFLOW_CAPABILITIES, WORKFLOW_CAPABILITIES_OK } from '../src/lib/build/flow-build.mjs'
+import { kitRoot } from '../src/lib/sparkle/sparkle-sdk.mjs'
 
 const yaml = createRequire(import.meta.url)('js-yaml')
 

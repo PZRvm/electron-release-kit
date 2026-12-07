@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict'
 import { join } from 'node:path'
 import { test } from 'node:test'
-import { defaultConfig } from '../src/lib/config.mjs'
-import { findReleaseNotesFile, readReleaseNotes } from '../src/lib/release-notes.mjs'
+import { defaultConfig } from '../src/lib/config/config.mjs'
+import { findReleaseNotesFile, readReleaseNotes } from '../src/lib/update/release-notes.mjs'
 import { tempDir, write } from './helpers.mjs'
 
 const repository = { owner: 'octo', repo: 'app' }

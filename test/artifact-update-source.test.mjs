@@ -11,7 +11,7 @@ import {
   assertPublicRepository,
   assertUpdateSource,
   updateSourcePath
-} from '../src/lib/update-source.mjs'
+} from '../src/lib/update/update-source.mjs'
 
 const require = createRequire(import.meta.url)
 const yaml = require('js-yaml')

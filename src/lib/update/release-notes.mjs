@@ -1,7 +1,7 @@
 // 每个正式版本的发布说明的唯一来源。路径可配置，缺失时是否阻断由 releaseNotes.strict 决定。
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
 import { join, relative, sep } from 'node:path'
-import { fill } from './config.mjs'
+import { fill } from '../config/config.mjs'
 
 const SKIPPED_DIRS = new Set(['node_modules', '.git'])
 
