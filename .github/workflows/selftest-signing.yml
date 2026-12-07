@@ -24,6 +24,11 @@ on:
 permissions:
   contents: read
 
+# electron-builder 默认在 PR 构建上跳过代码签名（避免用真实证书给未合并的代码签名）。
+# 这份工作流存在的意义就是跑签名路径，用的是现场生成、几分钟就过期的自签证书，所以强制打开。
+env:
+  CSC_FOR_PULL_REQUEST: 'true'
+
 jobs:
   macos:
     name: macOS 带证书打包与签名身份核对
@@ -153,6 +158,7 @@ jobs:
         run: |
           node ../../cli.mjs build --win --x64 --config signing-builder.yml --publish never
       - name: 核对安装包的 Authenticode 签名
+        working-directory: examples/plain
         shell: pwsh
         run: |
           $installer = Get-ChildItem dist -Filter *.exe | Select-Object -First 1
@@ -168,6 +174,7 @@ jobs:
             exit 1
           }
       - name: 核对 app-update.yml 里的 publisherName
+        working-directory: examples/plain
         shell: bash
         run: |
           FILE='dist/win-unpacked/resources/app-update.yml'
