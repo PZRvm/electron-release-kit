@@ -29,7 +29,7 @@ electron-release-kit/
 │   ├── hooks/               # electron-builder afterPack hook entrypoint
 │   └── lib/                 # Version gate, builder config, appcast, atomic publish, i18n, etc.
 ├── examples/plain/          # Bundler-free minimal Electron app (also used for CI dry-run tests)
-├── test/                    # Node built-in test runner unit & regression tests
+├── test/                    # Node built-in test runner unit & regression tests; test/bench/ holds the performance benchmark and is not part of npm test
 └── .github/workflows/       # release.yml (reusable workflow), selftest.yml, selftest-single-platform.yml, publish-npm.yml
 ```
 
@@ -45,6 +45,17 @@ Requires Node.js >= 20 and uses Node's built-in test runner:
 | `npm run format`         | Formats all files with Prettier                                                                                                 |
 | `npm run format:check`   | Verifies formatting matches `.prettierrc`                                                                                       |
 | `npm run lint:workflows` | Runs `actionlint` on `.github/workflows/*.yml`                                                                                  |
+
+### Performance benchmark
+
+`node test/bench/speed.mjs` times `erk` startup, each stage of collect / dry-run / publish, macOS finalization, and native bridge compilation (one warm-up per stage, then the median of several runs), so you can compare before and after a change:
+
+```bash
+node test/bench/speed.mjs            # everything
+node test/bench/speed.mjs 整条 7     # only the whole-command stages whose name contains 整条, 7 runs each
+```
+
+It never contacts GitHub: it only measures local reads, validation, copies, and signing. Collect and finalization use a real build: when there is none to reuse, the script packages `examples/plain` on the spot with a throwaway key pair (about a minute; it overwrites that directory's `dist`). Numbers are only comparable on the same machine in the same cache state: record a cold cache (first run: downloads the Sparkle SDK and headers, extracts and packages again) separately from a warm cache (later runs). On systems other than macOS only the startup part runs.
 
 ---
 

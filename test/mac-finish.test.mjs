@@ -483,13 +483,15 @@ mac('更新 ZIP 里的应用签名被破坏时拒绝', (t) => {
   assert.throws(() => verifyArchivedApp(tampered, app, appManifest), /签名校验失败/)
 })
 
-mac('DMG 里的应用必须是输出目录里的那一份', (t) => {
+mac('DMG 里的应用必须是输出目录里的那一份', async (t) => {
   const dir = tempDir()
   const app = signedApp(join(dir, 'mac'), 'Demo App.app')
-  verifyDmgApp(dmgOf(app), app, appManifest)
+  // 只做一次 hdiutil create（本机要好几秒）：同一个镜像，换的是与它比对的“输出目录里的应用”。
+  const dmg = dmgOf(app)
+  await verifyDmgApp(dmg, app, appManifest)
   const other = signedApp(join(dir, 'elsewhere'), 'Demo App.app', '/usr/bin/false')
-  assert.throws(
-    () => verifyDmgApp(dmgOf(other), app, appManifest),
+  await assert.rejects(
+    verifyDmgApp(dmg, other, appManifest),
     /DMG 里的主程序与输出目录里的应用不一致/
   )
 })

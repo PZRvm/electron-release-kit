@@ -29,7 +29,7 @@ electron-release-kit/
 │   ├── hooks/               # electron-builder afterPack 钩子入口
 │   └── lib/                 # 版本门禁、打包配置、appcast、原子发布、i18n 等核心模块
 ├── examples/plain/          # 无打包器最小 Electron 示例（同时用于 CI 全流程演练）
-├── test/                    # Node 原生 test runner 单元测试与回归测试
+├── test/                    # Node 原生 test runner 单元测试与回归测试；test/bench/ 是性能基准，不在 npm test 里
 └── .github/workflows/       # release.yml（可复用发布流）、selftest.yml、selftest-single-platform.yml、publish-npm.yml
 ```
 
@@ -45,6 +45,17 @@ electron-release-kit/
 | `npm run format`         | 使用 Prettier 格式化全部文件                                                                  |
 | `npm run format:check`   | 检查代码与文档格式是否符合 `.prettierrc`                                                      |
 | `npm run lint:workflows` | 使用 `actionlint` 静态检查 `.github/workflows/*.yml`                                          |
+
+### 性能基准
+
+`node test/bench/speed.mjs` 给 `erk` 的启动、汇总 / 演练 / 发布的各个阶段、macOS 收尾和原生桥编译计时（每个阶段先预热一次，再重复若干次取中位数），用来在改动前后对比：
+
+```bash
+node test/bench/speed.mjs            # 全部
+node test/bench/speed.mjs 整条 7     # 只跑名称里含“整条”的阶段，每个重复 7 次
+```
+
+它不访问 GitHub，只测本地的读取、校验、复制与签名。汇总与收尾用一份真实产物：没有可复用的时候，脚本用一对一次性密钥现场打包 `examples/plain`（约一分钟，会覆盖它的 `dist`）。数字只在同一台机器、同样的缓存状态下才可比：缓存冷（第一次运行，要下载 Sparkle SDK 与 headers、重新解包、重新打包）和缓存热（之后的运行）要分开记。非 macOS 只跑启动部分。
 
 ---
 

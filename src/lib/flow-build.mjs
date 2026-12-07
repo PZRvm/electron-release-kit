@@ -1,5 +1,5 @@
 // erk build / mac-artifacts / artifact-list / workflow-check：构建阶段使用的命令。
-import { execFileSync } from 'node:child_process'
+import { execFile, execFileSync, spawn } from 'node:child_process'
 import {
   appendFileSync,
   existsSync,
@@ -16,6 +16,7 @@ import { createRequire } from 'node:module'
 import { join, relative, resolve } from 'node:path'
 import { tmpdir } from 'node:os'
 import { pathToFileURL } from 'node:url'
+import { promisify } from 'node:util'
 import {
   appcastExpectation,
   envWithoutPrivateKey,
@@ -469,12 +470,16 @@ export function verifyArchivedApp(zip, app, manifest) {
   }
 }
 
+// 在后台执行的子进程（输出不透传的那种）：挂载与卸载 DMG 与 ZIP 那一路并行，靠的是它不阻塞事件循环。
+const execFileAsync = promisify(execFile)
+
 /**
  * hdiutil verify 只证明镜像文件完好。挂载镜像，确认里面的应用与输出目录里、被打进 ZIP 的是同一份。
+ * 挂载与卸载在后台进行：这道校验与收尾里的其它步骤并行（见 verifyDmg）。
  */
-export function verifyDmgApp(dmg, app, manifest) {
+export async function verifyDmgApp(dmg, app, manifest) {
   const mount = mkdtempSync(join(tmpdir(), 'erk-dmg-'))
-  execFileSync(
+  await execFileAsync(
     'hdiutil',
     ['attach', dmg, '-readonly', '-nobrowse', '-noautoopen', '-mountpoint', mount],
     { stdio: 'ignore' }
@@ -484,9 +489,41 @@ export function verifyDmgApp(dmg, app, manifest) {
     if (!inside) throw new Error(`DMG 里没有找到应用：${manifest.appName}`)
     assertSameExecutable(inside, app, manifest, 'DMG 里的')
   } finally {
-    execFileSync('hdiutil', ['detach', mount, '-force'], { stdio: 'ignore' })
+    await execFileAsync('hdiutil', ['detach', mount, '-force'], { stdio: 'ignore' })
     rmSync(mount, { recursive: true, force: true })
   }
+}
+
+/**
+ * DMG 的两道校验。它只读镜像，不读更新 ZIP、不碰私钥，所以放在后台与 ZIP 那一路并行：
+ * 收尾的耗时由两路中较慢的决定，而不是相加（Intel runner 上 hdiutil verify 约 3 秒）。
+ * verify 的输出照原样实时打印（和直接运行时一样），它没通过时不去挂载一个可能已损坏的镜像。
+ */
+async function verifyDmg(dmg, app, manifest) {
+  try {
+    await runInBackground('hdiutil', ['verify', dmg])
+  } catch (error) {
+    throw new Error(`DMG 镜像校验失败（hdiutil verify 没有通过，退出码 ${error.code}）：${dmg}`, {
+      cause: error
+    })
+  }
+  await verifyDmgApp(dmg, app, manifest)
+}
+
+/** 起一个子进程并等它结束，输出照原样透传。promisify 的 execFile 会把输出收走，这里要的是直接写到终端上。 */
+function runInBackground(command, args) {
+  return new Promise((resolve, reject) => {
+    const child = spawn(command, args, { stdio: 'inherit' })
+    child.once('error', reject)
+    child.once('exit', (code, signal) => {
+      if (code === 0) resolve()
+      else {
+        const error = new Error(`退出码 ${code ?? `信号 ${signal}`}`)
+        error.code = code ?? signal
+        reject(error)
+      }
+    })
+  })
 }
 
 function runSmoke({ executable, bridge, mode, customBridge }) {
@@ -553,6 +590,7 @@ function loadBuiltPlan(plan, platform, arch) {
 
 /**
  * macOS 构建收尾：核对更新 ZIP 里的应用并验签、冒烟加载原生桥、生成 appcast、校验 DMG。
+ * DMG 的校验与更新 ZIP 的那一路并行（见 verifyDmg）；两路都通过才算完成。
  * configPath 是 erk build 用过的 --config，后续命令要沿用同一份配置。
  */
 export async function macArtifactsCommand(arch, configPath) {
@@ -566,25 +604,33 @@ export async function macArtifactsCommand(arch, configPath) {
   const { body } = readPlanReleaseNotes(context)
   const target = appcastTarget(plan, manifest, arch, body)
   const zip = join(plan.outDir, built.artifacts.mac(arch).zip)
-  // 被签名、被 Sparkle 安装的是 ZIP：先核对 ZIP 里的应用，再对输出目录里的应用做加载冒烟。
-  validateArchive(zip, target)
-  verifyArchivedApp(zip, app, manifest)
-  runSmoke({
-    executable: join(app, 'Contents', 'MacOS', manifest.executable),
-    bridge: join(app, 'Contents', 'Resources', 'sparkle', 'bridge.node'),
-    mode: kitConfig.sparkle.loadSmoke,
-    customBridge: kitConfig.sparkle.bridge
-  })
-  generateAppcast(plan.outDir, target, { privateKey })
-  // electron-builder 的通用 mac 更新清单与 blockmap 不发布，Sparkle 只读 appcast。
-  rmSync(join(plan.outDir, 'latest-mac.yml'), { force: true })
-  for (const file of readdirSync(plan.outDir)) {
-    if (file.endsWith('.blockmap') && file.includes('-mac-')) rmSync(join(plan.outDir, file))
-  }
   const dmg = join(plan.outDir, built.artifacts.mac(arch).dmg)
-  execFileSync('hdiutil', ['verify', dmg], { stdio: 'inherit' })
-  // hdiutil verify 只证明镜像完好：再确认镜像里的应用就是输出目录里、被打进 ZIP 的那一份。
-  verifyDmgApp(dmg, app, manifest)
+  // DMG 那一路在后台开始（只读镜像，不读 ZIP、不碰私钥），与下面更新 ZIP 的核对、冒烟、签发并行。
+  // 先挂一个空的错误处理：ZIP 这一路中途失败时，它之后的失败不会变成没人处理的拒绝。
+  const dmgCheck = verifyDmg(dmg, app, manifest)
+  dmgCheck.catch(() => {})
+  try {
+    // 被签名、被 Sparkle 安装的是 ZIP：先核对 ZIP 里的应用，再对输出目录里的应用做加载冒烟。
+    validateArchive(zip, target)
+    verifyArchivedApp(zip, app, manifest)
+    runSmoke({
+      executable: join(app, 'Contents', 'MacOS', manifest.executable),
+      bridge: join(app, 'Contents', 'Resources', 'sparkle', 'bridge.node'),
+      mode: kitConfig.sparkle.loadSmoke,
+      customBridge: kitConfig.sparkle.bridge
+    })
+    generateAppcast(plan.outDir, target, { privateKey })
+    // electron-builder 的通用 mac 更新清单与 blockmap 不发布，Sparkle 只读 appcast。
+    rmSync(join(plan.outDir, 'latest-mac.yml'), { force: true })
+    for (const file of readdirSync(plan.outDir)) {
+      if (file.endsWith('.blockmap') && file.includes('-mac-')) rmSync(join(plan.outDir, file))
+    }
+  } catch (error) {
+    // ZIP 这一路失败：等 DMG 那一路收尾（子进程要结束、挂上的卷要卸载），再报这一路的错。
+    await dmgCheck.catch(() => {})
+    throw error
+  }
+  await dmgCheck
   console.log(`[erk] macOS 产物校验完成：${manifest.sparkle.feedUrl}`)
 }
 
