@@ -278,6 +278,9 @@ export function embedSparkle(context, { kitConfig, arch, log = console.log }) {
     napiVersion: sparklePin.napiVersion,
     deploymentTarget,
     minimumSystemVersion,
+    // appcast 的发布时间在打包完成时定下，收尾与汇总都照它渲染和核对：
+    // 日期有了清单这个出处，appcast 里就没有只能由它自己说了算的内容。
+    builtAt: new Date().toUTCString(),
     sparkle: {
       feedUrl: feed.url,
       publicKey: key,

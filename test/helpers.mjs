@@ -1,15 +1,35 @@
 // 测试共用的小工具：临时目录、密钥、签名、临时 git 仓库。
 import { execFileSync } from 'node:child_process'
 import { createPrivateKey, randomBytes, sign } from 'node:crypto'
-import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { generateSparkleKeys } from '../src/lib/keys.mjs'
 
 const PKCS8_PREFIX = Buffer.from('302e020100300506032b657004220420', 'hex')
 
+// tempDir() 建的目录统一在本进程退出时删除：用例不必各自收尾，系统临时目录里也不会越积越多。
+// 需要在本进程退出之后继续保留的目录不要用它建；用例把目录里的东西改成删不掉（权限）时，必须在自己的 t.after 里恢复权限。
+const temporaryDirs = []
+let cleanupRegistered = false
+
 export function tempDir(prefix = 'erk-test-') {
-  return mkdtempSync(join(tmpdir(), prefix))
+  const dir = mkdtempSync(join(tmpdir(), prefix))
+  if (!cleanupRegistered) {
+    cleanupRegistered = true
+    process.on('exit', () => {
+      // 倒着删：后建的目录可能建在先建的目录里。
+      for (const path of temporaryDirs.splice(0).reverse()) {
+        try {
+          rmSync(path, { recursive: true, force: true })
+        } catch {
+          // 删不掉的留着：清理失败不能掩盖测试本身的结果。
+        }
+      }
+    })
+  }
+  temporaryDirs.push(dir)
+  return dir
 }
 
 /**

@@ -19,6 +19,11 @@ export interface AppcastInput {
   date: string
   repository: SparkleRepository
   minimumSystemVersion: string
+  /**
+   * 更新包与发布说明的下载基址。不给时是 GitHub Release；本地联调时指向本地的 HTTP 服务。
+   * validateAppcast 给出它时，appcast 里的地址必须与它一致。
+   */
+  downloadBase?: string
 }
 
 /** generateAppcast 与 validateArchive 共用的目标描述：逐项取自构建清单。 */
@@ -29,8 +34,25 @@ export interface AppcastTarget {
   arch: SparkleArch
   repository: SparkleRepository
   minimumSystemVersion: string
+  /**
+   * 应用的 CFBundleIdentifier，取自构建清单。给出时逐项比对；不给出时不比对这一项。
+   * kit 的发布流程总是给出它。
+   */
+  appId?: string
   /** 写进应用 Info.plist 的更新配置。 */
   sparkle: { feedUrl: string; publicKey: string; policy: Record<string, boolean | number | string> }
+}
+
+/**
+ * validateAppcast 的期望值：appcast 里除签名、大小、发布时间之外的内容都由它决定，
+ * 签名与大小由归档本身约束。
+ */
+export type AppcastExpectation = Omit<AppcastInput, 'length' | 'signature' | 'date'> & {
+  /**
+   * 发布时间，取自构建清单的 builtAt。给出时逐字比对，appcast 的日期被改动就会被拒绝；
+   * 不给出时（没有构建清单的本地试用）只要求它是合法日期。
+   */
+  date?: string
 }
 
 /** 下载并校验 sdk/sparkle.json 钉死的 Sparkle SDK，返回解包后的目录。 */
@@ -55,12 +77,12 @@ export function renderAppcast(input: AppcastInput): string
  */
 export function signArchive(file: string, sdkRoot: string): string
 
-/** 校验更新 ZIP 里应用的 Info.plist 与主程序，必须与目标逐项一致；不符时抛错。 */
+/** 校验更新 ZIP 里应用的 Info.plist 与主程序，必须与目标逐项一致（类型也要相同）；不符时抛错。 */
 export function validateArchive(file: string, expected: AppcastTarget): void
 
 /** 校验目录里的 appcast：逐字重建比较，再核对归档大小与 EdDSA 签名；不符时抛错。 */
 export function validateAppcast(
   directory: string,
-  expected: AppcastInput,
+  expected: AppcastExpectation,
   options?: { key?: string }
 ): void

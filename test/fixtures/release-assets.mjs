@@ -1,6 +1,6 @@
 // 测试共用的一次发布产物：各目标的构建目录、签过名的 appcast、更新清单与构建清单。
 // 文件名与真实产物一致；collect、checksums、publish 相关的测试都从这里起步。
-import { createHash } from 'node:crypto'
+import { createHash, randomBytes } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { createRequire } from 'node:module'
@@ -16,6 +16,8 @@ const yaml = require('js-yaml')
 
 export const repository = { owner: 'octo', repo: 'app' }
 export const NOTES = '## 改进\n- 修复若干问题'
+// 打包完成时写进清单的时间；appcast 的发布时间与它相同。
+export const BUILT_AT = 'Fri, 04 Dec 2026 00:00:00 GMT'
 // 与产物对应的发布计划；模拟发布命令的项目配置也按这份值写。
 export const plan = {
   baseName: 'demo-app',
@@ -38,6 +40,43 @@ export const ALL_TARGETS = resolveTargets({ targets: TARGETS.map((target) => tar
 
 export function sha512(file) {
   return createHash('sha512').update(readFileSync(file)).digest('base64')
+}
+
+const CPUTYPE = { arm64: 0x0100000c, x64: 0x01000007 }
+
+/** 与真实产物同构的更新 ZIP：唯一的应用包里有 Info.plist（与清单逐项一致）和主程序的文件头。 */
+function appZip(arch, manifest) {
+  const { sparkle } = manifest
+  const row = ([key, value]) =>
+    `  <key>${key}</key>${typeof value === 'boolean' ? `<${value}/>` : `<string>${value}</string>`}`
+  const plist = [
+    '<?xml version="1.0" encoding="UTF-8"?>',
+    '<plist version="1.0">',
+    '<dict>',
+    ...[
+      ['CFBundleExecutable', 'Demo App'],
+      ['CFBundleIdentifier', manifest.appId],
+      ['CFBundleVersion', manifest.version],
+      ['CFBundleShortVersionString', manifest.version],
+      ['LSMinimumSystemVersion', manifest.minimumSystemVersion],
+      ['SUPublicEDKey', sparkle.publicKey],
+      ['SUFeedURL', sparkle.feedUrl],
+      ...Object.entries(sparkle.policy)
+    ].map(row),
+    '</dict>',
+    '</plist>',
+    ''
+  ].join('\n')
+  const header = Buffer.alloc(8)
+  header.writeUInt32LE(0xfeedfacf, 0)
+  header.writeUInt32LE(CPUTYPE[arch], 4)
+  const zip = new (require('adm-zip'))()
+  zip.addFile(`${manifest.appName}/Contents/Info.plist`, Buffer.from(plist))
+  zip.addFile(
+    `${manifest.appName}/Contents/MacOS/Demo App`,
+    Buffer.concat([header, randomBytes(992)])
+  )
+  return zip.toBuffer()
 }
 
 export function signFile(keys, file) {
@@ -86,9 +125,24 @@ export function buildFixture(options = {}) {
   const keys = options.keys || makeKeys()
   for (const { arch } of targets.filter((target) => target.platform === 'darwin')) {
     const dir = join(root, `installer-mac-${arch}`)
-    const zip = randomFile(join(dir, `demo-app-1.2.3-mac-${arch}.zip`), 1000)
+    const manifest = {
+      baseName: plan.baseName,
+      version: plan.version,
+      repository,
+      appId: 'com.octo.demo',
+      appName: 'Demo App.app',
+      minimumSystemVersion: '13.0',
+      // 真实产物的清单带 builtAt，appcast 的发布时间取自它。
+      builtAt: BUILT_AT,
+      sparkle: {
+        feedUrl: releaseUrls(repository).feed(arch),
+        publicKey: keys.publicKey,
+        policy: { SUEnableAutomaticChecks: false, SUShowReleaseNotes: true }
+      }
+    }
+    const archive = appZip(arch, manifest)
+    const zip = write(join(dir, `demo-app-1.2.3-mac-${arch}.zip`), archive)
     randomFile(join(dir, `demo-app-1.2.3-mac-${arch}.dmg`), 500)
-    const feedUrl = options.feedUrl ? options.feedUrl(arch) : releaseUrls(repository).feed(arch)
     write(
       join(dir, `appcast-${arch}.xml`),
       renderAppcast({
@@ -97,21 +151,14 @@ export function buildFixture(options = {}) {
         version: plan.version,
         arch,
         repository,
-        minimumSystemVersion: '13.0',
-        feedUrl,
-        length: 1000,
+        minimumSystemVersion: manifest.minimumSystemVersion,
+        length: archive.length,
         signature: signFile(keys, zip),
-        date: 'Fri, 04 Dec 2026 00:00:00 GMT'
+        date: BUILT_AT
       })
     )
     write(join(dir, 'release-notes-v1.2.3.md'), options.macNotes || NOTES)
-    json(join(dir, `erk-manifest-darwin-${arch}.json`), {
-      baseName: plan.baseName,
-      version: plan.version,
-      repository,
-      minimumSystemVersion: '13.0',
-      sparkle: { feedUrl }
-    })
+    json(join(dir, `erk-manifest-darwin-${arch}.json`), manifest)
   }
   for (const target of targets) {
     if (target.platform === 'darwin') continue

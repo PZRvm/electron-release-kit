@@ -31,6 +31,7 @@ import {
   targetArtifacts
 } from './plan.mjs'
 import { readReleaseNotes } from './release-notes.mjs'
+import { compareVersions } from './version-compare.mjs'
 import {
   cacheDir,
   kitVersion,
@@ -528,12 +529,15 @@ function runSmoke({ executable, bridge, mode, customBridge }) {
 /** generateAppcast 的目标逐项取自构建清单：被签名、被校验的就是写进应用的那份配置。 */
 export function appcastTarget(plan, manifest, arch, notes) {
   return {
+    appId: manifest.appId,
     baseName: manifest.baseName,
     productName: manifest.productName,
     version: manifest.version,
     arch,
     repository: manifest.repository,
     minimumSystemVersion: manifest.minimumSystemVersion,
+    // appcast 的发布时间取自清单，不取收尾那一刻的时钟。
+    date: manifest.builtAt,
     // 本地联调时 appcast 里的附件地址跟着指向本地服务（构建时由 SPARKLE_DOWNLOAD_URL 记进清单）。
     downloadBase: manifest.sparkle.downloadBase,
     sparkle: manifest.sparkle,
@@ -651,15 +655,6 @@ export const WORKFLOW_CAPABILITIES = new Set(['release-plan'])
 // 逐一确认过工作流声明的能力后打印的确认行，工作流以它为准。能力检查本身是后来才加的：更早的 CLI 不认识
 // ERK_WORKFLOW_REQUIRES，不报错、也不打印这一行——工作流不能把“没有报错”当成“配套”。
 export const WORKFLOW_CAPABILITIES_OK = 'erk-workflow-capabilities: ok'
-
-const compareVersions = (a, b) => {
-  const left = String(a).split('.').map(Number)
-  const right = String(b).split('.').map(Number)
-  for (let index = 0; index < 3; index++) {
-    if (left[index] !== right[index]) return left[index] > right[index] ? 1 : -1
-  }
-  return 0
-}
 
 /**
  * 核对调用方工作流与项目安装的 kit 是否配套。

@@ -166,7 +166,7 @@ import {
 | `signArchive(file, sdkRoot, { privateKey }?)`    | Signs an update ZIP with official `sign_update`. The private key comes from the argument or `SPARKLE_PRIVATE_KEY` and is passed via stdin only; it is absent from the child process's environment |
 | `renderAppcast(input)`                           | Renders the single-version `appcast` XML expected by the kit                                                                                                                                      |
 | `releaseUrls(repository)`                        | Returns GitHub Release `feed(arch)`, `download(version)`, and `releases` URLs                                                                                                                     |
-| `validateArchive(file, expected)`                | Validates `Info.plist` and main binary architecture inside an update ZIP                                                                                                                          |
-| `validateAppcast(directory, expected, options?)` | Byte-for-byte compares `appcast` XML and verifies archive size & EdDSA signature                                                                                                                  |
+| `validateArchive(file, expected)`                | Validates `Info.plist` and main binary architecture inside an update ZIP (types must match too); also compares `CFBundleIdentifier` when the target provides `appId`                              |
+| `validateAppcast(directory, expected, options?)` | Byte-for-byte compares `appcast` XML and verifies archive size & EdDSA signature; `expected.date` (the build manifest's `builtAt`) must match exactly when provided                               |
 
 This subpath is ESM-only. Full type declarations are in [`src/sparkle/index.d.ts`](../../src/sparkle/index.d.ts).

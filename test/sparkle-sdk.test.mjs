@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { join } from 'node:path'
 import { test } from 'node:test'
 import { spawnSync } from 'node:child_process'
-import { copyFileSync, existsSync, mkdirSync, readdirSync } from 'node:fs'
+import { copyFileSync, existsSync, mkdirSync, readdirSync, rmSync } from 'node:fs'
 import { pathToFileURL } from 'node:url'
 import { json, tempDir, testCacheDir, write } from './helpers.mjs'
 import {
@@ -94,13 +94,15 @@ mac('测试共用的缓存目录固定：再次准备 Sparkle SDK 时命中缓�
 mac('共用缓存目录的多个构建同时解包 Sparkle SDK 时互不删文件', async (t) => {
   const previous = process.env.ERK_CACHE_DIR
   process.env.ERK_CACHE_DIR = testCacheDir()
+  // 每次都会在私有缓存里完整解包一次（约 100 MB）：用完即删，不留在系统临时目录里。
+  const cache = tempDir('erk-race-')
   t.after(() => {
     if (previous === undefined) delete process.env.ERK_CACHE_DIR
     else process.env.ERK_CACHE_DIR = previous
+    rmSync(cache, { recursive: true, force: true })
   })
   // 先让共用缓存里有压缩包；并发的子进程在私有的缓存目录里解包，不动共用缓存里已解好的目录。
   const shared = prepareSparkleSdk({ projectDir: tempDir(), log: () => {} })
-  const cache = tempDir('erk-race-')
   mkdirSync(join(cache, 'sparkle-sdk'))
   const archive = `sparkle-${sparklePin.sparkle.version}.tar.xz`
   copyFileSync(join(testCacheDir(), 'sparkle-sdk', archive), join(cache, 'sparkle-sdk', archive))
