@@ -16,6 +16,13 @@ const require = createRequire(import.meta.url)
 const { Packager } = require('app-builder-lib')
 const kitNodeModules = join(dirname(fileURLToPath(import.meta.url)), '..', 'node_modules')
 
+// electron-builder 的日志默认写 process.stdout，而 node --test 的每个测试文件把结果帧也写在 stdout：
+// 纯文本混进帧流会让父进程切错帧，报 "Unable to deserialize cloned data due to invalid or unsupported
+// version"（父进程的 uncaughtException，与本文件的断言无关；读取分块边界不同，只在部分平台偶发）。
+// 本文件真的构造 Packager，会在 stdout 打出「• loaded configuration」这类行，所以把它的日志改到
+// stderr——runner 会当作 test:stderr 原样展示，不影响结果。只改本测试进程，不影响 kit 与打包行为。
+createRequire(require.resolve('app-builder-lib'))('builder-util').log.stream = process.stderr
+
 // 临时项目：node_modules 软链到 kit 的 node_modules（app-builder-lib / jiti / json5 / toml 在里面）。
 function fixture(files) {
   const dir = tempDir('erk-bcfg-')
