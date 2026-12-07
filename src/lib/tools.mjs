@@ -136,6 +136,16 @@ export function headersCommand(version) {
   return digest
 }
 
+/**
+ * 工作流引用的默认值：稳定版本号（X.Y.Z）对应发布时打出的不可变标签 v<完整版本号>；
+ * 开发中的版本号（如 1.4.0-beta.2）还没有对应的发布标签，退回可移动的 v<major>，由调用方提醒。
+ */
+export function resolveWorkflowRef(version) {
+  if (STABLE_VERSION.test(version || '')) return { ref: `v${version}`, fallback: false }
+  const major = String(version || '').split('.')[0] || '0'
+  return { ref: `v${major}`, fallback: true }
+}
+
 /** 生成消费方的发布工作流：只是一个调用入口，完整流程留在 kit 仓库。 */
 export function renderWorkflow({
   repository,
@@ -144,10 +154,15 @@ export function renderWorkflow({
   buildCommand,
   workingDirectory,
   headBranch,
-  lang
+  lang,
+  workflowRef
 }) {
   const messages = getCliMessages(resolveLocale(lang))
   const quote = (value) => JSON.stringify(value)
+  const ref = workflowRef ? String(workflowRef).trim() : `v${major}`
+  if (!ref || !/^\S+$/.test(ref)) {
+    throw new Error(messages.workflowRefInvalid(String(workflowRef)))
+  }
   const lines = [
     messages.workflowHeader(kitVersion, repository),
     'name: Release',
@@ -163,7 +178,7 @@ export function renderWorkflow({
     '    if: >-',
     '      github.event.pull_request.merged == true &&',
     '      github.event.pull_request.head.repo.full_name == github.repository',
-    `    uses: ${repository}/.github/workflows/release.yml@v${major}`,
+    `    uses: ${repository}/.github/workflows/release.yml@${ref}`,
     '    permissions:',
     '      contents: write',
     '    with:',
@@ -182,11 +197,24 @@ export function renderWorkflow({
   return lines.join('\n')
 }
 
-export function initCommand(options) {
+export function initCommand(options, version = kitVersion) {
   const locale = resolveLocale(options.lang)
   const messages = getCliMessages(locale)
   const match = kitPkg.repository.url.match(/github\.com\/([\w.-]+\/[\w.-]+?)(?:\.git)?$/)
   if (!match) throw new Error('kit 的 package.json 缺少 GitHub 仓库地址')
+  // 默认生成不可变的版本标签（稳定版版本号 v<完整版本号>）；开发中的版本号退回 v<major> 并提醒。
+  const explicitRef = typeof options.workflowRef === 'string' ? options.workflowRef.trim() : ''
+  let workflowRef
+  let refFallbackNotice = null
+  if (explicitRef) {
+    workflowRef = explicitRef
+  } else {
+    const resolved = resolveWorkflowRef(version)
+    workflowRef = resolved.ref
+    if (resolved.fallback) {
+      refFallbackNotice = messages.workflowRefFallback(version, workflowRef)
+    }
+  }
   const content = renderWorkflow({
     repository: match[1],
     major: kitVersion.split('.')[0],
@@ -194,18 +222,21 @@ export function initCommand(options) {
     buildCommand: options.buildCommand,
     workingDirectory: options.workingDirectory,
     headBranch: options.headBranch,
-    lang: locale
+    lang: locale,
+    workflowRef
   })
   const file = join(process.cwd(), '.github', 'workflows', 'release.yml')
   if (options.print) {
     process.stdout.write(content)
-    return { file, written: false, locale }
+    if (refFallbackNotice) console.error(refFallbackNotice)
+    return { file, written: false, locale, content }
   }
   if (existsSync(file)) {
     throw new Error(messages.initExists(relative(process.cwd(), file)))
   }
   mkdirSync(dirname(file), { recursive: true })
   writeFileSync(file, content)
+  if (refFallbackNotice) console.error(refFallbackNotice)
   for (const line of messages.initDone(relative(process.cwd(), file))) {
     console.log(line)
   }

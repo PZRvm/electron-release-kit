@@ -63,6 +63,7 @@ async function main() {
         buildCommand: option(args, '--build-command') || 'npm run build',
         workingDirectory: option(args, '--working-directory') || '.',
         headBranch: option(args, '--head-branch') || '',
+        workflowRef: option(args, '--workflow-ref') || '',
         print,
         lang: initLang
       })

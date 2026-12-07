@@ -127,7 +127,7 @@ const { initSparkle } = require('electron-release-kit/main')
 | `build [參數]`   | 使用產生的發布設定呼叫 `electron-builder`，原樣透傳參數                                                                                 | `npx erk build --mac --arm64`                               |
 | `headers <版本>` | 下載指定版本 Electron headers 並印出 SHA-256，供設定 `sparkle.headers.sha256` 參考                                                      | `npx erk headers 33.4.11`                                   |
 
-`init` 支援的選用參數：`--branch`（發布分支，預設 `main`）、`--head-branch`（限制來源 PR 分支）、`--working-directory`（Monorepo 子目錄，預設 `.`）、`--build-command`（建置指令，預設 `npm run build`）、`--lang`（輸出語言：`zh-CN` / `zh-TW` / `en`）、`--print`。
+`init` 支援的選用參數：`--branch`（發布分支，預設 `main`）、`--head-branch`（限制來源 PR 分支）、`--working-directory`（Monorepo 子目錄，預設 `.`）、`--build-command`（建置指令，預設 `npm run build`）、`--workflow-ref`（工作流程引用，預設不可變的 `v<kit 完整版本號>`；kit 版本號非穩定版時退回 `v<major>` 並列印提醒）、`--lang`（輸出語言：`zh-CN` / `zh-TW` / `en`）、`--print`。
 
 ### 工作流程內部與自測指令
 

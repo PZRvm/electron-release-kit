@@ -17,6 +17,7 @@ export const VALUE_OPTIONS = [
   '--build-command',
   '--working-directory',
   '--head-branch',
+  '--workflow-ref',
   '--out',
   '--arch',
   '--electron',

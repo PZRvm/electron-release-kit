@@ -262,7 +262,7 @@ npx erk build --mac --arm64
 
 ## 工作流程輸入與機密
 
-呼叫 `PZRvm/electron-release-kit/.github/workflows/release.yml@v1` 時支援以下參數：
+呼叫 `PZRvm/electron-release-kit/.github/workflows/release.yml@<引用>` 時支援以下參數。引用可以是移動的 `v<major>` 標籤（如 `@v1`），也可以是發版時打出的不可變版本標籤（如 `@v1.3.0`）：`erk init` 預設產生後者（kit 版本號非穩定版時退回 `@v<major>` 並列印提醒），`--workflow-ref` 可顯式指定。移動標籤會隨每次發版指到最新小版本，不可變標籤需要升級 kit 後手動更新（遷移辦法見 README 第 2 步）。`workflow-check` 只核對 major 版本，兩種引用都滿足。
 
 ### 必填參數與機密
 

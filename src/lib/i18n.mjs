@@ -85,7 +85,7 @@ const MESSAGES = {
   init [选项]
       写入调用发布工作流的 .github/workflows/release.yml
       --branch main  --build-command "npm run build"  --working-directory .
-      --head-branch dev  --lang <zh-CN|zh-TW|en>  --print（只打印不写入）
+      --head-branch dev  --workflow-ref <ref>  --lang <zh-CN|zh-TW|en>  --print（只打印不写入）
   version [--dry-run]
       版本门禁，输出 version / publish（不需要 node_modules）
   build [electron-builder 参数]
@@ -125,6 +125,11 @@ const MESSAGES = {
       '   Variable SPARKLE_PUBLIC_ED_KEY，Secret SPARKLE_PRIVATE_KEY（生成密钥：npx erk keys generate --stdout）',
       '4. 发布说明：默认读取 changelogs/**/release-notes-v<版本号>.md，可在 release-kit.config.json 调整'
     ],
+    workflowRefFallback: (version, ref) =>
+      `当前 kit 版本号 ${version} 不是稳定版（X.Y.Z）：工作流引用退回可移动的 ${ref}，会随发版移动。` +
+      '发版后重新运行 npx erk init 生成不可变引用，或用 --workflow-ref 指定。',
+    workflowRefInvalid: (ref) =>
+      `无效的工作流引用 "${ref}"：引用不能为空，也不能包含空白字符（例如 v1、v1.2.3、main）`,
     keys: {
       needOutOrStdout: '请用 --out <项目外的文件路径> 指定私钥保存位置，或用 --stdout 直接打印',
       publicKeyLabel: '公钥（填入仓库 Variable SPARKLE_PUBLIC_ED_KEY）：',
@@ -147,7 +152,7 @@ const MESSAGES = {
   init [選項]
       寫入呼叫發布工作流程的 .github/workflows/release.yml
       --branch main  --build-command "npm run build"  --working-directory .
-      --head-branch dev  --lang <zh-CN|zh-TW|en>  --print（僅列印不寫入）
+      --head-branch dev  --workflow-ref <ref>  --lang <zh-CN|zh-TW|en>  --print（僅列印不寫入）
   version [--dry-run]
       版本門禁，輸出 version / publish（不需要 node_modules）
   build [electron-builder 參數]
@@ -187,6 +192,11 @@ const MESSAGES = {
       '   Variable SPARKLE_PUBLIC_ED_KEY，Secret SPARKLE_PRIVATE_KEY（產生金鑰：npx erk keys generate --stdout）',
       '4. 發布說明：預設讀取 changelogs/**/release-notes-v<版本號>.md，可在 release-kit.config.json 調整'
     ],
+    workflowRefFallback: (version, ref) =>
+      `目前 kit 版本號 ${version} 不是穩定版（X.Y.Z）：工作流程引用退回可移動的 ${ref}，會隨發版移動。` +
+      '發版後重新執行 npx erk init 產生不可變引用，或用 --workflow-ref 指定。',
+    workflowRefInvalid: (ref) =>
+      `無效的工作流程引用 "${ref}"：引用不能為空，也不能包含空白字元（例如 v1、v1.2.3、main）`,
     keys: {
       needOutOrStdout: '請使用 --out <專案外的檔案路徑> 指定私鑰儲存位置，或使用 --stdout 直接列印',
       publicKeyLabel: '公鑰（填入儲存庫 Variable SPARKLE_PUBLIC_ED_KEY）：',
@@ -209,7 +219,7 @@ Usage: erk <command> [options]
   init [options]
       Write .github/workflows/release.yml to invoke the reusable release workflow
       --branch main  --build-command "npm run build"  --working-directory .
-      --head-branch dev  --lang <zh-CN|zh-TW|en>  --print (preview only)
+      --head-branch dev  --workflow-ref <ref>  --lang <zh-CN|zh-TW|en>  --print (preview only)
   version [--dry-run]
       Version gate; outputs version / publish (no node_modules required)
   build [electron-builder args]
@@ -250,6 +260,11 @@ Global options: --lang <zh-CN|zh-TW|en> (also honors ERK_LANG or system LANG)
       '   Add Variable SPARKLE_PUBLIC_ED_KEY and Secret SPARKLE_PRIVATE_KEY (generate keys: npx erk keys generate --stdout)',
       '4. Release notes: defaults to changelogs/**/release-notes-v<version>.md (configurable via release-kit.config.json)'
     ],
+    workflowRefFallback: (version, ref) =>
+      `Kit version ${version} is not a stable release (X.Y.Z): falling back to the mutable ${ref} tag, which moves on each release. ` +
+      'Re-run npx erk init after the release to pin an immutable ref, or pass --workflow-ref.',
+    workflowRefInvalid: (ref) =>
+      `Invalid workflow ref "${ref}": a ref must not be empty or contain whitespace (e.g. v1, v1.2.3, main)`,
     keys: {
       needOutOrStdout:
         'Specify --out <file-outside-project> to save the private key, or pass --stdout to print it',
