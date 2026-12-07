@@ -105,7 +105,7 @@ export function appcastExpectation(identity, arch, manifest = {}) {
 
 /**
  * 仅接受 kit 生成的单版本规范格式：逐字重建比较，拒绝实体、额外条目、重复字段与任意 URL，
- * 再核对归档大小与 EdDSA 签名。
+ * 签名的 Base64 还要求是规范写法，再核对归档大小与 EdDSA 签名。
  */
 export function validateAppcast(directory, expected, { key } = {}) {
   const names = checkedNames(
@@ -123,12 +123,15 @@ export function validateAppcast(directory, expected, { key } = {}) {
   // 签名与大小由归档约束，其余内容由 expected 决定，只有发布日期原本只能取自 appcast 自己：
   // 逐字重建时把它原样放回去，改成任何合法日期都能通过。expected 给出 date（取自构建清单）时逐字比对。
   // 不给出时（没有构建清单的本地试用）只要求它是合法日期。
+  // 签名另外要求是规范的 Base64：== 前那个字符只有高 2 位参与解码，落在同一组的另一种写法
+  // 解码后逐字节相同、验签照样通过，但 kit 不会写出那种写法（用规范写法检查挡住它）。
   if (
     !signature ||
     !length ||
     !date ||
     !Number.isFinite(Date.parse(date)) ||
     (expected.date !== undefined && date !== expected.date) ||
+    (signature && Buffer.from(signature, 'base64').toString('base64') !== signature) ||
     text !== renderAppcast({ ...expected, length, signature, date })
   ) {
     throw new Error(`appcast 格式、版本或 URL 不符：${mac.appcast}`)
