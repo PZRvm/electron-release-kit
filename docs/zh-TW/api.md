@@ -160,13 +160,13 @@ import {
 } from 'electron-release-kit/sparkle'
 ```
 
-| 匯出函式                                         | 說明                                                                                                                         |
-| ------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------- |
-| `prepareSparkleSdk({ projectDir, log? })`        | 下載並驗證 `sdk/sparkle.json` 釘死的 Sparkle SDK，回傳解壓縮目錄                                                             |
-| `signArchive(file, sdkRoot, { privateKey }?)`    | 呼叫官方 `sign_update` 給更新 ZIP 簽章。私鑰取自參數或環境變數 `SPARKLE_PRIVATE_KEY`，只經 stdin 傳入；子程序的环境裡沒有它  |
-| `renderAppcast(input)`                           | 渲染 kit 約定的單版本 `appcast` XML 字串                                                                                     |
-| `releaseUrls(repository)`                        | 回傳 GitHub Release 的 `feed(arch)`、`download(version)` 與 `releases` URL                                                   |
-| `validateArchive(file, expected)`                | 驗證更新 ZIP 內的 `Info.plist` 與主程序架構等是否與目標逐項一致；目標給出 `appId` 時一併比對 `CFBundleIdentifier`            |
-| `validateAppcast(directory, expected, options?)` | 逐字重建比對 `appcast`，並驗證壓縮檔大小與 EdDSA 簽章；`expected.date`（取自建置清單的 `builtAt`）給出時發布日期必須逐字一致 |
+| 匯出函式                                         | 說明                                                                                                                              |
+| ------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------- |
+| `prepareSparkleSdk({ projectDir, log? })`        | 下載並驗證 `sdk/sparkle.json` 釘死的 Sparkle SDK，回傳解壓縮目錄                                                                  |
+| `signArchive(file, sdkRoot, { privateKey }?)`    | 呼叫官方 `sign_update` 給更新 ZIP 簽章。私鑰取自參數或環境變數 `SPARKLE_PRIVATE_KEY`，只經 stdin 傳入；子程序的环境裡沒有它       |
+| `renderAppcast(input)`                           | 渲染 kit 約定的單版本 `appcast` XML 字串                                                                                          |
+| `releaseUrls(repository)`                        | 回傳 GitHub Release 的 `feed(arch)`、`download(version)` 與 `releases` URL                                                        |
+| `validateArchive(file, expected)`                | 驗證更新 ZIP 內的 `Info.plist` 與主程序架構等是否與目標逐項一致（類型也要相同）；目標給出 `appId` 時一併比對 `CFBundleIdentifier` |
+| `validateAppcast(directory, expected, options?)` | 逐字重建比對 `appcast`，並驗證壓縮檔大小與 EdDSA 簽章；`expected.date`（取自建置清單的 `builtAt`）給出時發布日期必須逐字一致      |
 
 該子路徑僅提供 ES Module 匯入，完整型別定義見套件內 [`src/sparkle/index.d.ts`](../../src/sparkle/index.d.ts)。
