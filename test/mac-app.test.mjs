@@ -6,7 +6,11 @@ import { join } from 'node:path'
 import { createRequire } from 'node:module'
 import { test } from 'node:test'
 import { defaultConfig } from '../src/lib/config/config.mjs'
-import { infoPlistPolicy, resolveDeploymentTarget, writeReleaseNotes } from '../src/lib/build/mac-app.mjs'
+import {
+  infoPlistPolicy,
+  resolveDeploymentTarget,
+  writeReleaseNotes
+} from '../src/lib/build/mac-app.mjs'
 import { kitRoot, sparklePin } from '../src/lib/sparkle/sparkle-sdk.mjs'
 
 const require = createRequire(import.meta.url)

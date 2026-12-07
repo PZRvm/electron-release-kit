@@ -307,9 +307,8 @@ async function mergeRelease() {
     kitConfig: config,
     projectDir: APP
   })
-  // 发布说明取 package.json 版本号对应的那一份：覆盖版本号的构建里，钩子写出的说明文件与
-  // 打包配置写进清单的 releaseNotes 用的都是它（文件名才是实际构建的版本号）。
-  const { body } = readReleaseNotes(pkg.version, config.releaseNotes, {
+  // 发布说明与文件名同源：按实际构建的版本号取（kit 的 afterPack 钩子也按它写）。
+  const { body } = readReleaseNotes(NEW_VERSION, config.releaseNotes, {
     root: APP,
     repository: plan.repository
   })
