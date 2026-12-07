@@ -79,14 +79,14 @@ test('JS 配置：按 package.json 的 type 决定 ES 模块还是 CommonJS，�
   assert.equal(loaded.config.projectDir, asyncFactory)
 })
 
-test('extends 与 kit 读不了的格式会被明确拒绝，而不是算出一个与实际打包不符的计划', async () => {
+test('extends 与 kit 读不了的格式会被明确拒绝（项目里没有 electron-builder 加载器时），而不是算出一个与实际打包不符的计划', async () => {
   const ext = tempDir()
   write(join(ext, 'electron-builder.yml'), 'extends: ./base.yml\nappId: com.child\n')
   write(join(ext, 'base.yml'), 'productName: From Parent\n')
-  await assert.rejects(loadBuilderConfig(ext), /使用了 extends.*不会合并父配置/)
+  await assert.rejects(loadBuilderConfig(ext), /使用了 extends.*没有可用的 electron-builder 加载器/)
   const ts = tempDir()
   write(join(ts, 'electron-builder.ts'), 'export default {}')
-  await assert.rejects(loadBuilderConfig(ts), /TypeScript 格式暂不支持/)
+  await assert.rejects(loadBuilderConfig(ts), /TypeScript 格式 kit 无法读取/)
 })
 
 // 隐患 28：erk build --config 指定的配置，后续命令通过 ERK_BUILDER_CONFIG 沿用。
@@ -112,7 +112,7 @@ test('配置缺失或格式不支持时报错', async () => {
   await assert.rejects(loadBuilderConfig(dir), /未找到 electron-builder 配置/)
   await assert.rejects(loadBuilderConfig(dir, 'missing.yml'), /不存在/)
   write(join(dir, 'config.ts'), 'export default {}')
-  await assert.rejects(loadBuilderConfig(dir, 'config.ts'), /暂不支持/)
+  await assert.rejects(loadBuilderConfig(dir, 'config.ts'), /kit 无法读取/)
   write(join(dir, 'electron-builder.js'), 'module.exports = "text"\n')
   await assert.rejects(loadBuilderConfig(dir), /应导出对象/)
 })

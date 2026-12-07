@@ -13,7 +13,9 @@
 
 本地試用或演練時，也可以透過環境變數 `ERK_KIT_CONFIG` 指定另一份設定檔路徑（會覆蓋上述自動尋找）；工作流程中對應的輸入是 `kit-config`。
 
-這份指南裡說的 electron-builder 設定（`electron-builder.yml`、`package.json` 的 `build` 欄位等）同理：`erk build --config <檔案>` 指定的設定，後續的 `erk mac-artifacts` / `erk artifact-list` 可以用同樣的 `--config` 參數或環境變數 `ERK_BUILDER_CONFIG` 沿用；不指定時按 electron-builder 自己的順序尋找（先看 `package.json` 的 `build` 欄位，再找 `electron-builder.yml` 等檔案）。`extends` 以及 JSON5 / TOML / TypeScript 格式的設定目前不支援，會直接報錯。
+這份指南裡說的 electron-builder 設定（`electron-builder.yml`、`package.json` 的 `build` 欄位等）同理：`erk build --config <檔案>` 指定的設定，後續的 `erk mac-artifacts` / `erk artifact-list` 可以用同樣的 `--config` 參數或環境變數 `ERK_BUILDER_CONFIG` 沿用；不指定時按 electron-builder 自己的順序尋找（先看 `package.json` 的 `build` 欄位，再找 `electron-builder.yml` 等檔案）。
+
+**支援的設定格式（需要 1.4.0 或更高版本）**：kit 直接複用專案裡 electron-builder 自己的設定載入器，`extends` 繼承、JSON5、TOML、TypeScript 設定與工廠函式都支援，kit 讀到的有效設定與實際打包用的完全相同。注意兩點：`.toml` 需要 electron-builder 26.x 沒有自帶的 `toml` 套件（裝到自己的專案裡）；合併後的設定包含函式值（比如 `extends` 的 JS 父設定裡的鉤子函式）且設定檔不是 JS 模組時，kit 產生的發布設定無法保留它，會明確報錯——把鉤子寫成模組路徑字串即可。專案沒裝 electron-builder 時（比如還沒有 `npm install`），kit 退回內建載入器，只支援 yml/yaml/json/js/cjs/mjs，遇到 `extends` 與新格式會明確報錯。
 
 ## 目錄
 
