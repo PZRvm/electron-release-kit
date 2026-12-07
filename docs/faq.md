@@ -79,7 +79,7 @@ publish:
 
 ## 网络与版本门禁
 
-### 8. 国内网络环境如何加速 Electron 下载？
+### 8. 如何自定义下载镜像（例如 `.npmrc`）？
 
 - **说明**：Sparkle 框架与编译期 headers 分别从 GitHub Releases 和 Electron 官方地址下载（可通过 `release-kit.config.json` 的 `sparkle.headers.url` 自定义）；应用依赖安装和 Electron 二进制下载完全遵循项目自己的 `.npmrc` 镜像设置，kit 不会强行覆盖任何镜像变量。
 

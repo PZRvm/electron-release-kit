@@ -106,7 +106,7 @@ npx erk build --linux --x64   # 需要在 Linux 上执行，或在 macOS / Windo
 
 1. **构建清单记录**：打包钩子将编译用的 headers 版本与消费方 Electron 版本写入构建清单并打印。
 2. **成品冒烟测试**：打包完成后直接让成品 `.app` 加载 `bridge.node`（`sparkle.loadSmoke`，默认 `warn`），确认桥能在你的真实 Electron 上跑通。
-3. **CI 跨版本回归**：kit 自身的 CI 会在每次提交时使用同一份钉死 headers，在 **Electron 33 与 Electron 45（arm64 + x64）** 上各执行一次加载冒烟测试。
+3. **CI 跨版本回归**：kit 自身的 CI 会在每次包含代码改动的提交时使用同一份钉死 headers，在 **Electron 33 与 Electron 45（arm64 + x64）** 上各执行一次加载冒烟测试。
 
 如需查询某个 Electron 版本的 headers SHA-256，可运行以下命令（写入配置前建议再与 Electron 官方的 `SHASUMS256.txt` 核对）：
 

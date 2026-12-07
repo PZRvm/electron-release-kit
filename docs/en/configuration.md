@@ -306,8 +306,6 @@ The reusable workflow `PZRvm/electron-release-kit/.github/workflows/release.yml@
 
 Leave both empty when `targets` has no macOS target. If a macOS target is declared and either one is missing, the version gate fails and names the missing one.
 
-### Optional Inputs
-
 ### Optional Code-Signing Certificates (Secrets)
 
 | Name                           | Platform | Description                                                                                       |
@@ -320,6 +318,8 @@ Leave both empty when `targets` has no macOS target. If a macOS target is declar
 Leave them empty for ad-hoc signing on macOS and no signing on Windows. Each certificate is only injected into its own platform's packaging step.
 
 Windows update verification also depends on the publisher: put the certificate's publisher into `publish.publisherName` (an array) so it lands in `app-update.yml` and electron-updater verifies the installer's Authenticode signature on update; without it that step is skipped. For what a self-signed certificate can and cannot do (it fails Gatekeeper / SmartScreen) and where `win.signtoolOptions.publisherName` belongs, see the [FAQ](./faq.md#can-a-self-signed-certificate-verify-the-signing-pipeline).
+
+### Optional Inputs
 
 | Input                  | Default              | Description                                                                                                                                                                                                                                                                                                                                                                                                        |
 | ---------------------- | -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
