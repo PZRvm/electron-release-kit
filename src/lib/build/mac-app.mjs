@@ -51,6 +51,22 @@ export function buildPlan(context, kitConfig) {
   })
 }
 
+/**
+ * 打包阶段写进应用的 Sparkle 策略键。sparkle.signedFeed 托管 SURequireSignedFeed，
+ * 同时必须启用 SUVerifyUpdateBeforeExtraction：Sparkle 2.10 的启动校验要求两者成对
+ * （SPUUpdater.m），缺了后者更新器起不来（表现为主进程 init-failed）。
+ */
+export function infoPlistPolicy(kitConfig) {
+  return {
+    ...POLICY_KEYS,
+    ...(kitConfig.sparkle.signedFeed && {
+      SURequireSignedFeed: true,
+      SUVerifyUpdateBeforeExtraction: true
+    }),
+    ...kitConfig.sparkle.infoPlist
+  }
+}
+
 function plistType(value) {
   if (typeof value === 'boolean') return 'bool'
   if (Number.isInteger(value)) return 'integer'
@@ -222,12 +238,7 @@ export function embedSparkle(context, { kitConfig, arch, log = console.log }) {
 
   // 桥的最低系统版本高于 Electron 默认值时抬高 LSMinimumSystemVersion，否则旧系统上无法加载桥。
   const minimumSystemVersion = deploymentTarget
-  const policy = {
-    ...POLICY_KEYS,
-    // sparkle.signedFeed 托管 SURequireSignedFeed：打开 signedFeed 时应用只认 kit 签发的更新源。
-    ...(kitConfig.sparkle.signedFeed && { SURequireSignedFeed: true }),
-    ...kitConfig.sparkle.infoPlist
-  }
+  const policy = infoPlistPolicy(kitConfig)
   setPlist(info, 'LSMinimumSystemVersion', 'string', minimumSystemVersion)
   setPlist(info, 'SUPublicEDKey', 'string', key)
   setPlist(info, 'SUFeedURL', 'string', feed.url)

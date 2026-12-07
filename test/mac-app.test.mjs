@@ -5,7 +5,8 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { createRequire } from 'node:module'
 import { test } from 'node:test'
-import { resolveDeploymentTarget } from '../src/lib/build/mac-app.mjs'
+import { infoPlistPolicy, resolveDeploymentTarget } from '../src/lib/build/mac-app.mjs'
+import { defaultConfig } from '../src/lib/config/config.mjs'
 import { kitRoot, sparklePin } from '../src/lib/sparkle/sparkle-sdk.mjs'
 
 const require = createRequire(import.meta.url)
@@ -65,4 +66,24 @@ mac('buildBridge 把部署目标原样交给编译器；embedSparkle 传的就�
   // 写进 Info.plist、记进清单的也是同一个值。
   assert.match(source, /setPlist\(info, 'LSMinimumSystemVersion', 'string', minimumSystemVersion\)/)
   assert.match(source, /const minimumSystemVersion = deploymentTarget/)
+})
+
+test('infoPlistPolicy：signedFeed 打开时写 SURequireSignedFeed 与 SUVerifyUpdateBeforeExtraction 成对键', () => {
+  const base = defaultConfig()
+  const policy = infoPlistPolicy({ ...base, sparkle: { ...base.sparkle, signedFeed: true } })
+  assert.equal(policy.SURequireSignedFeed, true)
+  // Sparkle 2.10 的启动校验要求两者成对（SPUUpdater.m）：缺了后者更新器起不来。
+  assert.equal(policy.SUVerifyUpdateBeforeExtraction, true)
+})
+
+test('infoPlistPolicy：默认不写这两个键，infoPlist 里的其它键原样生效', () => {
+  const base = defaultConfig()
+  const policy = infoPlistPolicy(base)
+  assert.equal(policy.SURequireSignedFeed, undefined)
+  assert.equal(policy.SUVerifyUpdateBeforeExtraction, undefined)
+  const custom = infoPlistPolicy({
+    ...base,
+    sparkle: { ...base.sparkle, infoPlist: { SUShowReleaseNotes: false } }
+  })
+  assert.equal(custom.SUShowReleaseNotes, false)
 })
