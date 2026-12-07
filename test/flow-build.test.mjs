@@ -477,6 +477,11 @@ test('artifact-list 沿用 erk build --config 指定的配置（参数或 ERK_BU
   const out = join(dir, 'out')
   const files = ['demo-app-1.2.3-win-x64-setup.exe', 'latest.yml', 'release-notes-v1.2.3.md']
   for (const file of files) write(join(out, file), 'x')
+  // artifact-list 会读成品里的更新源并与发布计划比对：与 custom.yml 的 publish 一致。
+  write(
+    join(out, 'win-unpacked', 'resources', 'app-update.yml'),
+    'provider: github\nowner: octo\nrepo: app\n'
+  )
   json(join(out, 'erk-manifest-win32-x64.json'), {
     baseName: 'demo-app',
     version: '1.2.3'
