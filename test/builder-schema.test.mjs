@@ -73,7 +73,6 @@ schemaTest('kit 补全后的发布配置符合 electron-builder 的配置 schema
 
   const ci = await loadBuilderConfig(projectDir, 'electron-builder.ci.yml')
   const ciConfig = await validate(ci.config)
-  assert.equal(ciConfig.mac.compression, 'store')
   assert.equal(ciConfig.dmg.format, 'ULFO')
   assert.equal(ciConfig.mac.identity, example.config.mac.identity)
 

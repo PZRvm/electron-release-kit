@@ -1,6 +1,4 @@
-# 仅 Kit self-test 的 macOS 演练与真实升级使用，使两条路径都验证相同的归档方式。
+# 仅 Kit self-test 的 macOS 演练与真实升级使用。ZIP 压缩级别由工作流传入。
 extends: ./electron-builder.yml
-mac:
-  compression: store
 dmg:
   format: ULFO

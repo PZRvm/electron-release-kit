@@ -176,7 +176,10 @@ jobs:
       build-command: |
         npm run build
         if [[ "$RUNNER_OS" == macOS ]]; then
-          echo 'ERK_BUILDER_CONFIG=electron-builder.ci.yml' >> "$GITHUB_ENV"
+          {
+            echo 'ERK_BUILDER_CONFIG=electron-builder.ci.yml'
+            echo 'ELECTRON_BUILDER_COMPRESSION_LEVEL=1'
+          } >> "$GITHUB_ENV"
         fi
       # 演练产出的安装包在真实的 Windows / Linux 上装一遍、启动一次，代替手头没有的实体机。
       # macOS 的启动与原生桥加载已在构建任务的收尾步骤里验证，不重复。
@@ -202,6 +205,7 @@ jobs:
       CSC_FOR_PULL_REQUEST: 'true'
       ERK_KIT_CONFIG: ${{ github.workspace }}/examples/plain/release-kit.trial.json
       ERK_BUILDER_CONFIG: electron-builder.ci.yml
+      ELECTRON_BUILDER_COMPRESSION_LEVEL: '1'
       SPARKLE_PUBLIC_ED_KEY: ${{ needs.keys.outputs.public }}
       SPARKLE_FEED_URL: 'http://127.0.0.1:8787/appcast-<arch>.xml'
       SPARKLE_DOWNLOAD_URL: 'http://127.0.0.1:8787'
