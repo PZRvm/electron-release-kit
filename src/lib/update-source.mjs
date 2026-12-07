@@ -8,9 +8,15 @@ import { join } from 'node:path'
 const requireKit = createRequire(import.meta.url)
 const yaml = () => requireKit('js-yaml')
 
-/** 成品里 app-update.yml 的位置：win-unpacked / linux-unpacked 下的 resources/。 */
-export function updateSourcePath(outDir, platform) {
-  const folder = platform === 'win32' ? 'win-unpacked' : 'linux-unpacked'
+/**
+ * 成品里 app-update.yml 的位置：resources/ 在解包目录下。目录名带架构后缀——
+ * electron-builder 的规则是：架构等于该平台 defaultArch（win / linux 配置项，缺省 x64）时没有后缀，
+ * 否则目录名带上架构（如 win-arm64-unpacked、linux-arm64-unpacked）。x64 缺省目录与历史行为一致。
+ */
+export function updateSourcePath(outDir, platform, arch, config) {
+  const key = platform === 'win32' ? 'win' : 'linux'
+  const defaultArch = config?.[key]?.defaultArch ?? 'x64'
+  const folder = `${key}${arch === defaultArch ? '' : `-${arch}`}-unpacked`
   return join(outDir, folder, 'resources', 'app-update.yml')
 }
 
@@ -20,8 +26,8 @@ export function updateSourcePath(outDir, platform) {
  * 找不到文件时明确失败：说明 electron-builder 没有解析出 GitHub 更新源，应用装上后收不到任何更新，
  * 不能悄悄放过（CI 里的构建任务直接失败，问题在发布前暴露）。
  */
-export function assertUpdateSource({ outDir, platform, repository }) {
-  const file = updateSourcePath(outDir, platform)
+export function assertUpdateSource({ outDir, platform, arch, repository, config }) {
+  const file = updateSourcePath(outDir, platform, arch, config)
   if (!existsSync(file)) {
     throw new Error(
       `打包成品里没有 ${file}：electron-builder 没有把 GitHub 更新源写进应用，装上的应用将收不到任何更新。` +

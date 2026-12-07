@@ -623,7 +623,13 @@ export async function artifactListCommand(platform, arch, configPath) {
   const plan = resolvePlan({ builderConfig: config, pkg, kitConfig, projectDir })
   // Windows / Linux 的成品里带着实际写进应用的更新源（app-update.yml）：与发布计划比对，不一致就失败。
   if (platform !== 'darwin') {
-    assertUpdateSource({ outDir: plan.outDir, platform, repository: plan.repository })
+    assertUpdateSource({
+      outDir: plan.outDir,
+      platform,
+      arch,
+      repository: plan.repository,
+      config
+    })
   }
   const { plan: built } = loadBuiltPlan(plan, platform, arch)
   const artifacts = targetArtifacts(built.artifacts, { platform, arch })

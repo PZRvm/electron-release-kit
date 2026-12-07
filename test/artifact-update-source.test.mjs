@@ -16,9 +16,9 @@ import {
 const require = createRequire(import.meta.url)
 const yaml = require('js-yaml')
 
-function unpackedDir(extraYml) {
+function unpackedDir(extraYml, folder = 'win-unpacked') {
   const dir = mkdtempSync(join(tmpdir(), 'erk-app-update-'))
-  const resources = join(dir, 'win-unpacked', 'resources')
+  const resources = join(dir, folder, 'resources')
   mkdirSync(resources, { recursive: true })
   writeFileSync(join(resources, 'app-update.yml'), extraYml)
   return dir
@@ -36,10 +36,40 @@ test('一致：provider/owner/repo 与发布计划相同即通过（额外键如
     })
   )
   assert.equal(
-    updateSourcePath(dir, 'win32'),
+    updateSourcePath(dir, 'win32', 'x64'),
     join(dir, 'win-unpacked', 'resources', 'app-update.yml')
   )
-  assertUpdateSource({ outDir: dir, platform: 'win32', repository: expected })
+  assertUpdateSource({ outDir: dir, platform: 'win32', arch: 'x64', repository: expected })
+})
+
+test('解包目录名按架构与 win/linux 的 defaultArch 变化（electron-builder 的 getArchSuffix 规则）', () => {
+  // 缺省 defaultArch 是 x64：arm64 带后缀，x64 不带。
+  assert.equal(
+    updateSourcePath('/out', 'win32', 'arm64'),
+    join('/out', 'win-arm64-unpacked', 'resources', 'app-update.yml')
+  )
+  assert.equal(
+    updateSourcePath('/out', 'linux', 'arm64'),
+    join('/out', 'linux-arm64-unpacked', 'resources', 'app-update.yml')
+  )
+  assert.equal(
+    updateSourcePath('/out', 'win32', 'x64'),
+    join('/out', 'win-unpacked', 'resources', 'app-update.yml')
+  )
+  // 配置把该平台的 defaultArch 改成 arm64 时，arm64 没有后缀、x64 反而带上。
+  assert.equal(
+    updateSourcePath('/out', 'win32', 'arm64', { win: { defaultArch: 'arm64' } }),
+    join('/out', 'win-unpacked', 'resources', 'app-update.yml')
+  )
+  assert.equal(
+    updateSourcePath('/out', 'win32', 'x64', { win: { defaultArch: 'arm64' } }),
+    join('/out', 'win-x64-unpacked', 'resources', 'app-update.yml')
+  )
+  const dir = unpackedDir(
+    yaml.dump({ provider: 'github', owner: 'octo', repo: 'app' }),
+    'linux-arm64-unpacked'
+  )
+  assertUpdateSource({ outDir: dir, platform: 'linux', arch: 'arm64', repository: expected })
 })
 
 test('不一致：provider 不是 github、owner/repo 与计划不同，都要失败并说明差异', () => {
