@@ -13,7 +13,9 @@
 
 本地试用或演练时，也可以通过环境变量 `ERK_KIT_CONFIG` 指定另一份配置文件路径（会覆盖上述自动查找）；工作流里对应的输入是 `kit-config`。
 
-这份指南里说的 electron-builder 配置（`electron-builder.yml`、`package.json` 的 `build` 字段等）同理：`erk build --config <文件>` 指定的配置，后续的 `erk mac-artifacts` / `erk artifact-list` 可以用同样的 `--config` 参数或环境变量 `ERK_BUILDER_CONFIG` 沿用；不指定时按 electron-builder 自己的顺序查找（先看 `package.json` 的 `build` 字段，再找 `electron-builder.yml` 等文件）。`extends` 以及 JSON5 / TOML / TypeScript 格式的配置目前不支持，会直接报错。
+这份指南里说的 electron-builder 配置（`electron-builder.yml`、`package.json` 的 `build` 字段等）同理：`erk build --config <文件>` 指定的配置，后续的 `erk mac-artifacts` / `erk artifact-list` 可以用同样的 `--config` 参数或环境变量 `ERK_BUILDER_CONFIG` 沿用；不指定时按 electron-builder 自己的顺序查找（先看 `package.json` 的 `build` 字段，再找 `electron-builder.yml` 等文件）。
+
+**支持的配置格式（需要 1.4.0 或更高版本）**：kit 直接复用项目里 electron-builder 自己的配置加载器，`extends` 继承、JSON5、TOML、TypeScript 配置与工厂函数都支持，kit 读到的有效配置与实际打包用的完全相同。注意两点：`.toml` 需要 electron-builder 26.x 没有自带的 `toml` 包（装到自己项目里）；合并后的配置包含函数值（比如 `extends` 的 JS 父配置里的钩子函数）且配置文件不是 JS 模块时，kit 生成的发布配置无法保留它，会明确报错——把钩子写成模块路径字符串即可。项目没装 electron-builder 时（比如还没有 `npm install`），kit 退回内置加载器，只支持 yml/yaml/json/js/cjs/mjs，遇到 `extends` 与新格式会明确报错。
 
 ## 目录
 

@@ -18,7 +18,7 @@ import { join, relative, resolve } from 'node:path'
 import { tmpdir } from 'node:os'
 import { pathToFileURL } from 'node:url'
 import { envWithoutPrivateKey, generateAppcast, validateArchive } from './appcast.mjs'
-import { loadBuilderConfig } from './builder-config.mjs'
+import { assertSerializableConfig, loadBuilderConfig } from './builder-config.mjs'
 import { loadKitConfig } from './config.mjs'
 import { ED_KEY } from './keys.mjs'
 import { manifestPath, readManifest } from './manifest.mjs'
@@ -174,9 +174,11 @@ const overrideExpression = (base, release) =>
   ].join('\n')
 
 // 消费方的 JS 配置通过 require / import 引入，保留其中的函数；
-// YAML、JSON 与 package.json#build 配置直接内嵌为字面量。
-// release 是补全后的 electron-builder 配置对象本身。
+// 其它格式（YAML、JSON、JSON5、TOML、TypeScript、package.json#build）内嵌委托加载器
+// 合并后的有效配置字面量——含 extends 合并结果。release 是补全后的 electron-builder 配置对象本身。
 export function writeGeneratedConfig({ dir, loaded, release }) {
+  // 字面量内嵌保不住函数值（比如 extends 的 JS 父配置里的钩子）：先明确报错。
+  assertSerializableConfig(loaded.config, loaded)
   const esm = loaded.format === 'js' && loaded.file.endsWith('.mjs')
   const file = join(dir, `electron-builder.release.config.${esm ? 'mjs' : 'cjs'}`)
   rmSync(dir, { recursive: true, force: true })
@@ -189,10 +191,13 @@ export function writeGeneratedConfig({ dir, loaded, release }) {
         `export default ${overrideExpression(imported, release)}\n`
     )
   } else {
+    // 数据格式（YAML / JSON / JSON5 / TOML / package.json#build）内嵌委托加载器合并后的有效配置。
+    // extends 要去掉：父配置的值已经在合并结果里，保留它会让 electron-builder 再合并一遍，
+    // files 这类按集合合并的键会被翻倍。
     const base =
       loaded.format === 'js'
         ? `require(${JSON.stringify(loaded.file)})`
-        : JSON.stringify(loaded.config, null, 2)
+        : JSON.stringify({ ...loaded.config, extends: undefined }, null, 2)
     writeFileSync(
       file,
       `'use strict'\nconst consumerConfig = ${base}\nmodule.exports = ${overrideExpression('consumerConfig', release)}\n`
@@ -215,7 +220,10 @@ export function writeChain(dir, loaded, projectDir) {
     return resolved
   }
   if (loaded.format !== 'js')
-    throw new Error('afterPack 为函数时，electron-builder 配置必须是 JS 模块')
+    throw new Error(
+      'afterPack 为函数时，electron-builder 配置必须是 JS 模块（.js/.cjs/.mjs）：' +
+        'TypeScript、JSON5、TOML 等格式经 kit 生成的发布配置无法保留函数，请把钩子写成模块路径字符串'
+    )
   writeFileSync(
     file,
     esm

@@ -72,6 +72,8 @@
     "js-yaml": "4.3.2"
   },
   "devDependencies": {
-    "prettier": "3.7.4"
+    "electron-builder": "26.18.0",
+    "prettier": "3.7.4",
+    "toml": "5.0.1"
   }
 }
