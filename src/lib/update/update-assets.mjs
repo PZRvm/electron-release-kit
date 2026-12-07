@@ -110,7 +110,7 @@ export async function validateChannelYml(directory, { file, files, version, note
  */
 export async function validateUpdateAssets(
   directory,
-  { plan, notes, appcasts = {}, targets = defaultTargets() }
+  { plan, notes, appcasts = {}, targets = defaultTargets(), carried = null }
 ) {
   const names = artifactNames(plan.baseName, plan.version)
   const channels = channelFiles(names, targets)
@@ -121,8 +121,12 @@ export async function validateUpdateAssets(
   if (stored !== notes) throw new Error('release-notes 附件与发布说明不一致')
   const macArchs = targets.flatMap((target) => (target.platform === 'darwin' ? [target.arch] : []))
   for (const arch of macArchs) {
-    // 清单里记了构建版本（带构建号）时，appcast 的 sparkle:version 必须是它。
-    validateAppcast(directory, appcastExpectation(plan, arch, appcasts[arch] ?? {}))
+    // 清单里记了构建版本（带构建号）时，appcast 的 sparkle:version 必须是它；
+    // 提高了最低系统版本的架构，appcast 里还带着上一版兼容的条目。
+    validateAppcast(directory, {
+      ...appcastExpectation(plan, arch, appcasts[arch] ?? {}),
+      ...(carried?.items?.[arch] && { carriedItem: carried.items[arch] })
+    })
   }
   const required = [
     ...macArchs.flatMap((arch) => [
@@ -146,19 +150,31 @@ export async function validateUpdateAssets(
     if (!stat.isFile() || stat.size === 0) throw new Error(`附件为空：${file}`)
   }
   const all = readdirSync(directory)
+  const carriedNames = (carried?.carried ?? []).map((entry) => entry.name)
   // SHA256SUMS.txt 每次发布都重新生成，上一次运行留下的那份不算意外文件。
   const extra = all.filter(
-    (file) => !required.includes(file) && !optional.includes(file) && file !== CHECKSUMS_FILE
+    (file) =>
+      !required.includes(file) &&
+      !optional.includes(file) &&
+      file !== CHECKSUMS_FILE &&
+      !carriedNames.includes(file)
   )
   if (extra.length) throw new Error(`发布目录包含意外文件：${extra.join('、')}`)
-  return [...required, ...optional.filter((file) => all.includes(file))]
+  return [...required, ...optional.filter((file) => all.includes(file)), ...carriedNames]
 }
 
 /**
  * 汇总各目标的产物：先在临时目录里逐份校验、复制，全部通过后再整体替换输出目录。
  * 所以中途失败不会在输出目录里留下半成品，重复运行的结果与第一次相同。
  */
-export async function prepareUpdateAssets(input, output, plan, notes, targets = defaultTargets()) {
+export async function prepareUpdateAssets(
+  input,
+  output,
+  plan,
+  notes,
+  targets = defaultTargets(),
+  carried = null
+) {
   const names = artifactNames(plan.baseName, plan.version)
   const folders = targets.map(installerFolder)
   // 没声明的目标即使构建过也不发布，更不能悄悄混进这次发布。
@@ -172,6 +188,10 @@ export async function prepareUpdateAssets(input, output, plan, notes, targets = 
   mkdirSync(dirname(output), { recursive: true })
   const staging = mkdtempSync(join(dirname(output), `.${basename(output)}.tmp-`))
   try {
+    // 带进来的上一版产物先放进暂存目录：与这次的产物一起接受校验，一起进发布计划。
+    for (const entry of carried?.carried ?? []) {
+      copyFileSync(join(carried.carriedDir, entry.name), join(staging, entry.name))
+    }
     const manifests = {}
     const channels = []
     for (const target of targets) {
@@ -274,25 +294,34 @@ export async function prepareUpdateAssets(input, output, plan, notes, targets = 
     const windows = channels.filter((channel) => channel.target.platform === 'win32')
     if (windows.length) {
       const { file, data } = windows[0]
-      writeFileSync(
-        join(staging, file),
-        yaml().dump(
-          { ...data, files: windows.flatMap((channel) => channel.data.files) },
-          {
-            lineWidth: -1
-          }
-        )
-      )
+      // 停发架构的条目带进来时排在这次声明的架构之后（x64 依旧最前）。
+      const carriedEntries = carried?.entries?.[file]?.entries ?? []
+      const merged = [...windows.flatMap((channel) => channel.data.files), ...carriedEntries]
+      merged.sort((a, b) => Number(/x64|x86_64/.test(b.url)) - Number(/x64|x86_64/.test(a.url)))
+      writeFileSync(join(staging, file), yaml().dump({ ...data, files: merged }, { lineWidth: -1 }))
+    }
+    // 该架构这次不发了（Windows 整个平台停发，或 Linux 的某个架构停发）：
+    // 上一版的更新清单原样带进来，版本与条目自洽，老客户端照旧读到自己的清单。
+    for (const channel of Object.values(carried?.entries ?? {})) {
+      if (!existsSync(join(staging, channel.file))) {
+        writeFileSync(join(staging, channel.file), channel.raw)
+      }
+    }
+    // 提高最低系统版本的 macOS 架构：appcast 追加上一版兼容的条目，供旧系统上的客户端挑到。
+    for (const [arch, item] of Object.entries(carried?.items ?? {})) {
+      const path = join(staging, `appcast-${arch}.xml`)
+      const text = readFileSync(path, 'utf8')
+      writeFileSync(path, text.replace('\n  </channel>', `\n${item}\n  </channel>`))
     }
     const appcasts = {}
     for (const { platform, arch } of targets) {
       if (platform === 'darwin') appcasts[arch] = manifests[`darwin-${arch}`]
     }
-    const assets = await validateUpdateAssets(staging, { plan, notes, appcasts, targets })
+    const assets = await validateUpdateAssets(staging, { plan, notes, appcasts, targets, carried })
     // 校验全部通过，才用新目录替换输出目录。
     rmSync(output, { recursive: true, force: true })
     renameSync(staging, output)
-    return { assets, manifests }
+    return { assets, manifests, carried }
   } finally {
     rmSync(staging, { recursive: true, force: true })
   }

@@ -350,8 +350,64 @@ case "${PHASE}" in
       exit 1
     fi
 
+    # ---- 反例四：提高最低系统版本后，旧系统上的客户端不会被推一个装不上的版本 ----
+    # 主条目（1.0.1）的最低系统版本抬到 99.0（runner 的系统比它低，挑不到），
+    # 保留一条上一版兼容的条目（1.0.0，最低系统版本 13.0，附件与签名都是真的）。
+    # Sparkle 先按最低系统版本过滤再挑最高的（SUAppcastDriver.m）：旧系统上的客户端拿到的
+    # 就是这条旧条目——版本与自己相同，报告“没有更新”，而不是去装一个装不上的新版本。
+    RAISED="${WORK}/feed/appcast-raised.xml"
+    cp "dist/appcast-arm64.xml" "${RAISED}"
+    python3 - "${RAISED}" "${NEW_VERSION}" "${NEW_BUILD_VERSION}" "${OLD_VERSION}" "${OLD_BUILD_VERSION}" <<'PYRAISED'
+import io, re, sys
+p, new_v, new_b, old_v, old_b = sys.argv[1], sys.argv[2], sys.argv[3], sys.argv[4], sys.argv[5]
+s = io.open(p, encoding='utf-8').read()
+item = re.search(r'    <item>[\s\S]*?    </item>', s).group(0)
+raised = item.replace(
+    '<sparkle:minimumSystemVersion>13.0</sparkle:minimumSystemVersion>',
+    '<sparkle:minimumSystemVersion>99.0</sparkle:minimumSystemVersion>'
+)
+carried = item.replace(
+    '<title>' + new_v + '</title>',
+    '<title>' + old_v + '</title>'
+).replace(
+    '<sparkle:version>' + new_b + '</sparkle:version>',
+    '<sparkle:version>' + old_b + '</sparkle:version>'
+)
+s = s.replace(item, raised + '\n' + carried)
+io.open(p, "w", encoding="utf-8").write(s)
+PYRAISED
+    grep -q '<sparkle:minimumSystemVersion>99.0</sparkle:minimumSystemVersion>' "${RAISED}"
+    grep -q "<sparkle:version>${OLD_BUILD_VERSION}</sparkle:version>" "${RAISED}"
+    cp "${RAISED}" "${WORK}/feed/appcast-arm64.xml"
+    rm -f "${WORK}/logs/raised.log" "${WORK}/logs/raised-stdout.log"
+    launch_old "${WORK}/install2" "${WORK}/logs/raised.log" "${WORK}/logs/raised-stdout.log" >/dev/null
+    echo "反例四已启动旧版（1.0.0），appcast 的主条目要求 99.0、保留 1.0.0 兼容条目，等待 Sparkle 报告没有更新…"
+
+    USTATUS=timeout
+    for _ in $(seq 1 40); do
+      if grep -q '"type":"not-found"' "${WORK}/logs/raised.log" 2>/dev/null; then
+        USTATUS=compatible
+        break
+      fi
+      sleep 3
+    done
+    echo "反例四等待结束：${USTATUS}"
+    echo '--- 反例四事件日志 ---'
+    cat "${WORK}/logs/raised.log" || true
+    UVERSION=$(version "${WORK}/install2/${BUNDLE}")
+    echo "反例四安装目录的应用版本（应仍为 ${OLD_VERSION}）：${UVERSION}"
+    if [[ "${USTATUS}" != compatible ]]; then
+      echo '!!! 反例四失败：没有等到 Sparkle 报告“没有更新”'
+      diagnose "${WORK}/logs/raised.log" "${WORK}/logs/raised-stdout.log"
+      exit 1
+    fi
+    if grep -q -E '"type":"(found|downloaded|will-install)"' "${WORK}/logs/raised.log"       || [[ "${UVERSION}" != "${OLD_VERSION}" ]]; then
+      echo '!!! 反例四失败：旧系统上的客户端被推了装不上的版本或兼容条目没有生效'
+      exit 1
+    fi
+
     cleanup
-    echo 'macOS 真实升级测试全部通过（含带构建号的旧版升级、篡改更新包被拒、构建版本回退不提示更新、篡改的签名更新源被拒、签名更新源照常提供更新）'
+    echo 'macOS 真实升级测试全部通过（含带构建号的旧版升级、篡改更新包被拒、构建版本回退不提示更新、篡改的签名更新源被拒、签名更新源照常提供更新、提高最低系统版本时旧系统不被推装不上的版本）'
     ;;
 
   *)

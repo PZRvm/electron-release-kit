@@ -1,9 +1,10 @@
 // erk version / collect / checksums / publish：发布阶段使用的命令。
 // version 是版本门禁，只用 Node 内置模块，可在 npm ci 之前运行。
-import { appendFileSync, existsSync, readFileSync } from 'node:fs'
-import { join, resolve } from 'node:path'
+import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { dirname, join, resolve } from 'node:path'
 import { TARGETS, loadKitConfig, resolveTargets } from '../config/config.mjs'
 import { checkCompatibility } from './compatibility.mjs'
+import { carryoverForValidation, prepareCarryover } from './carryover.mjs'
 import {
   collectAssets,
   createApi,
@@ -133,7 +134,18 @@ function checkClientCompatibility(context, appcasts, api) {
 }
 
 /** 把“发布什么、发到哪里”写成发布计划：带写权限的发布任务只认它，不检出项目、不运行项目代码。 */
-async function writePlan(planFile, context, appcasts, { directory, files, compatibility }) {
+async function writePlan(
+  planFile,
+  context,
+  appcasts,
+  { directory, files, compatibility, carried }
+) {
+  // previousRelease 是整个 Release 对象：附件清单已经是它的内容，计划里只记结论。
+  const recorded = compatibility && {
+    previous: compatibility.previous,
+    dropped: compatibility.dropped,
+    raised: compatibility.raised
+  }
   const { plan } = context
   const commit = git(['rev-parse', 'HEAD'])
   // 带构建号的 macOS 目标：记下各架构的构建版本（应用的 CFBundleVersion）。不带构建号时没有这一项，
@@ -155,7 +167,8 @@ async function writePlan(planFile, context, appcasts, { directory, files, compat
     commit,
     body: releaseBodyOf(context, commit),
     targets: context.targets.map((target) => target.id),
-    compatibility,
+    compatibility: recorded,
+    carried: carried?.carried,
     ...(Object.keys(buildVersions).length && { buildVersions })
   })
 }
@@ -164,7 +177,7 @@ async function writePlan(planFile, context, appcasts, { directory, files, compat
  * 汇总各构建目标的产物：逐份验签后放进同一个目录，再做一次完整性校验，最后与上一个公开版本比较。
  * planFile 给出时再写一份发布计划，供带写权限的发布任务使用。
  */
-export async function collectCommand(input, output, { planFile, api = createApi() } = {}) {
+export async function collectCommand(input, output, { planFile, api = createApi(), run } = {}) {
   const context = await loadReleaseContext()
   const { plan, body, targets } = context
   // 私有仓库发不出自动更新：在写任何输出之前明确拒绝（与兼容性检查一样，只用读权限的令牌）。
@@ -172,13 +185,40 @@ export async function collectCommand(input, output, { planFile, api = createApi(
   // 先与上一个公开版本比较：不通过时不产生任何输出，也不留下半成品。
   const appcasts = appcastsFor(input, context)
   const compatibility = checkClientCompatibility(context, appcasts, api)
-  const { assets } = await prepareUpdateAssets(resolve(input), resolve(output), plan, body, targets)
-  if (planFile) {
-    await writePlan(planFile, context, appcasts, {
-      directory: resolve(output),
-      files: assets,
-      compatibility
+  // signedFeed 与“提高最低系统版本”的组合不支持：插入上一版条目需要重签更新源，汇总步骤没有私钥。
+  if (compatibility.raised.length && context.kitConfig.sparkle.signedFeed) {
+    throw new Error(
+      'sparkle.signedFeed 与 allowRaisedMinimumSystemVersion 不能同时使用：给 appcast 插入上一版条目需要重签更新源，而汇总步骤拿不到私钥'
+    )
+  }
+  const outputDir = resolve(output)
+  mkdirSync(dirname(outputDir), { recursive: true })
+  const carriedDir = mkdtempSync(join(dirname(outputDir), '.erk-carryover-'))
+  let carried
+  let assets
+  try {
+    carried = await prepareCarryover({
+      api,
+      repository: plan.repository,
+      compatibility,
+      targets,
+      plan,
+      output,
+      staging: carriedDir,
+      run
     })
+    assets = (await prepareUpdateAssets(resolve(input), outputDir, plan, body, targets, carried))
+      .assets
+    if (planFile) {
+      await writePlan(planFile, context, appcasts, {
+        directory: outputDir,
+        files: assets,
+        compatibility,
+        carried
+      })
+    }
+  } finally {
+    rmSync(carriedDir, { recursive: true, force: true })
   }
   console.log(`[erk] 已汇总并校验 ${assets.length} 个附件：${output}`)
   if (process.env.GITHUB_STEP_SUMMARY) {
@@ -196,19 +236,28 @@ export async function collectCommand(input, output, { planFile, api = createApi(
 async function preparePublish(directory, artifactsDir, api) {
   const context = await loadReleaseContext()
   const appcasts = appcastsFor(artifactsDir, context)
+  const compatibility = checkClientCompatibility(context, appcasts, api)
+  // 校验放行的停发/提高：目录里带着过渡产物与上一版条目（erk collect 放进去的）。
+  const carried = await carryoverForValidation({
+    api,
+    repository: context.plan.repository,
+    compatibility,
+    plan: context.plan
+  })
   const files = await validateUpdateAssets(directory, {
     plan: context.plan,
     notes: context.body,
     targets: context.targets,
-    appcasts
+    appcasts,
+    carried
   })
-  const compatibility = checkClientCompatibility(context, appcasts, api)
   const commit = git(['rev-parse', 'HEAD'])
   return {
     ...context,
     appcasts,
     files,
     compatibility,
+    carried,
     commit,
     releaseBody: releaseBodyOf(context, commit)
   }
@@ -235,7 +284,8 @@ export async function checksumsCommand(
       planned = await writePlan(planFile, context, context.appcasts, {
         directory: resolve(directory),
         files: context.files,
-        compatibility: context.compatibility
+        compatibility: context.compatibility,
+        carried: context.carried
       })
       console.log(`[erk] 已写出发布计划：${planFile}`)
     }

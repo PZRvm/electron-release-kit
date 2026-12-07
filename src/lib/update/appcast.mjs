@@ -69,7 +69,8 @@ export function renderAppcast({
   downloadBase,
   notesSignature,
   notesLength,
-  feedSignature
+  feedSignature,
+  carriedItem
 }) {
   const names = checkedNames(baseName, version, arch, buildVersion)
   const urls = releaseUrls(repository, { downloadBase })
@@ -78,6 +79,10 @@ export function renderAppcast({
     notesSignature !== undefined
       ? ` sparkle:edSignature="${notesSignature}" length="${notesLength}"`
       : ''
+  const carried = carriedItem
+    ? `
+${carriedItem}`
+    : ''
   const content = `<?xml version="1.0" encoding="utf-8"?>
 <rss version="2.0" xmlns:sparkle="http://www.andymatuschak.org/xml-namespaces/sparkle">
   <channel>
@@ -91,13 +96,13 @@ export function renderAppcast({
       <sparkle:fullReleaseNotesLink>${xml(urls.releases)}</sparkle:fullReleaseNotesLink>
       <sparkle:releaseNotesLink${notesAttributes}>${xml(`${base}/${names.notes}`)}</sparkle:releaseNotesLink>
       <enclosure url="${xml(`${base}/${names.mac(arch).zip}`)}" length="${length}" type="application/octet-stream" sparkle:edSignature="${signature}" />
-    </item>
+    </item>${carried}
   </channel>
 </rss>
 `
   if (feedSignature === undefined) return content
   // 签名块的格式与 Sparkle 的 sign_update 一致（Signing.swift 的 signAppcast）：签名覆盖注释块
-  // 之前的全部字节，length 是这些字节的个数，块以换行结尾。框架只认注释块本身，警告注释可有可无。
+  // 之前的全部字节，length 是这些字节数，块以换行结尾。框架只认注释块本身，警告注释可有可无。
   const feedLength = Buffer.byteLength(content)
   return `${content}<!-- sparkle-signatures:\nedSignature: ${feedSignature}\nlength: ${feedLength}\n-->\n`
 }
@@ -193,7 +198,15 @@ export function validateAppcast(directory, expected, { key } = {}) {
     (expected.date !== undefined && date !== expected.date) ||
     (signature && Buffer.from(signature, 'base64').toString('base64') !== signature) ||
     content !==
-      renderAppcast({ ...expected, length, signature, date, notesSignature, notesLength }) ||
+      renderAppcast({
+        ...expected,
+        length,
+        signature,
+        date,
+        notesSignature,
+        notesLength,
+        carriedItem: expected.carriedItem
+      }) ||
     (block &&
       text !==
         renderAppcast({
@@ -203,7 +216,8 @@ export function validateAppcast(directory, expected, { key } = {}) {
           date,
           notesSignature,
           notesLength,
-          feedSignature: block.signature
+          feedSignature: block.signature,
+          carriedItem: expected.carriedItem
         }))
   ) {
     throw new Error(`appcast 格式、版本或 URL 不符：${mac.appcast}`)

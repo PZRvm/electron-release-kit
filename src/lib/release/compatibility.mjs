@@ -50,7 +50,7 @@ export function checkCompatibility({
     .filter((item) => compareVersions(tagOf(item), version) < 0)
     .sort((a, b) => compareVersions(tagOf(a), tagOf(b)))
     .at(-1)
-  if (!previous) return { previous: null, dropped: [], raised: [] }
+  if (!previous) return { previous: null, dropped: [], raised: [], previousRelease: null }
   const assets = previous.assets || []
   const published = publishedTargets(assets.map((asset) => asset.name))
   const current = targets.map((target) => target.id)
@@ -80,7 +80,7 @@ export function checkCompatibility({
       regressed.push({ target: target.id, from: previousBuild, to: buildVersion })
     }
   }
-  const result = { previous: tagOf(previous), dropped, raised }
+  const result = { previous: tagOf(previous), dropped, raised, previousRelease: previous }
   if (dropped.length && !release.allowDroppedTargets) {
     throw new Error(
       `这次发布不再包含上一版（v${result.previous}）发布过的目标：${dropped.join('、')}。那个架构上已安装的用户固定读取 Latest Release 上的更新清单，之后只会得到 404，再也收不到更新。确认要停发它，请在 release-kit.config.json 里设置 release.allowDroppedTargets: true`

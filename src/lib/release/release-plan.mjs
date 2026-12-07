@@ -63,6 +63,25 @@ export function parseReleasePlan(text) {
       )
     }
   }
+  // carried：放行停发/提高后带进来的上一版产物记录。没有带进来时没有这一项。
+  if (plan.carried !== undefined) {
+    if (!Array.isArray(plan.carried)) throw new Error('发布计划里的过渡记录无效：应为数组')
+    for (const entry of plan.carried) {
+      if (
+        !isPlainObject(entry) ||
+        typeof entry.name !== 'string' ||
+        !entry.name ||
+        /[\\/]|\.\./.test(entry.name) ||
+        typeof entry.from !== 'string' ||
+        !STABLE_VERSION.test(entry.from) ||
+        !Number.isInteger(entry.size) ||
+        entry.size <= 0 ||
+        !/^[0-9a-f]{64}$/.test(entry.sha256 || '')
+      ) {
+        throw new Error(`发布计划里的过渡记录无效：${JSON.stringify(entry)}`)
+      }
+    }
+  }
   return plan
 }
 
@@ -84,6 +103,7 @@ export async function writeReleasePlan(file, release) {
     targets: release.targets,
     compatibility: release.compatibility ?? null,
     ...(release.buildVersions && { buildVersions: release.buildVersions }),
+    ...(release.carried?.length && { carried: release.carried }),
     files: await Promise.all(release.files.map(entryOf))
   }
   parseReleasePlan(JSON.stringify(plan))
