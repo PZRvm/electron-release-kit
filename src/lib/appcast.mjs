@@ -5,6 +5,7 @@ import { readFileSync, statSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { createRequire } from 'node:module'
 import { publicKey, validateSigningKeys } from './keys.mjs'
+import { readPlistDict, sameScalar } from './plist.mjs'
 import { artifactNames } from './plan.mjs'
 import { ARCHS, prepareSparkleSdk, STABLE_VERSION } from './sparkle-sdk.mjs'
 
@@ -108,40 +109,52 @@ export function validateAppcast(directory, expected, { key } = {}) {
   }
 }
 
-/** 核对更新 ZIP 里应用的 Info.plist 与主程序：它们必须与被签名的目标完全一致。 */
-export function validateArchive(file, expected) {
-  if (process.platform !== 'darwin') throw new Error('更新 ZIP 校验需要在 macOS 上执行')
+/** 更新 ZIP 里唯一那个顶层应用的 Info.plist：所在的 ZIP、条目名与读出的内容。 */
+function appInfoPlist(file) {
   const zip = new (requireKit('adm-zip'))(file)
   const infos = zip
     .getEntries()
     .filter((entry) => /^[^/]+\.app\/Contents\/Info\.plist$/.test(entry.entryName))
   if (infos.length !== 1) throw new Error('更新 ZIP 必须包含唯一的顶层应用包')
-  const plist = infos[0].getData()
-  const get = (key) =>
-    execFileSync('plutil', ['-extract', key, 'raw', '-o', '-', '-'], {
-      input: plist,
-      encoding: 'utf8'
-    }).trim()
-  const expectedPlist = {
-    // CFBundleIdentifier 取自构建清单的 appId：kit 的发布流程总是给出它。
-    // 这个函数也对外导出给本地试用工具，没给时不比对（已发布的接口里没有这个字段）。
-    ...(expected.appId !== undefined && { CFBundleIdentifier: expected.appId }),
-    CFBundleVersion: expected.version,
-    CFBundleShortVersionString: expected.version,
-    LSMinimumSystemVersion: expected.minimumSystemVersion,
-    SUPublicEDKey: expected.sparkle.publicKey,
-    SUFeedURL: expected.sparkle.feedUrl,
-    ...expected.sparkle.policy
+  return { zip, info: infos[0].entryName, entries: readPlistDict(infos[0].getData()) }
+}
+
+/**
+ * 归档应用的 Info.plist 必须与之一致的键，逐项取自目标（构建清单）。
+ * CFBundleIdentifier 取自 appId：kit 的发布流程总是给出它；validateArchive 也对外导出给本地试用工具，
+ * 已发布的接口里没有这个字段，所以没给时不比对。
+ */
+const expectedPlistOf = (target) => ({
+  ...(target.appId !== undefined && { CFBundleIdentifier: target.appId }),
+  CFBundleVersion: target.version,
+  CFBundleShortVersionString: target.version,
+  LSMinimumSystemVersion: target.minimumSystemVersion,
+  SUPublicEDKey: target.sparkle.publicKey,
+  SUFeedURL: target.sparkle.feedUrl,
+  ...target.sparkle.policy
+})
+
+/** 逐键比对，类型也要一致：字符串 "false" 不是布尔 false。message 说明是哪一方的值对不上。 */
+function assertPlist(entries, target, message) {
+  for (const [key, value] of Object.entries(expectedPlistOf(target))) {
+    if (!sameScalar(entries.get(key), value)) throw new Error(message(key, value))
   }
-  for (const [key, value] of Object.entries(expectedPlist)) {
-    if (get(key) !== String(value)) {
-      throw new Error(`归档应用的 ${key} 与签名目标不一致：期望 ${value}`)
-    }
+}
+
+/** 核对更新 ZIP 里应用的 Info.plist 与主程序：它们必须与被签名的目标完全一致。 */
+export function validateArchive(file, expected) {
+  const { zip, info, entries } = appInfoPlist(file)
+  assertPlist(
+    entries,
+    expected,
+    (key, value) => `归档应用的 ${key} 与签名目标不一致：期望 ${value}`
+  )
+  const executable = entries.get('CFBundleExecutable')
+  // 主程序名不能带路径分隔符：它被拼进 ZIP 里的条目名。
+  if (executable?.type !== 'string' || !executable.value || /[/\\]/.test(executable.value)) {
+    throw new Error('无效的主程序路径')
   }
-  const executable = get('CFBundleExecutable')
-  if (!executable || /[/\\]/.test(executable)) throw new Error('无效的主程序路径')
-  const binaryEntry = infos[0].entryName.replace('Info.plist', `MacOS/${executable}`)
-  const entry = zip.getEntry(binaryEntry)
+  const entry = zip.getEntry(info.replace('Info.plist', `MacOS/${executable.value}`))
   if (!entry) throw new Error('归档缺少主程序')
   const binary = entry.getData()
   if (
@@ -151,6 +164,19 @@ export function validateArchive(file, expected) {
   ) {
     throw new Error('归档主程序架构不匹配')
   }
+}
+
+/**
+ * 汇总时核对构建清单与已验签的更新 ZIP。
+ * 清单是没有签名的 JSON，却是对 appcast 逐字重建的依据：把它用到的每一项都与 ZIP 里应用的 Info.plist 比对，
+ * 这些值就有了出处。与 validateArchive 用同一张核对表；读 plist 不依赖系统的 plutil，Linux 上的汇总任务同样能跑。
+ */
+export function assertManifestMatchesArchive(file, manifest) {
+  assertPlist(
+    appInfoPlist(file).entries,
+    manifest,
+    (key, value) => `构建清单与更新 ZIP 里的应用不一致：${key}（清单里是 ${value}）`
+  )
 }
 
 /** 子进程的环境：不带私钥。私钥只经标准输入传给签名工具，别的过程（验签、冒烟、打包）都不需要它。 */

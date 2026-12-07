@@ -73,13 +73,21 @@ function withKeys(t) {
   return keys
 }
 
+// 布尔写成 <true/>，整数写 <integer>，其它数字写 <real>，其余写 <string>——与 kit 写 Info.plist 的类型一一对应。
+// 值写成 { raw } 时原样放进 XML，用来构造类型不对等的 plist。
 function plist(entries) {
   const body = Object.entries(entries)
-    .map(([key, value]) =>
-      typeof value === 'boolean'
-        ? `  <key>${key}</key><${value}/>\n`
-        : `  <key>${key}</key><string>${value}</string>\n`
-    )
+    .map(([key, value]) => {
+      const element =
+        typeof value === 'boolean'
+          ? `<${value}/>`
+          : Number.isInteger(value)
+            ? `<integer>${value}</integer>`
+            : typeof value === 'number'
+              ? `<real>${value}</real>`
+              : `<string>${value}</string>`
+      return `  <key>${key}</key>${value?.raw ?? element}\n`
+    })
     .join('')
   return `<?xml version="1.0" encoding="UTF-8"?>\n<plist version="1.0">\n<dict>\n${body}</dict>\n</plist>\n`
 }
@@ -101,16 +109,22 @@ function plistEntries(source, overrides = {}) {
 
 const CPUTYPE = { arm64: 0x0100000c, x64: 0x01000007 }
 
-/** 构造只含 Info.plist 与主程序文件头的应用包，打成更新 ZIP。文件名按 arch，主程序按 binaryArch。 */
-function fakeUpdateZip(outDir, { arch, binaryArch, entries }) {
+/**
+ * 构造只含 Info.plist 与主程序文件头的应用包，打成更新 ZIP。文件名按 arch，主程序按 binaryArch。
+ * plistBytes 给出时用它当 Info.plist（例如 PlistBuddy 写出的）；extraApps 是顶层再加的别的应用包。
+ */
+function fakeUpdateZip(outDir, { arch, binaryArch, entries, plistBytes, extraApps = [] }) {
   const contents = join(outDir, 'unpacked', 'Demo App.app', 'Contents')
-  write(join(contents, 'Info.plist'), plist(entries))
+  write(join(contents, 'Info.plist'), plistBytes ?? plist(entries))
   const header = Buffer.alloc(32)
   header.writeUInt32LE(0xfeedfacf, 0)
   header.writeUInt32LE(CPUTYPE[binaryArch], 4)
   write(join(contents, 'MacOS', 'Demo App'), Buffer.concat([header, randomBytes(64)]))
   const zip = new (require('adm-zip'))()
   zip.addLocalFolder(join(outDir, 'unpacked', 'Demo App.app'), 'Demo App.app')
+  for (const name of extraApps) {
+    zip.addFile(`${name}/Contents/Info.plist`, Buffer.from(plist({ CFBundleExecutable: 'Other' })))
+  }
   const file = join(outDir, `demo-app-1.2.3-mac-${arch}.zip`)
   zip.writeZip(file)
   return file
@@ -225,6 +239,112 @@ mac('validateArchive 不带 appId 时不比对 CFBundleIdentifier：已发布的
   validateArchive(zip, { ...target, appId: undefined })
   // kit 的发布流程总是带 appId：同一个 ZIP 被拒绝。
   assert.throws(() => validateArchive(zip, target), /归档应用的 CFBundleIdentifier/)
+})
+
+mac('sparkle.infoPlist 里的非整数数字照常通过归档校验', (t) => {
+  const keys = withKeys(t)
+  const source = manifest(keys)
+  source.sparkle.policy = { ...source.sparkle.policy, SURatio: 1.5, SULimit: 3 }
+  const { projectDir, outDir } = dist()
+  fakeUpdateZip(outDir, { arch: 'arm64', binaryArch: 'arm64', entries: plistEntries(source) })
+  // 以前拿 plutil 的输出与字符串比对：浮点数被印成 1.500000，永远对不上，配了非整数数字的构建在收尾时必然失败。
+  assert.equal(
+    generateAppcast(outDir, appcastTarget(plan(projectDir), source, 'arm64', notes)),
+    'appcast-arm64.xml'
+  )
+})
+
+mac('plist 里的类型与清单不一致时拒绝：字符串 "false" 不是布尔 false', (t) => {
+  const keys = withKeys(t)
+  const source = manifest(keys)
+  const { projectDir, outDir } = dist()
+  fakeUpdateZip(outDir, {
+    arch: 'arm64',
+    binaryArch: 'arm64',
+    entries: plistEntries(source, {
+      SUEnableAutomaticChecks: { raw: '<string>false</string>' }
+    })
+  })
+  assert.throws(
+    () => generateAppcast(outDir, appcastTarget(plan(projectDir), source, 'arm64', notes)),
+    /归档应用的 SUEnableAutomaticChecks 与签名目标不一致/
+  )
+})
+
+mac('更新 ZIP 里有不止一个顶层应用包时拒绝', (t) => {
+  const keys = withKeys(t)
+  const source = manifest(keys)
+  const { projectDir, outDir } = dist()
+  fakeUpdateZip(outDir, {
+    arch: 'arm64',
+    binaryArch: 'arm64',
+    entries: plistEntries(source),
+    extraApps: ['Other App.app']
+  })
+  assert.throws(
+    () => generateAppcast(outDir, appcastTarget(plan(projectDir), source, 'arm64', notes)),
+    /更新 ZIP 必须包含唯一的顶层应用包/
+  )
+})
+
+mac('Info.plist 里的主程序名带路径分隔符时拒绝', (t) => {
+  const keys = withKeys(t)
+  const source = manifest(keys)
+  const { projectDir, outDir } = dist()
+  fakeUpdateZip(outDir, {
+    arch: 'arm64',
+    binaryArch: 'arm64',
+    entries: plistEntries(source, { CFBundleExecutable: 'Demo/App' })
+  })
+  assert.throws(
+    () => generateAppcast(outDir, appcastTarget(plan(projectDir), source, 'arm64', notes)),
+    /无效的主程序路径/
+  )
+})
+
+mac('Info.plist 由 PlistBuddy 写出时照常通过：带 DOCTYPE、实体与嵌套字典', (t) => {
+  const keys = withKeys(t)
+  const source = manifest(keys)
+  const { projectDir, outDir } = dist()
+  // 与 kit 写 Info.plist 的方式相同：值加引号，反斜杠与引号前面再加一个反斜杠。
+  const argument = (value) =>
+    typeof value === 'boolean'
+      ? String(value)
+      : `"${String(value).replace(/[\\"]/g, (character) => `\\${character}`)}"`
+  const file = join(outDir, 'Info.plist')
+  write(
+    file,
+    '<?xml version="1.0" encoding="UTF-8"?>\n<plist version="1.0">\n<dict>\n</dict>\n</plist>\n'
+  )
+  const commands = Object.entries(plistEntries(source)).map(
+    ([key, value]) =>
+      `Add :${key} ${typeof value === 'boolean' ? 'bool' : 'string'} ${argument(value)}`
+  )
+  // 应用自己可能有的键：嵌套字典、非 ASCII、带 & 与引号的字符串。
+  commands.push(
+    'Add :NSAppTransportSecurity dict',
+    'Add :NSAppTransportSecurity:NSAllowsLocalNetworking bool true',
+    `Add :NSHumanReadableCopyright string ${argument('© 2026 中文 & "x" \\y')}`,
+    'Add :CFBundleIconFile string icon'
+  )
+  execFileSync(
+    '/usr/libexec/PlistBuddy',
+    commands
+      .map((command) => ['-c', command])
+      .flat()
+      .concat(file),
+    { stdio: ['ignore', 'pipe', 'pipe'] }
+  )
+  fakeUpdateZip(outDir, {
+    arch: 'arm64',
+    binaryArch: 'arm64',
+    entries: plistEntries(source),
+    plistBytes: readFileSync(file)
+  })
+  assert.equal(
+    generateAppcast(outDir, appcastTarget(plan(projectDir), source, 'arm64', notes)),
+    'appcast-arm64.xml'
+  )
 })
 
 mac('归档主程序的架构与目标不一致时拒绝', (t) => {

@@ -70,3 +70,71 @@ test('边界：清单与 appcast 的发布时间一起改动时，汇总仍会�
     new RegExp(`<pubDate>${OTHER}</pubDate>`)
   )
 })
+
+/** 改写清单文件：patch 作用在解析出的清单对象上。 */
+function patchManifest(manifestFile, patch) {
+  const manifest = JSON.parse(readFileSync(manifestFile, 'utf8'))
+  json(manifestFile, patch(manifest) ?? manifest)
+}
+
+// 下面这些用例里，归档与它的 EdDSA 签名都没动，动的是清单（没有签名的 JSON）以及由它渲染出来的 appcast。
+// 清单是汇总时校验 appcast 的依据，所以清单自己也要有出处：与已验签的 ZIP 里的 Info.plist 逐项一致。
+test('清单与 appcast 一起把最低系统版本改低：汇总拒绝', async (t) => {
+  const { appcastFile, manifestFile, collect, output } = fixture(t)
+  patchManifest(manifestFile, (manifest) => ({ ...manifest, minimumSystemVersion: '10.13' }))
+  writeFileSync(
+    appcastFile,
+    readFileSync(appcastFile, 'utf8').replace(
+      '<sparkle:minimumSystemVersion>13.0</sparkle:minimumSystemVersion>',
+      '<sparkle:minimumSystemVersion>10.13</sparkle:minimumSystemVersion>'
+    )
+  )
+  // appcast 与清单对得上，签名也有效；只有 ZIP 里的应用还说自己是 13.0。
+  await assert.rejects(collect(), /构建清单与更新 ZIP 里的应用不一致：LSMinimumSystemVersion/)
+  assert.equal(existsSync(output), false)
+})
+
+test('清单里的更新源、appId、Sparkle 策略、公钥被改：汇总拒绝', async (t) => {
+  const patches = [
+    [
+      '更新源指向别的仓库',
+      (manifest) => ({
+        ...manifest,
+        sparkle: {
+          ...manifest.sparkle,
+          feedUrl: 'https://github.com/evil/app/releases/latest/download/appcast-arm64.xml'
+        }
+      })
+    ],
+    ['appId 换成别的应用', (manifest) => ({ ...manifest, appId: 'com.evil.app' })],
+    [
+      '打开自动检查更新',
+      (manifest) => ({
+        ...manifest,
+        sparkle: {
+          ...manifest.sparkle,
+          policy: { ...manifest.sparkle.policy, SUEnableAutomaticChecks: true }
+        }
+      })
+    ],
+    [
+      '公钥换成别的',
+      (manifest) => ({
+        ...manifest,
+        sparkle: { ...manifest.sparkle, publicKey: 'A'.repeat(43) + '=' }
+      })
+    ]
+  ]
+  for (const [name, patch] of patches) {
+    const { manifestFile, collect, output } = fixture(t)
+    patchManifest(manifestFile, patch)
+    await assert.rejects(collect(), /构建清单与更新 ZIP 里的应用不一致/, name)
+    assert.equal(existsSync(output), false, name)
+  }
+})
+
+test('汇总之后目录里的 appcast 与清单都没被改动：原样复制', async (t) => {
+  const { appcastFile, collect, output } = fixture(t)
+  await collect()
+  assert.equal(readFileSync(join(output, APPCAST), 'utf8'), readFileSync(appcastFile, 'utf8'))
+})

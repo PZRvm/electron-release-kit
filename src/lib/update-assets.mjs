@@ -13,7 +13,7 @@ import {
 } from 'node:fs'
 import { basename, dirname, join } from 'node:path'
 import { createRequire } from 'node:module'
-import { validateAppcast } from './appcast.mjs'
+import { assertManifestMatchesArchive, validateAppcast } from './appcast.mjs'
 import { defaultTargets } from './config.mjs'
 import { isManifest, manifestName, readManifest } from './manifest.mjs'
 import { artifactNames, installerOf, targetArtifacts } from './plan.mjs'
@@ -238,6 +238,9 @@ export async function prepareUpdateAssets(input, output, plan, notes, targets = 
           minimumSystemVersion: manifest.minimumSystemVersion,
           date: manifest.builtAt
         })
+        // 清单是没有签名的 JSON，刚才却是校验 appcast 的依据。再把它用到的每一项与已验签的更新 ZIP
+        // 里的 Info.plist 比对：清单与 appcast 一起被改动时，这里能发现。
+        assertManifestMatchesArchive(join(directory, names.mac(target.arch).zip), manifest)
       }
       for (const asset of readdirSync(directory)) {
         // 构建清单随产物一起上传，供发布命令读取；它不进入发布附件。
