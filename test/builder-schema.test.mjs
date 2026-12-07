@@ -71,6 +71,12 @@ schemaTest('kit 补全后的发布配置符合 electron-builder 的配置 schema
   const example = await loadBuilderConfig(projectDir)
   await validate(example.config)
 
+  const ci = await loadBuilderConfig(projectDir, 'electron-builder.ci.yml')
+  const ciConfig = await validate(ci.config)
+  assert.equal(ciConfig.mac.compression, 'store')
+  assert.equal(ciConfig.dmg.format, 'ULFO')
+  assert.equal(ciConfig.mac.identity, example.config.mac.identity)
+
   // 不写任何 electron-builder 配置、以及写全 kit 会改动的几项时，补全结果同样合法。
   await validate({})
   const full = await validate({

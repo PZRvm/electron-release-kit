@@ -571,6 +571,7 @@ async function test() {
     fail(`这个阶段要在 ${HOST_PLATFORM[PLATFORM]} 上运行，当前是 ${process.platform}`)
   }
   await linuxRuntime()
+  writeTrialConfig()
   mkdirSync(join(WORK, 'logs'), { recursive: true })
   const release = await mergeRelease()
   assertManifest(release)
@@ -599,12 +600,16 @@ async function test() {
   }
 }
 
-function prepareBuild() {
+function writeTrialConfig() {
   mkdirSync(WORK, { recursive: true })
   writeFileSync(
     TRIAL_CONFIG,
     `${JSON.stringify({ targets: TARGETS, artifacts: { allowVersionOverride: true } }, null, 2)}\n`
   )
+}
+
+function prepareBuild() {
+  writeTrialConfig()
   // 示例应用不带打包器：先把 kit 的主进程模块复制到 out/（与 npm run build 相同，直接调脚本以免依赖 npm 的可执行名）。
   run(process.execPath, [join(APP, 'scripts', 'build.mjs')], { cwd: APP })
 }

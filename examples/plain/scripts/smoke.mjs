@@ -24,7 +24,7 @@ const LINUX_PACKAGES = [
   'libxdamage1',
   'libxfixes3',
   'libxrandr2',
-  'libpango-1.0-0t64',
+  'libpango-1.0-0',
   'libcairo2',
   'libatk1.0-0t64',
   'libatspi2.0-0t64',

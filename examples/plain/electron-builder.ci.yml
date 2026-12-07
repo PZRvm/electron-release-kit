@@ -1,0 +1,6 @@
+# 仅 Kit self-test 的 macOS 演练与真实升级使用，使两条路径都验证相同的归档方式。
+extends: ./electron-builder.yml
+mac:
+  compression: store
+dmg:
+  format: ULFO

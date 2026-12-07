@@ -61,7 +61,7 @@ electron-release-kit/
 5. **安裝包啟動冒煙**：Windows 和 Linux 建置完成後即可開始冒煙，無需等待 macOS。將 Windows（x64 / arm64）或 Linux AppImage（x64 / arm64）安裝包下載到對應架構的 runner 上，靜默安裝或直接啟動（`examples/plain/scripts/smoke.mjs`）。應用程式核對 `process.arch`，頁面載入成功後才依 `ERK_EXAMPLE_QUIT_AFTER_MS` 自動正常退出，以 0 退出才算通過；頁面載入失敗或架構不符都以非零碼退出。冒煙與下一步平行。
 6. **彙總驗證**：全部建置完成後 `erk collect` 合併並交叉驗證附件、與上一個公開版本比較（停發架構或提高最低系統版本會被拒絕），再寫出發布計劃（含每個附件的大小與 SHA-256）；演練模式再由 `erk checksums` 回讀計劃並核對附件。它不等冒煙，也不被冒煙等。正式發布由單獨的任務執行：只檢出 kit、只認發布計劃與核對過的附件，不執行專案程式碼。
 
-7. **真實升級**：macOS 使用已簽章的舊版應用程式與新版 Sparkle 更新包。Windows 和 Linux 使用原生安裝包，兩台 Windows Runner 共用兩個架構各自建置的新版。測試確認遭竄改的更新包會被拒絕，完整的更新包能完成升級並重新啟動。
+7. **真實升級**：macOS 使用已簽章的舊版應用程式與新版 Sparkle 更新包。Windows 和 Linux 使用原生安裝包，Windows 平行建置兩個架構的新舊安裝包，兩台 Runner 共用新版。macOS 的範例應用程式演練和真實升級使用 `electron-builder.ci.yml` 的歸檔設定。測試確認遭竄改的更新包會被拒絕，完整的更新包能完成升級並重新啟動。
 
 演練重複使用 Electron、打包工具及 Sparkle SDK 和 headers 的下載快取。SDK 與 headers 命中快取時仍會驗證 SHA-256。
 

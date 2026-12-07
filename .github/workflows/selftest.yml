@@ -173,7 +173,11 @@ jobs:
       working-directory: examples/plain
       # 示例用 file:../.. 链接本仓库，npm 不会替被链接的包安装它自己的依赖，需要单独装一次。
       install-command: npm ci && npm ci --prefix ../.. --omit=dev
-      build-command: npm run build
+      build-command: |
+        npm run build
+        if [[ "$RUNNER_OS" == macOS ]]; then
+          echo 'ERK_BUILDER_CONFIG=electron-builder.ci.yml' >> "$GITHUB_ENV"
+        fi
       # 演练产出的安装包在真实的 Windows / Linux 上装一遍、启动一次，代替手头没有的实体机。
       # macOS 的启动与原生桥加载已在构建任务的收尾步骤里验证，不重复。
       smoke-command: node scripts/smoke.mjs
@@ -197,6 +201,7 @@ jobs:
       # 本任务不带任何证书材料，只做 ad-hoc 签名。
       CSC_FOR_PULL_REQUEST: 'true'
       ERK_KIT_CONFIG: ${{ github.workspace }}/examples/plain/release-kit.trial.json
+      ERK_BUILDER_CONFIG: electron-builder.ci.yml
       SPARKLE_PUBLIC_ED_KEY: ${{ needs.keys.outputs.public }}
       SPARKLE_FEED_URL: 'http://127.0.0.1:8787/appcast-<arch>.xml'
       SPARKLE_DOWNLOAD_URL: 'http://127.0.0.1:8787'
@@ -230,17 +235,19 @@ jobs:
           SPARKLE_PRIVATE_KEY: ${{ needs.keys.outputs.private }}
         run: bash "$GITHUB_WORKSPACE/test/fixtures/upgrade-macos.sh" test
 
-  # Windows 的新版安装包每个架构只构建一次。两个升级任务都用这两份产物汇总真实的 latest.yml。
-  upgrade-windows-new:
-    name: Windows ${{ matrix.arch }} 升级测试新版安装包
+  # 两个架构的新旧包并行构建。每个升级任务下载自己的旧包和共同的两个新版包。
+  upgrade-windows-build:
+    name: Windows ${{ matrix.arch }} 升级测试安装包（${{ matrix.version }}）
     needs: paths
     if: needs.paths.outputs.heavy == 'true'
     runs-on: ${{ matrix.os }}
     timeout-minutes: 25
-    strategy: &windows-upgrade-matrix
+    strategy:
       fail-fast: false
       matrix:
-        include:
+        arch: [x64, arm64]
+        version: [old, new]
+        include: &windows-upgrade-runners
           - os: windows-2025
             platform: win
             arch: x64
@@ -272,13 +279,12 @@ jobs:
         run: |
           npm ci --no-audit --no-fund
           npm ci --prefix examples/plain --no-audit --no-fund
-      - &build-new
-        name: 构建新版 1.0.1
-        run: node test/fixtures/upgrade-electron-updater.mjs build-new
+      - name: 构建测试安装包
+        run: node test/fixtures/upgrade-electron-updater.mjs build-${{ matrix.version }}
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: upgrade-win-${{ matrix.arch }}
-          path: ${{ runner.temp }}/upgrade-eu/new/installer-win-${{ matrix.arch }}/
+          name: upgrade-win-${{ matrix.version }}-${{ matrix.arch }}
+          path: ${{ runner.temp }}/upgrade-eu/${{ matrix.version }}/installer-win-${{ matrix.arch }}/
           if-no-files-found: error
           compression-level: 0
           overwrite: true
@@ -287,27 +293,33 @@ jobs:
   # 安装旧版，先确认拒绝篡改包，再换回完整安装包并验证升级重启和进程架构。
   upgrade-windows:
     name: win-${{ matrix.arch }} 真实升级（electron-updater）
-    needs: upgrade-windows-new
+    needs: upgrade-windows-build
     runs-on: ${{ matrix.os }}
     timeout-minutes: 35
-    strategy: *windows-upgrade-matrix
+    strategy:
+      fail-fast: false
+      matrix:
+        include: *windows-upgrade-runners
     env: *updater-target
     steps:
       - *preserve-lf
       - *upgrade-checkout
       - *upgrade-node
-      - *upgrade-cache
-      - *upgrade-install
-      - &build-old
-        name: 构建旧版 1.0.0
-        run: node test/fixtures/upgrade-electron-updater.mjs build-old
+      - name: 安装汇总测试的依赖
+        run: |
+          npm ci --omit=dev --ignore-scripts --no-audit --no-fund
+          npm ci --prefix examples/plain --ignore-scripts --no-audit --no-fund
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: upgrade-win-x64
+          name: upgrade-win-old-${{ matrix.arch }}
+          path: ${{ runner.temp }}/upgrade-eu/old/installer-win-${{ matrix.arch }}
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: upgrade-win-new-x64
           path: ${{ runner.temp }}/upgrade-eu/new/installer-win-x64
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: upgrade-win-arm64
+          name: upgrade-win-new-arm64
           path: ${{ runner.temp }}/upgrade-eu/new/installer-win-arm64
       - &test-upgrade
         name: 汇总清单、起本地服务并演练升级
@@ -335,6 +347,8 @@ jobs:
       - *upgrade-node
       - *upgrade-cache
       - *upgrade-install
-      - *build-old
-      - *build-new
+      - name: 构建旧版 1.0.0
+        run: node test/fixtures/upgrade-electron-updater.mjs build-old
+      - name: 构建新版 1.0.1
+        run: node test/fixtures/upgrade-electron-updater.mjs build-new
       - *test-upgrade
