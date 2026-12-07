@@ -27,11 +27,20 @@ electron-release-kit/
 │   ├── main/                # electron-release-kit/main 主程序零相依包裝層與型別定義
 │   ├── sparkle/             # electron-release-kit/sparkle 底層簽章 / 驗證介面與型別定義
 │   ├── hooks/               # electron-builder afterPack 鉤子入口
-│   └── lib/                 # 版本門禁、打包設定、appcast、原子發布、i18n 等核心模組
+│   └── lib/                 # 核心模組，按功能分目錄，詳見 docs/architecture.md
+│       ├── cli/             # 命令列參數解析、多語言文案、輔助命令（init、keys、headers、native-smoke）
+│       ├── config/          # release-kit.config 與 electron-builder 設定的讀取與驗證
+│       ├── plan/            # 產物約定：檔名、建置清單、版本號
+│       ├── sparkle/         # Sparkle SDK 與原生橋、簽章金鑰、plist 讀取
+│       ├── update/          # appcast、附件驗證、更新來源、發布說明
+│       ├── build/           # 打包階段：erk build / mac-artifacts / artifact-list，afterPack 嵌入 Sparkle
+│       └── release/         # 發布階段：版本門禁、彙總驗證、原子發布
 ├── examples/plain/          # 無打包工具最小 Electron 範例（同時用於 CI 全流程演練）
 ├── test/                    # Node 原生 test runner 單元測試與回歸測試；test/bench/ 是效能基準，不在 npm test 裡
-└── .github/workflows/       # release.yml（可複用發布流）、selftest.yml、selftest-single-platform.yml、publish-npm.yml
+└── .github/workflows/       # release.yml（可複用發布流）、selftest.yml、selftest-single-platform.yml、selftest-signing.yml、selftest-paths.yml、publish-npm.yml
 ```
+
+程式碼放在哪裡、目錄之間怎麼依賴、哪些約束不能破，見[程式碼架構](./architecture.md)（簡體中文）。
 
 ---
 

@@ -27,11 +27,20 @@ electron-release-kit/
 │   ├── main/                # Zero-dependency electron-release-kit/main wrapper & TypeScript types
 │   ├── sparkle/             # electron-release-kit/sparkle signing/validation helpers & types
 │   ├── hooks/               # electron-builder afterPack hook entrypoint
-│   └── lib/                 # Version gate, builder config, appcast, atomic publish, i18n, etc.
+│   └── lib/                 # Core modules, grouped by job; see docs/architecture.md
+│       ├── cli/             # CLI argument parsing, localized messages, helper commands (init, keys, headers, native-smoke)
+│       ├── config/          # Loading and validating release-kit.config and the electron-builder config
+│       ├── plan/            # Artifact conventions: file names, build manifest, versions
+│       ├── sparkle/         # Sparkle SDK & native bridge, signing keys, plist reader
+│       ├── update/          # appcast, asset validation, update source, release notes
+│       ├── build/           # Build stage: erk build / mac-artifacts / artifact-list, plus afterPack Sparkle embedding
+│       └── release/         # Release stage: version gate, collect, atomic publish
 ├── examples/plain/          # Bundler-free minimal Electron app (also used for CI dry-run tests)
 ├── test/                    # Node built-in test runner unit & regression tests; test/bench/ holds the performance benchmark and is not part of npm test
-└── .github/workflows/       # release.yml (reusable workflow), selftest.yml, selftest-single-platform.yml, publish-npm.yml
+└── .github/workflows/       # release.yml (reusable workflow), selftest.yml, selftest-single-platform.yml, selftest-signing.yml, selftest-paths.yml, publish-npm.yml
 ```
+
+Where the code lives, how the directories may depend on each other, and which constraints must hold: [Code architecture](./architecture.md) (in Simplified Chinese).
 
 ---
 
