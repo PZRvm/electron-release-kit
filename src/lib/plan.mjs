@@ -2,7 +2,8 @@
 // 供打包钩子、appcast 生成、附件校验和发布共用，保证各环节使用同一组名称与地址。
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
-import { BASE_NAME, resolveRepository } from './config.mjs'
+import { loadBuilderConfig } from './builder-config.mjs'
+import { loadKitConfig, resolveBaseName, resolveRepository } from './config.mjs'
 import { resolveElectronHeaders, STABLE_VERSION } from './sparkle-sdk.mjs'
 
 export function readPackage(projectDir = process.cwd()) {
@@ -12,6 +13,25 @@ export function readPackage(projectDir = process.cwd()) {
   }
   if (typeof pkg.name !== 'string' || !pkg.name) throw new Error('package.json 缺少 name')
   return pkg
+}
+
+/**
+ * 应用目录里的全部输入：kit 配置、package.json、electron-builder 配置（builder：{ config, file, format }），
+ * 以及由它们汇总出的发布计划。erk build / mac-artifacts / artifact-list / collect 都从这里起步，
+ * 各环节用的才是同一组名称与地址。configPath 是 erk build 用过的 --config，后续命令沿用同一份配置；
+ * 不给时按 electron-builder 的规则查找。
+ */
+export async function loadPlan(configPath, projectDir = process.cwd()) {
+  const { config: kitConfig } = await loadKitConfig(projectDir)
+  const pkg = readPackage(projectDir)
+  const builder = await loadBuilderConfig(projectDir, configPath)
+  return {
+    projectDir,
+    kitConfig,
+    pkg,
+    builder,
+    plan: resolvePlan({ builderConfig: builder.config, pkg, kitConfig, projectDir })
+  }
 }
 
 // electron-builder 的 ${arch} 在 Linux x64 上展开为 x86_64，arm64 不变；文件名沿用它的写法。
@@ -68,12 +88,7 @@ export function resolvePlan({
   projectDir = process.cwd(),
   env = process.env
 }) {
-  const baseName = kitConfig.artifacts.baseName || pkg.name
-  if (!BASE_NAME.test(baseName)) {
-    throw new Error(
-      `包名 "${baseName}" 不能用于安装包文件名：请改用字母、数字、-、_、. 组成的无作用域包名，或在 release-kit.config.json 设置 artifacts.baseName`
-    )
-  }
+  const baseName = resolveBaseName(kitConfig, pkg)
   const repository = resolveRepository({ publish: builderConfig.publish, pkg, env })
   // electron-builder 的平台级 publish 会整体取代顶层配置：某个平台若指向别的仓库，
   // 那个平台的安装包就会去别处查更新。各平台解析出的仓库必须与这次发布的目标是同一个。

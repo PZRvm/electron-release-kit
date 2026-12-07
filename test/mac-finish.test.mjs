@@ -2,12 +2,13 @@
 // 它要用系统的 plutil，并下载官方 Sparkle SDK 调用其中的 sign_update。
 import assert from 'node:assert/strict'
 import { randomBytes, verify } from 'node:crypto'
-import { execFileSync } from 'node:child_process'
+import { execFileSync, spawnSync } from 'node:child_process'
 import { copyFileSync, cpSync, mkdirSync, readFileSync, readdirSync } from 'node:fs'
 import { basename, join } from 'node:path'
 import { createRequire } from 'node:module'
 import { test } from 'node:test'
 import {
+  assertManifestMatchesArchive,
   generateAppcast,
   releaseUrls,
   validateAppcast,
@@ -145,6 +146,23 @@ test('appcast 的目标逐项取自构建清单，不另行推算', () => {
     baseName: 'demo-app',
     productName: 'Demo App',
     version: '1.2.3',
+    arch: 'arm64',
+    repository,
+    minimumSystemVersion: '13.0',
+    date: BUILT_AT,
+    downloadBase: undefined,
+    sparkle: source.sparkle,
+    notes,
+    projectDir
+  })
+  // 带构建号的清单多一项 buildVersion：目标逐项相同，只是多了它。
+  const built = { ...source, buildVersion: '1.2.3.7' }
+  assert.deepEqual(appcastTarget(plan(projectDir), built, 'arm64', notes), {
+    appId: 'com.octo.demo',
+    baseName: 'demo-app',
+    productName: 'Demo App',
+    version: '1.2.3',
+    buildVersion: '1.2.3.7',
     arch: 'arm64',
     repository,
     minimumSystemVersion: '13.0',
@@ -393,14 +411,14 @@ mac('generateAppcast 的私钥可以显式传入：环境里没有 SPARKLE_PRIVA
   )
 })
 
-/** 用系统自带的可执行文件做一个真的 ad-hoc 签名的最小应用包，executable 决定主程序是哪一个。 */
-function signedApp(dir, name, executable = '/usr/bin/true') {
+/** 用系统自带的可执行文件做一个真的 ad-hoc 签名的最小应用包，executable 决定主程序是哪一个；entries 是 Info.plist 里追加的键。 */
+function signedApp(dir, name, executable = '/usr/bin/true', entries = {}) {
   const contents = join(dir, name, 'Contents')
   mkdirSync(join(contents, 'MacOS'), { recursive: true })
   copyFileSync(executable, join(contents, 'MacOS', 'Demo'))
   write(
     join(contents, 'Info.plist'),
-    plist({ CFBundleExecutable: 'Demo', CFBundlePackageType: 'APPL' })
+    plist({ CFBundleExecutable: 'Demo', CFBundlePackageType: 'APPL', ...entries })
   )
   execFileSync('/usr/bin/codesign', ['--force', '--deep', '--sign', '-', join(dir, name)], {
     stdio: 'ignore'
@@ -465,13 +483,139 @@ mac('更新 ZIP 里的应用签名被破坏时拒绝', (t) => {
   assert.throws(() => verifyArchivedApp(tampered, app, appManifest), /签名校验失败/)
 })
 
-mac('DMG 里的应用必须是输出目录里的那一份', (t) => {
+mac('DMG 里的应用必须是输出目录里的那一份', async (t) => {
   const dir = tempDir()
   const app = signedApp(join(dir, 'mac'), 'Demo App.app')
-  verifyDmgApp(dmgOf(app), app, appManifest)
+  // 只做一次 hdiutil create（本机要好几秒）：同一个镜像，换的是与它比对的“输出目录里的应用”。
+  const dmg = dmgOf(app)
+  await verifyDmgApp(dmg, app, appManifest)
   const other = signedApp(join(dir, 'elsewhere'), 'Demo App.app', '/usr/bin/false')
-  assert.throws(
-    () => verifyDmgApp(dmgOf(other), app, appManifest),
+  await assert.rejects(
+    verifyDmgApp(dmg, other, appManifest),
     /DMG 里的主程序与输出目录里的应用不一致/
+  )
+})
+
+// ---------------------------------------------------------------------------
+// 构建号（T9a）：应用实际的 CFBundleVersion 与发布版本分开记录。
+// 用真的 ad-hoc 签名应用包和 ditto 打出的更新 ZIP 走一遍 macOS 收尾的校验，签名用官方 sign_update。
+// ---------------------------------------------------------------------------
+
+const HOST_ARCH = process.arch === 'x64' ? 'x64' : 'arm64'
+const SIGNED = { appName: 'Demo App.app', executable: 'Demo' }
+
+// 这几个用例的主程序要现场用 clang 编译：系统自带的可执行文件都是通用二进制（fat），
+// 而归档校验要求主程序是单个架构的 Mach-O（与 Electron 的产物一样）。Xcode 的许可协议没接受时 clang 以 69 退出。
+const clangAvailable = () => spawnSync('clang', ['--version']).status === 0
+const skipWithoutClang = (t) =>
+  t.skip('clang 不可用，没法编译出单个架构的主程序来构造真实签名的应用包')
+
+/**
+ * 与 electron-builder 的产物同构的更新 ZIP：顶层一个 ad-hoc 签名的应用包，Info.plist 按 target 逐项写出。
+ * cfBundleVersion 缺省是清单记的构建版本（不带构建号时就是发布版本）。
+ */
+function signedArchive(
+  outDir,
+  arch,
+  target,
+  cfBundleVersion = target.buildVersion ?? target.version
+) {
+  const entries = plistEntries(target, {
+    CFBundleExecutable: 'Demo',
+    CFBundleVersion: cfBundleVersion
+  })
+  const source = join(outDir, 'main.c')
+  write(source, 'int main(void) { return 0; }\n')
+  const main = join(outDir, 'main')
+  execFileSync('clang', ['-o', main, source], { stdio: ['ignore', 'pipe', 'pipe'] })
+  const app = signedApp(join(outDir, 'unpacked'), SIGNED.appName, main, entries)
+  const zip = join(outDir, `demo-app-1.2.3-mac-${arch}.zip`)
+  execFileSync('ditto', ['-c', '-k', '--keepParent', app, zip])
+  return { app, zip }
+}
+
+mac(
+  '带构建号：真实 ad-hoc 签名的归档从归档校验、官方 sign_update 签发、反向验签到更新包核对全部通过',
+  (t) => {
+    if (!clangAvailable()) return skipWithoutClang(t)
+    const keys = withKeys(t)
+    const source = { ...manifest(keys), buildVersion: '1.2.3.7' }
+    const { projectDir, outDir } = dist()
+    const { app, zip } = signedArchive(outDir, HOST_ARCH, source)
+    const target = appcastTarget(plan(projectDir), source, HOST_ARCH, notes)
+    assert.equal(generateAppcast(outDir, target), `appcast-${HOST_ARCH}.xml`)
+    const file = join(outDir, `appcast-${HOST_ARCH}.xml`)
+    const text = readFileSync(file, 'utf8')
+    // Sparkle 按构建版本比较新旧，发布版本只用于展示。
+    assert.ok(text.includes('<sparkle:version>1.2.3.7</sparkle:version>'))
+    assert.ok(text.includes('<sparkle:shortVersionString>1.2.3</sparkle:shortVersionString>'))
+    assert.ok(text.includes('<title>1.2.3</title>'))
+    // 官方 sign_update 的签名：同一份公钥验得过。
+    const signature = /sparkle:edSignature="([^"]+)"/.exec(text)[1]
+    assert.equal(
+      verify(null, readFileSync(zip), publicKey(keys.publicKey), Buffer.from(signature, 'base64')),
+      true
+    )
+    // 更新 ZIP 里的应用签名完好，主程序就是输出目录里的那一份；汇总时用清单核对已验签的 ZIP 也通过。
+    verifyArchivedApp(zip, app, SIGNED)
+    assertManifestMatchesArchive(zip, source)
+    validateAppcast(outDir, target)
+    // 把 appcast 里的构建版本改回发布版本：归档与签名都没动，仍然拒绝。
+    write(
+      file,
+      text.replace(
+        '<sparkle:version>1.2.3.7</sparkle:version>',
+        '<sparkle:version>1.2.3</sparkle:version>'
+      )
+    )
+    assert.throws(() => validateAppcast(outDir, target), /appcast 格式、版本或 URL 不符/)
+  }
+)
+
+mac('归档、清单与 appcast 对不上构建版本时拒绝签名', (t) => {
+  if (!clangAvailable()) return skipWithoutClang(t)
+  const keys = withKeys(t)
+  const plain = manifest(keys)
+  const built = { ...plain, buildVersion: '1.2.3.7' }
+  const { projectDir, outDir } = dist()
+  const { zip } = signedArchive(outDir, HOST_ARCH, built)
+  const targetOf = (source) => appcastTarget(plan(projectDir), source, HOST_ARCH, notes)
+  // 不带构建号的清单 + 带构建号的归档：CFBundleVersion 必须等于发布版本，与不带构建号时一样拒绝。
+  assert.throws(
+    () => generateAppcast(outDir, targetOf(plain)),
+    /归档应用的 CFBundleVersion 与签名目标不一致：期望 1\.2\.3/
+  )
+  // 清单记的构建版本与归档不同。
+  assert.throws(
+    () => generateAppcast(outDir, targetOf({ ...built, buildVersion: '1.2.3.8' })),
+    /归档应用的 CFBundleVersion 与签名目标不一致：期望 1\.2\.3\.8/
+  )
+  // 清单里的构建版本不是受控的格式：签名之前就拒绝，appcast 没有写出。
+  assert.throws(
+    () => generateAppcast(outDir, targetOf({ ...built, buildVersion: '1.2.3-rc.7' })),
+    /appcast 的构建版本（CFBundleVersion）无效：1\.2\.3-rc\.7/
+  )
+  assert.equal(readdirSync(outDir).includes(`appcast-${HOST_ARCH}.xml`), false)
+  void zip
+})
+
+mac('归档里的 CFBundleVersion 不是受控格式时拒绝，哪怕清单照抄它', (t) => {
+  if (!clangAvailable()) return skipWithoutClang(t)
+  const keys = withKeys(t)
+  const source = { ...manifest(keys), buildVersion: '1.2.3-rc.7' }
+  const { projectDir, outDir } = dist()
+  signedArchive(outDir, HOST_ARCH, source)
+  // 格式检查先于归档校验：这样的清单不会走到签名那一步。
+  assert.throws(
+    () => generateAppcast(outDir, appcastTarget(plan(projectDir), source, HOST_ARCH, notes)),
+    /appcast 的构建版本（CFBundleVersion）无效/
+  )
+  // 不带构建版本的清单配同一个归档：CFBundleVersion 既不等于发布版本、也不受支持，同样拒绝。
+  assert.throws(
+    () =>
+      validateArchive(join(outDir, `demo-app-1.2.3-mac-${HOST_ARCH}.zip`), {
+        ...appcastTarget(plan(projectDir), manifest(keys), HOST_ARCH, notes)
+      }),
+    /归档应用的 CFBundleVersion 与签名目标不一致：期望 1\.2\.3/
   )
 })

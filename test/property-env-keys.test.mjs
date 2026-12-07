@@ -2,7 +2,7 @@
 // 本文件覆盖"环境与密钥"一类的修复：
 //   隐患 1  私钥不进打包环境（envWithoutPrivateKey / packagingEnv）
 //   隐患 2  erk keys generate 不覆盖已有文件、不跟随符号链接、权限 0600
-//   隐患 29 assertNoBuildVersion 拒绝一切构建号来源
+//   隐患 29 构建号在打包前检查（T9a 之前一律拒绝；之后格式受控的放行，其余仍拒绝）
 //   隐患 30 sparkle.infoPlist 的 SURequireSignedFeed 被拒绝
 //   附录 B  空字符串的证书变量被整个去掉
 import assert from 'node:assert/strict'
@@ -11,7 +11,13 @@ import { join } from 'node:path'
 import { test } from 'node:test'
 import fc from 'fast-check'
 import { envWithoutPrivateKey } from '../src/lib/appcast.mjs'
-import { assertNoBuildVersion, packagingEnv } from '../src/lib/flow-build.mjs'
+import {
+  BUILD_NUMBER_ENVS,
+  assertSupportedBuildNumber,
+  buildNumberSource,
+  isBuildVersion
+} from '../src/lib/build-version.mjs'
+import { packagingEnv } from '../src/lib/flow-build.mjs'
 import { loadKitConfig } from '../src/lib/config.mjs'
 import { keysGenerateCommand } from '../src/lib/tools.mjs'
 import { tempDir } from './helpers.mjs'
@@ -102,41 +108,48 @@ import { readFileSync, statSync } from 'node:fs'
 const readText = (file) => readFileSync(file, 'utf8')
 const fileMode = (file) => statSync(file).mode
 
-test('属性（隐患 29）：构建号的任何来源都被拒绝，干净配置与环境通过', () => {
-  const buildNumberEnv = fc.constantFrom(
-    ...[
-      'BUILD_NUMBER',
-      'TRAVIS_BUILD_NUMBER',
-      'APPVEYOR_BUILD_NUMBER',
-      'CIRCLE_BUILD_NUM',
-      'BUILD_BUILDNUMBER',
-      'CI_PIPELINE_IID'
-    ]
-  )
+test('属性（隐患 29）：构建号的任何来源都过同一道格式检查——受控的放行，其余在打包前拒绝', () => {
+  // 受控的构建版本：一到五个分量，每个是不超过有符号 64 位上限的非负整数。
+  const canonical = fc
+    .array(fc.bigInt({ min: 0n, max: (1n << 63n) - 1n }), { minLength: 1, maxLength: 5 })
+    .map((parts) => parts.map(String).join('.'))
+  // 也混入任意字符串：格式检查必须对没见过的输入成立。
+  const value = () => fc.oneof(canonical, fc.string({ maxLength: 12 }))
   fc.assert(
     fc.property(
-      fc.option(fc.string({ minLength: 1 })),
-      fc.option(fc.string({ minLength: 1 })),
-      fc.option(fc.string({ minLength: 1 })),
-      buildNumberEnv,
-      fc.option(fc.string({ minLength: 1 })),
+      value(),
+      value(),
+      value(),
+      fc.constantFrom(...BUILD_NUMBER_ENVS),
+      value(),
       (buildVersion, buildNumber, bundleVersion, envKey, envValue) => {
         const config = {}
-        if (buildVersion != null) config.buildVersion = buildVersion
-        if (buildNumber != null) config.buildNumber = buildNumber
-        if (bundleVersion != null) config.mac = { bundleVersion }
-        const env = {}
-        if (envValue != null) env[envKey] = envValue
-        const hasAny =
-          buildVersion != null || buildNumber != null || bundleVersion != null || envValue != null
-        if (!hasAny) {
-          assert.doesNotThrow(() => assertNoBuildVersion(config, env))
+        if (buildVersion) config.buildVersion = buildVersion
+        if (buildNumber) config.buildNumber = buildNumber
+        if (bundleVersion) config.mac = { bundleVersion }
+        // GitHub Actions 自带的变量不算构建号（electron-builder 不读它）。
+        const env = { GITHUB_RUN_NUMBER: '456' }
+        if (envValue) env[envKey] = envValue
+        const found = buildNumberSource(config, env)
+        if (!found) {
+          assert.equal(assertSupportedBuildNumber(config, env), null)
           return
         }
-        assert.throws(() => assertNoBuildVersion(config, env), /不支持构建号/)
+        if (isBuildVersion(found.value)) {
+          assert.deepEqual(assertSupportedBuildNumber(config, env), found)
+          return
+        }
+        // 拒绝时说明构建号来自哪里、值是什么。
+        assert.throws(
+          () => assertSupportedBuildNumber(config, env),
+          (error) =>
+            error.message.includes(
+              `kit 不支持这个构建号（${found.source} 的值是 "${found.value}"）`
+            )
+        )
       }
     ),
-    { numRuns: 200 }
+    { numRuns: 400 }
   )
 })
 

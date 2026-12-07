@@ -267,6 +267,24 @@ kit 從兩個方向保證「應用程式裡的更新來源 = 實際發布位置�
 - **成品校驗（需要 1.4.0 或更高版本）**：每個 Windows / Linux 建置工作在 `erk artifact-list` 時讀取 `win-unpacked` / `linux-unpacked` 下 `resources/app-update.yml`（electron-builder 把 `publish` 的第一個 provider 寫在那裡，應用程式之後就去那裡查更新），與發布計劃比對；不一致或檔案缺失都會讓建置失敗，不會悄悄放過。
 - **私有儲存庫明確拒絕（需要 1.4.0 或更高版本）**：`erk collect` 會查詢儲存庫可見性（只需讀權限）。私有儲存庫無法提供自動更新：Sparkle 與 electron-updater 的更新來源都是公開下載位址（`…/releases/latest/download/<檔案>`），對私有儲存庫回傳 404，已安裝的用戶端收不到任何更新；把存取權杖寫進更新來源設定又會隨安裝套件散布，kit 不會這樣做。演練模式同樣拒絕。
 
+### 10. 給 macOS 安裝套件加建置號
+
+Sparkle 判斷「有沒有新版本」，比較的是應用程式裡的 `CFBundleVersion`（appcast 裡的 `sparkle:version`）；顯示給使用者的是發布版本（`sparkle:shortVersionString`）。不帶建置號時兩者都是 `package.json` 的版本號（如 `1.2.3`），不需要任何設定，kit 的行為與以前完全一樣。想讓每次建置的 `CFBundleVersion` 都不同（例如與 CI 的建置次數對齊），用 electron-builder 自己的設定（需要 1.4.0 或更高版本）：
+
+```yaml
+# electron-builder.yml
+buildNumber: '7' # CFBundleVersion 是「版本號.建置號」：1.2.3.7
+# 也可以完全自己指定，原樣寫進 CFBundleVersion：
+# buildVersion: "20261207"
+# mac:
+#   bundleVersion: "20261207" # 只影響 macOS，優先於上面兩項
+```
+
+- **來源與優先順序和 electron-builder 一致**：`mac.bundleVersion` → `buildVersion` → `buildNumber`（設定裡的，或建置機環境變數 `BUILD_NUMBER`、`TRAVIS_BUILD_NUMBER`、`APPVEYOR_BUILD_NUMBER`、`CIRCLE_BUILD_NUM`、`BUILD_BUILDNUMBER`、`CI_PIPELINE_IID` 中第一個非空的）。GitHub Actions 不設定這些變數；想用執行序號，在 `build-command` 裡寫 `echo "BUILD_NUMBER=$GITHUB_RUN_NUMBER" >> "$GITHUB_ENV"`，後面的打包步驟就能讀到。多個 macOS 架構的建置號建議取自設定或整個執行共有的值，各架構才一致。
+- **格式受控**：建置版本只能由以點分隔的非負整數組成，每個分量不帶前導零、不超過 `9223372036854775807`（Sparkle 用 64 位元整數逐段比較）。例如 `7`、`1.2.3.7`、`20261207`；`1.2.3-rc.7`、`01` 這類值在 `erk build` 打包之前就被拒絕，寫在命令列上的（如 `-c.buildNumber=…`）在 afterPack 鉤子裡、編譯原生橋之前拒絕。Apple 對 `CFBundleVersion` 的約定是一至三個以點分隔的整數；`buildNumber` 的寫法是四個分量（electron-builder 的預設行為，kit 的真實升級測試覆蓋的就是它），要嚴格符合約定就用 `buildVersion` 或 `mac.bundleVersion`。
+- **kit 怎麼用它**：建置清單裡分開記錄發布版本（`version`）與應用程式實際的 `CFBundleVersion`（`buildVersion`）。appcast 的 `sparkle:version` 用後者，`sparkle:shortVersionString` 與標題用前者；封存校驗核對更新 ZIP 裡的應用程式確實寫著清單記的建置版本；發布計劃（`erk collect --plan`）在 `buildVersions` 裡按架構記下它，發布時再與附件裡的 appcast 核對一次。
+- **不許回退**：`erk collect` 把這次的建置版本與上一個公開版本 appcast 裡的 `sparkle:version` 逐個架構比較，不高於上一版就拒絕，**沒有放行開關**——Sparkle 只在它更大時才提示更新，回退的版本對上一版的使用者等於不存在。常見原因：純計數的 `buildVersion` 比上一版小或相等（例如設定寫過一次忘了改）、建置機的計數被重置、上一版帶建置號而這一版去掉了。接在版本號後面的寫法（`buildNumber`）不會出現這個問題。
+
 ---
 
 ## 工作流程輸入與機密

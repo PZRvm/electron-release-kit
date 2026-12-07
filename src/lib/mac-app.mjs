@@ -3,6 +3,7 @@ import { execFileSync } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
 import { copyFileSync, cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
+import { recordedBuildVersion } from './build-version.mjs'
 import { resolveDownloadBase, resolveFeedUrl } from './config.mjs'
 import { patchExecutableUuid } from './mac-uuid.mjs'
 import { writeManifest } from './manifest.mjs'
@@ -18,6 +19,7 @@ import {
   sparklePin
 } from './sparkle-sdk.mjs'
 import { ED_KEY } from './keys.mjs'
+import { compareVersions } from './version-compare.mjs'
 
 export const ARCH_BY_NUMBER = { 1: 'x64', 3: 'arm64' }
 // 更新策略默认值：只做用户主动检查，不自动检查、下载或安装。可用 sparkle.infoPlist 覆盖。
@@ -76,21 +78,22 @@ function getPlist(info, name) {
   }
 }
 
-function setPlist(info, name, type, value) {
+// 删除一个键；本来就没有时不算错误。
+function deletePlist(info, name) {
   try {
     runPlist(`Delete :${name}`, info)
   } catch (error) {
     if (!String(error.stderr).includes('Does Not Exist')) throw error
   }
+}
+
+function setPlist(info, name, type, value) {
+  deletePlist(info, name)
   runPlist(`Add :${name} ${type} ${escapePlist(value)}`, info)
 }
 
 function setPlistArray(info, name, values) {
-  try {
-    runPlist(`Delete :${name}`, info)
-  } catch (error) {
-    if (!String(error.stderr).includes('Does Not Exist')) throw error
-  }
+  deletePlist(info, name)
   runPlist(`Add :${name} array`, info)
   values.forEach((value, index) =>
     runPlist(`Add :${name}:${index} string ${escapePlist(value)}`, info)
@@ -107,21 +110,10 @@ export function resolveDeploymentTarget({
   configured = sparklePin.deploymentTarget,
   floor = sparklePin.deploymentTarget
 }) {
+  // 相等时取后出现的那个（写法可能不同，如 13.0 与 13.0.0）。
   return [appMinimum, configured, floor]
     .filter(Boolean)
-    .reduce((highest, next) => (maxVersion(highest, next) === next ? next : highest))
-}
-
-// 取两个版本号中较高的一个，不低于桥的部署目标。
-function maxVersion(a, b) {
-  const left = String(a || '0')
-    .split('.')
-    .map(Number)
-  const right = String(b).split('.').map(Number)
-  for (let i = 0; i < Math.max(left.length, right.length); i++) {
-    if ((left[i] || 0) !== (right[i] || 0)) return (left[i] || 0) > (right[i] || 0) ? a : b
-  }
-  return b
+    .reduce((highest, next) => (compareVersions(highest, next) <= 0 ? next : highest))
 }
 
 function baseManifest(context, plan, platform, arch) {
@@ -182,6 +174,10 @@ export function embedSparkle(context, { kitConfig, arch, log = console.log }) {
   const appName = `${context.packager.appInfo.productFilename}.app`
   const contents = join(context.appOutDir, appName, 'Contents')
   const info = join(contents, 'Info.plist')
+  // electron-builder 已经把版本写进 Info.plist。带构建号时 CFBundleVersion 与发布版本不同：
+  // 以应用里实际写着的为准记进清单，appcast 的 sparkle:version、归档校验与回退检查都用它。
+  // 格式不受支持的在这里就拒绝，不必等到编译完原生桥、签发 appcast 时才发现。
+  const buildVersion = recordedBuildVersion(getPlist(info, 'CFBundleVersion'), plan.version)
 
   const sdkRoot = prepareSparkleSdk({ projectDir: plan.projectDir, log })
   const includeDir = prepareElectronHeaders(plan.headers, { projectDir: plan.projectDir, log })
@@ -281,6 +277,8 @@ export function embedSparkle(context, { kitConfig, arch, log = console.log }) {
     // appcast 的发布时间在打包完成时定下，收尾与汇总都照它渲染和核对：
     // 日期有了清单这个出处，appcast 里就没有只能由它自己说了算的内容。
     builtAt: new Date().toUTCString(),
+    // 仅带构建号时记下：不带构建号的清单与以前完全一样。
+    ...(buildVersion !== undefined && { buildVersion }),
     sparkle: {
       feedUrl: feed.url,
       publicKey: key,

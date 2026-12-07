@@ -4,6 +4,7 @@ import { verify } from 'node:crypto'
 import { readFileSync, statSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { createRequire } from 'node:module'
+import { isBuildVersion } from './build-version.mjs'
 import { publicKey, validateSigningKeys } from './keys.mjs'
 import { readPlistDict, sameScalar } from './plist.mjs'
 import { artifactNames } from './plan.mjs'
@@ -33,17 +34,25 @@ function xml(value) {
   )
 }
 
-function checkedNames(baseName, version, arch) {
+function checkedNames(baseName, version, arch, buildVersion) {
+  if (buildVersion !== undefined && !isBuildVersion(buildVersion)) {
+    throw new Error(`appcast 的构建版本（CFBundleVersion）无效：${buildVersion}`)
+  }
   if (!STABLE_VERSION.test(version) || !ARCHS.includes(arch)) {
     throw new Error('无效的 appcast 版本或架构')
   }
   return artifactNames(baseName, version)
 }
 
+/**
+ * buildVersion 是应用实际的 CFBundleVersion（带构建号时与发布版本不同）：Sparkle 按它比较新旧。
+ * 不给出时与发布版本相同，渲染结果与不带构建号时逐字节一样。
+ */
 export function renderAppcast({
   baseName,
   productName,
   version,
+  buildVersion,
   arch,
   length,
   signature,
@@ -52,7 +61,7 @@ export function renderAppcast({
   minimumSystemVersion,
   downloadBase
 }) {
-  const names = checkedNames(baseName, version, arch)
+  const names = checkedNames(baseName, version, arch, buildVersion)
   const urls = releaseUrls(repository, { downloadBase })
   const base = urls.download(version)
   return `<?xml version="1.0" encoding="utf-8"?>
@@ -62,7 +71,7 @@ export function renderAppcast({
     <item>
       <title>${xml(version)}</title>
       <pubDate>${xml(date)}</pubDate>
-      <sparkle:version>${xml(version)}</sparkle:version>
+      <sparkle:version>${xml(buildVersion ?? version)}</sparkle:version>
       <sparkle:shortVersionString>${xml(version)}</sparkle:shortVersionString>
       <sparkle:minimumSystemVersion>${xml(minimumSystemVersion)}</sparkle:minimumSystemVersion>
       <sparkle:fullReleaseNotesLink>${xml(urls.releases)}</sparkle:fullReleaseNotesLink>
@@ -75,11 +84,36 @@ export function renderAppcast({
 }
 
 /**
+ * appcast 必须与之一致的内容（renderAppcast 与 validateAppcast 的输入）。
+ * identity 给出这次发布是谁（baseName、productName、version、repository）：收尾步骤用刚写出的构建清单，
+ * 汇总用当前的发布计划；manifest 是该架构的构建清单，可以只带核对用到的几项（minimumSystemVersion、
+ * builtAt、buildVersion）。附件地址不在这里：始终由 repository 推出的 GitHub Release 地址，不取自清单。
+ */
+export function appcastExpectation(identity, arch, manifest = {}) {
+  return {
+    baseName: identity.baseName,
+    productName: identity.productName,
+    version: identity.version,
+    // 带构建号时的 CFBundleVersion；不带构建号的清单没有这一项。
+    ...(manifest.buildVersion !== undefined && { buildVersion: manifest.buildVersion }),
+    arch,
+    repository: identity.repository,
+    minimumSystemVersion: manifest.minimumSystemVersion ?? identity.deploymentTarget,
+    date: manifest.builtAt
+  }
+}
+
+/**
  * 仅接受 kit 生成的单版本规范格式：逐字重建比较，拒绝实体、额外条目、重复字段与任意 URL，
  * 再核对归档大小与 EdDSA 签名。
  */
 export function validateAppcast(directory, expected, { key } = {}) {
-  const names = checkedNames(expected.baseName, expected.version, expected.arch)
+  const names = checkedNames(
+    expected.baseName,
+    expected.version,
+    expected.arch,
+    expected.buildVersion
+  )
   const mac = names.mac(expected.arch)
   const text = readFileSync(join(directory, mac.appcast), 'utf8')
   if (text.length > 8192) throw new Error(`appcast 过大：${mac.appcast}`)
@@ -121,12 +155,13 @@ function appInfoPlist(file) {
 
 /**
  * 归档应用的 Info.plist 必须与之一致的键，逐项取自目标（构建清单）。
+ * CFBundleVersion 取自 buildVersion（应用实际的 CFBundleVersion，带构建号时才有）；不给出时必须等于发布版本。
  * CFBundleIdentifier 取自 appId：kit 的发布流程总是给出它；validateArchive 也对外导出给本地试用工具，
  * 已发布的接口里没有这个字段，所以没给时不比对。
  */
 const expectedPlistOf = (target) => ({
   ...(target.appId !== undefined && { CFBundleIdentifier: target.appId }),
-  CFBundleVersion: target.version,
+  CFBundleVersion: target.buildVersion ?? target.version,
   CFBundleShortVersionString: target.version,
   LSMinimumSystemVersion: target.minimumSystemVersion,
   SUPublicEDKey: target.sparkle.publicKey,
@@ -211,27 +246,23 @@ export function generateAppcast(
 ) {
   validateSigningKeys({ privateKey })
   const sdkRoot = prepareSparkleSdk({ projectDir: expected.projectDir })
-  const names = checkedNames(expected.baseName, expected.version, expected.arch)
+  const names = checkedNames(
+    expected.baseName,
+    expected.version,
+    expected.arch,
+    expected.buildVersion
+  )
   const archive = join(outDir, names.mac(expected.arch).zip)
   validateArchive(archive, expected)
   const signature = signArchive(archive, sdkRoot, { privateKey })
-  if (
-    !expected.notes?.trim() ||
-    (expected.maxNotesLength && expected.notes.length > expected.maxNotesLength)
-  ) {
-    throw new Error('版本更新日志为空或过长')
-  }
+  // 长度上限由 readReleaseNotes 按 releaseNotes.maxLength 把关；这里只拦空内容。
+  if (!expected.notes?.trim()) throw new Error('版本更新日志为空')
   writeFileSync(join(outDir, names.notes), expected.notes)
   writeFileSync(
     join(outDir, names.mac(expected.arch).appcast),
+    // renderAppcast 只取它认识的字段：expected 里多出来的 appId、sparkle 等不影响渲染。
     renderAppcast({
-      baseName: expected.baseName,
-      productName: expected.productName,
-      version: expected.version,
-      arch: expected.arch,
-      repository: expected.repository,
-      minimumSystemVersion: expected.minimumSystemVersion,
-      downloadBase: expected.downloadBase,
+      ...expected,
       length: statSync(archive).size,
       signature,
       date: expected.date ?? new Date().toUTCString()

@@ -2,7 +2,6 @@
 // version 是版本门禁，只用 Node 内置模块，可在 npm ci 之前运行。
 import { appendFileSync, existsSync, readFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
-import { loadBuilderConfig } from './builder-config.mjs'
 import { TARGETS, loadKitConfig, resolveTargets } from './config.mjs'
 import { checkCompatibility } from './compatibility.mjs'
 import {
@@ -13,8 +12,8 @@ import {
   renderReleaseBody
 } from './github-release.mjs'
 import { manifestPath } from './manifest.mjs'
-import { readPackage, resolvePlan } from './plan.mjs'
-import { readReleaseNotes } from './release-notes.mjs'
+import { loadPlan } from './plan.mjs'
+import { readPlanReleaseNotes } from './release-notes.mjs'
 import { readReleasePlan, verifyPlannedAssets, writeReleasePlan } from './release-plan.mjs'
 import { kitVersion } from './sparkle-sdk.mjs'
 import { assertPublicRepository } from './update-source.mjs'
@@ -60,24 +59,16 @@ export async function versionCommand({ dryRun = false, api, repository } = {}) {
 }
 
 async function loadReleaseContext() {
-  const projectDir = process.cwd()
-  const { config: kitConfig } = await loadKitConfig(projectDir)
-  const { config } = await loadBuilderConfig(projectDir)
-  const plan = resolvePlan({
-    builderConfig: config,
-    pkg: readPackage(projectDir),
-    kitConfig,
-    projectDir
-  })
-  const { body } = readReleaseNotes(plan.version, kitConfig.releaseNotes, {
-    root: projectDir,
-    repository: plan.repository
-  })
-  return { projectDir, kitConfig, plan, body, targets: resolveTargets(kitConfig) }
+  const context = await loadPlan()
+  return {
+    ...context,
+    body: readPlanReleaseNotes(context).body,
+    targets: resolveTargets(context.kitConfig)
+  }
 }
 
-// appcast 的最低系统版本与发布时间以各构建写下的清单为准。
-function appcastsFrom(artifactsDir, plan, targets) {
+// appcast 的最低系统版本与发布时间以各构建写下的清单为准；带构建号时还有构建版本（应用的 CFBundleVersion）。
+function appcastsFrom(artifactsDir, targets) {
   const appcasts = {}
   for (const target of targets) {
     if (target.platform !== 'darwin') continue
@@ -87,7 +78,8 @@ function appcastsFrom(artifactsDir, plan, targets) {
     const manifest = JSON.parse(readFileSync(file, 'utf8'))
     appcasts[target.arch] = {
       minimumSystemVersion: manifest.minimumSystemVersion,
-      builtAt: manifest.builtAt
+      builtAt: manifest.builtAt,
+      buildVersion: manifest.buildVersion
     }
   }
   return appcasts
@@ -108,7 +100,7 @@ function releaseBodyOf(context, commit) {
 }
 
 const appcastsFor = (artifactsDir, context) =>
-  artifactsDir ? appcastsFrom(resolve(artifactsDir), context.plan, context.targets) : {}
+  artifactsDir ? appcastsFrom(resolve(artifactsDir), context.targets) : {}
 
 // 与上一个公开版本比较：停发某个架构、提高 macOS 的最低系统版本，都会让老客户端收不到更新，默认拒绝。
 function checkClientCompatibility(context, appcasts, api) {
@@ -135,9 +127,18 @@ function checkClientCompatibility(context, appcasts, api) {
 }
 
 /** 把“发布什么、发到哪里”写成发布计划：带写权限的发布任务只认它，不检出项目、不运行项目代码。 */
-async function writePlan(planFile, context, { directory, files, compatibility }) {
+async function writePlan(planFile, context, appcasts, { directory, files, compatibility }) {
   const { plan } = context
   const commit = git(['rev-parse', 'HEAD'])
+  // 带构建号的 macOS 目标：记下各架构的构建版本（应用的 CFBundleVersion）。不带构建号时没有这一项，
+  // 发布计划与以前逐字节相同。
+  const buildVersions = Object.fromEntries(
+    context.targets.flatMap(({ id, platform, arch }) =>
+      platform === 'darwin' && typeof appcasts[arch]?.buildVersion === 'string'
+        ? [[id, appcasts[arch].buildVersion]]
+        : []
+    )
+  )
   return writeReleasePlan(resolve(planFile), {
     directory,
     files,
@@ -148,7 +149,8 @@ async function writePlan(planFile, context, { directory, files, compatibility })
     commit,
     body: releaseBodyOf(context, commit),
     targets: context.targets.map((target) => target.id),
-    compatibility
+    compatibility,
+    ...(Object.keys(buildVersions).length && { buildVersions })
   })
 }
 
@@ -162,10 +164,15 @@ export async function collectCommand(input, output, { planFile, api = createApi(
   // 私有仓库发不出自动更新：在写任何输出之前明确拒绝（与兼容性检查一样，只用读权限的令牌）。
   assertPublicRepository(api, plan.repository)
   // 先与上一个公开版本比较：不通过时不产生任何输出，也不留下半成品。
-  const compatibility = checkClientCompatibility(context, appcastsFor(input, context), api)
+  const appcasts = appcastsFor(input, context)
+  const compatibility = checkClientCompatibility(context, appcasts, api)
   const { assets } = await prepareUpdateAssets(resolve(input), resolve(output), plan, body, targets)
   if (planFile) {
-    await writePlan(planFile, context, { directory: resolve(output), files: assets, compatibility })
+    await writePlan(planFile, context, appcasts, {
+      directory: resolve(output),
+      files: assets,
+      compatibility
+    })
   }
   console.log(`[erk] 已汇总并校验 ${assets.length} 个附件：${output}`)
   if (process.env.GITHUB_STEP_SUMMARY) {
@@ -191,7 +198,14 @@ async function preparePublish(directory, artifactsDir, api) {
   })
   const compatibility = checkClientCompatibility(context, appcasts, api)
   const commit = git(['rev-parse', 'HEAD'])
-  return { ...context, files, compatibility, commit, releaseBody: releaseBodyOf(context, commit) }
+  return {
+    ...context,
+    appcasts,
+    files,
+    compatibility,
+    commit,
+    releaseBody: releaseBodyOf(context, commit)
+  }
 }
 
 /**
@@ -212,7 +226,7 @@ export async function checksumsCommand(
       await verifyPlannedAssets(resolve(directory), readReleasePlan(resolve(planFile)))
       console.log(`[erk] 发布计划与附件核对一致：${planFile}`)
     } else {
-      planned = await writePlan(planFile, context, {
+      planned = await writePlan(planFile, context, context.appcasts, {
         directory: resolve(directory),
         files: context.files,
         compatibility: context.compatibility

@@ -100,6 +100,10 @@ publish:
 - **私有仓库**：自动更新要求仓库公开。Sparkle 与 electron-updater 的更新源都是公开下载地址（`…/releases/latest/download/<文件>`），对私有仓库返回 404，已安装的客户端将收不到任何更新；把访问令牌写进更新源配置又会随安装包分发，kit 不会这样做。`erk collect` 在汇总阶段查询仓库可见性（只需读权限），私有即失败。**解决方法**：把发布目标换成公开仓库。
 - **成品更新源不一致（Windows / Linux）**：`erk artifact-list` 会从 `win-unpacked` / `linux-unpacked` 读出实际写进应用的 `resources/app-update.yml` 并与发布计划比对；不一致、或文件缺失（electron-builder 没有解析出 GitHub 更新源）都会让构建任务失败。**解决方法**：检查 electron-builder 配置的 `publish`（github 必须是第一项、带 owner/repo），或让 package.json 的 `repository` 指向 GitHub，再重新打包。
 
+### 12. 发布时被拒绝：`macOS 构建版本（CFBundleVersion）不高于上一版`
+
+这次发布的 `CFBundleVersion` 没有比上一个公开版本的大。Sparkle 只在 appcast 的 `sparkle:version` 比已安装应用的大时才提示更新，这样的版本发出去，上一版的用户也收不到，所以 kit 直接拒绝，没有放行开关。**解决方法**：把构建号提到比上一版大（见[配置指南第 10 条](./configuration.md#10-给-macos-安装包加构建号)）。常见原因：纯计数的 `buildVersion` 比上一版小或相等（例如配置写过一次忘了改）、构建机的计数被重置、上一版带构建号而这一版去掉了。接在版本号后面的写法（`buildNumber`，如 `1.2.3.7`）不会出现这个问题。
+
 ---
 
 ## 本地联调更新完整指南

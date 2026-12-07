@@ -33,11 +33,9 @@ const UNSUPPORTED = {
 // 试用构建或 monorepo 想让后续命令（mac-artifacts、artifact-list、collect）沿用 erk build --config 指定的配置时，用这个环境变量。
 export const BUILDER_CONFIG_ENV = 'ERK_BUILDER_CONFIG'
 
-/** JS 模块配置按 CommonJS 加载，与 electron-builder 对 .cjs 及非 ES 模块包里 .js 的处理一致。 */
-export function requireConfigModule(file) {
-  const loaded = requireKit(file)
-  return typeof loaded === 'function' ? loaded : loaded
-}
+/** 目录里第一个存在的候选配置文件（顺序与 electron-builder 的查找顺序一致）；都没有时为 undefined。 */
+const firstCandidate = (dir) =>
+  CANDIDATES.map((name) => join(dir, name)).find((item) => existsSync(item))
 
 /** 配置可以是一个对象、一个返回对象的函数（可能是异步的）。electron-builder 会调用它并等待结果。 */
 async function settle(config, projectDir) {
@@ -72,10 +70,8 @@ export async function loadBuilderConfig(projectDir = process.cwd(), explicit) {
 
 // --config 指向目录时（kit 对 --config 的扩展），取目录里第一个候选配置文件。
 function explicitConfigFile(projectDir, wanted) {
-  let file = resolve(projectDir, wanted)
-  if (existsSync(file) && statSync(file).isDirectory()) {
-    return CANDIDATES.map((name) => join(file, name)).find((item) => existsSync(item)) ?? null
-  }
+  const file = resolve(projectDir, wanted)
+  if (existsSync(file) && statSync(file).isDirectory()) return firstCandidate(file) ?? null
   return file
 }
 
@@ -85,7 +81,7 @@ function effectiveConfigFile(projectDir, pkg, explicit) {
   if (explicit) return explicitConfigFile(projectDir, explicit)
   const pkgFile = join(projectDir, 'package.json')
   if (pkg?.build != null) return pkgFile
-  return CANDIDATES.map((name) => join(projectDir, name)).find((item) => existsSync(item)) ?? null
+  return firstCandidate(projectDir) ?? null
 }
 
 // 加载 app-builder-lib 自己的加载器；消费方没装 electron-builder 时返回 null。
@@ -155,16 +151,13 @@ export function assertSerializableConfig(config, { file, format }) {
 
 async function loadBuiltin(projectDir, explicit) {
   const wanted = explicit ?? process.env[BUILDER_CONFIG_ENV]
-  let file = wanted ? resolve(projectDir, wanted) : null
-  if (file && existsSync(file) && statSync(file).isDirectory()) {
-    file = CANDIDATES.map((name) => join(file, name)).find((item) => existsSync(item))
-  }
+  let file = wanted ? explicitConfigFile(projectDir, wanted) : null
   const pkgFile = join(projectDir, 'package.json')
   const pkg = existsSync(pkgFile) ? JSON.parse(readFileSync(pkgFile, 'utf8')) : {}
   if (!file) {
     // electron-builder 先取 package.json 的 build 字段，只有它不存在时才找配置文件。
     if (isPlainObject(pkg.build)) return { config: pkg.build, file: pkgFile, format: 'package' }
-    file = CANDIDATES.map((name) => join(projectDir, name)).find((item) => existsSync(item))
+    file = firstCandidate(projectDir)
   }
   if (!file) {
     throw new Error('未找到 electron-builder 配置：请提供 electron-builder.yml，或用 --config 指定')
@@ -186,7 +179,8 @@ async function loadBuiltin(projectDir, explicit) {
       const imported = await import(pathToFileURL(file).href)
       loaded = imported.default !== undefined ? imported.default : imported
     } else {
-      loaded = requireConfigModule(file)
+      // JS 模块配置按 CommonJS 加载，与 electron-builder 对 .cjs 及非 ES 模块包里 .js 的处理一致。
+      loaded = requireKit(file)
       loaded = loaded?.default !== undefined ? loaded.default : loaded
     }
     config = await settle(loaded, projectDir)

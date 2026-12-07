@@ -1,5 +1,5 @@
 // erk build / mac-artifacts / artifact-list / workflow-check：构建阶段使用的命令。
-import { execFileSync } from 'node:child_process'
+import { execFile, execFileSync, spawn } from 'node:child_process'
 import {
   appendFileSync,
   existsSync,
@@ -12,14 +12,19 @@ import {
   statSync,
   writeFileSync
 } from 'node:fs'
-import { randomBytes } from 'node:crypto'
 import { createRequire } from 'node:module'
 import { join, relative, resolve } from 'node:path'
 import { tmpdir } from 'node:os'
 import { pathToFileURL } from 'node:url'
-import { envWithoutPrivateKey, generateAppcast, validateArchive } from './appcast.mjs'
-import { assertSerializableConfig, loadBuilderConfig } from './builder-config.mjs'
-import { loadKitConfig } from './config.mjs'
+import { promisify } from 'node:util'
+import {
+  appcastExpectation,
+  envWithoutPrivateKey,
+  generateAppcast,
+  validateArchive
+} from './appcast.mjs'
+import { assertSupportedBuildNumber } from './build-version.mjs'
+import { assertSerializableConfig } from './builder-config.mjs'
 import { ED_KEY } from './keys.mjs'
 import { manifestPath, readManifest } from './manifest.mjs'
 import { assertUpdateSource } from './update-source.mjs'
@@ -27,29 +32,23 @@ import {
   artifactNames,
   artifactTemplates,
   installerOf,
-  readPackage,
-  resolvePlan,
+  loadPlan,
   targetArtifacts
 } from './plan.mjs'
-import { readReleaseNotes } from './release-notes.mjs'
+import { readPlanReleaseNotes } from './release-notes.mjs'
 import { compareVersions } from './version-compare.mjs'
 import {
   cacheDir,
   kitVersion,
   loadBridgeSmoke,
   readInstalledElectron,
-  runAsNodeEnabled
+  runAsNodeEnabled,
+  sha256
 } from './sparkle-sdk.mjs'
 
 const requireFromKit = createRequire(import.meta.url)
 const KIT_HOOK = realpathSync(requireFromKit.resolve('../hooks/after-pack.cjs'))
 export const KIT_HOOK_SPECIFIER = 'electron-release-kit/after-pack'
-
-async function loadContext() {
-  const projectDir = process.cwd()
-  const { config: kitConfig } = await loadKitConfig(projectDir)
-  return { projectDir, kitConfig, pkg: readPackage(projectDir) }
-}
 
 // --config / -c 由 erk 消费，其余参数原样转给 electron-builder。
 function splitArgs(args) {
@@ -251,43 +250,28 @@ export function buildPlatforms(args, host = process.platform) {
   return platforms.size ? [...platforms] : [host]
 }
 
-// electron-builder 在这些环境变量里找构建号；GitHub Actions 不设置它们。
-const BUILD_NUMBER_ENVS = [
-  'BUILD_NUMBER',
-  'TRAVIS_BUILD_NUMBER',
-  'APPVEYOR_BUILD_NUMBER',
-  'CIRCLE_BUILD_NUM',
-  'BUILD_BUILDNUMBER',
-  'CI_PIPELINE_IID'
-]
-
-/**
- * 带构建号的应用在 macOS 上会把 CFBundleVersion 写成“版本号.构建号”，与版本号不一致：
- * kit 用同一个版本号做 Sparkle 的版本比较，这样的包要到签发 appcast 时才会失败。
- * 打包一开始就说清楚，而不是等 macOS 构建机跑完才发现。
- */
-export function assertNoBuildVersion(builderConfig, env = process.env) {
-  const option = builderConfig.buildVersion || builderConfig.buildNumber
-  const fromEnv = BUILD_NUMBER_ENVS.find((key) => env[key])
-  const source = option
-    ? `electron-builder 配置里的 ${builderConfig.buildVersion ? 'buildVersion' : 'buildNumber'}`
-    : builderConfig.mac?.bundleVersion
-      ? 'electron-builder 配置里的 mac.bundleVersion'
-      : `构建机的环境变量 ${fromEnv}`
-  if (option || builderConfig.mac?.bundleVersion || fromEnv) {
-    throw new Error(
-      `kit 不支持构建号（检测到 ${source}）：它会让应用的 CFBundleVersion 与版本号不一致，更新包无法签发。请去掉构建号，或只给 macOS 目标之外的平台使用；若这是构建机自带的环境变量，请在打包前清掉它`
-    )
-  }
-}
-
 // 已在 kit 里跑过完整发布流程的版本。其它版本不阻断，只提醒。
 const VERIFIED = { builderMajor: 26, electronMin: 33, electronMax: 45, updaterMin: 6 }
 
+/**
+ * 项目依赖里某个包的版本；没装（或解析不出）时为 null。
+ * 优先直接解析它的 package.json；包用 exports 限制导出时这条路会被拒，改从包的入口文件反推。
+ */
 function installedVersion(projectDir, name) {
   try {
-    const entry = createRequire(join(projectDir, 'package.json')).resolve(`${name}/package.json`)
-    const version = JSON.parse(readFileSync(entry, 'utf8')).version
+    const require = createRequire(join(projectDir, 'package.json'))
+    let file
+    try {
+      file = require.resolve(`${name}/package.json`)
+    } catch {
+      const entry = require.resolve(name)
+      const marker = entry.match(
+        new RegExp(`node_modules[\\\\/]${name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}[\\\\/]`)
+      )
+      if (!marker) return null
+      file = join(entry.slice(0, marker.index), 'node_modules', name, 'package.json')
+    }
+    const version = JSON.parse(readFileSync(file, 'utf8')).version
     return typeof version === 'string' ? version : null
   } catch {
     return null
@@ -349,14 +333,9 @@ export function packagingEnv(env = process.env, extra = {}) {
  * 只通过 --config 传配置，不传 -c. 点属性参数（Windows PowerShell 会剥掉 -c 前缀）。
  */
 export async function buildCommand(args, { run = defaultRun } = {}) {
-  const { projectDir, kitConfig, pkg } = await loadContext()
   const { explicit, forward } = splitArgs(args)
-  const loaded = await loadBuilderConfig(projectDir, explicit)
-  const plan = resolvePlan({ builderConfig: loaded.config, pkg, kitConfig, projectDir })
-  const { body } = readReleaseNotes(plan.version, kitConfig.releaseNotes, {
-    root: projectDir,
-    repository: plan.repository
-  })
+  const { projectDir, kitConfig, builder: loaded, plan } = await loadPlan(explicit)
+  const { body } = readPlanReleaseNotes({ projectDir, kitConfig, plan })
   const platforms = buildPlatforms(forward)
   // Sparkle 公钥只与 macOS 安装包有关：按要打包的平台判断，而不是按宿主系统，
   // 在 macOS 上只打 Windows / Linux 时同样不需要它。
@@ -367,7 +346,16 @@ export async function buildCommand(args, { run = defaultRun } = {}) {
         '正式 macOS 构建缺少有效的 SPARKLE_PUBLIC_ED_KEY（32 字节 Ed25519 公钥的 Base64）'
       )
     }
-    assertNoBuildVersion(loaded.config)
+    // 配置了构建号时，写出来的 CFBundleVersion 必须是受控的格式：打包一开始就说清楚，
+    // 而不是等 macOS 构建机跑完、签发 appcast 时才发现。
+    const buildNumber = assertSupportedBuildNumber(loaded.config)
+    if (buildNumber) {
+      console.warn(
+        `[erk] 已启用 macOS 构建号（${buildNumber.source}）：CFBundleVersion 将是 ${
+          buildNumber.suffix ? `<发布版本>.${buildNumber.value}` : buildNumber.value
+        }，写进 appcast 的 sparkle:version 供 Sparkle 比较新旧；sparkle:shortVersionString 仍是发布版本 ${plan.version}`
+      )
+    }
   }
   for (const warning of toolchainWarnings(projectDir)) console.warn(`[erk] 提醒：${warning}`)
   // Windows 的各架构共用一份 latest.yml，ARM 设备装哪个安装包由应用里的 electron-updater 决定。
@@ -418,21 +406,9 @@ export function assertWindowsArm64Updater(plan, projectDir) {
       `包名 ${plan.baseName} 里含有 arm64：electron-updater 靠文件名里的架构名选安装包，x64 的安装包也会被 ARM 设备选中。请在 release-kit.config.json 里用 artifacts.baseName 换一个包名`
     )
   }
-  let version
-  try {
-    const entry = createRequire(join(projectDir, 'package.json')).resolve('electron-updater')
-    const marker = entry.match(/node_modules[\\/]electron-updater[\\/]/)
-    if (!marker) return
-    const pkg = join(
-      entry.slice(0, marker.index),
-      'node_modules',
-      'electron-updater',
-      'package.json'
-    )
-    version = JSON.parse(readFileSync(pkg, 'utf8')).version
-  } catch {
-    return
-  }
+  // 应用没有安装 electron-updater：更新由应用自己负责，kit 不介入。
+  const version = installedVersion(projectDir, 'electron-updater')
+  if (!version) return
   const current = String(version).split('.').map(Number)
   const minimum = [6, 6, 4]
   const firstDiff = current.findIndex((part, index) => part !== minimum[index])
@@ -454,9 +430,6 @@ export function verifySignature(app) {
   }
 }
 
-const sha256Of = (file) =>
-  execFileSync('shasum', ['-a', '256', file], { encoding: 'utf8' }).split(/\s/)[0]
-
 /** 在目录树里找到名为 name 的目录，不跟随符号链接。 */
 function findDirectory(root, name) {
   for (const entry of readdirSync(root, { withFileTypes: true })) {
@@ -472,7 +445,7 @@ function findDirectory(root, name) {
 /** 两份应用的主程序必须逐字节相同。 */
 function assertSameExecutable(other, app, manifest, label) {
   const executable = join('Contents', 'MacOS', manifest.executable)
-  if (sha256Of(join(other, executable)) !== sha256Of(join(app, executable))) {
+  if (sha256(join(other, executable)) !== sha256(join(app, executable))) {
     throw new Error(
       `${label}主程序与输出目录里的应用不一致：被签名、被打包的不是同一份应用，拒绝继续`
     )
@@ -497,12 +470,16 @@ export function verifyArchivedApp(zip, app, manifest) {
   }
 }
 
+// 在后台执行的子进程（输出不透传的那种）：挂载与卸载 DMG 与 ZIP 那一路并行，靠的是它不阻塞事件循环。
+const execFileAsync = promisify(execFile)
+
 /**
  * hdiutil verify 只证明镜像文件完好。挂载镜像，确认里面的应用与输出目录里、被打进 ZIP 的是同一份。
+ * 挂载与卸载在后台进行：这道校验与收尾里的其它步骤并行（见 verifyDmg）。
  */
-export function verifyDmgApp(dmg, app, manifest) {
+export async function verifyDmgApp(dmg, app, manifest) {
   const mount = mkdtempSync(join(tmpdir(), 'erk-dmg-'))
-  execFileSync(
+  await execFileAsync(
     'hdiutil',
     ['attach', dmg, '-readonly', '-nobrowse', '-noautoopen', '-mountpoint', mount],
     { stdio: 'ignore' }
@@ -512,9 +489,41 @@ export function verifyDmgApp(dmg, app, manifest) {
     if (!inside) throw new Error(`DMG 里没有找到应用：${manifest.appName}`)
     assertSameExecutable(inside, app, manifest, 'DMG 里的')
   } finally {
-    execFileSync('hdiutil', ['detach', mount, '-force'], { stdio: 'ignore' })
+    await execFileAsync('hdiutil', ['detach', mount, '-force'], { stdio: 'ignore' })
     rmSync(mount, { recursive: true, force: true })
   }
+}
+
+/**
+ * DMG 的两道校验。它只读镜像，不读更新 ZIP、不碰私钥，所以放在后台与 ZIP 那一路并行：
+ * 收尾的耗时由两路中较慢的决定，而不是相加（Intel runner 上 hdiutil verify 约 3 秒）。
+ * verify 的输出照原样实时打印（和直接运行时一样），它没通过时不去挂载一个可能已损坏的镜像。
+ */
+async function verifyDmg(dmg, app, manifest) {
+  try {
+    await runInBackground('hdiutil', ['verify', dmg])
+  } catch (error) {
+    throw new Error(`DMG 镜像校验失败（hdiutil verify 没有通过，退出码 ${error.code}）：${dmg}`, {
+      cause: error
+    })
+  }
+  await verifyDmgApp(dmg, app, manifest)
+}
+
+/** 起一个子进程并等它结束，输出照原样透传。promisify 的 execFile 会把输出收走，这里要的是直接写到终端上。 */
+function runInBackground(command, args) {
+  return new Promise((resolve, reject) => {
+    const child = spawn(command, args, { stdio: 'inherit' })
+    child.once('error', reject)
+    child.once('exit', (code, signal) => {
+      if (code === 0) resolve()
+      else {
+        const error = new Error(`退出码 ${code ?? `信号 ${signal}`}`)
+        error.code = code ?? signal
+        reject(error)
+      }
+    })
+  })
 }
 
 function runSmoke({ executable, bridge, mode, customBridge }) {
@@ -535,18 +544,14 @@ function runSmoke({ executable, bridge, mode, customBridge }) {
   )
 }
 
-/** generateAppcast 的目标逐项取自构建清单：被签名、被校验的就是写进应用的那份配置。 */
+/**
+ * generateAppcast 的目标：被签名、被校验的就是写进应用的那份配置，所以逐项取自刚写出的构建清单。
+ * notes 是发布说明正文。
+ */
 export function appcastTarget(plan, manifest, arch, notes) {
   return {
+    ...appcastExpectation(manifest, arch, manifest),
     appId: manifest.appId,
-    baseName: manifest.baseName,
-    productName: manifest.productName,
-    version: manifest.version,
-    arch,
-    repository: manifest.repository,
-    minimumSystemVersion: manifest.minimumSystemVersion,
-    // appcast 的发布时间取自清单，不取收尾那一刻的时钟。
-    date: manifest.builtAt,
     // 本地联调时 appcast 里的附件地址跟着指向本地服务（构建时由 SPARKLE_DOWNLOAD_URL 记进清单）。
     downloadBase: manifest.sparkle.downloadBase,
     sparkle: manifest.sparkle,
@@ -585,50 +590,53 @@ function loadBuiltPlan(plan, platform, arch) {
 
 /**
  * macOS 构建收尾：核对更新 ZIP 里的应用并验签、冒烟加载原生桥、生成 appcast、校验 DMG。
+ * DMG 的校验与更新 ZIP 的那一路并行（见 verifyDmg）；两路都通过才算完成。
  * configPath 是 erk build 用过的 --config，后续命令要沿用同一份配置。
  */
 export async function macArtifactsCommand(arch, configPath) {
   if (process.platform !== 'darwin') throw new Error('erk mac-artifacts 只能在 macOS 上运行')
   // 私钥只用于这一步里的签名：先从环境里摘掉，下面启动的子进程（codesign、ditto、Electron、hdiutil）都拿不到它。
   const privateKey = takePrivateKey()
-  const { projectDir, kitConfig, pkg } = await loadContext()
-  const { config } = await loadBuilderConfig(projectDir, configPath)
-  const plan = resolvePlan({ builderConfig: config, pkg, kitConfig, projectDir })
+  const context = await loadPlan(configPath)
+  const { kitConfig, plan } = context
   const { manifest, plan: built } = loadBuiltPlan(plan, 'darwin', arch)
   const app = join(manifest.appOutDir, manifest.appName)
-  const { body } = readReleaseNotes(plan.version, kitConfig.releaseNotes, {
-    root: projectDir,
-    repository: plan.repository
-  })
+  const { body } = readPlanReleaseNotes(context)
   const target = appcastTarget(plan, manifest, arch, body)
   const zip = join(plan.outDir, built.artifacts.mac(arch).zip)
-  // 被签名、被 Sparkle 安装的是 ZIP：先核对 ZIP 里的应用，再对输出目录里的应用做加载冒烟。
-  validateArchive(zip, target)
-  verifyArchivedApp(zip, app, manifest)
-  runSmoke({
-    executable: join(app, 'Contents', 'MacOS', manifest.executable),
-    bridge: join(app, 'Contents', 'Resources', 'sparkle', 'bridge.node'),
-    mode: kitConfig.sparkle.loadSmoke,
-    customBridge: kitConfig.sparkle.bridge
-  })
-  generateAppcast(plan.outDir, target, { privateKey })
-  // electron-builder 的通用 mac 更新清单与 blockmap 不发布，Sparkle 只读 appcast。
-  rmSync(join(plan.outDir, 'latest-mac.yml'), { force: true })
-  for (const file of readdirSync(plan.outDir)) {
-    if (file.endsWith('.blockmap') && file.includes('-mac-')) rmSync(join(plan.outDir, file))
-  }
   const dmg = join(plan.outDir, built.artifacts.mac(arch).dmg)
-  execFileSync('hdiutil', ['verify', dmg], { stdio: 'inherit' })
-  // hdiutil verify 只证明镜像完好：再确认镜像里的应用就是输出目录里、被打进 ZIP 的那一份。
-  verifyDmgApp(dmg, app, manifest)
+  // DMG 那一路在后台开始（只读镜像，不读 ZIP、不碰私钥），与下面更新 ZIP 的核对、冒烟、签发并行。
+  // 先挂一个空的错误处理：ZIP 这一路中途失败时，它之后的失败不会变成没人处理的拒绝。
+  const dmgCheck = verifyDmg(dmg, app, manifest)
+  dmgCheck.catch(() => {})
+  try {
+    // 被签名、被 Sparkle 安装的是 ZIP：先核对 ZIP 里的应用，再对输出目录里的应用做加载冒烟。
+    validateArchive(zip, target)
+    verifyArchivedApp(zip, app, manifest)
+    runSmoke({
+      executable: join(app, 'Contents', 'MacOS', manifest.executable),
+      bridge: join(app, 'Contents', 'Resources', 'sparkle', 'bridge.node'),
+      mode: kitConfig.sparkle.loadSmoke,
+      customBridge: kitConfig.sparkle.bridge
+    })
+    generateAppcast(plan.outDir, target, { privateKey })
+    // electron-builder 的通用 mac 更新清单与 blockmap 不发布，Sparkle 只读 appcast。
+    rmSync(join(plan.outDir, 'latest-mac.yml'), { force: true })
+    for (const file of readdirSync(plan.outDir)) {
+      if (file.endsWith('.blockmap') && file.includes('-mac-')) rmSync(join(plan.outDir, file))
+    }
+  } catch (error) {
+    // ZIP 这一路失败：等 DMG 那一路收尾（子进程要结束、挂上的卷要卸载），再报这一路的错。
+    await dmgCheck.catch(() => {})
+    throw error
+  }
+  await dmgCheck
   console.log(`[erk] macOS 产物校验完成：${manifest.sparkle.feedUrl}`)
 }
 
 /** 列出需要上传的构建产物，每行一个相对 GitHub 工作区根目录的路径。 */
 export async function artifactListCommand(platform, arch, configPath) {
-  const { projectDir, kitConfig, pkg } = await loadContext()
-  const { config } = await loadBuilderConfig(projectDir, configPath)
-  const plan = resolvePlan({ builderConfig: config, pkg, kitConfig, projectDir })
+  const { projectDir, builder, plan } = await loadPlan(configPath)
   // Windows / Linux 的成品里带着实际写进应用的更新源（app-update.yml）：与发布计划比对，不一致就失败。
   if (platform !== 'darwin') {
     assertUpdateSource({
@@ -636,7 +644,7 @@ export async function artifactListCommand(platform, arch, configPath) {
       platform,
       arch,
       repository: plan.repository,
-      config
+      config: builder.config
     })
   }
   const { plan: built } = loadBuiltPlan(plan, platform, arch)

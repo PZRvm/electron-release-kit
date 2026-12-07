@@ -23,8 +23,13 @@ const ORIGINAL_CWD = process.cwd()
  * 一个能执行发布命令的项目：git 仓库、打包配置、发布说明，以及 collect 之后的两个目录
  * （各目标的产物目录与汇总后的附件目录）。当前工作目录切到项目里，测试结束后切回。
  * collect 为 false 时只准备产物目录，留给测试自己调用 erk collect。
+ * buildVersion 给出时 macOS 产物带构建号。
  */
-async function releaseProject(t, targets = BASE_TARGETS, { collect = true, config = {} } = {}) {
+async function releaseProject(
+  t,
+  targets = BASE_TARGETS,
+  { collect = true, config = {}, buildVersion } = {}
+) {
   const dir = tempDir('erk-publish-')
   initRepo(dir)
   json(join(dir, 'package.json'), { name: 'demo-app', version: '1.2.3', main: 'index.js' })
@@ -40,7 +45,7 @@ async function releaseProject(t, targets = BASE_TARGETS, { collect = true, confi
   const commit = commitAll(dir, 'app 1.2.3')
 
   // 只为声明的目标生成产物：没声明的目标不能出现在产物目录里。
-  const fixture = buildFixture({ targets })
+  const fixture = buildFixture({ targets, buildVersion })
   process.env.SPARKLE_PUBLIC_ED_KEY = fixture.keys.publicKey
   const assets = join(dir, 'dist', 'release-assets')
   if (collect) await prepareUpdateAssets(fixture.root, assets, plan, NOTES, targets)
@@ -464,4 +469,171 @@ test('首次发布没有可比的上一版；草稿、预发布与更高的版�
     { tag_name: 'v1.2.2', draft: true, prerelease: false, assets: [] },
     { tag_name: 'v1.2.1', draft: false, prerelease: true, assets: [] }
   ])
+})
+
+// ---------------------------------------------------------------------------
+// 构建号（T9a）：汇总校验与发布计划。构建版本是应用实际的 CFBundleVersion，与发布版本分开记录；
+// appcast 的 sparkle:version 用它，Sparkle 按它比较新旧。
+// ---------------------------------------------------------------------------
+
+test('带构建号：汇总通过，发布计划记下各 macOS 架构的构建版本；不带构建号时计划里没有这一项', async (t) => {
+  const built = await releaseProject(t, MAC_ONLY, { collect: false, buildVersion: '1.2.3.7' })
+  const planFile = join(built.dir, 'dist', 'release-plan.json')
+  await collectCommand(built.artifacts, built.assets, { planFile, api: fakeApi() })
+  const written = JSON.parse(readFileSync(planFile, 'utf8'))
+  assert.deepEqual(written.buildVersions, { 'mac-arm64': '1.2.3.7', 'mac-x64': '1.2.3.7' })
+  for (const arch of ['arm64', 'x64']) {
+    const appcast = readFileSync(join(built.assets, `appcast-${arch}.xml`), 'utf8')
+    assert.ok(appcast.includes('<sparkle:version>1.2.3.7</sparkle:version>'), arch)
+    assert.ok(appcast.includes('<sparkle:shortVersionString>1.2.3</sparkle:shortVersionString>'))
+  }
+  // 演练：回读发布计划，附件与它（含构建版本）核对一致。
+  await checksumsCommand(built.assets, built.artifacts, { planFile, api: fakeApi() })
+
+  // 不带构建号：发布计划与以前逐项相同，没有 buildVersions 这一项。
+  const plain = await releaseProject(t, MAC_ONLY, { collect: false })
+  const plainPlan = join(plain.dir, 'dist', 'release-plan.json')
+  await collectCommand(plain.artifacts, plain.assets, { planFile: plainPlan, api: fakeApi() })
+  const plainWritten = JSON.parse(readFileSync(plainPlan, 'utf8'))
+  assert.equal('buildVersions' in plainWritten, false)
+  assert.deepEqual(
+    Object.keys(plainWritten),
+    Object.keys(written).filter((key) => key !== 'buildVersions')
+  )
+})
+
+test('构建版本回退时 collect 拒绝，不在输出目录留下半成品', async (t) => {
+  const { assets, artifacts } = await releaseProject(t, MAC_ONLY, {
+    collect: false,
+    buildVersion: '4999'
+  })
+  const api = fakeApi({
+    releases: previousRelease(['appcast-arm64.xml', 'appcast-x64.xml']),
+    appcasts: {
+      1: '<rss><sparkle:version>5000</sparkle:version></rss>',
+      2: '<rss><sparkle:version>5000</sparkle:version></rss>'
+    }
+  })
+  await assert.rejects(
+    collectCommand(artifacts, assets, { api }),
+    /构建版本（CFBundleVersion）不高于上一版（v1\.2\.2）：mac-arm64：5000 → 4999，mac-x64：5000 → 4999/
+  )
+  assert.equal(existsSync(assets), false)
+})
+
+test('清单、归档与 appcast 对不上构建版本时汇总拒绝', async (t) => {
+  const folder = 'installer-mac-arm64'
+  const manifestFile = `${folder}/erk-manifest-darwin-arm64.json`
+  const appcastFile = `${folder}/appcast-arm64.xml`
+  const withBuildVersion = (buildVersion) => async (t) => {
+    const { artifacts } = await releaseProject(t, MAC_ONLY, { collect: false, buildVersion })
+    return artifacts
+  }
+  const patchJson = (root, file, patcher) => {
+    const full = join(root, file)
+    write(full, JSON.stringify(patcher(JSON.parse(readFileSync(full, 'utf8')))))
+  }
+  const patchText = (root, file, from, to) => {
+    const full = join(root, file)
+    const text = readFileSync(full, 'utf8')
+    assert.ok(text.includes(from), `${file} 里找不到 ${from}`)
+    write(full, text.replace(from, to))
+  }
+  const reject = (root, message) =>
+    assert
+      .rejects(
+        prepareUpdateAssets(root, join(root, 'release-assets'), plan, NOTES, MAC_ONLY),
+        message,
+        '汇总必须拒绝，并且不在输出目录留下半成品'
+      )
+      .then(() => assert.equal(existsSync(join(root, 'release-assets')), false))
+
+  // 不带构建号的产物，清单与 appcast 被一起改成带构建号：签名有效、appcast 与清单也对得上，只有 ZIP 里的应用还说自己是 1.2.3。
+  const plain = await withBuildVersion()(t)
+  patchJson(plain, manifestFile, (manifest) => ({ ...manifest, buildVersion: '1.2.3.7' }))
+  patchText(
+    plain,
+    appcastFile,
+    '<sparkle:version>1.2.3</sparkle:version>',
+    '<sparkle:version>1.2.3.7</sparkle:version>'
+  )
+  await reject(plain, /构建清单与更新 ZIP 里的应用不一致：CFBundleVersion（清单里是 1\.2\.3\.7）/)
+
+  // 带构建号的产物：appcast 的 sparkle:version 被改回发布版本。
+  const reverted = await withBuildVersion('1.2.3.7')(t)
+  patchText(
+    reverted,
+    appcastFile,
+    '<sparkle:version>1.2.3.7</sparkle:version>',
+    '<sparkle:version>1.2.3</sparkle:version>'
+  )
+  await reject(reverted, /appcast 格式、版本或 URL 不符/)
+
+  // 带构建号的产物：清单里的构建版本被删掉，appcast 还写着 1.2.3.7。
+  const erased = await withBuildVersion('1.2.3.7')(t)
+  patchJson(erased, manifestFile, (manifest) => {
+    delete manifest.buildVersion
+    return manifest
+  })
+  await reject(erased, /appcast 格式、版本或 URL 不符/)
+
+  // 清单里的构建版本不是受控的格式。
+  const malformed = await withBuildVersion()(t)
+  patchJson(malformed, manifestFile, (manifest) => ({ ...manifest, buildVersion: '1.2.3-rc.7' }))
+  await reject(
+    malformed,
+    /构建清单里的构建版本（CFBundleVersion）不是受支持的格式：.*"1\.2\.3-rc\.7"/
+  )
+})
+
+test('计划模式发布：appcast 的 sparkle:version 与计划记录的构建版本对不上时拒绝，一次 GitHub 请求都不发', async (t) => {
+  const { dir, assets, artifacts } = await releaseProject(t, MAC_ONLY, {
+    collect: false,
+    buildVersion: '1.2.3.7'
+  })
+  const planFile = join(dir, 'dist', 'release-plan.json')
+  await collectCommand(artifacts, assets, { planFile, api: fakeApi() })
+  const plan = JSON.parse(readFileSync(planFile, 'utf8'))
+
+  // 计划里的构建版本被改动：与附件里的 appcast 对不上。
+  write(
+    planFile,
+    JSON.stringify({ ...plan, buildVersions: { ...plan.buildVersions, 'mac-arm64': '1.2.3.8' } })
+  )
+  const calls = []
+  const requests = []
+  const api = {
+    ...fakeApi(),
+    get: (path) => {
+      requests.push(path)
+      return null
+    }
+  }
+  await assert.rejects(
+    publishCommand(assets, undefined, { planFile, publish: fakePublish(calls), api }),
+    /发布计划与附件不一致：appcast-arm64\.xml 的 sparkle:version 是 1\.2\.3\.7，计划里记录的构建版本是 1\.2\.3\.8/
+  )
+  assert.deepEqual(calls, [])
+  assert.deepEqual(requests, [])
+
+  // 记录本身无效：不是受控的格式、不是 macOS 的目标，或不是一个对象。
+  for (const buildVersions of [
+    { 'mac-arm64': '1.2.3-rc.7' },
+    { 'win-x64': '1.2.3.7' },
+    { mac: '1.2.3.7' },
+    [],
+    '1.2.3.7'
+  ]) {
+    write(planFile, JSON.stringify({ ...plan, buildVersions }))
+    await assert.rejects(
+      publishCommand(assets, undefined, { planFile, publish: fakePublish(calls), api: fakeApi() }),
+      /发布计划里的 macOS 构建版本记录无效/
+    )
+  }
+  assert.deepEqual(calls, [])
+
+  // 改回去：照常发布。
+  write(planFile, JSON.stringify(plan))
+  await publishCommand(assets, undefined, { planFile, publish: fakePublish(calls), api: fakeApi() })
+  assert.equal(calls.length, 1)
 })

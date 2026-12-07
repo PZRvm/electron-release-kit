@@ -14,6 +14,20 @@ export const DEFAULT_RELEASE_INPUTS_IGNORE = ['**/*.md', 'docs/**', '.github/**'
 // 可直接用于安装包文件名的包名：不带作用域、URL 安全。
 export const BASE_NAME = /^[A-Za-z0-9][A-Za-z0-9._-]*$/
 export const SMOKE_MODES = ['warn', 'required', 'off']
+
+/**
+ * 安装包文件名用的包名：release-kit.config 的 artifacts.baseName 优先，其次是 package.json 的 name。
+ * 不能用作文件名时直接报错。版本门禁与发布计划用同一个规则。
+ */
+export function resolveBaseName(config, pkg) {
+  const baseName = config.artifacts.baseName || pkg.name
+  if (!BASE_NAME.test(baseName)) {
+    throw new Error(
+      `包名 "${baseName}" 不能用于安装包文件名：请改用字母、数字、-、_、. 组成的无作用域包名，或在 release-kit.config.json 设置 artifacts.baseName`
+    )
+  }
+  return baseName
+}
 // 一次发布可以包含的构建目标。release-kit.config 的 targets 从中选取，顺序固定。
 export const TARGETS = [
   { id: 'mac-arm64', platform: 'darwin', arch: 'arm64' },

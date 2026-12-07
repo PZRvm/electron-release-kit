@@ -267,6 +267,24 @@ kit 从两个方向保证「应用里的更新源 = 实际发布位置」：
 - **成品校验（需要 1.4.0 或更高版本）**：每个 Windows / Linux 构建任务在 `erk artifact-list` 时读取 `win-unpacked` / `linux-unpacked` 下 `resources/app-update.yml`（electron-builder 把 `publish` 的第一个 provider 写在那里，应用以后就去那里查更新），与发布计划的仓库比对；不一致或文件缺失都会让构建失败，不会悄悄放过。
 - **私有仓库明确拒绝（需要 1.4.0 或更高版本）**：`erk collect` 会查询仓库可见性（只需读权限）。私有仓库无法提供自动更新：Sparkle 与 electron-updater 的更新源都是公开下载地址（`…/releases/latest/download/<文件>`），对私有仓库返回 404，已安装的客户端收不到任何更新；把访问令牌写进更新源配置又会随安装包分发，kit 不会这样做。演练模式同样拒绝。
 
+### 10. 给 macOS 安装包加构建号
+
+Sparkle 判断「有没有新版本」，比较的是应用里的 `CFBundleVersion`（appcast 里的 `sparkle:version`）；显示给用户的是发布版本（`sparkle:shortVersionString`）。不带构建号时两者都是 `package.json` 的版本号（如 `1.2.3`），不需要任何配置，kit 的行为与以前完全一样。想让每次构建的 `CFBundleVersion` 都不同（例如与 CI 的构建次数对齐），用 electron-builder 自己的配置（需要 1.4.0 或更高版本）：
+
+```yaml
+# electron-builder.yml
+buildNumber: '7' # CFBundleVersion 是「版本号.构建号」：1.2.3.7
+# 也可以完全自己指定，原样写进 CFBundleVersion：
+# buildVersion: "20261207"
+# mac:
+#   bundleVersion: "20261207" # 只影响 macOS，优先于上面两项
+```
+
+- **来源与优先级和 electron-builder 一致**：`mac.bundleVersion` → `buildVersion` → `buildNumber`（配置里的，或构建机环境变量 `BUILD_NUMBER`、`TRAVIS_BUILD_NUMBER`、`APPVEYOR_BUILD_NUMBER`、`CIRCLE_BUILD_NUM`、`BUILD_BUILDNUMBER`、`CI_PIPELINE_IID` 中第一个非空的）。GitHub Actions 不设置这些变量；想用运行序号，在 `build-command` 里写 `echo "BUILD_NUMBER=$GITHUB_RUN_NUMBER" >> "$GITHUB_ENV"`，后面的打包步骤就能读到。多个 macOS 架构的构建号建议取自配置或整个运行共有的值，各架构才一致。
+- **格式受控**：构建版本只能由以点分隔的非负整数组成，每个分量不带前导零、不超过 `9223372036854775807`（Sparkle 用 64 位整数逐段比较）。例如 `7`、`1.2.3.7`、`20261207`；`1.2.3-rc.7`、`01` 这类值在 `erk build` 打包之前就被拒绝，写在命令行上的（如 `-c.buildNumber=…`）在 afterPack 钩子里、编译原生桥之前拒绝。Apple 对 `CFBundleVersion` 的约定是一至三个以点分隔的整数；`buildNumber` 的写法是四个分量（electron-builder 的默认行为，kit 的真实升级测试覆盖的就是它），要严格符合约定就用 `buildVersion` 或 `mac.bundleVersion`。
+- **kit 怎么用它**：构建清单里分开记录发布版本（`version`）与应用实际的 `CFBundleVersion`（`buildVersion`）。appcast 的 `sparkle:version` 用后者，`sparkle:shortVersionString` 与标题用前者；归档校验核对更新 ZIP 里的应用确实写着清单记的构建版本；发布计划（`erk collect --plan`）在 `buildVersions` 里按架构记下它，发布时再与附件里的 appcast 核对一次。
+- **不许回退**：`erk collect` 把这次的构建版本与上一个公开版本 appcast 里的 `sparkle:version` 逐个架构比较，不高于上一版就拒绝，**没有放行开关**——Sparkle 只在它更大时才提示更新，回退的版本对上一版的用户等于不存在。常见原因：纯计数的 `buildVersion` 比上一版小或相等（例如配置写过一次忘了改）、构建机的计数被重置、上一版带构建号而这一版去掉了。接在版本号后面的写法（`buildNumber`）不会出现这个问题。
+
 ---
 
 ## 工作流输入与机密

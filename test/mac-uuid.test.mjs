@@ -1,5 +1,4 @@
 import assert from 'node:assert/strict'
-import { createHash } from 'node:crypto'
 import { readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { test } from 'node:test'
@@ -49,7 +48,7 @@ function fat(slices) {
 const uuidOf = (buffer, offset = 40) => buffer.subarray(offset, offset + 16).toString('hex')
 const patched = (appId, options) => {
   const buffer = thin(options)
-  patchMacAppUuid(buffer, appId, createHash)
+  patchMacAppUuid(buffer, appId)
   return uuidOf(buffer)
 }
 
@@ -68,7 +67,7 @@ test('Universal 文件的每个切片都会改写', () => {
   // 头部 8 字节加两条 20 字节的架构表；每个切片 56 字节，UUID 位于切片内偏移 40。
   const buffer = fat([thin({ cputype: 0x0100000c }), thin({ cputype: 0x01000007 })])
   const table = buffer.subarray(0, 48)
-  assert.equal(patchMacAppUuid(buffer, 'com.example.app', createHash), 2)
+  assert.equal(patchMacAppUuid(buffer, 'com.example.app'), 2)
   assert.notEqual(uuidOf(buffer, 48 + 40), uuidOf(buffer, 48 + 56 + 40))
   assert.deepEqual(buffer.subarray(0, 48), table)
 })
@@ -77,10 +76,10 @@ test('非法文件直接报错且不会被部分修改', () => {
   const cases = [thin({ commands: 0 }), Buffer.alloc(10), thin().subarray(0, 50)]
   for (const original of cases) {
     const buffer = Buffer.from(original)
-    assert.throws(() => patchMacAppUuid(buffer, 'com.example.app', createHash))
+    assert.throws(() => patchMacAppUuid(buffer, 'com.example.app'))
     assert.deepEqual(buffer, original)
   }
-  assert.throws(() => patchMacAppUuid(thin(), '', createHash), /appId/)
+  assert.throws(() => patchMacAppUuid(thin(), ''), /appId/)
 })
 
 test('patchExecutableUuid 读出、改写并写回文件', () => {

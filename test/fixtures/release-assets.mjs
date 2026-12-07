@@ -56,7 +56,8 @@ function appZip(arch, manifest) {
     ...[
       ['CFBundleExecutable', 'Demo App'],
       ['CFBundleIdentifier', manifest.appId],
-      ['CFBundleVersion', manifest.version],
+      // 带构建号时 CFBundleVersion 与发布版本不同（T9a）。
+      ['CFBundleVersion', manifest.buildVersion ?? manifest.version],
       ['CFBundleShortVersionString', manifest.version],
       ['LSMinimumSystemVersion', manifest.minimumSystemVersion],
       ['SUPublicEDKey', sparkle.publicKey],
@@ -118,6 +119,7 @@ function writeInstallerFolder(root, target, { notes = NOTES, size, blockmap }) {
 /**
  * 按 targets 生成各目标的产物目录，缺省是不配置 targets 时发布的三个目标，返回 { root, keys }。
  * macNotes / winNotes / linuxNotes 用来制造各平台更新日志不一致的情况。
+ * buildVersion 给出时 macOS 产物带构建号：清单记着它，归档的 CFBundleVersion 与 appcast 的 sparkle:version 都是它。
  */
 export function buildFixture(options = {}) {
   const targets = options.targets || BASE_TARGETS
@@ -134,6 +136,7 @@ export function buildFixture(options = {}) {
       minimumSystemVersion: '13.0',
       // 真实产物的清单带 builtAt，appcast 的发布时间取自它。
       builtAt: BUILT_AT,
+      ...(options.buildVersion && { buildVersion: options.buildVersion }),
       sparkle: {
         feedUrl: releaseUrls(repository).feed(arch),
         publicKey: keys.publicKey,
@@ -149,6 +152,7 @@ export function buildFixture(options = {}) {
         baseName: plan.baseName,
         productName: plan.productName,
         version: plan.version,
+        buildVersion: manifest.buildVersion,
         arch,
         repository,
         minimumSystemVersion: manifest.minimumSystemVersion,

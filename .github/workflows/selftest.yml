@@ -191,7 +191,8 @@ jobs:
 
   # macOS 真实升级测试：装旧版 1.0.0，本地 HTTP 服务提供 1.0.1（试用配置 + 一次性密钥），
   # 演练“发现 → 下载 → EdDSA 验签 → 替换重启”，断言重启后是新版本；
-  # 反例：把更新包改坏一个字节，必须被 Sparkle 拒绝，应用仍是旧版。
+  # 反例一：把更新包改坏一个字节，必须被 Sparkle 拒绝，应用仍是旧版；
+  # 反例二：appcast 的 sparkle:version 不高于旧版的 CFBundleVersion 时 Sparkle 不提示更新（两个版本都带构建号）。
   # 私钥只在最后一个阶段交给脚本，不进打包环境。
   upgrade-macos:
     name: macOS 真实升级（1.0.0 → 1.0.1）
