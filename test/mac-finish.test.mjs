@@ -210,6 +210,23 @@ mac('appcast 的发布时间取自清单：同一份清单与归档两次签发�
   assert.throws(() => validateAppcast(outDir, target), /appcast 格式、版本或 URL 不符/)
 })
 
+mac('validateArchive 不带 appId 时不比对 CFBundleIdentifier：已发布的对外接口保持兼容', (t) => {
+  const keys = withKeys(t)
+  const source = manifest(keys)
+  const { projectDir, outDir } = dist()
+  // 换了包的 ZIP：Info.plist 里的 CFBundleIdentifier 与清单的 appId 不同。
+  const zip = fakeUpdateZip(outDir, {
+    arch: 'arm64',
+    binaryArch: 'arm64',
+    entries: plistEntries(source, { CFBundleIdentifier: 'com.octo.other' })
+  })
+  const target = appcastTarget(plan(projectDir), source, 'arm64', notes)
+  // 目标不带 appId（已发布的接口里没有这个字段）：不比对这一项，照常通过。
+  validateArchive(zip, { ...target, appId: undefined })
+  // kit 的发布流程总是带 appId：同一个 ZIP 被拒绝。
+  assert.throws(() => validateArchive(zip, target), /归档应用的 CFBundleIdentifier/)
+})
+
 mac('归档主程序的架构与目标不一致时拒绝', (t) => {
   const keys = withKeys(t)
   const source = manifest(keys)

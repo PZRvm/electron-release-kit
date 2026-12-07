@@ -123,7 +123,9 @@ export function validateArchive(file, expected) {
       encoding: 'utf8'
     }).trim()
   const expectedPlist = {
-    CFBundleIdentifier: expected.appId,
+    // CFBundleIdentifier 取自构建清单的 appId：kit 的发布流程总是给出它。
+    // 这个函数也对外导出给本地试用工具，没给时不比对（已发布的接口里没有这个字段）。
+    ...(expected.appId !== undefined && { CFBundleIdentifier: expected.appId }),
     CFBundleVersion: expected.version,
     CFBundleShortVersionString: expected.version,
     LSMinimumSystemVersion: expected.minimumSystemVersion,

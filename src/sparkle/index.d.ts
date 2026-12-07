@@ -29,6 +29,11 @@ export interface AppcastTarget {
   arch: SparkleArch
   repository: SparkleRepository
   minimumSystemVersion: string
+  /**
+   * 应用的 CFBundleIdentifier，取自构建清单。给出时逐项比对；不给出时不比对这一项。
+   * kit 的发布流程总是给出它。
+   */
+  appId?: string
   /** 写进应用 Info.plist 的更新配置。 */
   sparkle: { feedUrl: string; publicKey: string; policy: Record<string, boolean | number | string> }
 }
