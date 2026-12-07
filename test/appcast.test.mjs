@@ -74,6 +74,28 @@ test('appcast 文本被改动时拒绝', () => {
   assert.throws(() => withKey(keys.publicKey, () => validateAppcast(dir, expected)), /appcast 格式/)
 })
 
+test('签名的 Base64 不是规范写法时拒绝', () => {
+  // 签名 64 字节编成 88 个字符、以 == 结尾；== 前那个字符只有高 2 位参与解码，合法值只有
+  // A、Q、g、w 四种。换几份夹具直到它是 w，再换成同组的 x：解码出的签名不变、验签照常通过，
+  // 但不是 kit 会写出的写法——规范写法检查（重新编码后与原文相同）要在这里挡住它。
+  let fx
+  do {
+    fx = fixture()
+  } while (!/sparkle:edSignature="([^"]+)"/.exec(fx.text)[1].endsWith('w=='))
+  const signature = /sparkle:edSignature="([^"]+)"/.exec(fx.text)[1]
+  const swapped = `${signature.slice(0, -3)}x==`
+  const text = fx.text.replace(signature, swapped)
+  assert.notEqual(text, fx.text)
+  write(join(fx.dir, 'appcast-arm64.xml'), text)
+  assert.throws(
+    () => withKey(fx.keys.publicKey, () => validateAppcast(fx.dir, fx.expected)),
+    /appcast 格式/
+  )
+  // 原文是规范写法，照常通过。
+  write(join(fx.dir, 'appcast-arm64.xml'), fx.text)
+  withKey(fx.keys.publicKey, () => validateAppcast(fx.dir, fx.expected))
+})
+
 test('归档被改动或长度不符时拒绝', () => {
   const { dir, keys, expected, bytes } = fixture()
   bytes[0] ^= 0xff
