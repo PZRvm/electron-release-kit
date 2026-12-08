@@ -202,6 +202,26 @@ function windows(action, installer, target) {
   return JSON.parse(result.stdout.trim().split('\n').at(-1))
 }
 
+/**
+ * 同步删除，Windows 上刚结束的进程释放文件句柄有延迟（EBUSY / EPERM）：稍等重试。
+ * Atomics.wait 是 Node 里唯一的同步 sleep：升级测试的脚本是同步流程，用不了 await。
+ */
+function rmSyncRetry(path, options) {
+  const wait = (ms) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms)
+  let cause
+  for (let attempt = 0; attempt < 20; attempt++) {
+    try {
+      rmSync(path, options)
+      return
+    } catch (error) {
+      cause = error
+      if (!['EBUSY', 'EPERM'].includes(error.code)) throw error
+      wait(500)
+    }
+  }
+  throw cause
+}
+
 /** 装一份旧版：Windows 静默安装到临时目录，Linux 把 AppImage 拷到可写的临时目录。返回主程序路径。 */
 function installOld() {
   const source = join(
@@ -212,7 +232,7 @@ function installOld() {
   )
   if (!existsSync(source)) fail(`没有找到旧版的安装包：${source}`)
   const installDir = join(WORK, 'install')
-  rmSync(installDir, { recursive: true, force: true })
+  rmSyncRetry(installDir, { recursive: true, force: true })
   if (PLATFORM === 'win') return { exe: windows('install', source, installDir).exe, installDir }
   mkdirSync(installDir, { recursive: true })
   const target = join(installDir, basename(source))
