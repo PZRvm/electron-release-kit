@@ -100,7 +100,7 @@ src/lib/
 
 ## 不能破的约束
 
-- **`cli.mjs` 和它引入的模块，在顶层只能用 Node 内置模块。** 版本门禁要在 `npm ci` 之前运行，那时项目还没装依赖。第三方包（`js-yaml`、`adm-zip`、消费方的 electron-builder）用到时再引入，写法是模块里的 `createRequire(import.meta.url)`。
+- **`cli.mjs` 和它引入的模块，在顶层只能用 Node 内置模块。** 版本门禁要在 `npm ci` 之前运行，那时项目还没装依赖。第三方包（`js-yaml`、消费方的 electron-builder）用到时再引入，写法是模块里的 `createRequire(import.meta.url)`。
 - **打包只需要 Sparkle 公钥。** 私钥只在 `erk mac-artifacts` 里出现：命令先把它从自己的环境里取走，经标准输入交给官方 `sign_update`，之后启动的子进程都拿不到。工作流也只把私钥注入这一步。
 - **哈希、验签、对账不能省。** 发布计划里每个附件的大小和 SHA-256 与磁盘上的文件一致，`erk publish` 才发第一个请求。
 - **工作流用到的 CLI 能力登记在两处，必须同步。** `build/flow-build.mjs` 的 `WORKFLOW_CAPABILITIES` 和 `.github/workflows/release.yml` 的 `ERK_WORKFLOW_REQUIRES`，由 `test/invariants-workflow.test.mjs` 守着。
