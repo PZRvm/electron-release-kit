@@ -24,7 +24,7 @@
 | -------------- | --------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
 | 接入（一次性） | `erk init`、`erk keys generate`                           | `cli/tools.mjs`、`sparkle/keys.mjs`                                                                             | 生成调用方可复用工作流的入口文件；生成一对 Sparkle EdDSA 密钥                                                                    |
 | 能力确认       | `erk workflow-check`                                      | `build/flow-build.mjs`                                                                                          | 工作流声明的 `ERK_WORKFLOW_REQUIRES` 都被这版 CLI 认识时，输出 `erk-workflow-capabilities: ok`                                   |
-| 1 版本门禁     | `erk version`                                             | `release/flow-release.mjs`、`release/version-gate.mjs`                                                          | 在 `npm ci` 之前判断这次合并要不要发版、版本号能不能用；标签已存在时读 Release 的状态，决定跳过还是补发                          |
+| 1 版本门禁     | `erk version`                                             | `release/version-gate.mjs`                                                                                      | 在 `npm ci` 之前判断这次合并要不要发版、版本号能不能用；标签已存在时读 Release 的状态，决定跳过还是补发                          |
 | 2 打包         | `erk build`                                               | `build/flow-build.mjs`，读 `config/`、`plan/`                                                                   | 读 kit 配置和 electron-builder 配置，写出生成的发布配置，只带公钥调用 electron-builder                                           |
 | 2 打包钩子     | electron-builder 的 afterPack：`src/hooks/after-pack.cjs` | `build/mac-app.mjs`，用 `sparkle/`、`update/release-notes.mjs`、`plan/manifest.mjs`                             | 先执行项目自己的钩子；写出发布说明；macOS 上准备 SDK 与 headers、编译并嵌入原生桥、写 Info.plist、补 ad-hoc 签名；最后写构建清单 |
 | 2 产物清单     | `erk artifact-list`                                       | `build/flow-build.mjs`、`update/update-source.mjs`                                                              | 列出这次构建的产物；从 `win-unpacked`、`linux-unpacked` 读出实际写进应用的 `app-update.yml`，与发布计划比对                      |
@@ -74,7 +74,7 @@ src/lib/
 | `build/flow-build.mjs`       | `erk build`、`mac-artifacts`、`artifact-list`、`workflow-check`                                            |
 | `build/mac-app.mjs`          | afterPack 阶段把 Sparkle 和原生桥嵌入 `.app`                                                               |
 | `build/mac-uuid.mjs`         | 按 appId 和 CPU 类型给主程序派生稳定的 UUID                                                                |
-| `release/flow-release.mjs`   | `erk version`、`collect`、`checksums`、`publish`                                                           |
+| `release/flow-release.mjs`   | `erk collect`、`checksums`、`publish`                                                                      |
 | `release/version-gate.mjs`   | 版本门禁                                                                                                   |
 | `release/compatibility.mjs`  | 与上一个公开版本比较：停发架构、提高最低系统版本                                                           |
 | `release/carryover.mjs`      | 停发架构 / 提高最低系统版本放行后的过渡：把上一版对应架构的附件带进这次发布并核对                          |

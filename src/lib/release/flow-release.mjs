@@ -1,8 +1,7 @@
-// erk version / collect / checksums / publish：发布阶段使用的命令。
-// version 是版本门禁，只用 Node 内置模块，可在 npm ci 之前运行。
+// erk collect / checksums / publish：发布阶段使用的命令。
 import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
-import { TARGETS, loadKitConfig, resolveTargets } from '../config/config.mjs'
+import { resolveTargets } from '../config/config.mjs'
 import { checkCompatibility } from './compatibility.mjs'
 import { carryoverForValidation, prepareCarryover } from './carryover.mjs'
 import {
@@ -23,7 +22,7 @@ import {
   prepareUpdateAssets,
   validateUpdateAssets
 } from '../update/update-assets.mjs'
-import { checkVersion } from './version-gate.mjs'
+export { versionCommand } from './version-gate.mjs'
 
 const PLATFORM_LABELS = {
   'darwin-arm64': 'macOS Apple Silicon（arm64）',
@@ -32,35 +31,6 @@ const PLATFORM_LABELS = {
   'win32-arm64': 'Windows ARM64（arm64）',
   'linux-x64': 'Linux x64（AppImage）',
   'linux-arm64': 'Linux arm64（AppImage）'
-}
-
-/**
- * 版本门禁：输出 version、base_name、publish、kit_major 与各目标的开关，供后续任务使用。
- * 补发时再输出 ref（标签所在的提交），工作流据此决定检出哪个提交。
- */
-export async function versionCommand({ dryRun = false, api, repository } = {}) {
-  const { config } = await loadKitConfig(process.cwd())
-  const result = checkVersion({ config, dryRun, api, repository })
-  if (process.env.GITHUB_OUTPUT) {
-    const kitMajor = kitVersion.split('.')[0]
-    appendFileSync(
-      process.env.GITHUB_OUTPUT,
-      `version=${result.version}\nbase_name=${result.baseName}\npublish=${result.publish}\nkit_major=${kitMajor}\nreason=${result.reason}\n`
-    )
-    // 只在补发时写出 ref：没有这一行时，工作流沿用默认的检出规则。
-    if (result.ref) appendFileSync(process.env.GITHUB_OUTPUT, `ref=${result.ref}\n`)
-    // 工作流据此跳过未声明目标的构建任务。
-    for (const { id } of TARGETS) {
-      appendFileSync(
-        process.env.GITHUB_OUTPUT,
-        `build_${id.replaceAll('-', '_')}=${result.targets.includes(id)}\n`
-      )
-    }
-  }
-  console.log(result.reason)
-  if (process.env.GITHUB_STEP_SUMMARY)
-    appendFileSync(process.env.GITHUB_STEP_SUMMARY, `${result.reason}\n`)
-  return result
 }
 
 async function loadReleaseContext() {

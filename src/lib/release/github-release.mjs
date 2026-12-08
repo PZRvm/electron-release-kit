@@ -6,7 +6,7 @@ import { join } from 'node:path'
 import { setTimeout } from 'node:timers/promises'
 import { fill } from '../config/config.mjs'
 import { hashFile } from '../sparkle/sparkle-sdk.mjs'
-import { CHECKSUMS_FILE } from '../update/update-assets.mjs'
+import { CHECKSUMS_FILE } from '../plan/plan.mjs'
 import { compareVersions } from '../plan/version-compare.mjs'
 
 // gh 调用的超时：普通请求 30 秒；上传安装包可能要几分钟。
@@ -194,6 +194,9 @@ export function makeLatestFor(version, latestTag) {
   return !latest || compareVersions(version, latest) >= 0 ? 'true' : 'false'
 }
 
+const matchesAsset = (remote, asset) =>
+  remote?.state === 'uploaded' && remote.size === asset.size && remote.digest === asset.digest
+
 /** 发布 GitHub Release。api 与 run 只在测试里替换。 */
 export async function publishRelease({
   directory,
@@ -290,14 +293,13 @@ export async function publishRelease({
   // 草稿内可重传同名附件；公开版本永不覆盖。远端已经有内容一致的附件就不再重传：
   // 中断后重跑只补缺的那几个。
   for (const asset of assets) {
-    const remote = draft.assets.find((file) => file.name === asset.name)
     if (
-      remote?.state === 'uploaded' &&
-      remote.size === asset.size &&
-      remote.digest === asset.digest
-    ) {
+      matchesAsset(
+        draft.assets.find((file) => file.name === asset.name),
+        asset
+      )
+    )
       continue
-    }
     await retry(() => run('release', 'upload', tag, asset.path, '--repo', repo, '--clobber'))
   }
   const verified = await retry(() => {
@@ -310,11 +312,11 @@ export async function publishRelease({
     }
     if (uploaded.length !== assets.length) throw mismatch('远程附件数量不一致，保留草稿')
     for (const asset of assets) {
-      const remote = uploaded.find((file) => file.name === asset.name)
       if (
-        remote?.state !== 'uploaded' ||
-        remote.size !== asset.size ||
-        remote.digest !== asset.digest
+        !matchesAsset(
+          uploaded.find((file) => file.name === asset.name),
+          asset
+        )
       ) {
         throw mismatch(`远程附件校验失败，保留草稿：${asset.name}`)
       }

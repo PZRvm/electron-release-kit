@@ -15,6 +15,7 @@ import { createRequire } from 'node:module'
 import { PassThrough } from 'node:stream'
 import { format } from 'node:util'
 import { test } from 'node:test'
+import { Script } from 'node:vm'
 import { WORKFLOW_CAPABILITIES } from '../src/lib/build/flow-build.mjs'
 import { parseLocaleChoice, promptLocale, resolveLocale } from '../src/lib/cli/i18n.mjs'
 import { generateSparkleKeys } from '../src/lib/sparkle/keys.mjs'
@@ -779,6 +780,43 @@ const matrixScript = () =>
 /** 脚本用 GITHUB_OUTPUT 的多行格式输出；这里取出名为 name 的那一项。 */
 const outputOf = (result, name) => result.stdout.match(new RegExp(`^${name}=(.*)$`, 'm'))[1]
 
+test('工作流矩阵穷举：每个目标子集恰好分配给应运行的任务', () => {
+  const script = new Script(matrixScript())
+  const targets = ['mac-arm64', 'mac-x64', 'win-x64', 'win-arm64', 'linux-x64', 'linux-arm64']
+  for (let mask = 0; mask < 2 ** targets.length; mask++) {
+    const selected = targets.filter((id, index) => mask & (1 << index))
+    const env = {
+      SPARKLE_PRIVATE_KEY_PROVIDED: 'true',
+      SPARKLE_PUBLIC_ED_KEY: 'A'.repeat(43) + '='
+    }
+    for (const id of targets) {
+      const key = id.replaceAll('-', '_').toUpperCase()
+      env[`BUILD_${key}`] = String(selected.includes(id))
+      env[`RUNNER_${key}`] = `runner-${id}`
+    }
+    const outputs = []
+    const run = () =>
+      script.runInNewContext({ process: { env }, console: { log: (line) => outputs.push(line) } })
+    if (!selected.length) {
+      assert.throws(run, /没有可构建的发布目标/)
+      continue
+    }
+    run()
+    const installed = selected.map((id) => {
+      const [platform, arch] = id.split('-')
+      return { platform, arch, os: `runner-${id}` }
+    })
+    const mac = installed.filter(({ platform }) => platform === 'mac')
+    const nonMac = installed.filter(({ platform }) => platform !== 'mac')
+    const encode = (targets) => (targets.length ? JSON.stringify({ include: targets }) : 'none')
+    assert.deepEqual(outputs, [
+      `mac=${encode(mac)}`,
+      `non-mac=${encode(nonMac)}`,
+      `smoke=${encode(nonMac.map((target) => ({ ...target, ext: target.platform === 'win' ? 'exe' : 'AppImage' })))}`
+    ])
+  }
+})
+
 function matrix(builds, { runners = {}, keys = {} } = {}) {
   const script = matrixScript()
   const env = Object.fromEntries(
@@ -851,46 +889,6 @@ test('构建矩阵：声明了 macOS 目标而没有 Sparkle 密钥时，版本�
   // 两个都给全：通过。
   const ok = matrix(mac, { runners, keys: key })
   assert.equal(ok.status, 0, ok.stderr)
-})
-
-test('构建矩阵同时给出冒烟矩阵：只含 Windows / Linux 目标，没有时不展开空矩阵', () => {
-  const runners = {
-    RUNNER_MAC_ARM64: 'macos-15',
-    RUNNER_MAC_X64: 'macos-15-intel',
-    RUNNER_WIN_X64: 'windows-2025',
-    RUNNER_WIN_ARM64: 'windows-11-arm',
-    RUNNER_LINUX_X64: 'ubuntu-24.04',
-    RUNNER_LINUX_ARM64: 'ubuntu-24.04-arm'
-  }
-  const keys = { public: 'ZBe+bqOe6N6fyjKwVSFWusy+FzeTuSzk6Szhxf0SL24=', private: true }
-  const smokeOf = (result) => outputOf(result, 'smoke')
-  const all = matrix(
-    {
-      'mac-arm64': true,
-      'mac-x64': true,
-      'win-x64': true,
-      'win-arm64': true,
-      'linux-x64': true,
-      'linux-arm64': true
-    },
-    { runners, keys }
-  )
-  assert.equal(all.status, 0, all.stderr)
-  // macOS 的启动与桥加载已在构建任务里验证，不进冒烟矩阵。
-  // 必须是 { include: […] } 对象：strategy.matrix 不接受裸数组（第一次 CI 就是这样失败的）。
-  assert.deepEqual(JSON.parse(smokeOf(all)), {
-    include: [
-      { platform: 'win', arch: 'x64', os: 'windows-2025', ext: 'exe' },
-      { platform: 'win', arch: 'arm64', os: 'windows-11-arm', ext: 'exe' },
-      { platform: 'linux', arch: 'x64', os: 'ubuntu-24.04', ext: 'AppImage' },
-      { platform: 'linux', arch: 'arm64', os: 'ubuntu-24.04-arm', ext: 'AppImage' }
-    ]
-  })
-  // 只发 macOS：输出固定值，冒烟任务整组跳过。
-  const macOnly = matrix({ 'mac-arm64': true }, { runners, keys })
-  assert.equal(macOnly.status, 0, macOnly.stderr)
-  assert.equal(smokeOf(macOnly), 'none')
-  assert.equal(outputOf(macOnly, 'non-mac'), 'none')
 })
 
 test('构建矩阵：只发 Windows / Linux 时不需要任何 Sparkle 密钥', () => {

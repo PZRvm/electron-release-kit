@@ -48,7 +48,6 @@ const NEW_VERSION = '1.0.1'
 const NAME = 'erk-example-plain'
 const PORT = 8787
 const BASE_URL = `http://127.0.0.1:${PORT}`
-const LINUX_ARCH = { x64: 'x86_64', arm64: 'arm64' }
 const HOST_PLATFORM = { win: 'win32', linux: 'linux' }
 
 const PLATFORM = process.env.ERK_TARGET_PLATFORM
@@ -57,16 +56,11 @@ const ARCH = process.env.ERK_TARGET_ARCH
 const TARGETS = PLATFORM === 'win' ? ['win-x64', 'win-arm64'] : [`linux-${ARCH}`]
 const OTHER_WINDOWS_ARCH = PLATFORM === 'win' ? (ARCH === 'x64' ? 'arm64' : 'x64') : null
 
+const artifactsFor = (platform, arch, version) =>
+  targetArtifacts(artifactNames(NAME, version), { platform: HOST_PLATFORM[platform], arch })
 const installerName = (platform, arch, version) =>
-  platform === 'win'
-    ? `${NAME}-${version}-win-${arch}-setup.exe`
-    : `${NAME}-${version}-linux-${LINUX_ARCH[arch]}.AppImage`
-const channelFile = () =>
-  PLATFORM === 'win'
-    ? 'latest.yml'
-    : ARCH === 'x64'
-      ? 'latest-linux.yml'
-      : `latest-linux-${ARCH}.yml`
+  installerOf(artifactsFor(platform, arch, version))
+const channelFile = () => artifactsFor(PLATFORM, ARCH, NEW_VERSION).latest
 const sha256 = (file) => createHash('sha256').update(readFileSync(file)).digest('hex')
 
 function fail(message) {
@@ -653,7 +647,7 @@ function buildNew() {
 }
 
 const phase = process.argv[2]
-if (!PLATFORM || !HOST_PLATFORM[PLATFORM] || !LINUX_ARCH[ARCH]) {
+if (!PLATFORM || !HOST_PLATFORM[PLATFORM] || !['x64', 'arm64'].includes(ARCH)) {
   fail('请用 ERK_TARGET_PLATFORM=win|linux 与 ERK_TARGET_ARCH=x64|arm64 指定要测试的目标')
 }
 process.env.ERK_CACHE_DIR ||= join(process.env.RUNNER_TEMP || '/tmp', 'erk-cache')

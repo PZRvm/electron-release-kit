@@ -23,6 +23,48 @@ const assetNameFor = {
   'linux-arm64': () => `demo-1.0.0-linux-arm64.AppImage`
 }
 
+test('属性：上一版是低于当前版本的最高公开稳定版，同版本取最后一项', () => {
+  const candidates = fc.array(
+    fc.record({
+      patch: fc.nat(50),
+      draft: fc.boolean(),
+      prerelease: fc.boolean()
+    })
+  )
+  fc.assert(
+    fc.property(candidates, fc.nat(50), (items, current) => {
+      const releases = items.map(({ patch, ...state }, id) => ({
+        ...state,
+        id,
+        tag_name: `v1.0.${patch}`
+      }))
+      const eligible = items.flatMap(({ patch, draft, prerelease }, index) =>
+        !draft && !prerelease && patch < current ? [index] : []
+      )
+      const maxPatch = Math.max(...eligible.map((index) => items[index].patch))
+      const last = eligible.findLast((index) => items[index].patch === maxPatch)
+      const actual = checkCompatibility({
+        repository: { owner: 'octo', repo: 'app' },
+        version: `1.0.${current}`,
+        targets: [],
+        api: { get: () => releases }
+      })
+      assert.equal(actual.previousRelease, last === undefined ? null : releases[last])
+    }),
+    {
+      examples: [
+        [
+          [
+            { patch: 3, draft: false, prerelease: false },
+            { patch: 3, draft: false, prerelease: false }
+          ],
+          4
+        ]
+      ]
+    }
+  )
+})
+
 test('属性（隐患 4）：publishedTargets 从附件名推断的目标集合，对任意目标子集构成一一对应', () => {
   fc.assert(
     fc.property(fc.array(fc.constantFrom(...ALL_TARGETS), { maxLength: 6 }), (subset) => {

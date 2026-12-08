@@ -6,13 +6,16 @@ import { join } from 'node:path'
 import { isBuildVersion } from '../plan/build-version.mjs'
 import { TARGETS, isPlainObject } from '../config/config.mjs'
 import { STABLE_VERSION, hashFile, kitVersion } from '../sparkle/sparkle-sdk.mjs'
-import { CHECKSUMS_FILE } from '../update/update-assets.mjs'
+import { CHECKSUMS_FILE } from '../plan/plan.mjs'
 
 export const PLAN_VERSION = 1
 
 const MAC_TARGETS = TARGETS.filter((target) => target.platform === 'darwin').map(
   (target) => target.id
 )
+
+const isAttachmentName = (name) =>
+  typeof name === 'string' && name && name !== '.' && name !== '..' && !/[\\/]/.test(name)
 
 /** 计划文件的结构检查：缺字段、类型不对、格式版本不认识，都在这里拦下。 */
 export function parseReleasePlan(text) {
@@ -38,12 +41,11 @@ export function parseReleasePlan(text) {
   }
   if (!/^[0-9a-f]{40}$/.test(plan.commit)) throw new Error('发布计划里的提交号无效')
   if (!Array.isArray(plan.files) || !plan.files.length) throw new Error('发布计划里没有附件')
+  const names = new Set()
   for (const entry of plan.files) {
     if (
       !isPlainObject(entry) ||
-      typeof entry.name !== 'string' ||
-      !entry.name ||
-      /[\\/]|\.\./.test(entry.name) ||
+      !isAttachmentName(entry.name) ||
       entry.name === CHECKSUMS_FILE ||
       !Number.isInteger(entry.size) ||
       entry.size <= 0 ||
@@ -51,6 +53,8 @@ export function parseReleasePlan(text) {
     ) {
       throw new Error(`发布计划里的附件记录无效：${JSON.stringify(entry)}`)
     }
+    if (names.has(entry.name)) throw new Error(`发布计划里的附件名重复：${entry.name}`)
+    names.add(entry.name)
   }
   // buildVersions：带构建号的 macOS 目标各自的构建版本（应用的 CFBundleVersion）。不带构建号时没有这一项。
   if (plan.buildVersions !== undefined && !isPlainObject(plan.buildVersions)) {
@@ -84,9 +88,7 @@ export function parseReleasePlan(text) {
 function assertCarriedRecord(entry) {
   if (
     !isPlainObject(entry) ||
-    typeof entry.name !== 'string' ||
-    !entry.name ||
-    /[\\/]|\.\./.test(entry.name) ||
+    !isAttachmentName(entry.name) ||
     typeof entry.from !== 'string' ||
     !STABLE_VERSION.test(entry.from)
   ) {

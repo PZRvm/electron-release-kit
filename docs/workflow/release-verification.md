@@ -77,3 +77,69 @@ Apple Silicon、Node.js 26.13.1、热缓存。发布阶段使用同一份 macOS 
 隔离需要构建标识解析到不同的实际路径。仅比较字符串就判定隔离存在反例。在本机不区分大小写的 APFS 上，创建 `Build` 后读取 `Build` 和 `build` 的 inode，结果相同。这两个值都通过 CLI 格式校验。生成式用例覆盖实际解析到不同目录的标识，三语配置指南已写明大小写边界。[并发构建测试](../../test/concurrent-build.test.mjs) · [配置指南](../configuration.md)
 
 其他约束由架构、缓存、签名和工作流测试守护。缓存磁盘操作、真实 GitHub 请求、原生更新器以及跨进程调度分别依赖外部模型。这里的推导和有界检查覆盖本节列出的输入与前提，尚未覆盖仓库的全部隐式不变性。
+
+## 全项目复查
+
+本轮以 `78ebcab` 为增量基线，保留上面的 `7012407` 作为任务总基线。检查范围覆盖 CLI、配置与构建钩子、原生桥、三平台更新链路、版本门禁、发布、示例和 CI。文件量以 Git 跟踪文本为准，安装包、缓存和图像字节不计为源码。
+
+### 热点与配对实测
+
+Apple Silicon、Node.js 26.13.1。同一目录、相同环境，轮换先运行哪个 CLI，各预热一次后取 15 次的中位数。旧版 macOS 演练比较同一份示例和相同工具缓存下的两种构建编排，单次实际构建各验证两份应用签名。
+
+| 路径                           | 本轮基线 |   改动后 |
+| ------------------------------ | -------: | -------: |
+| `erk --help`                   | 88.29 ms | 82.38 ms |
+| `erk version --dry-run`        | 98.71 ms | 95.07 ms |
+| `erk workflow-check`           | 92.09 ms | 89.35 ms |
+| `erk keys generate --stdout`   | 91.96 ms | 86.68 ms |
+| macOS 升级演练构建两种旧版应用 |  32.99 s |  19.31 s |
+
+CLI 按子命令加载模块。版本门禁一次写完 GitHub Actions 输出。macOS 嵌入 Sparkle 时，通常的 8 个顶层 plist 写入从 16 次 PlistBuddy 调用合为一次，超长或含控制字符的值沿用单条命令。Windows、Linux 和过渡发布共享产物命名。旧版 macOS 演练使用不同的 `--build-id` 同时构建普通与签名更新源应用，两次构建都通过签名检查后才进入下一阶段。
+
+真实 CI 基线中，Intel Mac 安装包生成占 106 秒，收尾占 5 秒，上传占 7 秒。该演练使用 GitHub 的托管 runner，与本地并行测试是两组不同的测量。在托管 runner 上重跑才能确认 CI 总时长的实际变化。 [运行记录](https://github.com/PZRvm/electron-release-kit/actions/runs/48002487707)
+
+### 整仓行数与验证结果
+
+| Git 跟踪文本              | 总基线 `7012407` | 上一轮 `78ebcab` |   本轮 |
+| ------------------------- | ---------------: | ---------------: | -----: |
+| 全仓含测试、文档和锁文件  |           35,140 |           35,499 | 35,697 |
+| CLI、`src/`、`native/`    |            6,822 |            6,771 |  6,799 |
+| GitHub Actions 定义与脚本 |            1,478 |            1,478 |  1,454 |
+
+三份采用锚点的工作流展开后与基线结构相等。完整 macOS 真实升级在本机验证通过。Windows、Linux 的原生升级仍由托管 CI 执行，本轮使用固定与生成式输入验证了本地可运行的清单、矩阵及发布逻辑。
+
+### 覆盖面核对
+
+| 功能面                                       | 验证证据                                                                                                                                                                                                    |
+| -------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| CLI 启动、参数、三语输出、无依赖门禁         | [CLI](../../test/cli.test.mjs) · [三语键集](../../test/invariants-i18n.test.mjs) · [版本门禁](../../test/version-gate.test.mjs)                                                                             |
+| 配置发现、继承、版本覆盖、生成配置、并行构建 | [配置属性](../../test/property-config.test.mjs) · [配置格式](../../test/builder-config-formats.test.mjs) · [打包配置](../../test/flow-build.test.mjs) · [并行构建](../../test/concurrent-build.test.mjs)    |
+| Sparkle 与 headers 下载、哈希和缓存          | [下载属性](../../test/property-download.test.mjs) · [HTTP 分类](../../test/download.test.mjs) · [多进程缓存](../../test/invariants-cache.test.mjs)                                                          |
+| 原生桥、plist、签名、ZIP 和应用更新          | [实际嵌入](../../test/invariants-embed.test.mjs) · [plist 差分](../../test/invariants-plist.test.mjs) · [macOS 收尾](../../test/mac-finish.test.mjs) · [主进程](../../test/main-wrapper.test.mjs)           |
+| Windows／Linux 更新清单、过渡附件、示例冒烟  | [更新附件](../../test/update-assets.test.mjs) · [过渡](../../test/carryover.test.mjs) · [冒烟属性](../../test/example-smoke.test.mjs)                                                                       |
+| GitHub Release、npm、发布计划与版本比较      | [GitHub 发布属性](../../test/property-publish.test.mjs) · [计划属性](../../test/invariants-plan.test.mjs) · [上一版选择](../../test/property-compat.test.mjs) · [npm 属性](../../test/publish-npm.test.mjs) |
+| 工作流、权限和真实平台演练                   | [工作流穷举与断言](../../test/tools.test.mjs) · [变更路径](../../test/selftest-paths.test.mjs) · [自测](../../.github/workflows/selftest.yml)                                                               |
+
+### 历史补查
+
+在原来的 45 个 `fix:` 提交之外，逐条检查了基线的 23 个非合并 `ci:` 和 `test:` 提交。测试添加、性能调度和修复混在这两类标题中，下面按实际行为列出验证。
+
+| 补查提交                                              | 证据                                                                                                                                                                                                          |
+| ----------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `c525364`、`d40ae95`、`f91084f`、`1808cbe`、`a34f811` | 枚举构建矩阵、断言冒烟路径和任务依赖、核对版本门禁与发布的权限边界。 [工作流测试](../../test/tools.test.mjs)                                                                                                  |
+| `0bcace6`、`2827ac2`、`7e2e32d`、`e824a21`            | 隔离假 gh、用无项目目录发布测试计划、校验附件并回收测试目录。 [GitHub 模拟](../../test/github-release.test.mjs) · [发布命令](../../test/flow-release.test.mjs) · [测试目录](../../test/helpers.mjs)           |
+| `66444ac`、`e8c9aab`、`f89219a`、`19e7de3`            | macOS、Windows、Linux 的真实升级及 macOS 嵌入用例。 [平台演练](../../.github/workflows/selftest.yml) · [实际嵌入](../../test/invariants-embed.test.mjs)                                                       |
+| `cf28661`、`674fb87`、`93426bd`                       | 属性失败可用种子重跑，兼容性对象按目标排序，依赖日志改道。 [兼容性属性](../../test/property-compat.test.mjs) · [配置格式](../../test/builder-config-formats.test.mjs)                                         |
+| `5edc4e5`、`a46f41c`、`b0971aa`、`3cadf67`            | 演练缓存、压缩以及 Windows 构建并行，使用工作流结构和真实 CI 用时作为证据。 [自测](../../.github/workflows/selftest.yml)                                                                                      |
+| `ef746b9`、`2ee6393`、`d6729d1`                       | 使用保留的场景断言覆盖开发收尾的测试事项；Windows 文件句柄释放仍依靠实际升级演练。 [并发构建](../../test/concurrent-build.test.mjs) · [Windows／Linux 升级](../../test/fixtures/upgrade-electron-updater.mjs) |
+
+部分提交中的宿主行为仍只有固定用例或原生演练。提交标题本身无法给出完整的缺陷全集。
+
+### 新增证明与反例
+
+- **目标矩阵。** 六个开关共有 `2⁶ = 64` 种输入。在 runner 与 macOS 所需密钥都齐备的前提下，测试对真实工作流的矩阵脚本穷举全部输入。空集报错。每个非空集合被分成互斥的 macOS 和其它目标，冒烟集合与后者恰好相等。runner 缺失和密钥守卫有单独覆盖。 [有限穷举](../../test/tools.test.mjs)
+- **上一公开版本。** 处理第 `k` 项后，候选是已处理项中低于当前的最高公开稳定版。初始为空。遇到较高的合法候选时替换，遇到较低或不合格的项时保持，相同则取最后一项。因此扫描结果与稳定排序后取最后一项一致。该结论的全集是 API 返回的这页，不涵盖之后的分页。 [线性选择](../../src/lib/release/compatibility.mjs) · [差分属性](../../test/property-compat.test.mjs)
+- **附件名唯一与跨阶段一致。** 基线允许包名 `demo..app`，却拒绝由此生成的附件名。修复让文件名内部可以包含相邻的点，同时拒绝路径分隔符、单独的点目录名和重复附件名。对通过校验的列表归纳，遍历第 `k` 项时，集合恰含前 `k` 个不重复的文件名，后续按文件名对账有唯一键。生成式回归核对六个目标的打包模板和发布计划。 [计划属性](../../test/invariants-plan.test.mjs)
+- **npm 主版本标签。** 基线脚本在合成用例 `1.0.9007199254740992` 与 `1.0.9007199254740993` 上把两个版本比较成相等，从而能将主版本标签移向较旧提交。现在复用按整数比较的实现。在串行、读取到最新目标的前提下，版本值单调；合成反例只针对脚本的比较范围。 [工作流属性](../../test/publish-npm.test.mjs)
+- **plist 保留长值。** 本机 PlistBuddy 通过标准输入接收 4,096 字节的值时退出 0，但写入值变短。短批处理与长值回退在真实嵌入测试中分别执行，含多字节及换行的长值用原有单命令参数传法。 [实际嵌入](../../test/invariants-embed.test.mjs)
+- **同一检出中的旧版构建。** 两个变体各使用独立的 ASCII 输出子目录，备份路径也不同。父命令等待两个子进程，并仅在两个都成功后继续。两份备份仍分别核对签名、构建版本和签名更新源设置。共享下载缓存的场景由多进程缓存用例验证。 [旧版演练](../../test/fixtures/upgrade-macos.sh) · [多进程缓存](../../test/invariants-cache.test.mjs)

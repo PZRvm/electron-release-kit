@@ -3,10 +3,18 @@
 // 做法是把工作流里的脚本取出来，在带假 npm / gh 的临时仓库里执行。
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
-import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import {
+  chmodSync,
+  copyFileSync,
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  writeFileSync
+} from 'node:fs'
 import { join } from 'node:path'
 import { createRequire } from 'node:module'
 import { test } from 'node:test'
+import fc from 'fast-check'
 import { commitAll, gitIn, initRepo, json, tempDir } from './helpers.mjs'
 
 const require = createRequire(import.meta.url)
@@ -34,6 +42,11 @@ function fixture() {
   json(join(dir, 'package.json'), { name: 'electron-release-kit', version: '1.3.0' })
   const head = commitAll(dir, '1.3.0')
   gitIn(dir, 'tag', 'v1.3.0', head)
+  mkdirSync(join(dir, 'src', 'lib', 'plan'), { recursive: true })
+  copyFileSync(
+    new URL('../src/lib/plan/version-compare.mjs', import.meta.url),
+    join(dir, 'src', 'lib', 'plan', 'version-compare.mjs')
+  )
 
   const bin = join(dir, 'bin')
   mkdirSync(bin)
@@ -178,4 +191,33 @@ test('主版本标签落后于本次提交时移过来；已经指向更高版�
 test('同一时间只发布一个版本，避免并发的标签发布互相覆盖主版本标签', () => {
   assert.ok(workflow.jobs.publish.concurrency?.group)
   assert.equal(workflow.jobs.publish.concurrency['cancel-in-progress'], false)
+})
+
+test('属性：npm 主版本标签的顺序与精确整数版本一致', () => {
+  const base = 2n ** 53n
+  const patch = fc.bigInt({ min: base, max: base + 100n })
+  fc.assert(
+    fc.property(patch, patch, (current, incoming) => {
+      const { dir, run } = fixture()
+      const version = (part) => `1.0.${part}`
+      json(join(dir, 'package.json'), { version: version(current) })
+      const existing = commitAll(dir, 'existing')
+      gitIn(dir, 'tag', '-f', 'v1', existing)
+      json(join(dir, 'package.json'), { version: version(incoming), description: 'candidate' })
+      const candidate = commitAll(dir, 'candidate')
+      const result = run(tagStep.run, { TAG: `v${version(incoming)}`, GITHUB_SHA: candidate })
+      assert.equal(result.status, 0, result.stderr)
+      assert.equal(
+        gitIn(dir, 'rev-parse', 'refs/tags/v1'),
+        incoming < current ? existing : candidate
+      )
+    }),
+    {
+      numRuns: 12,
+      examples: [
+        [base + 1n, base],
+        [base, base + 1n]
+      ]
+    }
+  )
 })

@@ -214,10 +214,12 @@ jobs:
       SPARKLE_FEED_URL: 'http://127.0.0.1:8787/appcast-<arch>.xml'
       SPARKLE_DOWNLOAD_URL: 'http://127.0.0.1:8787'
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - &upgrade-checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - &upgrade-node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: '22'
           cache: npm
@@ -227,7 +229,8 @@ jobs:
       - uses: ./.github/actions/selftest-cache
         with:
           sdk: 'true'
-      - name: 安装依赖
+      - &upgrade-install
+        name: 安装依赖
         run: |
           npm ci --no-audit --no-fund
           npm ci --prefix examples/plain --no-audit --no-fund
@@ -268,25 +271,11 @@ jobs:
     steps:
       - &preserve-lf
         run: git config --global core.autocrlf false
-      - &upgrade-checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - &upgrade-node
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version: '22'
-          cache: npm
-          cache-dependency-path: |
-            package-lock.json
-            examples/plain/package-lock.json
+      - *upgrade-checkout
+      - *upgrade-node
       - &upgrade-cache
         uses: ./.github/actions/selftest-cache
-      - &upgrade-install
-        name: 安装依赖
-        run: |
-          npm ci --no-audit --no-fund
-          npm ci --prefix examples/plain --no-audit --no-fund
+      - *upgrade-install
       - name: 构建测试安装包
         run: node test/fixtures/upgrade-electron-updater.mjs build-${{ matrix.version }}
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

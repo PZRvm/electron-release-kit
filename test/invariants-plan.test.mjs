@@ -6,7 +6,7 @@ import { join } from 'node:path'
 import { test } from 'node:test'
 import fc from 'fast-check'
 import { parseReleasePlan, verifyPlannedAssets } from '../src/lib/release/release-plan.mjs'
-import { artifactNames } from '../src/lib/plan/plan.mjs'
+import { artifactNames, artifactTemplates } from '../src/lib/plan/plan.mjs'
 import { tempDir, write } from './helpers.mjs'
 
 const VALID = {
@@ -83,23 +83,50 @@ test('属性：每个 macOS 构建版本必须对应一个 appcast 附件', asyn
   )
 })
 
-test('六个目标的文件名互不冲突（任意合法包名与版本）', () => {
-  for (const baseName of ['demo-app', 'a', 'my_app.v2', 'App-Name_3']) {
-    for (const version of ['0.0.1', '1.2.3', '10.20.30']) {
-      const names = artifactNames(baseName, version)
-      const all = [
-        ...['arm64', 'x64'].flatMap((arch) => Object.values(names.mac(arch))),
-        ...['x64', 'arm64'].flatMap((arch) => Object.values(names.win(arch))),
-        ...['x64', 'arm64'].flatMap((arch) => Object.values(names.linux(arch))),
-        names.notes
-      ]
-      // 唯一允许的重名是 Windows 两个架构共用的 latest.yml；其余名字必须两两不同。
-      const counts = new Map()
-      for (const name of all) counts.set(name, (counts.get(name) || 0) + 1)
-      for (const [name, count] of counts) {
-        const shared = name === names.win('x64').latest
-        assert.equal(count, shared ? 2 : 1, `${baseName}@${version}: ${name} 出现 ${count} 次`)
+test('属性：打包模板与六个目标的发布计划接受相同的文件名', () => {
+  const segment = fc.string({ unit: fc.constantFrom(...'aZ09.-_'), maxLength: 64 })
+  fc.assert(
+    fc.property(
+      segment,
+      fc.nat(99999),
+      fc.constantFrom('..', '-', ''),
+      (suffix, patch, separator) => {
+        const baseName = `demo${separator}${suffix}`
+        const version = `1.2.${patch}`
+        const names = artifactNames(baseName, version)
+        const templates = artifactTemplates(baseName)
+        const expand = (platform, arch, ext) =>
+          templates[platform]
+            .replace('${version}', version)
+            .replace('${arch}', arch)
+            .replace('${ext}', ext)
+        const installers = ['arm64', 'x64'].flatMap((arch) => [
+          [expand('mac', arch, 'zip'), names.mac(arch).zip],
+          [expand('mac', arch, 'dmg'), names.mac(arch).dmg],
+          [expand('win', arch, 'exe'), names.win(arch).exe],
+          [
+            expand('linux', arch === 'x64' ? 'x86_64' : arch, 'AppImage'),
+            names.linux(arch).appImage
+          ]
+        ])
+        for (const [built, published] of installers) assert.equal(built, published)
+        const uniqueNames = ['mac', 'win', 'linux'].flatMap((platform) =>
+          ['arm64', 'x64'].flatMap((arch) => Object.values(names[platform](arch)))
+        )
+        uniqueNames.push(names.notes)
+        assert.equal(uniqueNames.filter((name) => name === 'latest.yml').length, 2)
+        assert.equal(new Set(uniqueNames).size, uniqueNames.length - 1)
+        const files = [...installers.map(([, name]) => name), names.notes].map((name) => ({
+          name,
+          size: 1,
+          sha256: 'b'.repeat(64)
+        }))
+        const plan = { ...VALID, baseName, version, files }
+        assert.deepEqual(parseReleasePlan(JSON.stringify(plan)).files, files)
+        const duplicate = { ...plan, files: [...files, files[0]] }
+        assert.throws(() => parseReleasePlan(JSON.stringify(duplicate)), /附件名重复/)
       }
-    }
-  }
+    ),
+    { examples: [['app', 0, '..']] }
+  )
 })

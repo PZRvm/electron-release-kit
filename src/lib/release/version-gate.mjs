@@ -1,11 +1,11 @@
 // 版本门禁：确认这次合并是否需要发版、版本号是否合法可用。
 // 只使用 Node 内置模块，可在 npm ci 之前运行。
-import { existsSync, readFileSync } from 'node:fs'
+import { appendFileSync, existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { resolveBaseName, resolveTargets } from '../config/config.mjs'
+import { TARGETS, loadKitConfig, resolveBaseName, resolveTargets } from '../config/config.mjs'
 import { createApi, git, getReleaseByTag } from './github-release.mjs'
 import { readReleaseNotes } from '../update/release-notes.mjs'
-import { STABLE_VERSION } from '../sparkle/sparkle-sdk.mjs'
+import { STABLE_VERSION, kitVersion } from '../sparkle/sparkle-sdk.mjs'
 import { compareVersions } from '../plan/version-compare.mjs'
 
 /** 应用所在仓库的根目录；当前目录不在 git 仓库里时返回它本身。 */
@@ -185,4 +185,35 @@ export function checkVersion({
     targets: resolveTargets(config).map((target) => target.id),
     reason
   }
+}
+
+/**
+ * 版本门禁：输出 version、base_name、publish、kit_major 与各目标的开关，供后续任务使用。
+ * 补发时再输出 ref（标签所在的提交），工作流据此决定检出哪个提交。
+ */
+export async function versionCommand({ dryRun = false, api, repository } = {}) {
+  const { config } = await loadKitConfig(process.cwd())
+  const result = checkVersion({ config, dryRun, api, repository })
+  if (process.env.GITHUB_OUTPUT) {
+    const outputs = {
+      version: result.version,
+      base_name: result.baseName,
+      publish: result.publish,
+      kit_major: kitVersion.split('.')[0],
+      reason: result.reason,
+      ...(result.ref && { ref: result.ref })
+    }
+    for (const { id } of TARGETS)
+      outputs[`build_${id.replaceAll('-', '_')}`] = result.targets.includes(id)
+    appendFileSync(
+      process.env.GITHUB_OUTPUT,
+      Object.entries(outputs)
+        .map(([key, value]) => `${key}=${value}\n`)
+        .join('')
+    )
+  }
+  console.log(result.reason)
+  if (process.env.GITHUB_STEP_SUMMARY)
+    appendFileSync(process.env.GITHUB_STEP_SUMMARY, `${result.reason}\n`)
+  return result
 }

@@ -77,6 +77,7 @@ test('属性（隐患 7/N17）：版本比较与整数语义一致——反对�
     { numRuns: 100 }
   )
   // 超出 2^53 的分量也按整数比较（浮点实现会在这里认错先后）。
+  assert.equal(compareVersions('1.2', '1.2.0'), 0)
   const big = (n) => `${n}.${n}.0`
   assert.equal(compareVersions(big('9007199254740992'), big('9007199254740993')), -1)
   assert.equal(compareVersions(big('9007199254740993'), big('9007199254740992')), 1)

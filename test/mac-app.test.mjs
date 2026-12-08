@@ -69,7 +69,7 @@ mac('buildBridge 把部署目标原样交给编译器；embedSparkle 传的就�
   )
   assert.match(call, /buildBridge\(\{[\s\S]*deploymentTarget,[\s\S]*\}\)/)
   // 写进 Info.plist、记进清单的也是同一个值。
-  assert.match(source, /setPlist\(info, 'LSMinimumSystemVersion', 'string', minimumSystemVersion\)/)
+  assert.match(source, /LSMinimumSystemVersion: minimumSystemVersion/)
   assert.match(source, /const minimumSystemVersion = deploymentTarget/)
 })
 

@@ -23,7 +23,13 @@ import {
 import { isBuildVersion } from '../plan/build-version.mjs'
 import { defaultTargets } from '../config/config.mjs'
 import { isManifest, manifestName, readManifest } from '../plan/manifest.mjs'
-import { artifactNames, installerOf, targetArtifacts } from '../plan/plan.mjs'
+import {
+  ARTIFACT_PLATFORM,
+  CHECKSUMS_FILE,
+  artifactNames,
+  installerOf,
+  targetArtifacts
+} from '../plan/plan.mjs'
 import { hashFile } from '../sparkle/sparkle-sdk.mjs'
 
 const requireKit = createRequire(import.meta.url)
@@ -31,14 +37,9 @@ const requireKit = createRequire(import.meta.url)
 const yaml = () => requireKit('js-yaml')
 
 export const installerPrefix = 'installer-'
-// 发布时随附件一起生成的校验和文件。它每次都重新生成，不属于“发布目录里的意外文件”。
-export const CHECKSUMS_FILE = 'SHA256SUMS.txt'
-
-// 产物目录与工作流上传的 artifact 同名，平台部分用 mac / win / linux。
-const FOLDER_PLATFORM = { darwin: 'mac', win32: 'win', linux: 'linux' }
-
+// 产物目录与工作流上传的 artifact 同名。
 export function installerFolder(target) {
-  return `${installerPrefix}${FOLDER_PLATFORM[target.platform]}-${target.arch}`
+  return `${installerPrefix}${ARTIFACT_PLATFORM[target.platform]}-${target.arch}`
 }
 
 // Actions 把匹配到的唯一一个 artifact 直接解到下载目录；多目标仍按 artifact 名分目录。

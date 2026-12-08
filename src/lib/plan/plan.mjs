@@ -6,6 +6,9 @@ import { loadBuilderConfig } from '../config/builder-config.mjs'
 import { loadKitConfig, resolveBaseName, resolveRepository } from '../config/config.mjs'
 import { resolveElectronHeaders, STABLE_VERSION } from '../sparkle/sparkle-sdk.mjs'
 
+export const CHECKSUMS_FILE = 'SHA256SUMS.txt'
+export const ARTIFACT_PLATFORM = { darwin: 'mac', win32: 'win', linux: 'linux' }
+
 export function readPackage(projectDir = process.cwd()) {
   const pkg = JSON.parse(readFileSync(resolve(projectDir, 'package.json'), 'utf8'))
   if (typeof pkg.version !== 'string' || !STABLE_VERSION.test(pkg.version)) {
@@ -68,8 +71,6 @@ export function artifactTemplates(baseName) {
     linux: `${baseName}-\${version}-linux-\${arch}.\${ext}`
   }
 }
-
-const ARTIFACT_PLATFORM = { darwin: 'mac', win32: 'win', linux: 'linux' }
 
 /** 某个目标在 artifactNames 里对应的那一组文件：mac 是 zip / dmg / appcast，其余平台是安装包与更新清单。 */
 export function targetArtifacts(names, target) {

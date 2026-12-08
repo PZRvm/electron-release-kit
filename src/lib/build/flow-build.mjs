@@ -199,13 +199,9 @@ const overrideExpression = (base, release, output) =>
   [
     '{',
     `  ...${base},`,
-    `  mac: ${JSON.stringify(release.mac)},`,
-    `  win: ${JSON.stringify(release.win)},`,
-    `  nsis: ${JSON.stringify(release.nsis)},`,
-    `  dmg: ${JSON.stringify(release.dmg)},`,
-    `  linux: ${JSON.stringify(release.linux)},`,
-    `  appImage: ${JSON.stringify(release.appImage)},`,
-    `  releaseInfo: ${JSON.stringify(release.releaseInfo)},`,
+    ...['mac', 'win', 'nsis', 'dmg', 'linux', 'appImage', 'releaseInfo'].map(
+      (name) => `  ${name}: ${JSON.stringify(release[name])},`
+    ),
     // 对象字面量允许尾逗号：output 行插在这一行后面，这一行的逗号不能省。
     `  afterPack: ${JSON.stringify(KIT_HOOK_SPECIFIER)},`,
     ...(output

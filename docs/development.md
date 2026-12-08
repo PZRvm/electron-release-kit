@@ -66,7 +66,7 @@ node test/bench/speed.mjs 整条 7     # 只跑名称里含“整条”的阶段
 
 它不访问 GitHub，只测本地的读取、校验、复制与签名。汇总与收尾用一份真实产物：没有可复用的时候，脚本用一对一次性密钥现场打包 `examples/plain`（约一分钟，会覆盖它的 `dist`）。数字只在同一台机器、同样的缓存状态下才可比：缓存冷（第一次运行，要下载 Sparkle SDK 与 headers、重新解包、重新打包）和缓存热（之后的运行）要分开记。非 macOS 只跑启动部分。
 
-`node test/bench/release-notes.mjs` 测量大型目录里的发布说明查找。传入基线检出的 `src/lib/update/release-notes.mjs` 路径，可以在同一份目录夹具上交替比较两个版本。指定发布计划时，`erk checksums` 校验通过后才写出 `SHA256SUMS.txt`。
+`node test/bench/release-notes.mjs` 测量大型目录里的发布说明查找。传入基线检出的 `src/lib/update/release-notes.mjs` 路径，可以在同一份目录夹具上交替比较两个版本。指定发布计划时，`erk checksums` 校验通过后才写出 `SHA256SUMS.txt`。 发布计划中附件名必须唯一。
 
 ---
 
@@ -82,7 +82,7 @@ node test/bench/speed.mjs 整条 7     # 只跑名称里含“整条”的阶段
 4. **一次性密钥 + 全流程 `dry-run` 演练**：现场生成一次性 Sparkle EdDSA 密钥对，以 `examples/plain`（声明了全部六个目标）为目标跑通 `release.yml` 的版本门禁与各目标构建（演练模式不创建 tag 与 GitHub Release）。演练只等密钥就绪，与上面几项并行：最慢的是 Intel Mac 的打包，越早开工越好。
 5. **安装包启动冒烟**：Windows 和 Linux 构建完成后即可开始冒烟，无需等待 macOS。将 Windows（x64 / arm64）或 Linux AppImage（x64 / arm64）安装包下载到对应架构的 runner 上，静默安装或直接启动（`examples/plain/scripts/smoke.mjs`）。应用核对 `process.arch`，页面加载成功后才按 `ERK_EXAMPLE_QUIT_AFTER_MS` 自动正常退出，以 0 退出才算通过；页面加载失败或架构不符都以非零码退出。冒烟与下一步并行。
 6. **汇总校验**：全部构建完成后 `erk collect` 合并并交叉校验附件、与上一个公开版本比较（默认拒绝停发架构或提高最低系统版本，可用配置显式放行），再写出发布计划（含每个附件的大小与 SHA-256）；演练模式再由 `erk checksums` 回读计划并核对附件。它不等冒烟，也不被冒烟等。正式发布由单独的任务执行：只检出 kit、只认发布计划与核对过的附件，不运行项目代码。
-7. **真实升级**：macOS 用已签名的旧版应用和新版 Sparkle 更新包。Windows 和 Linux 用原生安装包，Windows 并行构建两个架构的新旧安装包，两台 Runner 共用新版。macOS 的示例应用演练和真实升级使用 `electron-builder.ci.yml` 的归档设置。测试检查篡改包被拒绝，以及完整包能升级并重启。
+7. **真实升级**：macOS 并行构建并签名普通更新源和签名更新源两种旧版应用，再使用新版 Sparkle 更新包验证升级。Windows 和 Linux 用原生安装包，Windows 并行构建两个架构的新旧安装包，两台 Runner 共用新版。macOS 的示例应用演练和真实升级使用 `electron-builder.ci.yml` 的归档设置。测试检查篡改包被拒绝，以及完整包能升级并重启。
 
 演练复用 Electron、打包工具以及 Sparkle SDK 和 headers 的下载缓存；Sparkle SDK 和 headers 命中后仍校验 SHA-256。
 
