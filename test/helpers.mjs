@@ -73,6 +73,18 @@ export function randomFile(file, size) {
   return write(file, randomBytes(size))
 }
 
+/** 临时设置 SPARKLE_PUBLIC_ED_KEY 跑一段代码：校验函数从环境里取公钥，跑完恢复原值。 */
+export function withKey(key, run) {
+  const previous = process.env.SPARKLE_PUBLIC_ED_KEY
+  process.env.SPARKLE_PUBLIC_ED_KEY = key
+  try {
+    return run()
+  } finally {
+    if (previous === undefined) delete process.env.SPARKLE_PUBLIC_ED_KEY
+    else process.env.SPARKLE_PUBLIC_ED_KEY = previous
+  }
+}
+
 export function gitIn(dir, ...args) {
   return execFileSync(
     'git',

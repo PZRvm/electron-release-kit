@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { test } from 'node:test'
 import {
@@ -8,6 +9,7 @@ import {
   resolvePlan,
   targetArtifacts
 } from '../src/lib/plan/plan.mjs'
+import { manifestPath, writeManifest } from '../src/lib/plan/manifest.mjs'
 import { defaultConfig } from '../src/lib/config/config.mjs'
 import { json, tempDir } from './helpers.mjs'
 
@@ -144,4 +146,18 @@ test('readPackage 要求稳定版本号与 name', () => {
   assert.throws(() => readPackage(dir), /缺少 name/)
   json(join(dir, 'package.json'), { name: 'app', version: '1.0.0' })
   assert.equal(readPackage(dir).version, '1.0.0')
+})
+
+test('writeManifest 原子替换：覆盖旧清单且不留临时文件', () => {
+  const dir = tempDir()
+  const file = manifestPath(dir, 'darwin', 'arm64')
+  writeManifest(dir, 'darwin', 'arm64', { version: '1.0.0' })
+  assert.equal(JSON.parse(readFileSync(file, 'utf8')).version, '1.0.0')
+  // 再写一次是原子替换（临时文件 + rename），不是报错；临时文件用完即走，不会混进产物目录。
+  writeManifest(dir, 'darwin', 'arm64', { version: '2.0.0' })
+  assert.equal(JSON.parse(readFileSync(file, 'utf8')).version, '2.0.0')
+  assert.deepEqual(
+    readdirSync(dir).filter((name) => name.endsWith('.tmp')),
+    []
+  )
 })

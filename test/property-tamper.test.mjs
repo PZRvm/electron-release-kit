@@ -9,7 +9,7 @@ import { join } from 'node:path'
 import { test } from 'node:test'
 import fc from 'fast-check'
 import { renderAppcast, validateAppcast } from '../src/lib/update/appcast.mjs'
-import { makeKeys, signEd25519, tempDir, write } from './helpers.mjs'
+import { makeKeys, signEd25519, tempDir, withKey, write } from './helpers.mjs'
 
 const repository = { owner: 'octo', repo: 'app' }
 const DATE = 'Fri, 04 Dec 2026 00:00:00 GMT'
@@ -42,14 +42,7 @@ test('属性：对合法 appcast 的任意单字节改动（替换 / 插入 / �
   const dated = { ...expected, date: DATE }
   const validate = (mutated) => {
     write(join(dir, 'appcast-arm64.xml'), mutated)
-    const previousKey = process.env.SPARKLE_PUBLIC_ED_KEY
-    process.env.SPARKLE_PUBLIC_ED_KEY = keys.publicKey
-    try {
-      return validateAppcast(dir, dated)
-    } finally {
-      if (previousKey === undefined) delete process.env.SPARKLE_PUBLIC_ED_KEY
-      else process.env.SPARKLE_PUBLIC_ED_KEY = previousKey
-    }
+    return withKey(keys.publicKey, () => validateAppcast(dir, dated))
   }
   // 先确认基线：原文通过。
   validate(text)

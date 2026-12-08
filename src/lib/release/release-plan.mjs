@@ -37,6 +37,10 @@ export function parseReleasePlan(text) {
     throw new Error('发布计划缺少合法的目标仓库')
   }
   if (!/^[0-9a-f]{40}$/.test(plan.commit)) throw new Error('发布计划里的提交号无效')
+  // bodyFooter：自定义的 Release 正文页脚（计划模式按同一规则重算正文时要用）。缺省页脚没有这一项。
+  if (plan.bodyFooter !== undefined && typeof plan.bodyFooter !== 'string') {
+    throw new Error('发布计划里的正文页脚无效：应为字符串')
+  }
   if (!Array.isArray(plan.files) || !plan.files.length) throw new Error('发布计划里没有附件')
   for (const entry of plan.files) {
     if (
@@ -120,6 +124,9 @@ export async function writeReleasePlan(file, release) {
     body: release.body,
     targets: release.targets,
     compatibility: release.compatibility ?? null,
+    // 自定义页脚随计划走：发布任务不读项目配置，核对正文时按同一规则重算（flow-release 的
+    // assertPlannedBody）。缺省页脚（空字符串）不写这一项，计划与以前逐字节相同。
+    ...(release.bodyFooter && { bodyFooter: release.bodyFooter }),
     ...(release.buildVersions && { buildVersions: release.buildVersions }),
     ...(carried.length && { carried }),
     files

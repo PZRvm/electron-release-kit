@@ -11,7 +11,7 @@ import {
   validateAppcast
 } from '../src/lib/update/appcast.mjs'
 import { takePrivateKey } from '../src/lib/build/flow-build.mjs'
-import { makeKeys, signEd25519, tempDir, write } from './helpers.mjs'
+import { makeKeys, signEd25519, tempDir, withKey, write } from './helpers.mjs'
 
 const repository = { owner: 'octo', repo: 'app' }
 const DATE = 'Fri, 04 Dec 2026 00:00:00 GMT'
@@ -38,17 +38,6 @@ function fixture(arch = 'arm64', feedUrl) {
   })
   write(join(dir, `appcast-${arch}.xml`), text)
   return { dir, keys, bytes, expected, text }
-}
-
-function withKey(key, run) {
-  const previous = process.env.SPARKLE_PUBLIC_ED_KEY
-  process.env.SPARKLE_PUBLIC_ED_KEY = key
-  try {
-    return run()
-  } finally {
-    if (previous === undefined) delete process.env.SPARKLE_PUBLIC_ED_KEY
-    else process.env.SPARKLE_PUBLIC_ED_KEY = previous
-  }
 }
 
 test('appcast 的 URL 全部由仓库推导', () => {
@@ -103,6 +92,47 @@ test('归档被改动或长度不符时拒绝', () => {
   assert.throws(
     () => withKey(keys.publicKey, () => validateAppcast(dir, expected)),
     /EdDSA 签名不符/
+  )
+})
+
+// 大归档（超过 VERIFY_INLINE_LIMIT 的 16 MiB）走子进程验签：签名不符时子进程退出非零，
+// execFileSync 会抛「Command failed: node -e <整段脚本>」。verifyArchiveSignature 必须把它
+// 收敛成验签失败，让 validateAppcast 报既定的「EdDSA 签名不符」，而不是把子进程脚本泄进错误。
+test('大归档（>16 MiB）走子进程验签：签名不符时报既定消息，不泄子进程脚本', () => {
+  const dir = tempDir('erk-appcast-big-')
+  const keys = makeKeys()
+  const bytes = randomBytes(17 * 1024 * 1024)
+  const zipPath = join(dir, 'demo-app-1.2.3-mac-arm64.zip')
+  const expected = {
+    baseName: 'demo-app',
+    productName: 'Demo App',
+    version: '1.2.3',
+    arch: 'arm64',
+    repository,
+    minimumSystemVersion: '13.0'
+  }
+  write(
+    join(dir, 'appcast-arm64.xml'),
+    renderAppcast({
+      ...expected,
+      length: bytes.length,
+      signature: signEd25519(keys.privateKey, bytes),
+      date: DATE
+    })
+  )
+  write(zipPath, bytes)
+  // 有效的签名：子进程验签通过，照常放行。
+  withKey(keys.publicKey, () => validateAppcast(dir, expected))
+  // 归档改一个字节：子进程退出非零，也要按验签失败拒绝。
+  bytes[0] ^= 0xff
+  write(zipPath, bytes)
+  assert.throws(
+    () => withKey(keys.publicKey, () => validateAppcast(dir, expected)),
+    (error) => {
+      assert.ok(/EdDSA 签名不符/.test(error.message))
+      assert.ok(!error.message.includes('createPublicKey'))
+      return true
+    }
   )
 })
 

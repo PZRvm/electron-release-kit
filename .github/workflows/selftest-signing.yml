@@ -15,6 +15,8 @@ on:
       - '.github/workflows/release.yml'
       - 'src/lib/build/flow-build.mjs'
       - 'src/lib/build/mac-app.mjs'
+      # 带证书的打包路径依赖配置的合成与合并（src/lib/config/builder-config.mjs），配置代码也要触发这份自测。
+      - 'src/lib/config/**'
       - 'src/hooks/**'
       - 'examples/plain/electron-builder.yml'
       - 'examples/plain/signing-builder.yml'
@@ -125,7 +127,7 @@ jobs:
 
   windows:
     name: Windows 带证书打包与发布者核对
-    runs-on: windows-latest
+    runs-on: windows-2025
     timeout-minutes: 35
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

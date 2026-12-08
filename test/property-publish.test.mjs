@@ -124,9 +124,13 @@ test('属性（隐患 9）：resolveRepository 的规则表——publish 第一�
 
 test('属性（隐患 23）：草稿恢复时只补缺的附件、删掉多余的、已公开的永不覆盖', async (t) => {
   const log = console.log
+  const warn = console.warn
   console.log = () => {}
+  // 多余附件被删时会逐个告警：属预期行为，测试里静掉。
+  console.warn = () => {}
   t.after(() => {
     console.log = log
+    console.warn = warn
   })
   const fileNameArb = fc.nat(4).map((n) => `asset-${n}.zip`)
   await fc.assert(

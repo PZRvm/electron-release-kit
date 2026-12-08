@@ -157,9 +157,17 @@ jobs:
         run: |
           node cli.mjs keys generate --stdout > "$RUNNER_TEMP/keys.txt"
           pattern='^[A-Za-z0-9+/]{43}=$'
+          # 公钥取第一条、私钥取最后一条：输出格式变化后两条可能取到同一个值或空值，
+          # 在这里立刻拦下并说清楚，别等到演练或升级测试的验签步骤才失败。
+          public=$(grep -m1 -E "$pattern" "$RUNNER_TEMP/keys.txt" || true)
+          private=$(grep -E "$pattern" "$RUNNER_TEMP/keys.txt" | tail -n 1)
+          if [[ -z "$public" || -z "$private" || "$public" == "$private" ]]; then
+            echo "::error::演练密钥解析异常：公钥与私钥必须非空且互不相同，请检查 keys generate --stdout 的输出格式"
+            exit 1
+          fi
           {
-            echo "public=$(grep -m1 -E "$pattern" "$RUNNER_TEMP/keys.txt")"
-            echo "private=$(grep -E "$pattern" "$RUNNER_TEMP/keys.txt" | tail -n 1)"
+            echo "public=$public"
+            echo "private=$private"
           } >> "$GITHUB_OUTPUT"
 
   # 演练只依赖一次性密钥，与单元测试、原生桥冒烟并行：最慢的是 Intel Mac 的打包，越早开工越好。

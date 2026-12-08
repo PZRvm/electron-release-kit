@@ -84,31 +84,38 @@ function createSparkle(options = {}) {
         const file = bridgePath()
         if (!options.load && !existsSync(file)) return unavailable('bridge-missing')
         if (shared?.file === file && shared.load === load) {
-          // 更新器已经由另一个包装实例启动：共用它，不再重复初始化原生桥。
+          // 快路径：同一个桥文件、同一个 load：直接共用已启动的更新器。
           native = shared.native
+          dispatchers.add(dispatch)
         } else {
           const loaded = load(file)
-          if (
+          if (shared && loaded === shared.native) {
+            // 同一个桥文件、不同的 load：require 缓存返回的是同一份原生模块，共用已启动的更新器。
+            native = shared.native
+          } else if (
             typeof loaded?.init !== 'function' ||
             typeof loaded.checkForUpdates !== 'function' ||
             typeof loaded.canCheckForUpdates !== 'function'
           ) {
             return unavailable('bridge-invalid')
+          } else {
+            // 先登记分发再初始化：桥若在初始化的同步调用栈里发事件，第一条不能丢。
+            dispatchers.add(dispatch)
+            loaded.init(
+              (json) => {
+                for (const dispatcher of dispatchers) dispatcher(json)
+              },
+              // 无界面模式：所有 Sparkle 询问自动应答“安装”，不发 UI（自动化升级演练用）。
+              { interactive: options.interactive !== false }
+            )
+            native = loaded
+            shared = { file, load, native }
           }
-          loaded.init(
-            (json) => {
-              for (const dispatcher of dispatchers) dispatcher(json)
-            },
-            // 无界面模式：所有 Sparkle 询问自动应答“安装”，不发 UI（自动化升级演练用）。
-            { interactive: options.interactive !== false }
-          )
-          native = loaded
-          shared = { file, load, native }
         }
       } catch (error) {
+        dispatchers.delete(dispatch)
         return unavailable('init-failed', error)
       }
-      dispatchers.add(dispatch)
       // 上一次失败的原因不能带到可用状态里。
       reason = ''
       return true
@@ -126,6 +133,14 @@ function createSparkle(options = {}) {
       if (!listeners.has(type)) listeners.set(type, new Set())
       listeners.get(type).add(listener)
       return () => listeners.get(type)?.delete(listener)
+    },
+    /**
+     * 解除本实例的事件接收：dispose 之后 on 的订阅与 onEvent 都不再收到事件。
+     * 不影响已启动的更新器与其他实例；重复调用无副作用。
+     */
+    dispose() {
+      dispatchers.delete(dispatch)
+      listeners.clear()
     }
   }
   return sparkle

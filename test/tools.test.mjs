@@ -724,20 +724,41 @@ test('冒烟任务定位安装包的脚本：目录名经环境变量传入，�
   assert.equal(result.status, 0, result.stderr)
   // 第一次 CI 就是这里错了：拼出来的路径漏了应用目录，冒烟脚本找不到安装包。
   assert.equal(readFileSync(output, 'utf8'), `path=${installer}\n`)
-  // 目录名里带着引号与命令替换时也只是路径，不会被 shell 执行。
+  // 目录名里带着引号与命令替换时也只是路径，不会被 shell 执行；目录真实存在、里面有安装包时照常定位。
+  mkdirSync(join(workspace, 'apps/"; touch pwned; echo "'), { recursive: true })
+  const hostileInstaller = join(workspace, 'apps/"; touch pwned; echo "', 'demo-app-1.2.3.AppImage')
+  writeFileSync(hostileInstaller, 'x')
+  const hostileOutput = join(workspace, 'output2')
   const hostile = spawnSync('bash', ['-e', '-o', 'pipefail', '-c', step.run], {
     cwd: workspace,
     env: {
       PATH: process.env.PATH,
       GITHUB_WORKSPACE: workspace,
-      GITHUB_OUTPUT: join(workspace, 'output2'),
+      GITHUB_OUTPUT: hostileOutput,
       ERK_SMOKE_DIR: 'apps/"; touch pwned; echo "',
       ERK_SMOKE_EXT: 'AppImage'
     },
     encoding: 'utf8'
   })
   assert.equal(hostile.status, 0, hostile.stderr)
+  assert.equal(readFileSync(hostileOutput, 'utf8'), `path=${hostileInstaller}\n`)
   assert.equal(existsSync(join(workspace, 'pwned')), false)
+  // glob 未命中时立刻报错：不写出 path，冒烟命令不会拿到一条字面模式拼成的路径。
+  const missingOutput = join(workspace, 'output3')
+  const missing = spawnSync('bash', ['-e', '-o', 'pipefail', '-c', step.run], {
+    cwd: workspace,
+    env: {
+      PATH: process.env.PATH,
+      GITHUB_WORKSPACE: workspace,
+      GITHUB_OUTPUT: missingOutput,
+      ERK_SMOKE_DIR: 'apps/desktop/dist/smoke/installer-linux-x64',
+      ERK_SMOKE_EXT: 'deb'
+    },
+    encoding: 'utf8'
+  })
+  assert.notEqual(missing.status, 0, missing.stderr)
+  assert.match(`${missing.stdout}${missing.stderr}`, /::error::.*没有找到/)
+  assert.equal(existsSync(missingOutput), false)
 })
 
 test('发布到 npm 的工作流只被版本标签触发', () => {
