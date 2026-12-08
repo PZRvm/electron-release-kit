@@ -48,6 +48,7 @@ import {
 
 // 同一个检出里并发构建用的独占输出目录标识：必须是安全的文件名成分。
 const BUILD_ID = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/
+const BUILD_ID_USAGE = '--build-id 后面要跟一个标识（字母或数字开头），例如 --build-id build-1'
 
 /**
  * 给了 --build-id 时，这次构建的产物进 outDir 下的子目录（例如 dist/build-1/）：
@@ -61,6 +62,17 @@ function withBuildId(plan, buildId) {
     )
   }
   return { ...plan, outDir: join(plan.outDir, buildId) }
+}
+
+/** erk mac-artifacts / artifact-list 的 --build-id：与 erk build 用的是同一个标识，产物才找得到。 */
+export function buildIdOption(args) {
+  const index = args.findIndex((arg) => arg === '--build-id' || arg.startsWith('--build-id='))
+  if (index === -1) return undefined
+  const inline = args[index].startsWith('--build-id=')
+  const value = (inline ? args[index].slice('--build-id='.length) : args[index + 1])?.trim()
+  // 写了却没给值（或后面跟着别的选项）时明确报错：当成没给的话，会去默认的输出目录找产物。
+  if (!value || !/^[A-Za-z0-9]/.test(value)) throw new Error(BUILD_ID_USAGE)
+  return value
 }
 
 const requireFromKit = createRequire(import.meta.url)
@@ -80,7 +92,10 @@ function splitArgs(args) {
     }
     const idMatch = args[i].match(/^--build-id(?:=(.*))?$/)
     if (idMatch) {
-      buildId = idMatch[1] ?? args[++i]
+      buildId = idMatch[1] ?? args[i + 1]
+      // 写了却没给值（或后面跟着别的选项）时明确报错：当成没给的话，这次构建会写进默认的输出目录。
+      if (!buildId || !/^[A-Za-z0-9]/.test(buildId)) throw new Error(BUILD_ID_USAGE)
+      i += idMatch[1] === undefined ? 1 : 0
       continue
     }
     forward.push(args[i])
@@ -364,11 +379,12 @@ export async function buildCommand(args, { run = defaultRun } = {}) {
   const { explicit, forward, buildId } = splitArgs(args)
   const { projectDir, kitConfig, builder: loaded, plan } = await loadPlan(explicit)
   const outDir = withBuildId(plan, buildId).outDir
-  // -c.extraMetadata.version 覆盖实际打包的版本号（试用构建）：写进构建配置的 releaseInfo
+  // extraMetadata.version 覆盖实际打包的版本号（试用构建）：写进构建配置的 releaseInfo
   // 必须与 afterPack 写出的说明文件一致（文件名与正文都按实际版本），否则汇总校验会
   // 报"更新日志与发布说明不一致"。
+  // electron-builder 的点属性参数有两种写法：-c.extraMetadata.version=… 与 --config.extraMetadata.version=…。
   const overridden = forward
-    .map((arg) => /^-c\.extraMetadata\.version=(.+)$/.exec(arg)?.[1])
+    .map((arg) => /^(?:-c|--config)\.extraMetadata\.version=(.+)$/.exec(arg)?.[1])
     .find(Boolean)
   const { body } = overridden
     ? readReleaseNotes(overridden, kitConfig.releaseNotes, {
@@ -622,10 +638,6 @@ export function takePrivateKey(env = process.env) {
   return privateKey
 }
 
-/**
- * 读取构建清单，并给出与它一致的计划。
- * 试用构建允许应用版本与 package.json 不同，产物文件名以清单记录的实际版本为准。
- */
 /** electron-builder 的通用 mac 更新清单与 blockmap 不发布，Sparkle 只读 appcast。收尾时删掉。 */
 export function deleteMacGenericFiles(outDir) {
   rmSync(join(outDir, 'latest-mac.yml'), { force: true })
@@ -661,13 +673,22 @@ export async function macArtifactsCommand(arch, configPath, buildId) {
   // 私钥只用于这一步里的签名：先从环境里摘掉，下面启动的子进程（codesign、ditto、Electron、hdiutil）都拿不到它。
   const privateKey = takePrivateKey()
   const context = await loadPlan(configPath)
-  const { kitConfig, plan } = context
-  const { manifest, plan: built } = loadBuiltPlan(withBuildId(plan, buildId), 'darwin', arch)
+  const { kitConfig } = context
+  // --build-id 与 erk build 用的是同一个：产物在输出目录下的独占子目录里。
+  const { manifest, plan: built } = loadBuiltPlan(
+    withBuildId(context.plan, buildId),
+    'darwin',
+    arch
+  )
   const app = join(manifest.appOutDir, manifest.appName)
-  const { body } = readPlanReleaseNotes(context)
-  const target = appcastTarget(plan, manifest, arch, body)
-  const zip = join(plan.outDir, built.artifacts.mac(arch).zip)
-  const dmg = join(plan.outDir, built.artifacts.mac(arch).dmg)
+  // 发布说明与 afterPack 钩子同源：都按应用实际写入的版本号取，文件名与正文才是同一个版本的。
+  const { body } = readReleaseNotes(built.version, kitConfig.releaseNotes, {
+    root: built.projectDir,
+    repository: built.repository
+  })
+  const target = appcastTarget(built, manifest, arch, body)
+  const zip = join(built.outDir, built.artifacts.mac(arch).zip)
+  const dmg = join(built.outDir, built.artifacts.mac(arch).dmg)
   // DMG 那一路在后台开始（只读镜像，不读 ZIP、不碰私钥），与下面更新 ZIP 的核对、冒烟、签发并行。
   // 先挂一个空的错误处理：ZIP 这一路中途失败时，它之后的失败不会变成没人处理的拒绝。
   const dmgCheck = verifyDmg(dmg, app, manifest)
@@ -682,8 +703,8 @@ export async function macArtifactsCommand(arch, configPath, buildId) {
       mode: kitConfig.sparkle.loadSmoke,
       customBridge: kitConfig.sparkle.bridge
     })
-    generateAppcast(plan.outDir, target, { privateKey })
-    deleteMacGenericFiles(plan.outDir)
+    generateAppcast(built.outDir, target, { privateKey })
+    deleteMacGenericFiles(built.outDir)
   } catch (error) {
     // ZIP 这一路失败：等 DMG 那一路收尾（子进程要结束、挂上的卷要卸载），再报这一路的错。
     await dmgCheck.catch(() => {})
@@ -696,17 +717,19 @@ export async function macArtifactsCommand(arch, configPath, buildId) {
 /** 列出需要上传的构建产物，每行一个相对 GitHub 工作区根目录的路径。 */
 export async function artifactListCommand(platform, arch, configPath, buildId) {
   const { projectDir, builder, plan } = await loadPlan(configPath)
+  // --build-id 与 erk build 用的是同一个：产物在输出目录下的独占子目录里。
+  const scoped = withBuildId(plan, buildId)
   // Windows / Linux 的成品里带着实际写进应用的更新源（app-update.yml）：与发布计划比对，不一致就失败。
   if (platform !== 'darwin') {
     assertUpdateSource({
-      outDir: withBuildId(plan, buildId).outDir,
+      outDir: scoped.outDir,
       platform,
       arch,
       repository: plan.repository,
       config: builder.config
     })
   }
-  const { plan: built } = loadBuiltPlan(withBuildId(plan, buildId), platform, arch)
+  const { plan: built } = loadBuiltPlan(scoped, platform, arch)
   const artifacts = targetArtifacts(built.artifacts, { platform, arch })
   const installer = installerOf(artifacts)
   // 发布说明由 afterPack 钩子在每个平台的输出目录里写出，每个目标都要上传。
@@ -716,17 +739,17 @@ export async function artifactListCommand(platform, arch, configPath, buildId) {
       : [
           installer,
           artifacts.latest,
-          ...(existsSync(join(plan.outDir, artifacts.blockmap)) ? [artifacts.blockmap] : [])
+          ...(existsSync(join(built.outDir, artifacts.blockmap)) ? [artifacts.blockmap] : [])
         ]),
     built.artifacts.notes
   ]
-  files.push(relative(plan.outDir, manifestPath(plan.outDir, platform, arch)))
+  files.push(relative(built.outDir, manifestPath(built.outDir, platform, arch)))
   for (const file of files) {
-    if (!statSync(join(plan.outDir, file)).isFile()) throw new Error(`缺少构建产物：${file}`)
+    if (!statSync(join(built.outDir, file)).isFile()) throw new Error(`缺少构建产物：${file}`)
   }
   // 工作区可能位于符号链接路径下（如 macOS 的 /var），按真实路径求相对路径。
   const root = realpathSync(resolve(process.env.GITHUB_WORKSPACE || projectDir))
-  const output = `${files.map((file) => relative(root, join(plan.outDir, file))).join('\n')}\n`
+  const output = `${files.map((file) => relative(root, join(built.outDir, file))).join('\n')}\n`
   // 工作流里通过 GITHUB_OUTPUT 取值；本地运行时直接打印。
   if (process.env.GITHUB_OUTPUT) {
     appendFileSync(process.env.GITHUB_OUTPUT, `files<<ERK_ARTIFACTS\n${output}ERK_ARTIFACTS\n`)

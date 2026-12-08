@@ -3,7 +3,12 @@ import assert from 'node:assert/strict'
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { test } from 'node:test'
-import { buildCommand } from '../src/lib/build/flow-build.mjs'
+import {
+  artifactListCommand,
+  buildCommand,
+  buildIdOption,
+  macArtifactsCommand
+} from '../src/lib/build/flow-build.mjs'
 import { commitAll, initRepo, json, tempDir, write } from './helpers.mjs'
 
 // 一个能调用 erk build 的最小项目（与 flow-build.test.mjs 的 buildableProject 相同的做法）。
@@ -109,10 +114,95 @@ test('--build-id 的格式受控：不安全或过长的名字在打包开始前
   })
   await assert.rejects(
     buildCommand(['--mac', '--arm64', '--build-id', '../escape'], { run: () => Buffer.alloc(0) }),
-    /--build-id 只能用/
+    /--build-id (只能用|后面要跟)/
   )
   await assert.rejects(
     buildCommand(['--mac', '--arm64', '--build-id', '.'], { run: () => Buffer.alloc(0) }),
-    /--build-id 只能用/
+    /--build-id (只能用|后面要跟)/
+  )
+  // 写了却没给值（或后面跟着别的选项）：明确报错，不能当成没给——那会让这次构建写进默认的输出目录。
+  await assert.rejects(
+    buildCommand(['--mac', '--arm64', '--build-id', '--publish', 'never'], {
+      run: () => Buffer.alloc(0)
+    }),
+    /--build-id 后面要跟一个标识/
+  )
+  await assert.rejects(
+    buildCommand(['--mac', '--arm64', '--build-id'], { run: () => Buffer.alloc(0) }),
+    /--build-id 后面要跟一个标识/
   )
 })
+
+test('--build-id 的值（erk mac-artifacts / artifact-list）：两种写法都认，写了却没给值时明确报错', () => {
+  assert.equal(buildIdOption([]), undefined)
+  assert.equal(buildIdOption(['arm64', '--build-id', 'build-1']), 'build-1')
+  assert.equal(buildIdOption(['arm64', '--build-id=build-2']), 'build-2')
+  for (const args of [['--build-id'], ['--build-id', '--config'], ['--build-id=']]) {
+    assert.throws(() => buildIdOption(args), /--build-id 后面要跟一个标识/, args.join(' '))
+  }
+})
+
+// 把 artifact-list 的输出收进来（它直写 process.stdout）。
+async function listed(dir, buildId) {
+  const cwd = process.cwd()
+  process.chdir(dir)
+  const previousWrite = process.stdout.write
+  const lines = []
+  process.stdout.write = (chunk) => {
+    lines.push(...String(chunk).split('\n'))
+    return true
+  }
+  try {
+    await artifactListCommand('win32', 'x64', undefined, buildId)
+  } finally {
+    process.stdout.write = previousWrite
+    process.chdir(cwd)
+  }
+  return lines.filter(Boolean)
+}
+
+test('artifact-list --build-id：在独占子目录里找产物，列出的路径也在它下面', async () => {
+  const dir = project()
+  const out = join(dir, 'dist', 'build-1')
+  for (const file of [
+    'demo-app-1.2.3-win-x64-setup.exe',
+    'demo-app-1.2.3-win-x64-setup.exe.blockmap',
+    'latest.yml',
+    'release-notes-v1.2.3.md'
+  ])
+    write(join(out, file), 'x')
+  write(
+    join(out, 'win-unpacked', 'resources', 'app-update.yml'),
+    'provider: github\nowner: octo\nrepo: app\n'
+  )
+  json(join(out, 'erk-manifest-win32-x64.json'), { baseName: 'demo-app', version: '1.2.3' })
+  assert.deepEqual(await listed(dir, 'build-1'), [
+    'dist/build-1/demo-app-1.2.3-win-x64-setup.exe',
+    'dist/build-1/latest.yml',
+    'dist/build-1/demo-app-1.2.3-win-x64-setup.exe.blockmap',
+    'dist/build-1/release-notes-v1.2.3.md',
+    'dist/build-1/erk-manifest-win32-x64.json'
+  ])
+  // 不带 --build-id 时看的还是默认的 dist：那里没有这次的产物（更新源或安装包对不上都会报错）。
+  await assert.rejects(listed(dir), /缺少构建产物|ENOENT|app-update\.yml/)
+})
+
+test(
+  'mac-artifacts --build-id：去独占子目录里找构建清单',
+  { skip: process.platform !== 'darwin' },
+  async (t) => {
+    const dir = project()
+    const cwd = process.cwd()
+    process.chdir(dir)
+    const privateKey = process.env.SPARKLE_PRIVATE_KEY
+    t.after(() => {
+      process.chdir(cwd)
+      if (privateKey === undefined) delete process.env.SPARKLE_PRIVATE_KEY
+      else process.env.SPARKLE_PRIVATE_KEY = privateKey
+    })
+    await assert.rejects(
+      macArtifactsCommand('arm64', undefined, 'build-1'),
+      /缺少构建清单 .*dist\/build-1\/erk-manifest-darwin-arm64\.json/
+    )
+  }
+)

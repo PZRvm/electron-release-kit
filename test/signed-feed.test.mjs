@@ -126,6 +126,19 @@ test('签名块里的签名不是规范 Base64：拒绝（#20 的规范写法检
   assert.fail('200 份夹具里没找到能做同组替换的签名（概率极低，不应发生）')
 })
 
+test('signedFeed 打开时缺少发布说明的签名：拒绝（kit 打开它时总是给发布说明签名）', () => {
+  const { dir, keys, bytes, expected } = signedFixture()
+  // 更新源自己签得名副其实，只是 releaseNotesLink 上没有签名与大小。
+  write(
+    join(dir, 'appcast-arm64.xml'),
+    buildSignedFeed({ keys, bytes, expected, notesBytes: null, notesSignature: undefined })
+  )
+  assert.throws(
+    () => withKey(keys.publicKey, () => validateAppcast(dir, expected)),
+    /缺少发布说明的签名/
+  )
+})
+
 test('signedFeed 关闭时，多余的签名块被规范格式拒绝', () => {
   const { dir, expected } = signedFixture()
   const unsigned = { ...expected, sparkle: { signedFeed: false } }
@@ -148,4 +161,31 @@ test('sparkle.signedFeed: true 通过配置校验', async () => {
   write(join(dir, 'release-kit.config.json'), JSON.stringify({ sparkle: { signedFeed: true } }))
   const { config } = await loadKitConfig(dir)
   assert.equal(config.sparkle.signedFeed, true)
+})
+
+test('signedFeed 打开时，infoPlist 里的 SUVerifyUpdateBeforeExtraction 只能是 true', async () => {
+  const load = (signedFeed, infoPlist) => {
+    const dir = tempDir('erk-sfeed-pair-')
+    write(
+      join(dir, 'release-kit.config.json'),
+      JSON.stringify({ sparkle: { signedFeed, infoPlist } })
+    )
+    return loadKitConfig(dir)
+  }
+  // kit 把它写成 true，Sparkle 要求它与 SURequireSignedFeed 成对启用；infoPlist 里的 false 会盖掉 kit 写的值。
+  await assert.rejects(
+    load(true, { SUVerifyUpdateBeforeExtraction: false }),
+    /SUVerifyUpdateBeforeExtraction.*成对启用/
+  )
+  assert.equal(
+    (await load(true, { SUVerifyUpdateBeforeExtraction: true })).config.sparkle.infoPlist
+      .SUVerifyUpdateBeforeExtraction,
+    true
+  )
+  // 没打开 signedFeed 时这个键随用户设置。
+  assert.equal(
+    (await load(false, { SUVerifyUpdateBeforeExtraction: false })).config.sparkle.infoPlist
+      .SUVerifyUpdateBeforeExtraction,
+    false
+  )
 })

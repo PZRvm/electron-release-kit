@@ -215,6 +215,8 @@ export function validateAppcastText(text, expected, { key } = {}) {
     ) {
       throw new Error(`appcast 的 EdDSA 签名不符：${file}`)
     }
+    // kit 打开 signedFeed 时总是给发布说明签名（签名写在这个属性里）：规范格式里它必须在。
+    if (!notesAttributes) throw new Error(`appcast 缺少发布说明的签名：${file}`)
   }
   if (
     !signature ||

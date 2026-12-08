@@ -3,6 +3,7 @@
 import {
   artifactListCommand,
   buildCommand,
+  buildIdOption,
   macArtifactsCommand,
   workflowCheckCommand
 } from './src/lib/build/flow-build.mjs'
@@ -77,14 +78,14 @@ async function main() {
       return macArtifactsCommand(
         requireValue(args[0], '用法：erk mac-artifacts <arm64|x64> [--config <文件>]'),
         configOption(args),
-        option(args, '--build-id')
+        buildIdOption(args)
       )
     case 'artifact-list': {
       const platform = PLATFORMS[args[0]]
       if (!platform || !args[1] || args[1].startsWith('-')) {
         throw new Error('用法：erk artifact-list <mac|win|linux> <arch> [--config <文件>]')
       }
-      return artifactListCommand(platform, args[1], configOption(args), option(args, '--build-id'))
+      return artifactListCommand(platform, args[1], configOption(args), buildIdOption(args))
     }
     case 'workflow-check':
       return workflowCheckCommand()

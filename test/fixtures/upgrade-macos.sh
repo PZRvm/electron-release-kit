@@ -122,8 +122,8 @@ case "${PHASE}" in
     rm -rf "${WORK}"
     mkdir -p "${WORK}/install" "${WORK}/install2" "${WORK}/install3" \
       "${WORK}/old-app-backup" "${WORK}/old-app-signed-backup" "${WORK}/logs"
-    # 发布说明不用另写：kit 读的是 package.json 版本号对应的那一份（示例里是 v0.0.1），
-    # 钩子按实际打包的版本号把它写成 release-notes-v<版本>.md。
+    # 发布说明：afterPack 钩子按实际打包的版本号读 changelog，写成 release-notes-v<版本>.md
+    # （示例里 v1.0.0、v1.0.1 各有一份）。
     npm run build
     node node_modules/electron-release-kit/cli.mjs build --mac --arm64 --dir \
       "-c.extraMetadata.version=${OLD_VERSION}" "-c.buildNumber=${OLD_BUILD_NUMBER}" --publish never

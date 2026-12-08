@@ -63,3 +63,27 @@ test('readZipEntries：非 ZIP 文件与损坏的中央目录要报错', () => {
     rmSync(dir, { recursive: true, force: true })
   }
 })
+
+test('readZipEntries：本地文件头里的名字比中央目录的长时，数据段仍按本地文件头的算', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'erk-zip-entries-local-'))
+  try {
+    const zip = new AdmZip()
+    zip.addFile('a.txt', Buffer.from('hello'))
+    const good = join(dir, 'good.zip')
+    zip.writeZip(good)
+    const bytes = readFileSync(good)
+    // 本地文件头（30 字节）里偏移 26 是名字长度：给本地文件头的名字多加一个字符，中央目录不动
+    // （它整体后移了一个字节，EOCD 里的偏移跟着改）。
+    const patched = Buffer.concat([bytes.subarray(0, 30), Buffer.from('x'), bytes.subarray(30)])
+    patched.writeUInt16LE(bytes.readUInt16LE(26) + 1, 26)
+    patched.writeUInt32LE(bytes.readUInt32LE(bytes.length - 6) + 1, patched.length - 6)
+    const file = join(dir, 'patched.zip')
+    writeFileSync(file, patched)
+    deepStrictEqual(
+      readZipEntries(file, () => true),
+      { 'a.txt': Buffer.from('hello') }
+    )
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})

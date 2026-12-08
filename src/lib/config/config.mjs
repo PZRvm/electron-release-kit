@@ -167,6 +167,13 @@ function validate(config, projectDir) {
       'sparkle.infoPlist 不能设置 SURequireSignedFeed：它由 sparkle.signedFeed 托管，请在 release-kit.config.json 设置 sparkle.signedFeed: true，由 kit 签发更新源并写入该键'
     )
   }
+  // signedFeed 打开时 kit 把 SUVerifyUpdateBeforeExtraction 一并写成 true：Sparkle 2.10 要求它与
+  // SURequireSignedFeed 成对启用，缺了它更新器起不来。infoPlist 里的值排在 kit 写的之后，会把它盖掉。
+  if (sparkle.signedFeed && sparkle.infoPlist.SUVerifyUpdateBeforeExtraction === false) {
+    throw new Error(
+      'sparkle.infoPlist 不能把 SUVerifyUpdateBeforeExtraction 设为 false：sparkle.signedFeed 打开时 Sparkle 要求它与 SURequireSignedFeed 成对启用，关掉后应用的更新器起不来'
+    )
+  }
   if (sparkle.headers !== 'kit') {
     const headers = sparkle.headers
     if (

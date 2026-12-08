@@ -35,7 +35,8 @@ export function readZipEntries(file, matcher) {
     const entries = {}
     let offset = 0
     for (let i = 0; i < count; i++) {
-      if (central.readUInt32LE(offset) !== CENTRAL) throw new Error('ZIP 中央目录损坏')
+      if (offset + 46 > central.length || central.readUInt32LE(offset) !== CENTRAL)
+        throw new Error('ZIP 中央目录损坏')
       const method = central.readUInt16LE(offset + 10)
       const compressedSize = central.readUInt32LE(offset + 20)
       const nameLength = central.readUInt16LE(offset + 28)
@@ -49,8 +50,10 @@ export function readZipEntries(file, matcher) {
       const local = Buffer.alloc(30)
       readSync(fd, local, 0, 30, localOffset)
       if (local.readUInt32LE(0) !== LOCAL) throw new Error(`ZIP 本地文件头损坏：${name}`)
+      // 数据段的起点按本地文件头自己的名字长度算（它和中央目录里的通常相同，但以它为准才符合规范）。
+      const localNameLength = local.readUInt16LE(26)
       const localExtra = local.readUInt16LE(28)
-      const dataStart = localOffset + 30 + localExtra + nameLength
+      const dataStart = localOffset + 30 + localNameLength + localExtra
       const compressed = Buffer.alloc(compressedSize)
       readSync(fd, compressed, 0, compressedSize, dataStart)
       entries[name] = method === 0 ? compressed : inflateRawSync(compressed)

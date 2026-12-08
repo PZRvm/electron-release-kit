@@ -671,4 +671,10 @@ test('试用构建的版本覆盖：构建配置的 releaseInfo 与 afterPack �
   // 不给覆盖时按 package.json 的版本读，行为不变。
   await buildCommand(['--mac', '--arm64', '--publish', 'never'], { run })
   assert.match(configs[1], /"releaseNotes":"默认版本的说明"/)
+  // 点属性参数的另一种写法（--config.xxx）同样认得。
+  await buildCommand(
+    ['--mac', '--arm64', '--dir', '--config.extraMetadata.version=9.9.9', '--publish', 'never'],
+    { run }
+  )
+  assert.match(configs[2], /"releaseNotes":"覆盖版本的说明"/)
 })
