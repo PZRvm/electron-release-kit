@@ -71,7 +71,7 @@ async function releaseProject(
 
 // 不真的调用 GitHub：默认没有上一个 Release。releases 是 Release 列表，appcasts 是按附件 id 给出的内容。
 function fakeApi({ releases = [], appcasts = {} } = {}) {
-  // 兼容性检查按附件 id 取上一版 appcast，过渡准备按文件名取：两个都支持。
+  // 和 GitHub REST 一样，必须按附件 id 读取上一版附件。
   const nameOfId = new Map(
     releases.flatMap((release) => (release.assets || []).map((asset) => [asset.id, asset.name]))
   )
@@ -80,9 +80,8 @@ function fakeApi({ releases = [], appcasts = {} } = {}) {
       return path.includes('/releases?') ? releases : null
     },
     asset(path) {
-      const name = path.split('/').pop()
-      const id = Number(path.match(/assets\/(\d+)$/)?.[1])
-      return appcasts[name] ?? appcasts[nameOfId.get(id)] ?? appcasts[id] ?? null
+      const id = Number(/^repos\/[^/]+\/[^/]+\/releases\/assets\/(\d+)$/.exec(path)?.[1])
+      return appcasts[nameOfId.get(id)] ?? appcasts[id] ?? null
     },
     removeAsset: () => ''
   }
@@ -119,6 +118,23 @@ function fakePublish(calls) {
     return { published: true, url: 'https://github.com/octo/app/releases/tag/v1.2.3' }
   }
 }
+
+test('单目标 Actions 下载平铺时，collect 与 checksums 使用真实的 macOS 构建清单', async (t) => {
+  const targets = resolveTargets({ targets: ['mac-arm64'] })
+  const { dir, assets, artifacts } = await releaseProject(t, targets, {
+    collect: false,
+    buildVersion: '1.2.3.7'
+  })
+  const input = join(dir, 'flat-artifacts')
+  cpSync(join(artifacts, 'installer-mac-arm64'), input, { recursive: true })
+  const planFile = join(dir, 'dist', 'release-plan.json')
+  await collectCommand(input, assets, { planFile, api: fakeApi() })
+  const written = JSON.parse(readFileSync(planFile, 'utf8'))
+  assert.deepEqual(written.targets, ['mac-arm64'])
+  assert.deepEqual(written.buildVersions, { 'mac-arm64': '1.2.3.7' })
+  await checksumsCommand(assets, input, { planFile, api: fakeApi() })
+  assert.ok(existsSync(join(assets, 'SHA256SUMS.txt')))
+})
 
 test('publish 走完发布前的全部准备，正文里的安装包清单取自声明的目标', async (t) => {
   const { assets, artifacts, commit } = await releaseProject(t)
