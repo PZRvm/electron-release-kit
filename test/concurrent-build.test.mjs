@@ -1,9 +1,10 @@
 // 同一个检出里并发构建互不影响（T12b）：--build-id 给每次构建一个独占的输出子目录。
 import assert from 'node:assert/strict'
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, realpathSync } from 'node:fs'
 import { join } from 'node:path'
 import { test } from 'node:test'
 import { createRequire } from 'node:module'
+import fc from 'fast-check'
 import {
   artifactListCommand,
   buildCommand,
@@ -39,7 +40,7 @@ const ENV = () => ({
   ERK_CACHE_DIR: undefined
 })
 
-test('--build-id 让两次构建的产物进各自独占的子目录，互不覆盖', async (t) => {
+test('属性：不同的 --build-id 生成可加载的配置，且产物写到各自目录', async (t) => {
   const dir = project()
   const cwd = process.cwd()
   process.chdir(dir)
@@ -55,28 +56,27 @@ test('--build-id 让两次构建的产物进各自独占的子目录，互不覆
   // 伪 run：加载生成的配置（语法错了会在这里炸），读出它指向的输出目录，在里面写下
   // “产物”占位文件。并行的两次构建在各自目录里写文件，谁也不会覆盖谁。
   const require = createRequire(import.meta.url)
-  const markers = []
-  const run = (exe, args, options) => {
-    const file = args[args.indexOf('--config') + 1]
-    const config = require(file)
-    assert.match(config.directories.output, /dist[/\\](build-1|build-2)$/)
-    mkdirSync(config.directories.output, { recursive: true })
-    const marker = join(config.directories.output, 'demo-app-1.2.3-mac-arm64.zip')
-    writeFileSync(marker, 'zip')
-    markers.push(marker)
-    return Buffer.alloc(0)
-  }
-  await Promise.all([
-    buildCommand(['--mac', '--arm64', '--build-id', 'build-1', '--publish', 'never'], { run }),
-    buildCommand(['--mac', '--arm64', '--build-id', 'build-2', '--publish', 'never'], { run })
-  ])
-  // 两个独占目录都存在，产物互不覆盖；目录都是 outDir 下的子目录。
-  assert.equal(markers.length, 2)
-  for (const marker of markers) {
-    assert.ok(existsSync(marker))
-    assert.ok(marker.includes('dist'), '输出目录应当在 outDir 下')
-  }
-  assert.notEqual(markers[0], markers[1])
+  const idSuffix = fc.string({ unit: fc.constantFrom(...'ab012-._'), maxLength: 62 })
+  await fc.assert(
+    fc.asyncProperty(idSuffix, idSuffix, async (first, second) => {
+      const ids = [`a${first}`, `b${second}`]
+      const build = (id) =>
+        buildCommand(['--mac', '--arm64', '--build-id', id, '--publish', 'never'], {
+          run(exe, args) {
+            const file = args[args.indexOf('--config') + 1]
+            const { directories } = require(file)
+            assert.equal(directories.output, join(realpathSync(dir), 'dist', id))
+            write(join(directories.output, 'installer.zip'), id)
+            return Buffer.alloc(0)
+          }
+        })
+      await Promise.all(ids.map(build))
+      for (const id of ids) {
+        assert.equal(readFileSync(join(dir, 'dist', id, 'installer.zip'), 'utf8'), id)
+      }
+    }),
+    { numRuns: 12 }
+  )
 })
 
 test('不给 --build-id 时输出目录与以前完全一样', async (t) => {

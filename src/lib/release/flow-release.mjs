@@ -272,23 +272,26 @@ export async function checksumsCommand(
   artifactsDir,
   { planFile, api = createApi() } = {}
 ) {
-  const context = await preparePublish(resolve(directory), artifactsDir, api)
-  const assets = await collectAssets(resolve(directory), context.files)
+  const output = resolve(directory)
+  const context = await preparePublish(output, artifactsDir, api)
+  const planPath = planFile && resolve(planFile)
+  // 复用同一次校验得到的摘要，避免为校验和再把安装包读一遍。
+  const verified =
+    planPath && existsSync(planPath)
+      ? await verifyPlannedAssets(output, readReleasePlan(planPath))
+      : undefined
+  const assets = await collectAssets(output, context.files, verified)
   let planned = null
-  if (planFile) {
-    // 演练发布任务要做的事：计划通常由 erk collect 写好，这里回读并核对附件；没有时在这里补写。
-    if (existsSync(resolve(planFile))) {
-      await verifyPlannedAssets(resolve(directory), readReleasePlan(resolve(planFile)))
-      console.log(`[erk] 发布计划与附件核对一致：${planFile}`)
-    } else {
-      planned = await writePlan(planFile, context, context.appcasts, {
-        directory: resolve(directory),
-        files: context.files,
-        compatibility: context.compatibility,
-        carried: context.carried
-      })
-      console.log(`[erk] 已写出发布计划：${planFile}`)
-    }
+  if (verified) {
+    console.log(`[erk] 发布计划与附件核对一致：${planFile}`)
+  } else if (planPath) {
+    planned = await writePlan(planPath, context, context.appcasts, {
+      directory: output,
+      files: context.files,
+      compatibility: context.compatibility,
+      carried: context.carried
+    })
+    console.log(`[erk] 已写出发布计划：${planFile}`)
   }
   console.log(`[erk] 已生成 SHA256SUMS.txt，共 ${assets.length} 个附件（演练模式，未发布）`)
   return planned
@@ -309,10 +312,12 @@ export async function publishCommand(
         `发布计划由 electron-release-kit ${plan.kitVersion} 生成，执行发布的是 ${kitVersion}：两者的大版本必须相同`
       )
     }
-    await verifyPlannedAssets(resolve(directory), plan)
+    const output = resolve(directory)
+    const verified = await verifyPlannedAssets(output, plan)
     return publish({
-      directory: resolve(directory),
+      directory: output,
       files: plan.files.map((entry) => entry.name),
+      verifiedAssets: verified,
       repository: plan.repository,
       commit: plan.commit,
       version: plan.version,

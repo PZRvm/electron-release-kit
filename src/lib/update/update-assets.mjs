@@ -1,5 +1,6 @@
 // 各平台更新附件的校验与汇总：缺架构、错签名、日志不一致、额外文件都算失败。
 import {
+  constants,
   copyFileSync,
   existsSync,
   lstatSync,
@@ -51,12 +52,13 @@ export function installerDirectory(input, target, targetCount) {
 }
 
 // electron-updater 取 files 里文件名含当前架构的第一个，找不到则取 files[0]，所以 x64 排最前。
-const x64First = (a, b) => Number(/x64|x86_64/.test(b)) - Number(/x64|x86_64/.test(a))
+const isX64Installer = (name) => name.endsWith('-win-x64-setup.exe')
+const x64First = (a, b) => Number(isX64Installer(b)) - Number(isX64Installer(a))
 
 /**
  * electron-updater 读取的更新清单，按声明目标给出每份清单里应当出现的文件。
  * Windows 的各架构共用一份 latest.yml；Linux 的各架构各有一份。
- * 停发的 Windows 架构带进来的条目（carried.entries）也在共用清单里，排在这次声明的架构后面。
+ * 停发的 Windows 架构带进来的条目（carried.entries）也在共用清单里；合并后 x64 排在最前。
  */
 function channelFiles(names, targets, carried) {
   const files = []
@@ -80,11 +82,7 @@ function channelFiles(names, targets, carried) {
   return files
 }
 
-/**
- * 校验 electron-updater 的更新清单（Windows 的 latest.yml、Linux 的 latest-linux*.yml）：
- * 版本、文件列表、大小与 SHA-512、更新日志。files 是清单里应当出现的文件名，顺序即声明顺序。
- */
-export async function validateChannelYml(directory, { file, files, version, notes }) {
+function readChannelYml(directory, { file, files, version, notes }) {
   const data = yaml().load(readFileSync(join(directory, file), 'utf8'))
   const urls = Array.isArray(data?.files) ? data.files.map((entry) => entry?.url) : []
   if (
@@ -102,19 +100,6 @@ export async function validateChannelYml(directory, { file, files, version, note
     ) {
       throw new Error(`更新清单 URL 非法：${entry.url}`)
     }
-    const path = join(directory, entry.url)
-    const stat = lstatSync(path)
-    // 安装包可能有几百 MB：流式计算，不整个读进内存。
-    const hash = await hashFile(path, 'sha512', 'base64')
-    // 旧版 electron-builder 写的清单不带 size；有它时必须与文件一致。
-    if (
-      !stat.isFile() ||
-      stat.size === 0 ||
-      (entry.size !== undefined && stat.size !== entry.size) ||
-      hash !== entry.sha512
-    ) {
-      throw new Error(`更新附件大小或 SHA-512 不符：${entry.url}`)
-    }
   }
   if (
     data.path &&
@@ -123,6 +108,25 @@ export async function validateChannelYml(directory, { file, files, version, note
     throw new Error(`${file} 的兼容字段与 files 不一致`)
   }
   if (data.releaseNotes !== notes) throw new Error(`${file} 的更新日志与发布说明不一致`)
+  return data
+}
+
+/** 校验更新清单及其按顺序引用的每一份安装包。 */
+export async function validateChannelYml(directory, expected) {
+  const data = readChannelYml(directory, expected)
+  for (const entry of data.files) {
+    const path = join(directory, entry.url)
+    const stat = lstatSync(path)
+    // 旧版 electron-builder 写的清单不带 size；有它时必须与文件一致。
+    if (
+      !stat.isFile() ||
+      stat.size === 0 ||
+      (entry.size !== undefined && stat.size !== entry.size) ||
+      (await hashFile(path, 'sha512', 'base64')) !== entry.sha512
+    ) {
+      throw new Error(`更新附件大小或 SHA-512 不符：${entry.url}`)
+    }
+  }
   return data
 }
 
@@ -222,7 +226,7 @@ export async function validateUpdateAssets(
 }
 
 /**
- * 汇总各目标的产物：先在临时目录里逐份校验、复制，全部通过后再整体替换输出目录。
+ * 汇总各目标的产物：复制到临时目录，校验最终要发布的字节，全部通过后再替换输出目录。
  * 所以中途失败不会在输出目录里留下半成品，重复运行的结果与第一次相同。
  */
 export async function prepareUpdateAssets(
@@ -248,10 +252,14 @@ export async function prepareUpdateAssets(
   try {
     // 带进来的上一版产物先放进暂存目录：与这次的产物一起接受校验，一起进发布计划。
     for (const entry of carried?.carried ?? []) {
-      copyFileSync(join(carried.carriedDir, entry.name), join(staging, entry.name))
+      copyFileSync(
+        join(carried.carriedDir, entry.name),
+        join(staging, entry.name),
+        constants.COPYFILE_FICLONE
+      )
     }
     const manifests = {}
-    const channels = []
+    const windows = []
     for (const target of targets) {
       const folder = installerFolder(target)
       const directory = installerDirectory(input, target, targets.length)
@@ -299,24 +307,16 @@ export async function prepareUpdateAssets(
       if (readFileSync(join(directory, names.notes), 'utf8') !== notes) {
         throw new Error(`各平台更新日志不一致：${folder}/${names.notes}`)
       }
-      if (installer) {
-        // 每个 Windows / Linux 构建各写一份只含自己安装包的更新清单。
-        channels.push({
-          target,
-          file: artifacts.latest,
-          data: await validateChannelYml(directory, {
+      if (target.platform === 'win32') {
+        // 单架构清单先核对元数据；安装包的 SHA-512 在合并后的清单中校验。
+        windows.push(
+          readChannelYml(directory, {
             file: artifacts.latest,
             files: [installer],
             version: plan.version,
             notes
           })
-        })
-      } else {
-        // 这次发布是谁以当前的发布计划为准：清单与 appcast 一起被改动、指向别的包名或仓库时，这里能发现。
-        validateAppcast(directory, appcastExpectation(plan, target.arch, manifest))
-        // 清单是没有签名的 JSON，刚才却是校验 appcast 的依据。再把它用到的每一项与已验签的更新 ZIP
-        // 里的 Info.plist 比对：清单与 appcast 一起被改动时，这里能发现。
-        assertManifestMatchesArchive(join(directory, names.mac(target.arch).zip), manifest)
+        )
       }
       for (const asset of readdirSync(directory)) {
         // 构建清单随产物一起上传，供发布命令读取；它不进入发布附件。
@@ -344,19 +344,21 @@ export async function prepareUpdateAssets(
           }
           throw new Error(`重复 artifact：${asset}`)
         }
-        copyFileSync(source, join(staging, asset))
+        copyFileSync(source, join(staging, asset), constants.COPYFILE_FICLONE)
       }
     }
     // Windows 的各架构共用一份 latest.yml：分开构建时每个架构只写自己那一条，这里合并。
     // 停发的 Windows 架构带进来的条目（carried.entries）也并进来；校验时按同样的顺序核对。
     // 没有谁再用这份清单时（整个平台停发），上一版的清单由 carryover 原样带进来，不在这一步处理。
-    const windows = channels.filter((channel) => channel.target.platform === 'win32')
     if (windows.length) {
-      const { file, data } = windows[0]
+      const file = names.win('x64').latest
       const carriedEntries = carried?.entries?.[file]?.entries ?? []
-      const merged = [...windows.flatMap((channel) => channel.data.files), ...carriedEntries]
+      const merged = [...windows.flatMap((channel) => channel.files), ...carriedEntries]
       merged.sort((a, b) => x64First(a.url, b.url))
-      writeFileSync(join(staging, file), yaml().dump({ ...data, files: merged }, { lineWidth: -1 }))
+      writeFileSync(
+        join(staging, file),
+        yaml().dump({ ...windows[0], files: merged }, { lineWidth: -1 })
+      )
     }
     // 提高最低系统版本的 macOS 架构：appcast 追加上一版兼容的条目，供旧系统上的客户端挑到。
     for (const [arch, item] of Object.entries(carried?.items ?? {})) {
@@ -369,6 +371,10 @@ export async function prepareUpdateAssets(
       if (platform === 'darwin') appcasts[arch] = manifests[`darwin-${arch}`]
     }
     const assets = await validateUpdateAssets(staging, { plan, notes, appcasts, targets, carried })
+    // appcast 已核对；再用已验签的归档核对作为 appcast 依据的构建清单。
+    for (const [arch, manifest] of Object.entries(appcasts)) {
+      assertManifestMatchesArchive(join(staging, names.mac(arch).zip), manifest)
+    }
     // 校验全部通过，才用新目录替换输出目录。
     rmSync(output, { recursive: true, force: true })
     renameSync(staging, output)

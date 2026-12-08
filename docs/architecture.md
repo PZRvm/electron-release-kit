@@ -132,14 +132,16 @@ src/lib/
 
 都在 `test/` 下，平铺，按模块命名（`test/appcast.test.mjs` 对应 `update/appcast.mjs`）。
 
-| 文件                         | 守什么                                                              |
-| ---------------------------- | ------------------------------------------------------------------- |
-| `<模块>.test.mjs`            | 各模块的行为                                                        |
-| `test/invariants-*.test.mjs` | 隐含不变量：每一条至少有一个可执行的检查                            |
-| `test/property-*.test.mjs`   | 属性测试（fast-check）：修过的每个 bug 对应一条，失败时能用种子复现 |
-| `test/architecture.test.mjs` | 目录结构与依赖方向；写死的 `src/lib` 路径都指向存在的文件           |
-| `test/docs-sync.test.mjs`    | 三语文档与实现同步                                                  |
-| `test/bench/speed.mjs`       | 性能基准，不在 `npm test` 里                                        |
+| 文件                         | 守什么                                                                        |
+| ---------------------------- | ----------------------------------------------------------------------------- |
+| `<模块>.test.mjs`            | 各模块的行为                                                                  |
+| `test/invariants-*.test.mjs` | 已识别的不变量回归与有界模型检查                                              |
+| `test/property-*.test.mjs`   | fast-check 生成式回归；部分属性放在相应的模块测试里，失败时可用种子和路径复现 |
+| `test/architecture.test.mjs` | 目录结构与依赖方向；写死的 `src/lib` 路径都指向存在的文件                     |
+| `test/docs-sync.test.mjs`    | 三语文档与实现同步                                                            |
+| `test/bench/speed.mjs`       | 性能基准，不在 `npm test` 里                                                  |
+
+历史缺陷与覆盖缺口、性能数据、证明与反例见[发布流程验证记录](./workflow/release-verification.md)。
 
 CI 里还有真实演练：`.github/workflows/selftest.yml` 用 `examples/plain` 跑完整的发布演练和五个平台的真实升级测试，`selftest-signing.yml` 跑带证书的打包，`selftest-single-platform.yml` 跑只发一个平台。
 

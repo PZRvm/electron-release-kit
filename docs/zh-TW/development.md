@@ -66,6 +66,8 @@ node test/bench/speed.mjs 整條 7     # 只跑名稱裡含「整條」的階段
 
 它不存取 GitHub，只測本地的讀取、驗證、複製與簽章。彙總與收尾用一份真實產物：沒有可複用的時候，指令碼用一對一次性金鑰現場打包 `examples/plain`（約一分鐘，會覆蓋它的 `dist`）。數字只在同一台機器、同樣的快取狀態下才可比：快取冷（第一次執行，要下載 Sparkle SDK 與 headers、重新解包、重新打包）和快取熱（之後的執行）要分開記。非 macOS 只跑啟動部分。
 
+`node test/bench/release-notes.mjs` 測量大型目錄中的發布說明查找。傳入基準檢出的 `src/lib/update/release-notes.mjs` 路徑，即可用同一份目錄測試資料交替比較兩個版本。指定發布計劃時，`erk checksums` 驗證通過後才寫出 `SHA256SUMS.txt`。
+
 ---
 
 ## CI 自測體系

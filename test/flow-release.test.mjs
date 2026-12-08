@@ -5,6 +5,7 @@ import { chmodSync, cpSync, existsSync, readFileSync, rmSync, writeFileSync } fr
 import { createRequire } from 'node:module'
 import { delimiter, join } from 'node:path'
 import { test } from 'node:test'
+import fc from 'fast-check'
 import {
   checksumsCommand,
   collectCommand,
@@ -119,21 +120,27 @@ function fakePublish(calls) {
   }
 }
 
-test('单目标 Actions 下载平铺时，collect 与 checksums 使用真实的 macOS 构建清单', async (t) => {
-  const targets = resolveTargets({ targets: ['mac-arm64'] })
-  const { dir, assets, artifacts } = await releaseProject(t, targets, {
-    collect: false,
-    buildVersion: '1.2.3.7'
-  })
-  const input = join(dir, 'flat-artifacts')
-  cpSync(join(artifacts, 'installer-mac-arm64'), input, { recursive: true })
+test('属性：单目标的平铺和分目录下载生成同一份发布计划', async (t) => {
+  const { dir, assets } = await releaseProject(t, MAC_ONLY, { collect: false })
   const planFile = join(dir, 'dist', 'release-plan.json')
-  await collectCommand(input, assets, { planFile, api: fakeApi() })
-  const written = JSON.parse(readFileSync(planFile, 'utf8'))
-  assert.deepEqual(written.targets, ['mac-arm64'])
-  assert.deepEqual(written.buildVersions, { 'mac-arm64': '1.2.3.7' })
-  await checksumsCommand(assets, input, { planFile, api: fakeApi() })
-  assert.ok(existsSync(join(assets, 'SHA256SUMS.txt')))
+  await fc.assert(
+    fc.asyncProperty(fc.constantFrom(...ALL_TARGETS), fc.nat(9999), async (target, build) => {
+      const { platform, id } = target
+      const buildVersion = platform === 'darwin' ? `1.2.3.${build}` : undefined
+      const { root, keys } = buildFixture({ targets: [target], buildVersion })
+      process.env.SPARKLE_PUBLIC_ED_KEY = keys.publicKey
+      json(join(dir, 'release-kit.config.json'), { targets: [id] })
+      await collectCommand(root, assets, { planFile, api: fakeApi() })
+      const nested = readFileSync(planFile, 'utf8')
+      const input = join(root, `installer-${id}`)
+      await collectCommand(input, assets, { planFile, api: fakeApi() })
+      assert.equal(readFileSync(planFile, 'utf8'), nested)
+      assert.deepEqual(JSON.parse(nested).buildVersions, buildVersion && { [id]: buildVersion })
+      await checksumsCommand(assets, input, { planFile, api: fakeApi() })
+      assert.ok(existsSync(join(assets, 'SHA256SUMS.txt')))
+    }),
+    { numRuns: 12, examples: ALL_TARGETS.map((target) => [target, 7]) }
+  )
 })
 
 test('publish 走完发布前的全部准备，正文里的安装包清单取自声明的目标', async (t) => {

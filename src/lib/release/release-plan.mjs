@@ -163,8 +163,11 @@ export async function verifyPlannedAssets(directory, plan) {
   for (const [id, buildVersion] of Object.entries(plan.buildVersions ?? {})) {
     const file = `appcast-${id.slice('mac-'.length)}.xml`
     const path = join(directory, file)
+    if (!expected.has(file)) {
+      throw new Error(`发布计划与附件不一致：${id} 记录了构建版本，但附件清单里没有 ${file}`)
+    }
     // 文件缺失或不是普通文件由下面的逐个核对去报。
-    const present = expected.has(file) && lstatSync(path, { throwIfNoEntry: false })?.isFile()
+    const present = lstatSync(path, { throwIfNoEntry: false })?.isFile()
     const actual = present
       ? /<sparkle:version>([^<]*)<\/sparkle:version>/.exec(readFileSync(path, 'utf8'))?.[1]
       : undefined
@@ -182,4 +185,5 @@ export async function verifyPlannedAssets(directory, plan) {
       throw new Error(`附件与发布计划不一致（大小或 SHA-256 不同）：${name}`)
     }
   }
+  return expected
 }

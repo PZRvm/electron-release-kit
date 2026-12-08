@@ -19,16 +19,17 @@ const require = createRequire(import.meta.url)
 const yaml = require('js-yaml')
 
 // 任意 X.Y.Z 版本号，含超大的分量（制造超出 2^53 的场景）。
+const componentArb = fc.oneof(fc.nat(5000), fc.bigInt({ min: 0n, max: 10n ** 40n }))
 const versionArb = fc
-  .tuple(fc.option(fc.nat(5000), { nil: undefined }), fc.nat(5000), fc.nat(200))
-  .map(([major, minor, patch]) => `${major ?? 0}.${minor}.${patch}`)
+  .tuple(componentArb, componentArb, componentArb)
+  .map((parts) => parts.join('.'))
 
 test('属性（隐患 7/N17）：版本比较与整数语义一致——反对称、非自反、传递、按分量单调', () => {
   fc.assert(
     fc.property(versionArb, versionArb, (a, b) => {
       const ab = compareVersions(a, b)
       const ba = compareVersions(b, a)
-      assert.equal(ab, -ba)
+      assert.equal(ab + ba, 0)
       assert.equal(compareVersions(a, a), 0)
       if (a === b) {
         assert.equal(ab, 0)
@@ -38,13 +39,16 @@ test('属性（隐患 7/N17）：版本比较与整数语义一致——反对�
     }),
     { numRuns: 300 }
   )
-  // 传递性 + 排序不变量：排序后的序列两两有序。
+  // 三元组按数值排序等价于用固定宽度十进制写法做字符串排序。
   fc.assert(
     fc.property(fc.array(versionArb, { minLength: 2, maxLength: 12 }), (versions) => {
-      const sorted = [...versions].sort(compareVersions)
-      for (let i = 1; i < sorted.length; i++) {
-        assert.ok(compareVersions(sorted[i - 1], sorted[i]) <= 0)
-      }
+      const fixed = (value) =>
+        value
+          .split('.')
+          .map((part) => part.padStart(41, '0'))
+          .join('')
+      const expected = versions.map(fixed).sort()
+      assert.deepEqual([...versions].sort(compareVersions).map(fixed), expected)
     }),
     { numRuns: 100 }
   )

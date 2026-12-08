@@ -88,9 +88,9 @@ export function signFile(keys, file) {
  * electron-builder 为每个 Windows / Linux 构建各写一份更新清单，files 只含自己的安装包。
  * Linux 的 AppImage 把 blockmap 内嵌在文件里，旁边没有 .blockmap；旧版 electron-builder 不写 size。
  */
-function writeInstallerFolder(root, target, { notes = NOTES, size, blockmap }) {
+function writeInstallerFolder(root, target, { names, baseName, notes = NOTES, size, blockmap }) {
   const dir = join(root, installerFolder(target))
-  const artifacts = targetArtifacts(artifactNames(plan.baseName, plan.version), target)
+  const artifacts = targetArtifacts(names, target)
   const installer = artifacts.exe ?? artifacts.appImage
   const digest = sha512(randomFile(join(dir, installer), 800))
   const entry = { url: installer, sha512: digest }
@@ -108,9 +108,9 @@ function writeInstallerFolder(root, target, { notes = NOTES, size, blockmap }) {
   )
   if (blockmap) randomFile(join(dir, artifacts.blockmap), 10)
   // afterPack 钩子在每个平台的输出目录里都写一份发布说明，汇总时作为发布附件。
-  write(join(dir, 'release-notes-v1.2.3.md'), notes)
+  write(join(dir, names.notes), notes)
   json(join(dir, manifestName(target.platform, target.arch)), {
-    baseName: plan.baseName,
+    baseName,
     version: plan.version,
     repository
   })
@@ -125,10 +125,13 @@ export function buildFixture(options = {}) {
   const targets = options.targets || BASE_TARGETS
   const root = tempDir('erk-assets-')
   const keys = options.keys || makeKeys()
+  const baseName = options.baseName ?? plan.baseName
+  const names = artifactNames(baseName, plan.version)
   for (const { arch } of targets.filter((target) => target.platform === 'darwin')) {
     const dir = join(root, `installer-mac-${arch}`)
+    const { zip: zipName, dmg, appcast } = names.mac(arch)
     const manifest = {
-      baseName: plan.baseName,
+      baseName,
       version: plan.version,
       repository,
       appId: 'com.octo.demo',
@@ -144,12 +147,12 @@ export function buildFixture(options = {}) {
       }
     }
     const archive = appZip(arch, manifest)
-    const zip = write(join(dir, `demo-app-1.2.3-mac-${arch}.zip`), archive)
-    randomFile(join(dir, `demo-app-1.2.3-mac-${arch}.dmg`), 500)
+    const zip = write(join(dir, zipName), archive)
+    randomFile(join(dir, dmg), 500)
     write(
-      join(dir, `appcast-${arch}.xml`),
+      join(dir, appcast),
       renderAppcast({
-        baseName: plan.baseName,
+        baseName,
         productName: plan.productName,
         version: plan.version,
         buildVersion: manifest.buildVersion,
@@ -161,13 +164,15 @@ export function buildFixture(options = {}) {
         date: BUILT_AT
       })
     )
-    write(join(dir, 'release-notes-v1.2.3.md'), options.macNotes || NOTES)
+    write(join(dir, names.notes), options.macNotes || NOTES)
     json(join(dir, `erk-manifest-darwin-${arch}.json`), manifest)
   }
   for (const target of targets) {
     if (target.platform === 'darwin') continue
     const windows = target.platform === 'win32'
     writeInstallerFolder(root, target, {
+      names,
+      baseName,
       notes: (windows ? options.winNotes : options.linuxNotes) || NOTES,
       size: windows || options.linuxSize,
       blockmap: windows || options.linuxBlockmap

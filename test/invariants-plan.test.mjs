@@ -1,9 +1,13 @@
 // 不变量 4/9 与计划文件自描述性的缺口回归：parseReleasePlan 的字段级校验、
 // 六个目标的文件名对任意合法包名与版本互不冲突。
 import assert from 'node:assert/strict'
+import { createHash } from 'node:crypto'
+import { join } from 'node:path'
 import { test } from 'node:test'
-import { parseReleasePlan } from '../src/lib/release/release-plan.mjs'
+import fc from 'fast-check'
+import { parseReleasePlan, verifyPlannedAssets } from '../src/lib/release/release-plan.mjs'
 import { artifactNames } from '../src/lib/plan/plan.mjs'
+import { tempDir, write } from './helpers.mjs'
 
 const VALID = {
   planVersion: 1,
@@ -54,6 +58,29 @@ test('发布计划的格式版本与字段逐项校验', () => {
     const patched = { ...VALID, ...change }
     assert.throws(() => parseReleasePlan(JSON.stringify(patched)), message, name)
   }
+})
+
+test('属性：每个 macOS 构建版本必须对应一个 appcast 附件', async () => {
+  const directory = tempDir('erk-plan-build-version-')
+  const name = VALID.files[0].name
+  const notes = Buffer.from('release notes')
+  write(join(directory, name), notes)
+  const files = [
+    { name, size: notes.length, sha256: createHash('sha256').update(notes).digest('hex') }
+  ]
+  await fc.assert(
+    fc.asyncProperty(fc.constantFrom('arm64', 'x64'), fc.nat(), async (arch, build) => {
+      const text = JSON.stringify({
+        ...VALID,
+        files,
+        buildVersions: { [`mac-${arch}`]: `1.0.${build}` }
+      })
+      await assert.rejects(
+        verifyPlannedAssets(directory, parseReleasePlan(text)),
+        /附件清单里没有 appcast/
+      )
+    })
+  )
 })
 
 test('六个目标的文件名互不冲突（任意合法包名与版本）', () => {

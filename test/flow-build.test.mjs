@@ -14,6 +14,7 @@ import { createRequire } from 'node:module'
 import { pathToFileURL } from 'node:url'
 import { format } from 'node:util'
 import { test } from 'node:test'
+import fc from 'fast-check'
 import { loadBuilderConfig } from '../src/lib/config/builder-config.mjs'
 import { defaultConfig } from '../src/lib/config/config.mjs'
 import {
@@ -632,7 +633,7 @@ test('deleteMacGenericFiles：删通用 mac 清单与 mac blockmap，不动别�
   ])
 })
 
-test('试用构建的版本覆盖：构建配置的 releaseInfo 与 afterPack 写出的说明同源（都按实际版本）', async (t) => {
+test('属性：试用构建的 releaseInfo 与 afterPack 都按覆盖后的版本读取发布说明', async (t) => {
   const dir = tempDir('erk-notes-version-')
   initRepo(dir)
   json(join(dir, 'package.json'), { name: 'demo-app', version: '1.2.3', main: 'index.js' })
@@ -641,7 +642,6 @@ test('试用构建的版本覆盖：构建配置的 releaseInfo 与 afterPack �
     'appId: com.octo.app\npublish:\n  provider: github\n  owner: octo\n  repo: app\n'
   )
   write(join(dir, 'changelogs', 'release-notes-v1.2.3.md'), '默认版本的说明')
-  write(join(dir, 'changelogs', 'release-notes-v9.9.9.md'), '覆盖版本的说明')
   mkdirSync(join(dir, 'node_modules', 'electron-builder'), { recursive: true })
   write(join(dir, 'node_modules', 'electron-builder', 'cli.js'), '')
   write(
@@ -658,23 +658,52 @@ test('试用构建的版本覆盖：构建配置的 releaseInfo 与 afterPack �
     for (const key of Object.keys(process.env)) if (!(key in saved)) delete process.env[key]
     Object.assign(process.env, saved)
   })
-  const configs = []
-  const run = (exe, args) => {
-    configs.push(readFileSync(args[args.indexOf('--config') + 1], 'utf8'))
-    return ''
-  }
-  await buildCommand(
-    ['--mac', '--arm64', '--dir', '-c.extraMetadata.version=9.9.9', '--publish', 'never'],
-    { run }
+  const require = createRequire(import.meta.url)
+  const { writeReleaseNotes } = await import('../src/lib/build/mac-app.mjs')
+  await fc.assert(
+    fc.asyncProperty(
+      fc.nat(9999),
+      fc.constantFrom('-c', '--config', null),
+      async (patch, argument) => {
+        const version = argument ? `2.0.${patch}` : '1.2.3'
+        if (argument)
+          write(join(dir, 'changelogs', `release-notes-v${version}.md`), `notes for ${version}`)
+        const flags = argument ? [`${argument}.extraMetadata.version=${version}`] : []
+        let generatedNotes
+        await buildCommand(['--mac', '--arm64', '--dir', ...flags, '--publish', 'never'], {
+          run(exe, args) {
+            const config = require(args[args.indexOf('--config') + 1])
+            generatedNotes = config.releaseInfo.releaseNotes
+          }
+        })
+        const outDir = join(dir, 'dist')
+        mkdirSync(outDir, { recursive: true })
+        const kitConfig = defaultConfig()
+        kitConfig.artifacts.allowVersionOverride = true
+        writeReleaseNotes(
+          {
+            packager: {
+              projectDir: dir,
+              appInfo: { version },
+              config: { publish: { provider: 'github', owner: 'octo', repo: 'app' } }
+            },
+            outDir
+          },
+          kitConfig
+        )
+        assert.equal(
+          generatedNotes,
+          readFileSync(join(outDir, `release-notes-v${version}.md`), 'utf8')
+        )
+      }
+    ),
+    {
+      numRuns: 12,
+      examples: [
+        [1, '-c'],
+        [2, '--config'],
+        [0, null]
+      ]
+    }
   )
-  assert.match(configs[0], /"releaseNotes":"覆盖版本的说明"/)
-  // 不给覆盖时按 package.json 的版本读，行为不变。
-  await buildCommand(['--mac', '--arm64', '--publish', 'never'], { run })
-  assert.match(configs[1], /"releaseNotes":"默认版本的说明"/)
-  // 点属性参数的另一种写法（--config.xxx）同样认得。
-  await buildCommand(
-    ['--mac', '--arm64', '--dir', '--config.extraMetadata.version=9.9.9', '--publish', 'never'],
-    { run }
-  )
-  assert.match(configs[2], /"releaseNotes":"覆盖版本的说明"/)
 })

@@ -15,7 +15,7 @@
 
 这份指南里说的 electron-builder 配置（`electron-builder.yml`、`package.json` 的 `build` 字段等）同理：`erk build --config <文件>` 指定的配置，后续的 `erk mac-artifacts` / `erk artifact-list` 可以用同样的 `--config` 参数或环境变量 `ERK_BUILDER_CONFIG` 沿用；不指定时按 electron-builder 自己的顺序查找（先看 `package.json` 的 `build` 字段，再找 `electron-builder.yml` 等文件）。
 
-**同一个检出里并发构建（需要 1.4.0 或更高版本）**：`erk build --build-id <标识>` 让这次构建的产物进输出目录下的独占子目录（例如 `dist/build-1/`），并行的两次构建（比如一个打 macOS、一个打 Windows）互不覆盖；后续的 `erk mac-artifacts` / `erk artifact-list` 用同样的 `--build-id` 找到这一次的产物。标识只能用字母、数字、`-`、`_`、`.`（字母或数字开头，64 字符以内）。不给 `--build-id` 时行为与以前完全一样。
+**同一个检出里并发构建（需要 1.4.0 或更高版本）**：`erk build --build-id <标识>` 让这次构建的产物进输出目录下的独占子目录（例如 `dist/build-1/`），并行的两次构建（比如一个打 macOS、一个打 Windows）互不覆盖；后续的 `erk mac-artifacts` / `erk artifact-list` 用同样的 `--build-id` 找到这一次的产物。标识只能用字母、数字、`-`、`_`、`.`（字母或数字开头，64 字符以内）。在不区分大小写的文件系统上，仅大小写不同的标识指向同一目录，例如 `Build` 与 `build`。 不给 `--build-id` 时行为与以前完全一样。
 
 **支持的配置格式（需要 1.4.0 或更高版本）**：kit 直接复用项目里 electron-builder 自己的配置加载器，`extends` 继承、JSON5、TOML、TypeScript 配置与工厂函数都支持，kit 读到的有效配置与实际打包用的完全相同。注意两点：`.toml` 需要 electron-builder 26.x 没有自带的 `toml` 包（装到自己项目里）；合并后的配置包含函数值（比如 `extends` 的 JS 父配置里的钩子函数）且配置文件不是 JS 模块时，kit 生成的发布配置无法保留它，会明确报错——把钩子写成模块路径字符串即可。项目没装 electron-builder 时（比如还没有 `npm install`），kit 退回内置加载器，只支持 yml/yaml/json/js/cjs/mjs，遇到 `extends` 与新格式会明确报错。
 

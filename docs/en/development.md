@@ -66,6 +66,8 @@ node test/bench/speed.mjs 整条 7     # only the whole-command stages whose nam
 
 It never contacts GitHub: it only measures local reads, validation, copies, and signing. Collect and finalization use a real build: when there is none to reuse, the script packages `examples/plain` on the spot with a throwaway key pair (about a minute; it overwrites that directory's `dist`). Numbers are only comparable on the same machine in the same cache state: record a cold cache (first run: downloads the Sparkle SDK and headers, extracts and packages again) separately from a warm cache (later runs). On systems other than macOS only the startup part runs.
 
+`node test/bench/release-notes.mjs` measures release-note lookup in a large directory tree. Pass the path to `src/lib/update/release-notes.mjs` in a baseline checkout to alternate measurements on the same fixture. When a release plan is given, `erk checksums` writes `SHA256SUMS.txt` after verifying the plan.
+
 ---
 
 ## CI Self-Test Suite

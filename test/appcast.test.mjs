@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict'
-import { randomBytes } from 'node:crypto'
+import { createPublicKey, randomBytes } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { test } from 'node:test'
+import fc from 'fast-check'
 import {
   envWithoutPrivateKey,
   releaseUrls,
@@ -11,15 +12,14 @@ import {
   validateAppcast
 } from '../src/lib/update/appcast.mjs'
 import { takePrivateKey } from '../src/lib/build/flow-build.mjs'
+import { privateKeyObject } from '../src/lib/sparkle/keys.mjs'
 import { makeKeys, signEd25519, tempDir, write } from './helpers.mjs'
 
 const repository = { owner: 'octo', repo: 'app' }
 const DATE = 'Fri, 04 Dec 2026 00:00:00 GMT'
 
-function fixture(arch = 'arm64', feedUrl) {
+function fixture(arch = 'arm64', feedUrl, bytes = randomBytes(2048), keys = makeKeys()) {
   const dir = tempDir('erk-appcast-')
-  const keys = makeKeys()
-  const bytes = randomBytes(2048)
   write(join(dir, `demo-app-1.2.3-mac-${arch}.zip`), bytes)
   const expected = {
     baseName: 'demo-app',
@@ -74,26 +74,33 @@ test('appcast 文本被改动时拒绝', () => {
   assert.throws(() => withKey(keys.publicKey, () => validateAppcast(dir, expected)), /appcast 格式/)
 })
 
-test('签名的 Base64 不是规范写法时拒绝', () => {
-  // 签名 64 字节编成 88 个字符、以 == 结尾；== 前那个字符只有高 2 位参与解码，合法值只有
-  // A、Q、g、w 四种。换几份夹具直到它是 w，再换成同组的 x：解码出的签名不变、验签照常通过，
-  // 但不是 kit 会写出的写法——规范写法检查（重新编码后与原文相同）要在这里挡住它。
-  let fx
-  do {
-    fx = fixture()
-  } while (!/sparkle:edSignature="([^"]+)"/.exec(fx.text)[1].endsWith('w=='))
-  const signature = /sparkle:edSignature="([^"]+)"/.exec(fx.text)[1]
-  const swapped = `${signature.slice(0, -3)}x==`
-  const text = fx.text.replace(signature, swapped)
-  assert.notEqual(text, fx.text)
-  write(join(fx.dir, 'appcast-arm64.xml'), text)
-  assert.throws(
-    () => withKey(fx.keys.publicKey, () => validateAppcast(fx.dir, fx.expected)),
-    /appcast 格式/
+test('属性：签名只接受规范 Base64，即使另一种拼写解码为相同字节', () => {
+  const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/'
+  fc.assert(
+    fc.property(
+      fc.uint8Array({ minLength: 32, maxLength: 32 }),
+      fc.uint8Array({ minLength: 1 }),
+      fc.integer({ min: 1, max: 15 }),
+      (raw, bytes, offset) => {
+        const privateKey = Buffer.from(raw).toString('base64')
+        const publicKey = createPublicKey(privateKeyObject(privateKey))
+          .export({ type: 'spki', format: 'der' })
+          .subarray(-32)
+          .toString('base64')
+        const { dir, expected, text } = fixture('arm64', undefined, Buffer.from(bytes), {
+          privateKey,
+          publicKey
+        })
+        const signature = /sparkle:edSignature="([^"]+)"/.exec(text)[1]
+        // 64 字节签名的最后一个 Base64 字符仅使用高 2 位，低 4 位必须为 0。
+        const swapped = `${signature.slice(0, -3)}${alphabet[alphabet.indexOf(signature.at(-3)) + offset]}==`
+        assert.deepEqual(Buffer.from(swapped, 'base64'), Buffer.from(signature, 'base64'))
+        validateAppcast(dir, expected, { key: publicKey })
+        write(join(dir, 'appcast-arm64.xml'), text.replace(signature, swapped))
+        assert.throws(() => validateAppcast(dir, expected, { key: publicKey }), /appcast 格式/)
+      }
+    )
   )
-  // 原文是规范写法，照常通过。
-  write(join(fx.dir, 'appcast-arm64.xml'), fx.text)
-  withKey(fx.keys.publicKey, () => validateAppcast(fx.dir, fx.expected))
 })
 
 test('归档被改动或长度不符时拒绝', () => {

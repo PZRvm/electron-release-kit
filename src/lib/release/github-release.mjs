@@ -1,7 +1,7 @@
 // 原子发布 GitHub Release：不覆盖已发布版本，草稿内全部附件远程对账一致后才公开。
 import { execFileSync, spawnSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
-import { lstatSync, readFileSync, writeFileSync } from 'node:fs'
+import { lstatSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { setTimeout } from 'node:timers/promises'
 import { fill } from '../config/config.mjs'
@@ -132,18 +132,25 @@ export async function retry(
 
 // 生成 SHA256SUMS.txt，返回包含它在内的附件清单。调用前应已完成 validateUpdateAssets。
 // 每次都重新生成：上次运行留下的校验和文件不会被当成需要上传的附件。
-export async function collectAssets(directory, files) {
+export async function collectAssets(directory, files, verified) {
   const assets = []
   // 安装包可能有几百 MB：流式计算哈希，不整个读进内存。
   for (const file of files) {
     const path = join(directory, file)
+    const planned = verified?.get(file)
+    if (planned) {
+      assets.push({ name: file, path, size: planned.size, digest: `sha256:${planned.sha256}` })
+      continue
+    }
     const stat = lstatSync(path)
     if (!stat.isFile() || stat.size === 0) throw new Error(`附件为空或不是普通文件：${file}`)
     assets.push({ name: file, path, size: stat.size, digest: `sha256:${await hashFile(path)}` })
   }
   const path = join(directory, CHECKSUMS_FILE)
-  writeFileSync(path, assets.map((asset) => `${asset.digest.slice(7)}  ${asset.name}\n`).join(''))
-  const buffer = readFileSync(path)
+  const buffer = Buffer.from(
+    assets.map((asset) => `${asset.digest.slice(7)}  ${asset.name}\n`).join('')
+  )
+  writeFileSync(path, buffer)
   assets.push({
     name: CHECKSUMS_FILE,
     path,
@@ -191,6 +198,7 @@ export function makeLatestFor(version, latestTag) {
 export async function publishRelease({
   directory,
   files,
+  verifiedAssets,
   repository,
   commit,
   version,
@@ -206,7 +214,7 @@ export async function publishRelease({
   const tag = `v${version}`
   const base = `repos/${repo}`
   const refPath = `${base}/git/ref/tags/${tag}`
-  const assets = await collectAssets(directory, files)
+  const assets = await collectAssets(directory, files, verifiedAssets)
   let ref = api.get(refPath)
   if (!ref) {
     try {

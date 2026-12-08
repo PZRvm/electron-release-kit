@@ -4,6 +4,7 @@ import { join } from 'node:path'
 import { createRequire } from 'node:module'
 import { readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { test } from 'node:test'
+import fc from 'fast-check'
 import { resolveTargets } from '../src/lib/config/config.mjs'
 import {
   prepareUpdateAssets,
@@ -21,7 +22,8 @@ import {
   WIN_ONLY,
   buildFixture,
   plan,
-  repository
+  repository,
+  sha512
 } from './fixtures/release-assets.mjs'
 import { json, write } from './helpers.mjs'
 
@@ -90,6 +92,43 @@ test('只发 Windows：没有 macOS 产物、没有 Sparkle 公钥也能汇总�
   assert.deepEqual(
     data.files.map((entry) => entry.url),
     [X64_EXE, ARM64_EXE]
+  )
+})
+
+test('属性：过渡期 latest.yml 的 x64 在前，由文件名后缀决定', async () => {
+  await fc.assert(
+    fc.asyncProperty(
+      fc.constantFrom('x64', 'x86_64'),
+      fc.nat(9999),
+      fc.boolean(),
+      async (token, id, currentIsX64) => {
+        const baseName = `demo-${token}-${id}`
+        const current = WIN_ONLY[currentIsX64 ? 0 : 1]
+        const previous = WIN_ONLY[currentIsX64 ? 1 : 0]
+        const targets = [current]
+        const { root } = buildFixture({ targets, baseName })
+        const carriedDir = join(root, 'previous')
+        const from = '1.2.2'
+        const url = `${baseName}-${from}-win-${previous.arch}-setup.exe`
+        const installer = write(join(carriedDir, url), 'previous installer')
+        const carried = {
+          carriedDir,
+          carried: [{ name: url, from }],
+          entries: { 'latest.yml': { entries: [{ url, sha512: sha512(installer) }] } }
+        }
+        const output = join(root, 'release-assets')
+        await prepareUpdateAssets(root, output, { ...plan, baseName }, NOTES, targets, carried)
+        const { files } = yaml.load(readFileSync(join(output, 'latest.yml'), 'utf8'))
+        assert.deepEqual(
+          files.map((file) => file.url),
+          [
+            `${baseName}-${currentIsX64 ? plan.version : from}-win-x64-setup.exe`,
+            `${baseName}-${currentIsX64 ? from : plan.version}-win-arm64-setup.exe`
+          ]
+        )
+      }
+    ),
+    { numRuns: 20, examples: [['x64', 0, false]] }
   )
 })
 

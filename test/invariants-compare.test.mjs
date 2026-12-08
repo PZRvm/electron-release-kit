@@ -30,6 +30,27 @@ test('Latest 只前进：远端是更大的版本时，晚完成的旧版本不�
   assert.equal(makeLatestFor(`${HUGE}.0.0`, `v${FLOOR}.0.0`), 'true')
 })
 
+test('Latest 模型：串行的读写不回退，读写交错有反例', () => {
+  // 两次发布各有一次读和一次提交。枚举保持各自先读后提交的六种交错。
+  const schedules = ['aAbB', 'abAB', 'abBA', 'bBaA', 'baAB', 'baBA']
+  const versions = { a: '1.0.1', b: '1.0.2' }
+  const counterexamples = []
+  for (const schedule of schedules) {
+    const choices = {}
+    let latest = 'v1.0.0'
+    for (const step of schedule) {
+      const job = step.toLowerCase()
+      if (step === job) {
+        choices[job] = makeLatestFor(versions[job], latest)
+      } else if (choices[job] === 'true') {
+        latest = `v${versions[job]}`
+      }
+    }
+    if (latest !== 'v1.0.2') counterexamples.push(schedule)
+  }
+  assert.deepEqual(counterexamples, ['abBA', 'baBA'])
+})
+
 test('工作流能力声明的报错里，取的是真正最高的那个最低版本', (t) => {
   const names = ['ERK_WORKFLOW_MAJOR', 'ERK_WORKFLOW_REQUIRES']
   const saved = names.map((name) => process.env[name])

@@ -66,6 +66,8 @@ node test/bench/speed.mjs 整条 7     # 只跑名称里含“整条”的阶段
 
 它不访问 GitHub，只测本地的读取、校验、复制与签名。汇总与收尾用一份真实产物：没有可复用的时候，脚本用一对一次性密钥现场打包 `examples/plain`（约一分钟，会覆盖它的 `dist`）。数字只在同一台机器、同样的缓存状态下才可比：缓存冷（第一次运行，要下载 Sparkle SDK 与 headers、重新解包、重新打包）和缓存热（之后的运行）要分开记。非 macOS 只跑启动部分。
 
+`node test/bench/release-notes.mjs` 测量大型目录里的发布说明查找。传入基线检出的 `src/lib/update/release-notes.mjs` 路径，可以在同一份目录夹具上交替比较两个版本。指定发布计划时，`erk checksums` 校验通过后才写出 `SHA256SUMS.txt`。
+
 ---
 
 ## CI 自测体系
