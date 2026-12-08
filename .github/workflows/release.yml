@@ -539,6 +539,18 @@ jobs:
           pattern: ${{ inputs.artifact-name-prefix }}installer-*
           path: ${{ inputs.working-directory }}/${{ inputs.output-directory }}/update-artifacts
           merge-multiple: false
+      # download-artifact 按（带前缀的）产物名建目录；collect 只认 installer-<平台>-<架构> 的约定目录名，
+      # 所以把前缀剥掉。默认前缀为空时目录名本来就符合约定，这一步整段跳过。
+      - name: 剥掉产物目录名里的前缀
+        if: inputs.artifact-name-prefix != ''
+        env:
+          ERK_ARTIFACT_PREFIX: ${{ inputs.artifact-name-prefix }}
+          ERK_UPDATE_ARTIFACTS_DIR: ${{ inputs.working-directory }}/${{ inputs.output-directory }}/update-artifacts
+        run: |
+          cd "$GITHUB_WORKSPACE/$ERK_UPDATE_ARTIFACTS_DIR"
+          for dir in "${ERK_ARTIFACT_PREFIX}"installer-*; do
+            mv -- "$dir" "${dir#"${ERK_ARTIFACT_PREFIX}"}"
+          done
       - run: ${{ inputs.install-command }}
         working-directory: ${{ inputs.working-directory }}
       # 汇总、校验、与上一个公开版本比较，再把“发布什么、发到哪里”写成发布计划。
