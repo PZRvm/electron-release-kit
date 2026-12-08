@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { test } from 'node:test'
+import { createRequire } from 'node:module'
 import {
   artifactListCommand,
   buildCommand,
@@ -51,16 +52,16 @@ test('--build-id 让两次构建的产物进各自独占的子目录，互不覆
     for (const key of Object.keys(process.env)) if (!(key in saved)) delete process.env[key]
     Object.assign(process.env, saved)
   })
-  // 伪 run：读出生成配置指向的输出目录，在里面写下“产物”占位文件。两次调用休眠一小段，
-  // 模拟并发：并行的两次构建在各自目录里写文件，谁也不会覆盖谁。
+  // 伪 run：加载生成的配置（语法错了会在这里炸），读出它指向的输出目录，在里面写下
+  // “产物”占位文件。并行的两次构建在各自目录里写文件，谁也不会覆盖谁。
+  const require = createRequire(import.meta.url)
   const markers = []
   const run = (exe, args, options) => {
-    const config = args[args.indexOf('--config') + 1]
-    const text = readFileSync(config, 'utf8')
-    const match = /output: "(.+?)"/.exec(text)
-    assert.ok(match, '生成的配置里应当写明独占的输出目录')
-    mkdirSync(match[1], { recursive: true })
-    const marker = join(match[1], 'demo-app-1.2.3-mac-arm64.zip')
+    const file = args[args.indexOf('--config') + 1]
+    const config = require(file)
+    assert.match(config.directories.output, /dist[/\\](build-1|build-2)$/)
+    mkdirSync(config.directories.output, { recursive: true })
+    const marker = join(config.directories.output, 'demo-app-1.2.3-mac-arm64.zip')
     writeFileSync(marker, 'zip')
     markers.push(marker)
     return Buffer.alloc(0)
@@ -90,10 +91,11 @@ test('不给 --build-id 时输出目录与以前完全一样', async (t) => {
     for (const key of Object.keys(process.env)) if (!(key in saved)) delete process.env[key]
     Object.assign(process.env, saved)
   })
+  const require = createRequire(import.meta.url)
   const run = (exe, args) => {
-    const config = args[args.indexOf('--config') + 1]
-    const text = readFileSync(config, 'utf8')
-    assert.equal(/output: "/.test(text), false, '不带 build-id 时不覆盖 directories.output')
+    const file = args[args.indexOf('--config') + 1]
+    const config = require(file)
+    assert.equal(config.directories, undefined, '不带 build-id 时不覆盖 directories.output')
     return Buffer.alloc(0)
   }
   await buildCommand(['--mac', '--arm64', '--publish', 'never'], { run })

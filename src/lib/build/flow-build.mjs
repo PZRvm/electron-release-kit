@@ -206,7 +206,8 @@ const overrideExpression = (base, release, output) =>
     `  linux: ${JSON.stringify(release.linux)},`,
     `  appImage: ${JSON.stringify(release.appImage)},`,
     `  releaseInfo: ${JSON.stringify(release.releaseInfo)},`,
-    `  afterPack: ${JSON.stringify(KIT_HOOK_SPECIFIER)}`,
+    // 对象字面量允许尾逗号：output 行插在这一行后面，这一行的逗号不能省。
+    `  afterPack: ${JSON.stringify(KIT_HOOK_SPECIFIER)},`,
     ...(output
       ? [
           `  directories: { ...(consumerConfig.directories || {}), output: ${JSON.stringify(output)} }`
