@@ -10,8 +10,11 @@ name: Signing self-test
 on:
   push:
     branches: [main]
+  pull_request:
+    # 与 Kit self-test 同一 gate：只有 dev→main 的发版 PR 跑；发往 dev 的 PR 不跑。
+    branches: [main]
   schedule:
-    # 每周一 09:30（UTC+8）跑一次：防 runner 镜像、自签证书链与依赖漂移；PR 快链路不再付这份成本。
+    # 每周一 09:30（UTC+8）跑一次：防 runner 镜像、自签证书链与依赖漂移。
     - cron: '30 1 * * 1'
   workflow_dispatch:
 
