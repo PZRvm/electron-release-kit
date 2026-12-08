@@ -23,7 +23,6 @@ import { kitVersion } from '../src/lib/sparkle/sparkle-sdk.mjs'
 // CLI 的控制台输出改道到 stderr（PR #16 同款）：结果通道（stdout）只留测试帧，
 // runner 把 stderr 按 test:stderr 原样展示，结论不变。用例内部的捕获侦听在此之后
 // 赋值、恢复时拿到的也是这份改道后的函数，链路不受影响。
-const cliLog = console.log
 console.log = (...args) => process.stderr.write(`${format(...args)}\n`)
 
 import {
@@ -34,7 +33,7 @@ import {
   renderWorkflow
 } from '../src/lib/cli/tools.mjs'
 import { validateSigningKeys } from '../src/lib/sparkle/keys.mjs'
-import { commitAll, initRepo, tempDir } from './helpers.mjs'
+import { initRepo, tempDir } from './helpers.mjs'
 
 const require = createRequire(import.meta.url)
 const yaml = require('js-yaml')
@@ -593,10 +592,9 @@ test('带写权限的发布任务不检出消费方的仓库、不运行项目�
   // 汇总任务里，运行项目代码的步骤拿不到令牌；令牌只交给 erk collect（兼容性检查要读上一个 Release）。
   assert.equal(collect.permissions, undefined)
   const collectToken = collect.steps.filter((step) => JSON.stringify(step).includes('github.token'))
-  // 两个步骤都要和上一个公开版本比较（读 Release）：collect 与演练模式下的 checksums。
   assert.deepEqual(
     collectToken.map((step) => step.name),
-    ['合并并校验更新附件', '演练模式：只生成校验和，不创建标签和 Release']
+    ['合并并校验更新附件']
   )
   // 任何 shell 命令都不直接拼接目录类输入（引号、命令替换会被 shell 执行）。
   for (const [name, job] of Object.entries(parsed.jobs)) {
@@ -668,7 +666,7 @@ test('可复用工作流的阶段依赖：冒烟只等构建，汇总与冒烟�
   // 演练不创建任何东西：发布任务不会运行，汇总任务只生成校验和。
   const checksums = jobs.collect.steps.find((step) => step.name?.startsWith('演练模式'))
   assert.equal(checksums.if, '${{ inputs.dry-run }}')
-  assert.match(checksums.run, /cli\.mjs checksums/)
+  assert.match(checksums.run, /cli\.mjs checksums "\$ERK_OUTPUT_DIRECTORY\/release-assets" --plan /)
   // 并发组：正式发布按 PR 号串行；演练按运行号分组，同一个 PR 上的多个演练才不会互相排队。
   const group = yaml.load(
     readFileSync(join('.github', 'workflows', 'release.yml'), 'utf8')
@@ -680,9 +678,6 @@ test('可复用工作流的阶段依赖：冒烟只等构建，汇总与冒烟�
   )
   assert.equal(group['cancel-in-progress'], false)
   // 汇总任务把校验过的附件和发布计划一起交给发布任务；发布任务原样下载。
-  const upload = jobs.collect.steps.find(
-    (step) => step.id !== 'version' && step.run?.includes('upload-artifact')
-  )
   const uploads = jobs.collect.steps.filter((step) =>
     String(step.uses).startsWith('actions/upload-artifact@')
   )

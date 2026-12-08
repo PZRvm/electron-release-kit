@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
 import { join } from 'node:path'
 import { test } from 'node:test'
-import { option, parseCommandLine } from '../src/lib/cli/cli-args.mjs'
+import { parseCommandLine } from '../src/lib/cli/cli-args.mjs'
 import { kitRoot } from '../src/lib/sparkle/sparkle-sdk.mjs'
 
 function erk(...args) {

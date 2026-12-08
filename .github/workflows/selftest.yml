@@ -308,16 +308,9 @@ jobs:
           npm ci --prefix examples/plain --ignore-scripts --no-audit --no-fund
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: upgrade-win-old-${{ matrix.arch }}
-          path: ${{ runner.temp }}/upgrade-eu/old/installer-win-${{ matrix.arch }}
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          name: upgrade-win-new-x64
-          path: ${{ runner.temp }}/upgrade-eu/new/installer-win-x64
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          name: upgrade-win-new-arm64
-          path: ${{ runner.temp }}/upgrade-eu/new/installer-win-arm64
+          pattern: '{upgrade-win-old-${{ matrix.arch }},upgrade-win-new-x64,upgrade-win-new-arm64}'
+          path: ${{ runner.temp }}/upgrade-eu/downloads
+          merge-multiple: false
       - &test-upgrade
         name: 汇总清单、起本地服务并演练升级
         run: node test/fixtures/upgrade-electron-updater.mjs test
@@ -344,8 +337,6 @@ jobs:
       - *upgrade-node
       - *upgrade-cache
       - *upgrade-install
-      - name: 构建旧版 1.0.0
-        run: node test/fixtures/upgrade-electron-updater.mjs build-old
-      - name: 构建新版 1.0.1
-        run: node test/fixtures/upgrade-electron-updater.mjs build-new
+      - name: 并行构建旧版 1.0.0 与新版 1.0.1
+        run: node test/fixtures/upgrade-electron-updater.mjs build-pair
       - *test-upgrade

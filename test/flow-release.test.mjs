@@ -5,6 +5,7 @@ import { chmodSync, cpSync, existsSync, readFileSync, rmSync, writeFileSync } fr
 import { createRequire } from 'node:module'
 import { delimiter, join } from 'node:path'
 import { test } from 'node:test'
+import { fileURLToPath } from 'node:url'
 import fc from 'fast-check'
 import {
   checksumsCommand,
@@ -25,7 +26,7 @@ import {
   buildFixture,
   plan
 } from './fixtures/release-assets.mjs'
-import { commitAll, initRepo, json, makeKeys, signEd25519, tempDir, write } from './helpers.mjs'
+import { commitAll, initRepo, json, signEd25519, tempDir, write } from './helpers.mjs'
 
 const require = createRequire(import.meta.url)
 const yaml = require('js-yaml')
@@ -396,7 +397,19 @@ test('演练模式回读 erk collect 写好的计划并核对附件；没有计�
   const planFile = join(dir, 'dist', 'release-plan.json')
   await collectCommand(artifacts, assets, { planFile, api: fakeApi() })
   const before = readFileSync(planFile, 'utf8')
-  await checksumsCommand(assets, artifacts, { planFile, api: fakeApi() })
+  // CI 的计划模式既不用项目检出也不用上一个 Release。
+  const rehearsal = spawnSync(
+    process.execPath,
+    [
+      fileURLToPath(new URL('../cli.mjs', import.meta.url)),
+      'checksums',
+      assets,
+      '--plan',
+      planFile
+    ],
+    { cwd: tempDir(), encoding: 'utf8' }
+  )
+  assert.equal(rehearsal.status, 0, rehearsal.stderr)
   // 计划不被改写；校验和文件照常生成。
   assert.equal(readFileSync(planFile, 'utf8'), before)
   assert.ok(existsSync(join(assets, 'SHA256SUMS.txt')))

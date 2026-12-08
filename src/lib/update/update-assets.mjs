@@ -22,11 +22,12 @@ import {
 } from './appcast.mjs'
 import { isBuildVersion } from '../plan/build-version.mjs'
 import { defaultTargets } from '../config/config.mjs'
-import { isManifest, manifestName, readManifest } from '../plan/manifest.mjs'
+import { manifestName, readManifest } from '../plan/manifest.mjs'
 import {
   ARTIFACT_PLATFORM,
   CHECKSUMS_FILE,
   artifactNames,
+  buildArtifactFiles,
   installerOf,
   targetArtifacts
 } from '../plan/plan.mjs'
@@ -202,10 +203,7 @@ export async function validateUpdateAssets(
     ...channels.map((channel) => channel.file),
     names.notes
   ]
-  const optional = targets.flatMap((target) => {
-    const artifacts = targetArtifacts(names, target)
-    return artifacts.blockmap ? [artifacts.blockmap] : []
-  })
+  const optional = targets.flatMap((target) => buildArtifactFiles(names, target).optional)
   for (const file of required) {
     const stat = lstatSync(join(directory, file))
     if (!stat.isFile() || stat.size === 0) throw new Error(`附件为空：${file}`)
@@ -293,13 +291,9 @@ export async function prepareUpdateAssets(
         )
       }
       manifests[`${target.platform}-${target.arch}`] = manifest
-      const artifacts = targetArtifacts(names, target)
-      const installer = installerOf(artifacts)
-      // 发布说明由 afterPack 钩子在所有平台写出：它不只是 macOS 的附件。
-      const allowed = installer
-        ? [installer, artifacts.latest, artifacts.blockmap, names.notes]
-        : [artifacts.zip, artifacts.dmg, artifacts.appcast, names.notes]
-      for (const asset of allowed.filter((file) => !file.endsWith('.blockmap'))) {
+      const { required, optional } = buildArtifactFiles(names, target)
+      required.push(names.notes)
+      for (const asset of required) {
         // 缺失与不是普通文件都算缺少：给出的是附件名，而不是底层 ENOENT 的路径。
         if (!lstatSync(join(directory, asset), { throwIfNoEntry: false })?.isFile()) {
           throw new Error(`缺少普通附件：${folder}/${asset}`)
@@ -308,33 +302,27 @@ export async function prepareUpdateAssets(
       if (readFileSync(join(directory, names.notes), 'utf8') !== notes) {
         throw new Error(`各平台更新日志不一致：${folder}/${names.notes}`)
       }
+      const artifacts = targetArtifacts(names, target)
       if (target.platform === 'win32') {
         // 单架构清单先核对元数据；安装包的 SHA-512 在合并后的清单中校验。
         windows.push(
           readChannelYml(directory, {
             file: artifacts.latest,
-            files: [installer],
+            files: [installerOf(artifacts)],
             version: plan.version,
             notes
           })
         )
       }
+      const manifestFile = manifestName(target.platform, target.arch)
       for (const asset of readdirSync(directory)) {
-        // 构建清单随产物一起上传，供发布命令读取；它不进入发布附件。
-        if (isManifest(asset)) {
-          if (asset !== manifestName(target.platform, target.arch)) {
-            throw new Error(`意外 artifact：${folder}/${asset}`)
-          }
-          if (!lstatSync(join(directory, asset)).isFile()) {
-            throw new Error(`附件不是普通文件：${asset}`)
-          }
-          continue
-        }
-        if (!allowed.includes(asset)) throw new Error(`意外 artifact：${folder}/${asset}`)
         const source = join(directory, asset)
+        if (asset !== manifestFile && !required.includes(asset) && !optional.includes(asset)) {
+          throw new Error(`意外 artifact：${folder}/${asset}`)
+        }
         if (!lstatSync(source).isFile()) throw new Error(`附件不是普通文件：${asset}`)
-        // Windows 的各架构清单等所有目标处理完后合并成一份。
-        if (target.platform === 'win32' && asset === artifacts.latest) continue
+        if (asset === manifestFile || (target.platform === 'win32' && asset === artifacts.latest))
+          continue
         // 发布说明由每个构建各带一份，内容一致时只保留一份。
         if (existsSync(join(staging, asset))) {
           if (

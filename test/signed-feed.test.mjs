@@ -1,7 +1,7 @@
 // sparkle.signedFeed：可选的签名更新源。覆盖签名块格式、内容与签名块被改、配置校验。
 import assert from 'node:assert/strict'
 import { randomBytes } from 'node:crypto'
-import { readFileSync, writeFileSync } from 'node:fs'
+import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { test } from 'node:test'
 import { loadKitConfig } from '../src/lib/config/config.mjs'

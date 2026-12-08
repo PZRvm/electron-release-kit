@@ -112,15 +112,9 @@ test('仓库里写死的 src/lib 相对路径都指向存在的文件', () => {
   assert.deepEqual(missing, [])
 })
 
-test('入口里按名字动态取的模块也都还在', () => {
-  // after-pack 钩子按 `../lib/<名字>` 取模块，升级测试的夹具按 `../../src/lib/<名字>` 取，静态搜索看不到。
-  const names = [
-    ...matches(join(ROOT, 'src', 'hooks', 'after-pack.cjs'), /\blib\('([^']+)'\)/g),
-    ...matches(
-      join(ROOT, 'test', 'fixtures', 'upgrade-electron-updater.mjs'),
-      /'((?:[a-z-]+\/)+[a-z-]+\.mjs)'/g
-    )
-  ]
-  assert.ok(names.length >= 7, '没取到动态引用的模块名')
+test('after-pack 钩子按名字动态取的模块都存在', () => {
+  const hook = join(ROOT, 'src', 'hooks', 'after-pack.cjs')
+  const names = matches(hook, /\blib\('([^']+)'\)/g)
+  assert.ok(names.length > 0, '没取到动态引用的模块名')
   for (const name of names) assert.ok(existsSync(join(LIB, name)), `${name} 不存在`)
 })

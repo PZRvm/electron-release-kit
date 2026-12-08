@@ -82,6 +82,16 @@ export function installerOf(artifacts) {
   return artifacts.exe ?? artifacts.appImage
 }
 
+export function buildArtifactFiles(names, target) {
+  const artifacts = targetArtifacts(names, target)
+  return {
+    required: artifacts.zip
+      ? [artifacts.zip, artifacts.dmg, artifacts.appcast]
+      : [installerOf(artifacts), artifacts.latest],
+    optional: artifacts.blockmap ? [artifacts.blockmap] : []
+  }
+}
+
 export function resolvePlan({
   builderConfig = {},
   pkg,

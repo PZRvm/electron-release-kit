@@ -11,7 +11,7 @@ import { test } from 'node:test'
 import fc from 'fast-check'
 import { makeLatestFor, publishRelease } from '../src/lib/release/github-release.mjs'
 import { resolveRepository } from '../src/lib/config/config.mjs'
-import { randomFile, tempDir } from './helpers.mjs'
+import { tempDir } from './helpers.mjs'
 
 const COMMIT = 'a'.repeat(40)
 const sha256 = (bytes) => createHash('sha256').update(bytes).digest('hex')

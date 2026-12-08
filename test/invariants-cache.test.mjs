@@ -5,7 +5,7 @@ import { join } from 'node:path'
 import { test } from 'node:test'
 import { spawnSync } from 'node:child_process'
 import { copyFileSync, existsSync, mkdirSync, readdirSync, rmSync } from 'node:fs'
-import { json, tempDir, testCacheDir } from './helpers.mjs'
+import { tempDir, testCacheDir } from './helpers.mjs'
 import { prepareSparkleSdk, sparklePin } from '../src/lib/sparkle/sparkle-sdk.mjs'
 
 const mac = process.platform === 'darwin' ? test : test.skip
@@ -78,7 +78,6 @@ mac('旧版本 kit 留下的无标记半成品被并发替换时，已返回的�
   }
   // 结束后只留一个带完成标记的目录，没有任何解包 / 挪走 / 下载的临时文件。
   const root = join(cache, 'sparkle-sdk')
-  const archive = `sparkle-${sparklePin.sparkle.version}.tar.xz`
   assert.deepEqual(
     readdirSync(root)
       .filter((name) => !name.endsWith('.tar.xz'))

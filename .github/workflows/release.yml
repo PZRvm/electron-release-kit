@@ -522,11 +522,8 @@ jobs:
       # 演练模式：只生成校验和，并回读发布计划、核对附件——发布任务要做的核对在这里先走一遍。
       - name: 演练模式：只生成校验和，不创建标签和 Release
         if: ${{ inputs.dry-run }}
-        run: node node_modules/electron-release-kit/cli.mjs checksums "$ERK_OUTPUT_DIRECTORY/release-assets" "$ERK_OUTPUT_DIRECTORY/update-artifacts" --plan "$ERK_OUTPUT_DIRECTORY/release-plan.json"
+        run: node node_modules/electron-release-kit/cli.mjs checksums "$ERK_OUTPUT_DIRECTORY/release-assets" --plan "$ERK_OUTPUT_DIRECTORY/release-plan.json"
         working-directory: ${{ inputs.working-directory }}
-        env:
-          # 与 collect 一样要和上一个公开版本比较：令牌只有读权限。
-          GH_TOKEN: ${{ github.token }}
       # 校验过的附件与发布计划交给发布任务。发布计划带着每个附件的大小与 SHA-256，发布任务据此核对。
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:

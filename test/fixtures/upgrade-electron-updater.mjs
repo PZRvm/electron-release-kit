@@ -1,8 +1,9 @@
 #!/usr/bin/env node
-// Windows / Linux 真实升级测试（Kit self-test 的 upgrade-win-linux 任务），在对应架构的 runner 上运行。
+// Kit self-test 的 Windows / Linux 真实升级测试，在对应架构的 runner 上运行。
 // 旧版 1.0.0 与新版 1.0.1 都在本次运行现场构建，使用独立的测试版本号。
 //   build-old  构建旧版
 //   build-new  只构建当前架构的新版；Windows 的两个升级任务共享这两份新版产物。
+//   build-pair 在 Linux 上并行构建旧版和新版。
 //   test       用 kit 的汇总逻辑合并并校验新版的更新清单，起本地服务提供清单与安装包，然后：
 //              反例：把新版的安装包改坏一个字节，electron-updater 必须拒绝（校验和不符），应用仍是旧版；
 //              停发架构的过渡（仅 Windows arm64）：带进来的清单条目让 ARM 设备不被推 x64 的安装包，
@@ -25,6 +26,7 @@ import {
   readdirSync,
   readFileSync,
   readSync,
+  renameSync,
   rmSync,
   statSync,
   writeFileSync,
@@ -35,9 +37,19 @@ import { createRequire } from 'node:module'
 import { homedir } from 'node:os'
 import { basename, dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { loadBuilderConfig } from '../../src/lib/config/builder-config.mjs'
+import { loadKitConfig, resolveTargets } from '../../src/lib/config/config.mjs'
 import { manifestName } from '../../src/lib/plan/manifest.mjs'
-import { artifactNames, installerOf, targetArtifacts } from '../../src/lib/plan/plan.mjs'
-import { installerFolder } from '../../src/lib/update/update-assets.mjs'
+import {
+  artifactNames,
+  buildArtifactFiles,
+  installerOf,
+  readPackage,
+  resolvePlan,
+  targetArtifacts
+} from '../../src/lib/plan/plan.mjs'
+import { readReleaseNotes } from '../../src/lib/update/release-notes.mjs'
+import { installerFolder, prepareUpdateAssets } from '../../src/lib/update/update-assets.mjs'
 
 const REPO = fileURLToPath(new URL('../..', import.meta.url))
 const APP = join(REPO, 'examples', 'plain')
@@ -68,16 +80,19 @@ function fail(message) {
   process.exit(1)
 }
 
-function run(command, args, { cwd } = {}) {
-  const result = spawnSync(command, args, {
-    cwd,
-    stdio: 'inherit',
-    env: { ...process.env, ERK_KIT_CONFIG: TRIAL_CONFIG }
+function runAppScript(file, args = []) {
+  return new Promise((resolve, reject) => {
+    const child = spawn(process.execPath, [join(APP, file), ...args], {
+      cwd: APP,
+      stdio: 'inherit',
+      env: { ...process.env, ERK_KIT_CONFIG: TRIAL_CONFIG }
+    })
+    child.once('error', reject)
+    child.once('close', (code, signal) => {
+      if (code === 0) resolve()
+      else reject(new Error(`${basename(file)} ${args.join(' ')} 失败：${signal ?? code}`))
+    })
   })
-  if (result.status !== 0) {
-    fail(`${basename(command)} ${args.join(' ')} 失败：退出码 ${result.status}`)
-  }
-  return result
 }
 
 const targetOf = (arch) => ({ platform: PLATFORM === 'win' ? 'win32' : 'linux', arch })
@@ -90,40 +105,49 @@ const targetOf = (arch) => ({ platform: PLATFORM === 'win' ? 'win32' : 'linux', 
 function assemble(output, arch, version) {
   const target = targetOf(arch)
   const names = artifactNames(NAME, version)
-  const artifacts = targetArtifacts(names, target)
-  const required = [
-    installerOf(artifacts),
-    artifacts.latest,
-    names.notes,
-    manifestName(target.platform, arch)
-  ]
-  const files = [...required, artifacts.blockmap].filter((file) => existsSync(join(output, file)))
+  const { required, optional } = buildArtifactFiles(names, target)
+  required.push(names.notes, manifestName(target.platform, arch))
   for (const file of required) {
-    if (!files.includes(file)) fail(`构建后没有找到 ${file}：${output}`)
+    if (!existsSync(join(output, file))) fail(`构建后没有找到 ${file}：${output}`)
   }
+  const files = [...required, ...optional.filter((file) => existsSync(join(output, file)))]
   const folder = join(output, installerFolder(target))
   mkdirSync(folder, { recursive: true })
   for (const file of files) copyFileSync(join(output, file), join(folder, file))
   console.log(`已归拢 ${installerFolder(target)}/：${files.join('、')}`)
 }
 
-function build(version, arch, output) {
-  run(
-    process.execPath,
-    [
-      join(APP, 'node_modules', 'electron-release-kit', 'cli.mjs'),
-      'build',
-      `--${PLATFORM}`,
-      `--${arch}`,
-      // 产物放进本次测试自己的目录：不覆盖项目里的 dist。
-      `-c.directories.output=${output}`,
-      `-c.extraMetadata.version=${version}`,
-      '--publish',
-      'never'
-    ],
-    { cwd: APP }
-  )
-  assemble(output, arch, version)
+async function build(release) {
+  const version = release === 'old' ? OLD_VERSION : NEW_VERSION
+  const output = join(WORK, release)
+  await runAppScript('node_modules/electron-release-kit/cli.mjs', [
+    'build',
+    `--${PLATFORM}`,
+    `--${ARCH}`,
+    // 两个版本的打包输出互相隔离，示例应用的编译输出在打包期间只读。
+    `-c.directories.output=${output}`,
+    `-c.extraMetadata.version=${version}`,
+    '--publish',
+    'never'
+  ])
+  assemble(output, ARCH, version)
+}
+
+function placeWindowsArtifacts() {
+  const downloads = join(WORK, 'downloads')
+  if (PLATFORM !== 'win' || !existsSync(downloads)) return
+  for (const [release, arch] of [
+    ['old', ARCH],
+    ['new', 'x64'],
+    ['new', 'arm64']
+  ]) {
+    const parent = join(WORK, release)
+    mkdirSync(parent, { recursive: true })
+    renameSync(
+      join(downloads, `upgrade-win-${release}-${arch}`),
+      join(parent, installerFolder(targetOf(arch)))
+    )
+  }
 }
 
 // ---- test 阶段 ----
@@ -295,24 +319,8 @@ function stopApp(installDir) {
 /** 与 erk collect 相同的汇总与校验：Windows 的两个架构在这里合并成一份 latest.yml。 */
 async function mergeRelease() {
   process.env.ERK_KIT_CONFIG = TRIAL_CONFIG
-  const [
-    { loadKitConfig, resolveTargets },
-    { loadBuilderConfig },
-    { readPackage, resolvePlan },
-    { readReleaseNotes },
-    { prepareUpdateAssets }
-  ] = await Promise.all(
-    [
-      'config/config.mjs',
-      'config/builder-config.mjs',
-      'plan/plan.mjs',
-      'update/release-notes.mjs',
-      'update/update-assets.mjs'
-    ].map((file) => import(new URL(`../../src/lib/${file}`, import.meta.url).href))
-  )
   const { config } = await loadKitConfig(APP)
   const { config: builderConfig } = await loadBuilderConfig(APP)
-  // 版本号取实际构建的版本：package.json 里的版本号被试用配置允许覆盖，这里按覆盖后的算。
   const pkg = readPackage(APP)
   // 版本号取实际构建的版本：package.json 里的版本号被试用配置允许覆盖，这里按覆盖后的算。
   const plan = resolvePlan({
@@ -590,6 +598,7 @@ async function test() {
     fail(`这个阶段要在 ${HOST_PLATFORM[PLATFORM]} 上运行，当前是 ${process.platform}`)
   }
   await linuxRuntime()
+  placeWindowsArtifacts()
   writeTrialConfig()
   mkdirSync(join(WORK, 'logs'), { recursive: true })
   const release = await mergeRelease()
@@ -629,21 +638,15 @@ function writeTrialConfig() {
   )
 }
 
-function prepareBuild() {
-  writeTrialConfig()
-  // 示例应用不带打包器：先把 kit 的主进程模块复制到 out/（与 npm run build 相同，直接调脚本以免依赖 npm 的可执行名）。
-  run(process.execPath, [join(APP, 'scripts', 'build.mjs')], { cwd: APP })
-}
-
-function buildOld() {
-  rmSync(WORK, { recursive: true, force: true })
-  prepareBuild()
-  build(OLD_VERSION, ARCH, join(WORK, 'old'))
-}
-
-function buildNew() {
-  if (!existsSync(TRIAL_CONFIG)) prepareBuild()
-  build(NEW_VERSION, ARCH, join(WORK, 'new'))
+async function buildReleases(releases) {
+  if (releases.includes('old')) rmSync(WORK, { recursive: true, force: true })
+  if (!existsSync(TRIAL_CONFIG)) {
+    writeTrialConfig()
+    await runAppScript('scripts/build.mjs')
+  }
+  // 等两个打包进程都退出再报告失败，保留失败前的完整日志。
+  const results = await Promise.allSettled(releases.map(build))
+  for (const result of results) if (result.status === 'rejected') throw result.reason
 }
 
 const phase = process.argv[2]
@@ -652,10 +655,16 @@ if (!PLATFORM || !HOST_PLATFORM[PLATFORM] || !['x64', 'arm64'].includes(ARCH)) {
 }
 process.env.ERK_CACHE_DIR ||= join(process.env.RUNNER_TEMP || '/tmp', 'erk-cache')
 
-if (phase === 'build-old') buildOld()
-else if (phase === 'build-new') buildNew()
-else if (phase === 'test') test().catch((error) => fail(error.stack || error.message))
-else fail('用法：upgrade-electron-updater.mjs build-old | build-new | test')
+try {
+  if (phase === 'test') await test()
+  else if (phase === 'build-old') await buildReleases(['old'])
+  else if (phase === 'build-new') await buildReleases(['new'])
+  else if (phase === 'build-pair' && PLATFORM === 'linux') await buildReleases(['old', 'new'])
+  else
+    fail('用法：upgrade-electron-updater.mjs build-old | build-new | build-pair（仅 Linux） | test')
+} catch (error) {
+  fail(error.stack || error.message)
+}
 
 /**
  * 停发架构的过渡（只在 Windows arm64 上跑）：这次发布只发 x64、arm64 停发时，带进来的清单里
@@ -734,7 +743,7 @@ async function droppedArchCase({ server, exe, installDir }) {
     stopApp(installDir)
     // 正例的升级把安装目录变成了 1.0.1；反证要看的是“上一版设备被推 x64”，先装回旧版 1.0.0。
     installOld()
-    const pid2 = launch(exe, join(WORK, 'logs', 'dropped-control.log'))
+    launch(exe, join(WORK, 'logs', 'dropped-control.log'))
     const controlEvents = await waitForEvents(
       join(WORK, 'logs', 'dropped-control.log'),
       (list) =>

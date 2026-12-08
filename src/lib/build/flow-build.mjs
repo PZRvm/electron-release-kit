@@ -28,13 +28,7 @@ import { assertSerializableConfig } from '../config/builder-config.mjs'
 import { ED_KEY } from '../sparkle/keys.mjs'
 import { manifestPath, readManifest } from '../plan/manifest.mjs'
 import { assertUpdateSource } from '../update/update-source.mjs'
-import {
-  artifactNames,
-  artifactTemplates,
-  installerOf,
-  loadPlan,
-  targetArtifacts
-} from '../plan/plan.mjs'
+import { artifactNames, artifactTemplates, buildArtifactFiles, loadPlan } from '../plan/plan.mjs'
 import { readPlanReleaseNotes, readReleaseNotes } from '../update/release-notes.mjs'
 import { compareVersions } from '../plan/version-compare.mjs'
 import {
@@ -727,20 +721,13 @@ export async function artifactListCommand(platform, arch, configPath, buildId) {
     })
   }
   const { plan: built } = loadBuiltPlan(scoped, platform, arch)
-  const artifacts = targetArtifacts(built.artifacts, { platform, arch })
-  const installer = installerOf(artifacts)
-  // 发布说明由 afterPack 钩子在每个平台的输出目录里写出，每个目标都要上传。
+  const { required, optional } = buildArtifactFiles(built.artifacts, { platform, arch })
   const files = [
-    ...(platform === 'darwin'
-      ? [artifacts.zip, artifacts.dmg, artifacts.appcast]
-      : [
-          installer,
-          artifacts.latest,
-          ...(existsSync(join(built.outDir, artifacts.blockmap)) ? [artifacts.blockmap] : [])
-        ]),
-    built.artifacts.notes
+    ...required,
+    ...optional.filter((file) => existsSync(join(built.outDir, file))),
+    built.artifacts.notes,
+    relative(built.outDir, manifestPath(built.outDir, platform, arch))
   ]
-  files.push(relative(built.outDir, manifestPath(built.outDir, platform, arch)))
   for (const file of files) {
     if (!statSync(join(built.outDir, file)).isFile()) throw new Error(`缺少构建产物：${file}`)
   }

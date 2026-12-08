@@ -437,7 +437,7 @@ function assertPlist(entries, target, message) {
 
 /** 核对更新 ZIP 里应用的 Info.plist 与主程序：它们必须与被签名的目标完全一致。 */
 export function validateArchive(file, expected) {
-  const { zip, info, entries } = appInfoPlist(file)
+  const { info, entries } = appInfoPlist(file)
   assertPlist(
     entries,
     expected,

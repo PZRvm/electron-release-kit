@@ -7,6 +7,7 @@ import { copyFileSync, cpSync, mkdirSync, readFileSync, readdirSync } from 'node
 import { basename, join } from 'node:path'
 import { createRequire } from 'node:module'
 import { test } from 'node:test'
+import fc from 'fast-check'
 import {
   assertManifestMatchesArchive,
   generateAppcast,
@@ -75,7 +76,6 @@ function withKeys(t) {
 }
 
 // 布尔写成 <true/>，整数写 <integer>，其它数字写 <real>，其余写 <string>——与 kit 写 Info.plist 的类型一一对应。
-// 值写成 { raw } 时原样放进 XML，用来构造类型不对等的 plist。
 function plist(entries) {
   const body = Object.entries(entries)
     .map(([key, value]) => {
@@ -87,7 +87,7 @@ function plist(entries) {
             : typeof value === 'number'
               ? `<real>${value}</real>`
               : `<string>${value}</string>`
-      return `  <key>${key}</key>${value?.raw ?? element}\n`
+      return `  <key>${key}</key>${element}\n`
     })
     .join('')
   return `<?xml version="1.0" encoding="UTF-8"?>\n<plist version="1.0">\n<dict>\n${body}</dict>\n</plist>\n`
@@ -208,22 +208,6 @@ mac('归档内应用的 Info.plist 与清单不一致时拒绝签名', (t) => {
   assert.equal(readdirSync(outDir).includes('appcast-arm64.xml'), false)
 })
 
-mac('归档应用的 CFBundleIdentifier 与计划里的 appId 不一致时拒绝', (t) => {
-  const keys = withKeys(t)
-  const source = manifest(keys)
-  const { projectDir, outDir } = dist()
-  fakeUpdateZip(outDir, {
-    arch: 'arm64',
-    binaryArch: 'arm64',
-    entries: plistEntries(source, { CFBundleIdentifier: 'com.octo.other' })
-  })
-  assert.throws(
-    () => generateAppcast(outDir, appcastTarget(plan(projectDir), source, 'arm64', notes)),
-    /归档应用的 CFBundleIdentifier/
-  )
-  assert.equal(readdirSync(outDir).includes('appcast-arm64.xml'), false)
-})
-
 mac('appcast 的发布时间取自清单：同一份清单与归档两次签发逐字节相同，改动后被拒绝', (t) => {
   const keys = withKeys(t)
   const source = manifest(keys)
@@ -242,82 +226,70 @@ mac('appcast 的发布时间取自清单：同一份清单与归档两次签发�
   assert.throws(() => validateAppcast(outDir, target), /appcast 格式、版本或 URL 不符/)
 })
 
-mac('validateArchive 不带 appId 时不比对 CFBundleIdentifier：已发布的对外接口保持兼容', (t) => {
-  const keys = withKeys(t)
-  const source = manifest(keys)
+// 2526c4d / 6c4681f / 0ef4f2e：发布与汇总按同一张表比较值和类型，旧调用方可省略 appId。
+test('属性：归档的应用 ID、数值和布尔类型按构建清单核对', () => {
+  const keys = makeKeys()
   const { projectDir, outDir } = dist()
-  // 换了包的 ZIP：Info.plist 里的 CFBundleIdentifier 与清单的 appId 不同。
-  const zip = fakeUpdateZip(outDir, {
-    arch: 'arm64',
-    binaryArch: 'arm64',
-    entries: plistEntries(source, { CFBundleIdentifier: 'com.octo.other' })
-  })
+  const buildPlan = plan(projectDir)
+  fc.assert(
+    fc.property(
+      fc.constantFrom('arm64', 'x64'),
+      fc.nat(10_000),
+      fc.integer({ min: -1000, max: 1000 }),
+      fc.boolean(),
+      (arch, id, whole, enabled) => {
+        const source = manifest(keys)
+        Object.assign(source.sparkle.policy, {
+          SUEnableAutomaticChecks: enabled,
+          SURatio: whole + 0.5,
+          SULimit: whole
+        })
+        const target = appcastTarget(buildPlan, source, arch, notes)
+        const zipWith = (overrides) =>
+          fakeUpdateZip(outDir, {
+            arch,
+            binaryArch: arch,
+            entries: plistEntries(source, overrides)
+          })
+        const zip = zipWith()
+        validateArchive(zip, target)
+        assertManifestMatchesArchive(zip, source)
+        zipWith({ CFBundleIdentifier: `com.octo.case${id}` })
+        validateArchive(zip, { ...target, appId: undefined })
+        assert.throws(() => validateArchive(zip, target), /CFBundleIdentifier/)
+        assert.throws(() => assertManifestMatchesArchive(zip, source), /CFBundleIdentifier/)
+        zipWith({ SUEnableAutomaticChecks: String(enabled) })
+        assert.throws(() => validateArchive(zip, target), /SUEnableAutomaticChecks/)
+        assert.throws(() => assertManifestMatchesArchive(zip, source), /SUEnableAutomaticChecks/)
+      }
+    ),
+    {
+      numRuns: 20,
+      examples: [
+        ['arm64', 0, 1, false],
+        ['x64', 1, -1, true]
+      ]
+    }
+  )
+})
+
+test('归档只接受一个顶层应用包、合法的主程序路径和声明的架构', () => {
+  const source = manifest(makeKeys())
+  const { projectDir, outDir } = dist()
   const target = appcastTarget(plan(projectDir), source, 'arm64', notes)
-  // 目标不带 appId（已发布的接口里没有这个字段）：不比对这一项，照常通过。
-  validateArchive(zip, { ...target, appId: undefined })
-  // kit 的发布流程总是带 appId：同一个 ZIP 被拒绝。
-  assert.throws(() => validateArchive(zip, target), /归档应用的 CFBundleIdentifier/)
-})
-
-mac('sparkle.infoPlist 里的非整数数字照常通过归档校验', (t) => {
-  const keys = withKeys(t)
-  const source = manifest(keys)
-  source.sparkle.policy = { ...source.sparkle.policy, SURatio: 1.5, SULimit: 3 }
-  const { projectDir, outDir } = dist()
-  fakeUpdateZip(outDir, { arch: 'arm64', binaryArch: 'arm64', entries: plistEntries(source) })
-  // 以前拿 plutil 的输出与字符串比对：浮点数被印成 1.500000，永远对不上，配了非整数数字的构建在收尾时必然失败。
-  assert.equal(
-    generateAppcast(outDir, appcastTarget(plan(projectDir), source, 'arm64', notes)),
-    'appcast-arm64.xml'
-  )
-})
-
-mac('plist 里的类型与清单不一致时拒绝：字符串 "false" 不是布尔 false', (t) => {
-  const keys = withKeys(t)
-  const source = manifest(keys)
-  const { projectDir, outDir } = dist()
-  fakeUpdateZip(outDir, {
-    arch: 'arm64',
-    binaryArch: 'arm64',
-    entries: plistEntries(source, {
-      SUEnableAutomaticChecks: { raw: '<string>false</string>' }
+  for (const [options, reason] of [
+    [{ extraApps: ['Other App.app'] }, /唯一的顶层应用包/],
+    [{ entries: plistEntries(source, { CFBundleExecutable: 'Demo/App' }) }, /无效的主程序路径/],
+    [{ binaryArch: 'x64' }, /归档主程序架构不匹配/]
+  ]) {
+    const file = fakeUpdateZip(outDir, {
+      arch: 'arm64',
+      binaryArch: 'arm64',
+      entries: plistEntries(source),
+      ...options
     })
-  })
-  assert.throws(
-    () => generateAppcast(outDir, appcastTarget(plan(projectDir), source, 'arm64', notes)),
-    /归档应用的 SUEnableAutomaticChecks 与签名目标不一致/
-  )
-})
-
-mac('更新 ZIP 里有不止一个顶层应用包时拒绝', (t) => {
-  const keys = withKeys(t)
-  const source = manifest(keys)
-  const { projectDir, outDir } = dist()
-  fakeUpdateZip(outDir, {
-    arch: 'arm64',
-    binaryArch: 'arm64',
-    entries: plistEntries(source),
-    extraApps: ['Other App.app']
-  })
-  assert.throws(
-    () => generateAppcast(outDir, appcastTarget(plan(projectDir), source, 'arm64', notes)),
-    /更新 ZIP 必须包含唯一的顶层应用包/
-  )
-})
-
-mac('Info.plist 里的主程序名带路径分隔符时拒绝', (t) => {
-  const keys = withKeys(t)
-  const source = manifest(keys)
-  const { projectDir, outDir } = dist()
-  fakeUpdateZip(outDir, {
-    arch: 'arm64',
-    binaryArch: 'arm64',
-    entries: plistEntries(source, { CFBundleExecutable: 'Demo/App' })
-  })
-  assert.throws(
-    () => generateAppcast(outDir, appcastTarget(plan(projectDir), source, 'arm64', notes)),
-    /无效的主程序路径/
-  )
+    assert.throws(() => validateArchive(file, target), reason)
+  }
 })
 
 mac('Info.plist 由 PlistBuddy 写出时照常通过：带 DOCTYPE、实体与嵌套字典', (t) => {
@@ -362,17 +334,6 @@ mac('Info.plist 由 PlistBuddy 写出时照常通过：带 DOCTYPE、实体与�
   assert.equal(
     generateAppcast(outDir, appcastTarget(plan(projectDir), source, 'arm64', notes)),
     'appcast-arm64.xml'
-  )
-})
-
-mac('归档主程序的架构与目标不一致时拒绝', (t) => {
-  const keys = withKeys(t)
-  const source = manifest(keys)
-  const { projectDir, outDir } = dist()
-  fakeUpdateZip(outDir, { arch: 'arm64', binaryArch: 'x64', entries: plistEntries(source) })
-  assert.throws(
-    () => generateAppcast(outDir, appcastTarget(plan(projectDir), source, 'arm64', notes)),
-    /归档主程序架构不匹配/
   )
 })
 

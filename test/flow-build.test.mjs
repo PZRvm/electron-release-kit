@@ -41,7 +41,6 @@ import { commitAll, initRepo, json, tempDir, write } from './helpers.mjs'
 // CLI 的控制台输出改道到 stderr（PR #16 同款）：结果通道（stdout）只留测试帧，
 // runner 把 stderr 按 test:stderr 原样展示，结论不变。用例内部的捕获侦听在此之后
 // 赋值、恢复时拿到的也是这份改道后的函数，链路不受影响。
-const cliLog = console.log
 console.log = (...args) => process.stderr.write(`${format(...args)}\n`)
 
 const require = createRequire(import.meta.url)

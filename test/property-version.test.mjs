@@ -13,7 +13,6 @@ import { kitVersion } from '../src/lib/sparkle/sparkle-sdk.mjs'
 import { getCliMessages, SUPPORTED_LOCALES } from '../src/lib/cli/i18n.mjs'
 import { WORKFLOW_CAPABILITIES, workflowCheckCommand } from '../src/lib/build/flow-build.mjs'
 import { renderWorkflow, resolveWorkflowRef } from '../src/lib/cli/tools.mjs'
-import { tempDir } from './helpers.mjs'
 
 const require = createRequire(import.meta.url)
 const yaml = require('js-yaml')
@@ -93,7 +92,6 @@ test('属性（隐患 26）：能力声明里认识的名字不拦截，不认�
       (pairs) => {
         const requires = pairs.map(([name, v]) => (v == null ? name : `${name}@1.${v}.0`)).join(',')
         const unknown = pairs.filter(([name]) => !WORKFLOW_CAPABILITIES.has(name))
-        const dir = tempDir('erk-prop-cap-')
         const previous = {
           MAJOR: process.env.ERK_WORKFLOW_MAJOR,
           REQUIRES: process.env.ERK_WORKFLOW_REQUIRES

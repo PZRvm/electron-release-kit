@@ -2,15 +2,7 @@
 // 以前这一段只有读源码的断言；这里用一个最小的应用包实际跑一遍，清单里的每个字段、plist 里的每个键都有出处。
 import assert from 'node:assert/strict'
 import { execFileSync, spawnSync } from 'node:child_process'
-import {
-  copyFileSync,
-  existsSync,
-  mkdirSync,
-  readdirSync,
-  readFileSync,
-  rmSync,
-  writeFileSync
-} from 'node:fs'
+import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 import { test } from 'node:test'
 import { defaultConfig } from '../src/lib/config/config.mjs'

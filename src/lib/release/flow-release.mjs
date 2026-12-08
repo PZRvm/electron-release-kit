@@ -33,33 +33,24 @@ const PLATFORM_LABELS = {
   'linux-arm64': 'Linux arm64（AppImage）'
 }
 
-async function loadReleaseContext() {
+async function loadReleaseContext(artifactsDir, api, { collecting = false } = {}) {
   const context = await loadPlan()
-  return {
-    ...context,
-    body: readPlanReleaseNotes(context).body,
-    targets: resolveTargets(context.kitConfig)
-  }
-}
-
-// appcast 的最低系统版本与发布时间以各构建写下的清单为准；带构建号时还有构建版本（应用的 CFBundleVersion）。
-function appcastsFrom(artifactsDir, targets) {
+  const targets = resolveTargets(context.kitConfig)
+  const body = readPlanReleaseNotes(context).body
+  // 私有仓库发不出自动更新；汇总在访问历史发布、写输出之前就拒绝。
+  if (collecting) assertPublicRepository(api, context.plan.repository)
   const appcasts = {}
-  for (const target of targets) {
-    if (target.platform !== 'darwin') continue
-    const folder = installerDirectory(artifactsDir, target, targets.length)
-    const file = manifestPath(folder, target.platform, target.arch)
-    if (!existsSync(file)) continue
-    const manifest = JSON.parse(readFileSync(file, 'utf8'))
-    appcasts[target.arch] = {
-      minimumSystemVersion: manifest.minimumSystemVersion,
-      builtAt: manifest.builtAt,
-      buildVersion: manifest.buildVersion,
-      // signedFeed 打开时，appcast 校验要求签名块存在；这一项也从构建清单来。
-      ...(manifest.sparkle?.signedFeed === true && { sparkle: { signedFeed: true } })
+  if (artifactsDir) {
+    const root = resolve(artifactsDir)
+    for (const target of targets) {
+      if (target.platform !== 'darwin') continue
+      const folder = installerDirectory(root, target, targets.length)
+      const file = manifestPath(folder, target.platform, target.arch)
+      if (existsSync(file)) appcasts[target.arch] = JSON.parse(readFileSync(file, 'utf8'))
     }
   }
-  return appcasts
+  const release = { ...context, body, targets, appcasts }
+  return { ...release, compatibility: checkClientCompatibility(release, api) }
 }
 
 /** Release 正文：发布说明加页脚，安装包清单取自声明的目标。 */
@@ -76,12 +67,9 @@ function releaseBodyOf(context, commit) {
   })
 }
 
-const appcastsFor = (artifactsDir, context) =>
-  artifactsDir ? appcastsFrom(resolve(artifactsDir), context.targets) : {}
-
 // 与上一个公开版本比较：停发某个架构、提高 macOS 的最低系统版本，都会让老客户端收不到更新，默认拒绝。
-function checkClientCompatibility(context, appcasts, api) {
-  const { plan, targets, kitConfig } = context
+function checkClientCompatibility(context, api) {
+  const { plan, targets, kitConfig, appcasts } = context
   const result = checkCompatibility({
     repository: plan.repository,
     version: plan.version,
@@ -104,24 +92,19 @@ function checkClientCompatibility(context, appcasts, api) {
 }
 
 /** 把“发布什么、发到哪里”写成发布计划：带写权限的发布任务只认它，不检出项目、不运行项目代码。 */
-async function writePlan(
-  planFile,
-  context,
-  appcasts,
-  { directory, files, compatibility, carried }
-) {
+async function writePlan(planFile, context, { directory, files, carried }) {
+  const { appcasts, compatibility, plan, targets } = context
   // previousRelease 是整个 Release 对象：附件清单已经是它的内容，计划里只记结论。
   const recorded = compatibility && {
     previous: compatibility.previous,
     dropped: compatibility.dropped,
     raised: compatibility.raised
   }
-  const { plan } = context
   const commit = git(['rev-parse', 'HEAD'])
   // 带构建号的 macOS 目标：记下各架构的构建版本（应用的 CFBundleVersion）。不带构建号时没有这一项，
   // 发布计划与以前逐字节相同。
   const buildVersions = Object.fromEntries(
-    context.targets.flatMap(({ id, platform, arch }) =>
+    targets.flatMap(({ id, platform, arch }) =>
       platform === 'darwin' && typeof appcasts[arch]?.buildVersion === 'string'
         ? [[id, appcasts[arch].buildVersion]]
         : []
@@ -136,7 +119,7 @@ async function writePlan(
     productName: plan.productName,
     commit,
     body: releaseBodyOf(context, commit),
-    targets: context.targets.map((target) => target.id),
+    targets: targets.map((target) => target.id),
     compatibility: recorded,
     carried: carried?.carried,
     ...(Object.keys(buildVersions).length && { buildVersions })
@@ -148,13 +131,8 @@ async function writePlan(
  * planFile 给出时再写一份发布计划，供带写权限的发布任务使用。
  */
 export async function collectCommand(input, output, { planFile, api = createApi(), run } = {}) {
-  const context = await loadReleaseContext()
-  const { plan, body, targets } = context
-  // 私有仓库发不出自动更新：在写任何输出之前明确拒绝（与兼容性检查一样，只用读权限的令牌）。
-  assertPublicRepository(api, plan.repository)
-  // 先与上一个公开版本比较：不通过时不产生任何输出，也不留下半成品。
-  const appcasts = appcastsFor(input, context)
-  const compatibility = checkClientCompatibility(context, appcasts, api)
+  const context = await loadReleaseContext(input, api, { collecting: true })
+  const { plan, body, targets, compatibility } = context
   // signedFeed 与“提高最低系统版本”的组合不支持：插入上一版条目需要重签更新源，汇总步骤没有私钥。
   if (compatibility.raised.length && context.kitConfig.sparkle.signedFeed) {
     throw new Error(
@@ -179,12 +157,7 @@ export async function collectCommand(input, output, { planFile, api = createApi(
     assets = (await prepareUpdateAssets(resolve(input), outputDir, plan, body, targets, carried))
       .assets
     if (planFile) {
-      await writePlan(planFile, context, appcasts, {
-        directory: outputDir,
-        files: assets,
-        compatibility,
-        carried
-      })
+      await writePlan(planFile, context, { directory: outputDir, files: assets, carried })
     }
   } finally {
     rmSync(carriedDir, { recursive: true, force: true })
@@ -198,39 +171,37 @@ export async function collectCommand(input, output, { planFile, api = createApi(
   }
 }
 
-/**
- * 发布前的全部准备（不带计划文件的发布路径）：校验附件、兼容性检查、定位提交、生成 Release 正文。
- * 演练与正式发布共用这一段，发布路径上的错误才会在演练里提前暴露。
- */
+/** 校验直接发布所用的附件，也支持在本地没有发布计划时演练。 */
 async function preparePublish(directory, artifactsDir, api) {
-  const context = await loadReleaseContext()
-  const appcasts = appcastsFor(artifactsDir, context)
-  const compatibility = checkClientCompatibility(context, appcasts, api)
-  // 校验放行的停发/提高：目录里带着过渡产物与上一版条目（erk collect 放进去的）。
+  const context = await loadReleaseContext(artifactsDir, api)
+  const { plan, body, targets, appcasts, compatibility } = context
   const carried = await carryoverForValidation({
     api,
-    repository: context.plan.repository,
+    repository: plan.repository,
     compatibility,
-    plan: context.plan,
-    targets: context.targets
+    plan,
+    targets
   })
   const files = await validateUpdateAssets(directory, {
-    plan: context.plan,
-    notes: context.body,
-    targets: context.targets,
+    plan,
+    notes: body,
+    targets,
     appcasts,
     carried
   })
-  const commit = git(['rev-parse', 'HEAD'])
-  return {
-    ...context,
-    appcasts,
-    files,
-    compatibility,
-    carried,
-    commit,
-    releaseBody: releaseBodyOf(context, commit)
+  return { ...context, files, carried }
+}
+
+/** 演练和正式发布共用同一份计划校验。 */
+async function verifiedRelease(directory, planFile) {
+  const plan = readReleasePlan(planFile)
+  if (plan.kitVersion.split('.')[0] !== kitVersion.split('.')[0]) {
+    throw new Error(
+      `发布计划由 electron-release-kit ${plan.kitVersion} 生成，执行发布的是 ${kitVersion}：两者的大版本必须相同`
+    )
   }
+  const verified = await verifyPlannedAssets(directory, plan)
+  return { plan, verified }
 }
 
 /**
@@ -243,25 +214,30 @@ export async function checksumsCommand(
   { planFile, api = createApi() } = {}
 ) {
   const output = resolve(directory)
-  const context = await preparePublish(output, artifactsDir, api)
   const planPath = planFile && resolve(planFile)
-  // 复用同一次校验得到的摘要，避免为校验和再把安装包读一遍。
-  const verified =
-    planPath && existsSync(planPath)
-      ? await verifyPlannedAssets(output, readReleasePlan(planPath))
-      : undefined
-  const assets = await collectAssets(output, context.files, verified)
+  const hasPlan = planPath && existsSync(planPath)
+  // collect 已经核对渠道清单与签名。仅给出已有计划时，演练与正式发布一样只认计划和附件。
+  const context = artifactsDir || !hasPlan ? await preparePublish(output, artifactsDir, api) : null
   let planned = null
-  if (verified) {
+  let assets
+  if (hasPlan) {
+    const { plan, verified } = await verifiedRelease(output, planPath)
+    assets = await collectAssets(
+      output,
+      context?.files ?? plan.files.map((file) => file.name),
+      verified
+    )
     console.log(`[erk] 发布计划与附件核对一致：${planFile}`)
-  } else if (planPath) {
-    planned = await writePlan(planPath, context, context.appcasts, {
-      directory: output,
-      files: context.files,
-      compatibility: context.compatibility,
-      carried: context.carried
-    })
-    console.log(`[erk] 已写出发布计划：${planFile}`)
+  } else {
+    assets = await collectAssets(output, context.files)
+    if (planPath) {
+      planned = await writePlan(planPath, context, {
+        directory: output,
+        files: context.files,
+        carried: context.carried
+      })
+      console.log(`[erk] 已写出发布计划：${planFile}`)
+    }
   }
   console.log(`[erk] 已生成 SHA256SUMS.txt，共 ${assets.length} 个附件（演练模式，未发布）`)
   return planned
@@ -273,17 +249,9 @@ export async function publishCommand(
   artifactsDir,
   { publish = publishRelease, api = createApi(), planFile } = {}
 ) {
+  const output = resolve(directory)
   if (planFile) {
-    // 计划模式：不读项目配置、不依赖项目安装的依赖，只认计划文件与核对过的附件。
-    const plan = readReleasePlan(resolve(planFile))
-    const major = kitVersion.split('.')[0]
-    if (plan.kitVersion.split('.')[0] !== major) {
-      throw new Error(
-        `发布计划由 electron-release-kit ${plan.kitVersion} 生成，执行发布的是 ${kitVersion}：两者的大版本必须相同`
-      )
-    }
-    const output = resolve(directory)
-    const verified = await verifyPlannedAssets(output, plan)
+    const { plan, verified } = await verifiedRelease(output, resolve(planFile))
     return publish({
       directory: output,
       files: plan.files.map((entry) => entry.name),
@@ -296,19 +264,17 @@ export async function publishCommand(
       api
     })
   }
-  const { plan, files, commit, releaseBody } = await preparePublish(
-    resolve(directory),
-    artifactsDir,
-    api
-  )
+  const context = await preparePublish(output, artifactsDir, api)
+  const { plan, files } = context
+  const commit = git(['rev-parse', 'HEAD'])
   return publish({
-    directory: resolve(directory),
+    directory: output,
     files,
     repository: plan.repository,
     commit,
     version: plan.version,
     productName: plan.productName,
-    body: releaseBody,
+    body: releaseBodyOf(context, commit),
     api
   })
 }

@@ -390,7 +390,6 @@ test('提高最低系统版本：上一版 appcast 不是规范格式时拒绝�
 
 test('停发 win-arm64：条目并进这次的 latest.yml；整个 Windows 停发时清单原样带进来', async () => {
   const x64 = { id: 'win-x64', platform: 'win32', arch: 'x64' }
-  const arm64 = { id: 'win-arm64', platform: 'win32', arch: 'arm64' }
   const names = { x64: fixture.names.exe, arm64: `${NAME}-${PREVIOUS}-win-arm64-setup.exe` }
   const exe = randomBytes(1024)
   const entry = (url, bytes) => ({

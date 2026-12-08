@@ -4,7 +4,7 @@
 //   examples/plain/src/electron-updater-check.js  应用内的开关：让 electron-updater 指向本地服务做升级演练
 import assert from 'node:assert/strict'
 import { EventEmitter } from 'node:events'
-import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
+import { readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
