@@ -223,7 +223,7 @@
 - [x] 架构测试：`src/lib` 的目录结构与依赖方向，写死的 `src/lib` 路径都指向存在的文件（1.4.0 起）
 - [x] 文档同步测试：工作流的每个输入与机密、每个配置项、每个发布目标都在三语文档里有说明（1.4.0 起）
 - [x] 签名自测（`selftest-signing.yml`）：用现场生成的自签证书走一遍带证书的打包（1.4.0 起）
-- [x] 单平台自测（`selftest-single-platform.yml`）：只发 Windows、不配任何 Sparkle 密钥的发布演练（1.4.0 起）
+- [x] 单平台自测：只发 Windows、不配任何 Sparkle 密钥的发布演练，并入 Kit self-test 的同一次运行（`release.yml` 的 `artifact-name-prefix` 区分产物；1.4.0 起）
 - [x] 按改动路径取舍（`selftest-paths.yml`）：只改文档、许可证或 Prettier 配置时，跳过构建、发布演练和真实升级（1.4.0 起）
 - [x] 自测提速：缓存 Electron 下载目录、演练与单元测试并行、Windows 升级包并行构建（1.4.0 起）
 - [x] 性能基准脚本 `test/bench/speed.mjs`：给 `erk` 启动、汇总 / 演练 / 发布各阶段、macOS 收尾计时（1.4.0 起）
