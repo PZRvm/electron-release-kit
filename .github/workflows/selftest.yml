@@ -208,6 +208,9 @@ jobs:
   upgrade-macos:
     name: macOS 真实升级（1.0.0 → 1.0.1）
     needs: [keys]
+    # PR 上跳过：每个 PR 起一个 macos-15 runner 跑完整升级演练太贵；篡改反例与签名更新源的覆盖
+    # 在推送 main 与手动运行时同样执行，发布打标签前在 main 上必跑过。
+    if: github.event_name != 'pull_request'
     runs-on: macos-15
     timeout-minutes: 60
     env:
