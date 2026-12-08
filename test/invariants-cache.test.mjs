@@ -1,5 +1,4 @@
 // 不变量 21 的补充回归：旧版本 kit 留下的无标记半成品被并发替换时的安全。
-// 调查与确定性复现见 .zcode/handoff/phase2/T4/report.md（交接材料，不进 git）。
 import assert from 'node:assert/strict'
 import { join } from 'node:path'
 import { test } from 'node:test'

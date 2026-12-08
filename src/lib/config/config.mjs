@@ -10,10 +10,10 @@ export const CONFIG_FILES = [
   'release-kit.config.json'
 ]
 // 版本已被占用时，仅这些路径有变化视为纯文档改动，不要求新版本。
-export const DEFAULT_RELEASE_INPUTS_IGNORE = ['**/*.md', 'docs/**', '.github/**', 'LICENSE']
+const DEFAULT_RELEASE_INPUTS_IGNORE = ['**/*.md', 'docs/**', '.github/**', 'LICENSE']
 // 可直接用于安装包文件名的包名：不带作用域、URL 安全。
-export const BASE_NAME = /^[A-Za-z0-9][A-Za-z0-9._-]*$/
-export const SMOKE_MODES = ['warn', 'required', 'off']
+const BASE_NAME = /^[A-Za-z0-9][A-Za-z0-9._-]*$/
+const SMOKE_MODES = ['warn', 'required', 'off']
 
 /**
  * 安装包文件名用的包名：release-kit.config 的 artifacts.baseName 优先，其次是 package.json 的 name。
@@ -199,7 +199,7 @@ async function loadConfigModule(file) {
 }
 
 // 试用构建用另一份配置（例如允许版本号覆盖、允许非 HTTPS 的更新源）时，用这个环境变量指定。
-export const KIT_CONFIG_ENV = 'ERK_KIT_CONFIG'
+const KIT_CONFIG_ENV = 'ERK_KIT_CONFIG'
 
 /** 读取项目根目录下的 release-kit.config.*，不存在时全部使用默认值。ERK_KIT_CONFIG 可指定另一份文件。 */
 export async function loadKitConfig(projectDir = process.cwd()) {

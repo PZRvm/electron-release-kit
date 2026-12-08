@@ -23,7 +23,7 @@ export const kitVersion = kitPkg.version
 export const sparklePin = JSON.parse(
   readFileSync(new URL('../../../sdk/sparkle.json', import.meta.url), 'utf8')
 )
-export const BRIDGE_SOURCE = join(kitRoot, 'native', 'sparkle', 'bridge.m')
+const BRIDGE_SOURCE = join(kitRoot, 'native', 'sparkle', 'bridge.m')
 export const STABLE_VERSION = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/
 export const ARCHS = ['arm64', 'x64']
 
@@ -350,7 +350,7 @@ export function runAsNodeEnabled(executable) {
 }
 
 // kit 自带桥对 JavaScript 暴露的接口；自定义桥的接口由项目自己定义，不按这套检查。
-export const KIT_BRIDGE_EXPORTS = ['init', 'checkForUpdates', 'canCheckForUpdates']
+const KIT_BRIDGE_EXPORTS = ['init', 'checkForUpdates', 'canCheckForUpdates']
 
 /**
  * 让 Electron 加载 bridge.node，证明用钉死 headers 编译出的桥能在目标的 Electron 上加载。

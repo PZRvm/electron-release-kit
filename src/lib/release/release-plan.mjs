@@ -8,7 +8,7 @@ import { TARGETS, isPlainObject } from '../config/config.mjs'
 import { STABLE_VERSION, hashFile, kitVersion } from '../sparkle/sparkle-sdk.mjs'
 import { CHECKSUMS_FILE } from '../plan/plan.mjs'
 
-export const PLAN_VERSION = 1
+const PLAN_VERSION = 1
 
 const MAC_TARGETS = TARGETS.filter((target) => target.platform === 'darwin').map(
   (target) => target.id

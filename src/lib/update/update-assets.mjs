@@ -37,7 +37,7 @@ const requireKit = createRequire(import.meta.url)
 // js-yaml 到真正读写清单时才加载：version 等门禁命令在 npm ci 之前运行，那时还没有第三方包。
 const yaml = () => requireKit('js-yaml')
 
-export const installerPrefix = 'installer-'
+const installerPrefix = 'installer-'
 // 产物目录与工作流上传的 artifact 同名。
 export function installerFolder(target) {
   return `${installerPrefix}${ARTIFACT_PLATFORM[target.platform]}-${target.arch}`

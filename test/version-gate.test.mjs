@@ -5,10 +5,9 @@ import { delimiter, join } from 'node:path'
 import { test } from 'node:test'
 import fc from 'fast-check'
 import { defaultConfig } from '../src/lib/config/config.mjs'
-import { versionCommand } from '../src/lib/release/flow-release.mjs'
 import { kitRoot } from '../src/lib/sparkle/sparkle-sdk.mjs'
 import * as versionGate from '../src/lib/release/version-gate.mjs'
-import { checkVersion } from '../src/lib/release/version-gate.mjs'
+import { checkVersion, versionCommand } from '../src/lib/release/version-gate.mjs'
 import { commitAll, gitIn, initRepo, json, tempDir, write } from './helpers.mjs'
 
 function project(version = '1.0.0') {

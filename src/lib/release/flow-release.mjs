@@ -22,7 +22,6 @@ import {
   prepareUpdateAssets,
   validateUpdateAssets
 } from '../update/update-assets.mjs'
-export { versionCommand } from './version-gate.mjs'
 
 const PLATFORM_LABELS = {
   'darwin-arm64': 'macOS Apple Silicon（arm64）',

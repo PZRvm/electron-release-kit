@@ -34,7 +34,6 @@ export const TWO_TARGETS = resolveTargets({ targets: ['mac-arm64', 'win-x64'] })
 export const MAC_ONLY = resolveTargets({ targets: ['mac-arm64', 'mac-x64'] })
 export const WIN_ONLY = resolveTargets({ targets: ['win-x64', 'win-arm64'] })
 export const LINUX_ONLY = resolveTargets({ targets: ['linux-x64', 'linux-arm64'] })
-export const WIN_LINUX = resolveTargets({ targets: ['win-arm64', 'linux-x64'] })
 // 声明了全部目标的项目。
 export const ALL_TARGETS = resolveTargets({ targets: TARGETS.map((target) => target.id) })
 
@@ -78,10 +77,6 @@ function appZip(arch, manifest) {
     Buffer.concat([header, randomBytes(992)])
   )
   return zip.toBuffer()
-}
-
-export function signFile(keys, file) {
-  return signEd25519(keys.privateKey, readFileSync(file))
 }
 
 /**
@@ -160,7 +155,7 @@ export function buildFixture(options = {}) {
         repository,
         minimumSystemVersion: manifest.minimumSystemVersion,
         length: archive.length,
-        signature: signFile(keys, zip),
+        signature: signEd25519(keys.privateKey, readFileSync(zip)),
         date: BUILT_AT
       })
     )

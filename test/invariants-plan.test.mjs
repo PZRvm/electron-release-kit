@@ -2,9 +2,11 @@
 // 六个目标的文件名对任意合法包名与版本互不冲突。
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
+import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { test } from 'node:test'
 import fc from 'fast-check'
+import { checksumsCommand, publishCommand } from '../src/lib/release/flow-release.mjs'
 import { parseReleasePlan, verifyPlannedAssets } from '../src/lib/release/release-plan.mjs'
 import { artifactNames, artifactTemplates } from '../src/lib/plan/plan.mjs'
 import { tempDir, write } from './helpers.mjs'
@@ -80,6 +82,43 @@ test('属性：每个 macOS 构建版本必须对应一个 appcast 附件', asyn
         /附件清单里没有 appcast/
       )
     })
+  )
+})
+
+// febba16：发布计划绑定实际附件，演练和发布在写出校验和或调用发布器前必须通过同一份核对。
+test('属性：演练与计划发布对一致字节放行，对任意单字节变化拒绝', async (t) => {
+  const directory = tempDir('erk-verified-release-')
+  const attachments = join(directory, 'assets')
+  const name = VALID.files[0].name
+  const file = join(attachments, name)
+  const planFile = join(directory, 'release-plan.json')
+  const checksums = join(attachments, 'SHA256SUMS.txt')
+  const release = t.mock.fn()
+  await fc.assert(
+    fc.asyncProperty(
+      fc.uint8Array({ minLength: 1, maxLength: 512 }),
+      fc.nat(),
+      async (bytes, index) => {
+        const sha256 = createHash('sha256').update(bytes).digest('hex')
+        write(file, Buffer.from(bytes))
+        write(planFile, JSON.stringify({ ...VALID, files: [{ name, size: bytes.length, sha256 }] }))
+        await checksumsCommand(attachments, undefined, { planFile })
+        assert.equal(readFileSync(checksums, 'utf8'), `${sha256}  ${name}\n`)
+        await publishCommand(attachments, undefined, { planFile, publish: release })
+        assert.equal(release.mock.callCount(), 1)
+        release.mock.resetCalls()
+        bytes[index % bytes.length] ^= 1
+        write(file, Buffer.from(bytes))
+        await assert.rejects(checksumsCommand(attachments, undefined, { planFile }), /SHA-256/)
+        await assert.rejects(
+          publishCommand(attachments, undefined, { planFile, publish: release }),
+          /SHA-256/
+        )
+        assert.equal(release.mock.callCount(), 0)
+        assert.equal(readFileSync(checksums, 'utf8'), `${sha256}  ${name}\n`)
+      }
+    ),
+    { numRuns: 16 }
   )
 })
 

@@ -11,7 +11,7 @@ import { compareVersions } from '../plan/version-compare.mjs'
 
 // gh 调用的超时：普通请求 30 秒；上传安装包可能要几分钟。
 // 没有超时的话，网络一卡住整个发布任务会一直挂着，直到被平台终止。
-export const GH_TIMEOUT_MS = { default: 30_000, upload: 10 * 60_000 }
+const GH_TIMEOUT_MS = { default: 30_000, upload: 10 * 60_000 }
 const MAX_BUFFER = 64 * 1024 * 1024
 
 export function git(args, { cwd } = {}) {

@@ -383,8 +383,11 @@ note(
   `夹具：ZIP ${size(zip)}、DMG ${size(dmg)}、4 个安装包各 ${size(installer)}，共 ${targets.length} 个目标\n`
 )
 await bench('整条：erk collect（含写发布计划）', collect)
-await bench('整条：erk checksums（演练发布前的核对，回读计划）', () =>
+await bench('整条：erk checksums（产物目录与已有计划）', () =>
   silenced(() => checksumsCommand(output, input, { planFile, api: fakeApi() }))
+)
+await bench('整条：erk checksums（CI 演练，只用已有计划）', () =>
+  silenced(() => checksumsCommand(output, undefined, { planFile, api: fakeApi() }))
 )
 await bench('整条：erk publish --plan（核对计划与附件并写校验和；不上传）', () =>
   silenced(() =>
