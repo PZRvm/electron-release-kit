@@ -53,7 +53,9 @@
     "allowVersionOverride": false
   },
   "release": {
-    "bodyFooter": ""
+    "bodyFooter": "",
+    "allowDroppedTargets": false,
+    "allowRaisedMinimumSystemVersion": false
   },
   "sparkle": {
     "bridge": "",
@@ -63,7 +65,8 @@
     "infoPlist": {},
     "headers": "kit",
     "loadSmoke": "warn",
-    "allowInsecureFeed": false
+    "allowInsecureFeed": false,
+    "signedFeed": false
   }
 }
 ```
@@ -235,7 +238,7 @@ npx erk build --mac --arm64
 
 ### 7. 加上 Windows arm64 與 Linux
 
-在 `targets` 裡宣告即可。沒宣告的目標不會建置，也不會出現在 Release 裡（需要 1.3.0 或更新版本）：
+在 `targets` 裡宣告需要建置的目標（以下新增目標需要 1.3.0 或更高版本）。啟用 `release.allowDroppedTargets` 後，Release 仍可攜帶停發目標上一次發布的更新附件：
 
 ```json
 {
@@ -292,7 +295,7 @@ buildNumber: '7' # CFBundleVersion 是「版本號.建置號」：1.2.3.7
 
 ## 工作流程輸入與機密
 
-呼叫 `PZRvm/electron-release-kit/.github/workflows/release.yml@<引用>` 時支援以下參數。引用可以是移動的 `v<major>` 標籤（如 `@v1`），也可以是發版時打出的不可變版本標籤（如 `@v1.3.0`）：`erk init` 預設產生後者（kit 版本號非穩定版時退回 `@v<major>` 並列印提醒），`--workflow-ref` 可顯式指定。移動標籤會隨每次發版指到最新小版本，不可變標籤需要升級 kit 後手動更新（遷移辦法見 README 第 2 步）。`workflow-check` 只核對 major 版本，兩種引用都滿足。
+呼叫 `PZRvm/electron-release-kit/.github/workflows/release.yml@<引用>` 時支援以下參數。引用可以是移動的 `v<major>` 標籤（如 `@v1`），也可以是發版時打出的不可變版本標籤（如 `@v1.4.0`）：`erk init` 預設產生後者（kit 版本號非穩定版時退回 `@v<major>` 並列印提醒），`--workflow-ref` 可顯式指定。移動標籤會隨每次發版指到最新小版本，不可變標籤需要升級 kit 後手動更新（遷移辦法見 README 第 2 步）。`workflow-check` 只核對 major 版本，兩種引用都滿足。
 
 ### 必填參數與機密
 
