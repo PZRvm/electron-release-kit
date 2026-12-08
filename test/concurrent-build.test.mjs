@@ -142,10 +142,13 @@ test('--build-id 的值（erk mac-artifacts / artifact-list）：两种写法都
   }
 })
 
-// 把 artifact-list 的输出收进来（它直写 process.stdout）。
+// 把 artifact-list 的输出收进来（它直写 process.stdout）。路径是相对工作区根目录的：
+// CI 上 GITHUB_WORKSPACE 指向仓库根目录，这里同样按项目目录算，断言才不依赖临时目录的位置。
 async function listed(dir, buildId) {
   const cwd = process.cwd()
   process.chdir(dir)
+  const saved = { GITHUB_WORKSPACE: process.env.GITHUB_WORKSPACE }
+  process.env.GITHUB_WORKSPACE = dir
   const previousWrite = process.stdout.write
   const lines = []
   process.stdout.write = (chunk) => {
@@ -156,6 +159,8 @@ async function listed(dir, buildId) {
     await artifactListCommand('win32', 'x64', undefined, buildId)
   } finally {
     process.stdout.write = previousWrite
+    if (saved.GITHUB_WORKSPACE === undefined) delete process.env.GITHUB_WORKSPACE
+    else process.env.GITHUB_WORKSPACE = saved.GITHUB_WORKSPACE
     process.chdir(cwd)
   }
   return lines.filter(Boolean)
