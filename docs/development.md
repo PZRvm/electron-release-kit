@@ -79,7 +79,7 @@ node test/bench/speed.mjs 整条 7     # 只跑名称里含“整条”的阶段
 3. **原生桥跨版本冒烟（4 矩阵）**：用 `sdk/sparkle.json` 钉死的同一份 headers 编译内置桥与自定义测试桥（`test/fixtures/custom-bridge.m`），分别在 **Electron 33 与 Electron 45（macOS arm64 + x64）** 上执行真实加载验证。arm64 + Electron 45 那一组同时再跑一遍全量 `npm test`，所以单元测试在 Linux 和 macOS 上各跑一次。
 4. **一次性密钥 + 全流程 `dry-run` 演练**：现场生成一次性 Sparkle EdDSA 密钥对，以 `examples/plain`（声明了全部六个目标）为目标跑通 `release.yml` 的版本门禁与各目标构建（演练模式不创建 tag 与 GitHub Release）。演练只等密钥就绪，与上面几项并行：最慢的是 Intel Mac 的打包，越早开工越好。
 5. **安装包启动冒烟**：Windows 和 Linux 构建完成后即可开始冒烟，无需等待 macOS。将 Windows（x64 / arm64）或 Linux AppImage（x64 / arm64）安装包下载到对应架构的 runner 上，静默安装或直接启动（`examples/plain/scripts/smoke.mjs`）。应用核对 `process.arch`，页面加载成功后才按 `ERK_EXAMPLE_QUIT_AFTER_MS` 自动正常退出，以 0 退出才算通过；页面加载失败或架构不符都以非零码退出。冒烟与下一步并行。
-6. **汇总校验**：全部构建完成后 `erk collect` 合并并交叉校验附件、与上一个公开版本比较（停发架构或提高最低系统版本会被拒绝），再写出发布计划（含每个附件的大小与 SHA-256）；演练模式再由 `erk checksums` 回读计划并核对附件。它不等冒烟，也不被冒烟等。正式发布由单独的任务执行：只检出 kit、只认发布计划与核对过的附件，不运行项目代码。
+6. **汇总校验**：全部构建完成后 `erk collect` 合并并交叉校验附件、与上一个公开版本比较（默认拒绝停发架构或提高最低系统版本，可用配置显式放行），再写出发布计划（含每个附件的大小与 SHA-256）；演练模式再由 `erk checksums` 回读计划并核对附件。它不等冒烟，也不被冒烟等。正式发布由单独的任务执行：只检出 kit、只认发布计划与核对过的附件，不运行项目代码。
 7. **真实升级**：macOS 用已签名的旧版应用和新版 Sparkle 更新包。Windows 和 Linux 用原生安装包，Windows 并行构建两个架构的新旧安装包，两台 Runner 共用新版。macOS 的示例应用演练和真实升级使用 `electron-builder.ci.yml` 的归档设置。测试检查篡改包被拒绝，以及完整包能升级并重启。
 
 演练复用 Electron、打包工具以及 Sparkle SDK 和 headers 的下载缓存；Sparkle SDK 和 headers 命中后仍校验 SHA-256。

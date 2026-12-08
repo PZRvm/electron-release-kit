@@ -53,7 +53,9 @@ Every field is optional and falls back to the defaults below. Unknown keys or mi
     "allowVersionOverride": false
   },
   "release": {
-    "bodyFooter": ""
+    "bodyFooter": "",
+    "allowDroppedTargets": false,
+    "allowRaisedMinimumSystemVersion": false
   },
   "sparkle": {
     "bridge": "",
@@ -63,7 +65,8 @@ Every field is optional and falls back to the defaults below. Unknown keys or mi
     "infoPlist": {},
     "headers": "kit",
     "loadSmoke": "warn",
-    "allowInsecureFeed": false
+    "allowInsecureFeed": false,
+    "signedFeed": false
   }
 }
 ```
@@ -235,7 +238,7 @@ Without `mac-x64`, the workflow never starts an Intel build job, and `collect` /
 
 ### 7. Add Windows arm64 and Linux
 
-List them in `targets`. Targets that are not listed are neither built nor published (requires 1.3.0 or later):
+List the targets to build in `targets` (the following targets require 1.3.0 or later). With `release.allowDroppedTargets` enabled, the release can carry forward update assets from the previous release for a dropped target:
 
 ```json
 {
@@ -292,7 +295,7 @@ buildNumber: '7' # CFBundleVersion becomes "<version>.<buildNumber>": 1.2.3.7
 
 ## Workflow Inputs & Secrets
 
-The reusable workflow `PZRvm/electron-release-kit/.github/workflows/release.yml@<ref>` accepts: the ref may be the moving `v<major>` tag (e.g. `@v1`) or the immutable version tag created at release time (e.g. `@v1.3.0`). `erk init` defaults to the latter (falling back to `@v<major>` with a notice when the kit version is not a stable release); pass `--workflow-ref` to choose explicitly. The moving tag follows the latest minor on each release; the immutable tag must be updated manually after upgrading the kit (migration notes in the README, step 2). `workflow-check` only checks the major version, so both refs pass.
+The reusable workflow `PZRvm/electron-release-kit/.github/workflows/release.yml@<ref>` accepts: the ref may be the moving `v<major>` tag (e.g. `@v1`) or the immutable version tag created at release time (e.g. `@v1.4.0`). `erk init` defaults to the latter (falling back to `@v<major>` with a notice when the kit version is not a stable release); pass `--workflow-ref` to choose explicitly. The moving tag follows the latest minor on each release; the immutable tag must be updated manually after upgrading the kit (migration notes in the README, step 2). `workflow-check` only checks the major version, so both refs pass.
 
 ### Required Inputs & Secrets
 
