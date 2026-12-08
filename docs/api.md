@@ -92,19 +92,21 @@ const { initSparkle } = require('electron-release-kit/main')
 ### `SparkleOptions`
 
 - `onEvent?: (event: SparkleEvent) => void`：监听所有更新事件（也可以之后通过 `sparkle.on()` 订阅）。
+- `interactive?: boolean`：无界面模式（默认 `true`）。为 `false` 时所有 Sparkle 询问自动应答“安装”，不发出任何 UI；供 CI 的升级测试与脚本化演练使用，事件照常发出。无界面模式应答不了操作系统弹出的授权对话框（它们不经用户驱动）；退出被应用延迟时驱动会立即重试退出请求，应用持续阻止退出则流程一直等待——升级演练要求应用不阻止退出。
 - `bridgePath?: () => string`：自定义桥文件路径（默认 `process.resourcesPath/sparkle/bridge.node`）。
 - `load?: (bridgePath: string) => unknown` / `platform?: string`：主要用于测试注入。
 
 ### `Sparkle` 实例方法与属性
 
-| 成员                           | 类型 / 返回值 | 说明                                                                                                                                                        |
-| ------------------------------ | ------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `sparkle.available`            | `boolean`     | 原生桥是否已就绪                                                                                                                                            |
-| `sparkle.reason`               | `string`      | 不可用原因：`unsupported-platform`（非 macOS）、`bridge-missing`（开发模式无桥文件）、`bridge-invalid`（桥导出接口不完整）、`init-failed`（加载或启动失败） |
-| `sparkle.init(onEvent?)`       | `boolean`     | 手动启动 Sparkle；重复调用无副作用                                                                                                                          |
-| `sparkle.checkForUpdates()`    | `boolean`     | 弹出官方标准更新窗口。不可用或上一个会话尚未结束时忽略本次调用并返回 `false`                                                                                |
-| `sparkle.canCheckForUpdates()` | `boolean`     | 更新器是否已就绪且可发起新检查（适合程序化触发前轮询判断或控制菜单置灰）                                                                                    |
-| `sparkle.on(type, listener)`   | `() => void`  | 按事件类型订阅，返回取消订阅的函数                                                                                                                          |
+| 成员                           | 类型 / 返回值 | 说明                                                                                                                                                                          |
+| ------------------------------ | ------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `sparkle.available`            | `boolean`     | 原生桥是否已就绪                                                                                                                                                              |
+| `sparkle.reason`               | `string`      | 不可用原因：`unsupported-platform`（非 macOS）、`bridge-missing`（开发模式无桥文件）、`bridge-invalid`（桥导出接口不完整）、`init-failed`（加载或启动失败）；可用时为空字符串 |
+| `sparkle.init(onEvent?)`       | `boolean`     | 手动启动 Sparkle；重复调用无副作用                                                                                                                                            |
+| `sparkle.checkForUpdates()`    | `boolean`     | 弹出官方标准更新窗口。不可用或上一个会话尚未结束时忽略本次调用并返回 `false`                                                                                                  |
+| `sparkle.canCheckForUpdates()` | `boolean`     | 更新器是否已就绪且可发起新检查（适合程序化触发前轮询判断或控制菜单置灰）                                                                                                      |
+| `sparkle.on(type, listener)`   | `() => void`  | 按事件类型订阅，返回取消订阅的函数                                                                                                                                            |
+| `sparkle.dispose()`            | `void`        | 解除本实例的事件接收：之后 `on` 的订阅与 `onEvent` 都不再收到事件；不影响已启动的更新器与其他实例。重复调用无副作用                                                           |
 
 > 原生桥只导出 `init`、`checkForUpdates`、`canCheckForUpdates` 三个底层函数，更新界面、下载、验签和替换重启均由官方 `Sparkle.framework` 完成。
 
@@ -118,30 +120,30 @@ const { initSparkle } = require('electron-release-kit/main')
 
 ### 日常使用命令
 
-| 命令             | 说明                                                                                          | 示例                                                        |
-| ---------------- | --------------------------------------------------------------------------------------------- | ----------------------------------------------------------- |
-| `init [选项]`    | 在 `.github/workflows/release.yml` 生成发布工作流入口；加 `--print` 只预览不写文件            | `npx erk init --lang zh-CN --branch main --head-branch dev` |
-| `keys generate`  | 生成一对 Sparkle EdDSA 密钥（`--stdout` 打印到终端，`--out <路径>` 保存私钥到**项目目录外**） | `npx erk keys generate --stdout`                            |
-| `keys check`     | 校验环境变量 `SPARKLE_PUBLIC_ED_KEY` 与 `SPARKLE_PRIVATE_KEY` 格式正确且配对                  | `npx erk keys check`                                        |
-| `build [参数]`   | 使用生成的发布配置调用 `electron-builder`，原样透传参数                                       | `npx erk build --mac --arm64`                               |
-| `headers <版本>` | 下载指定版本 Electron headers 并打印 SHA-256，供配置 `sparkle.headers.sha256` 参考            | `npx erk headers 33.4.11`                                   |
+| 命令             | 说明                                                                                                                                  | 示例                                                        |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------- |
+| `init [选项]`    | 在 `.github/workflows/release.yml` 生成发布工作流入口；加 `--print` 只预览不写文件                                                    | `npx erk init --lang zh-CN --branch main --head-branch dev` |
+| `keys generate`  | 生成一对 Sparkle EdDSA 密钥（`--stdout` 打印到终端，`--out <路径>` 保存私钥到**项目目录外**；目标文件已存在时拒绝，`--force` 才替换） | `npx erk keys generate --stdout`                            |
+| `keys check`     | 校验环境变量 `SPARKLE_PUBLIC_ED_KEY` 与 `SPARKLE_PRIVATE_KEY` 格式正确且配对                                                          | `npx erk keys check`                                        |
+| `build [参数]`   | 使用生成的发布配置调用 `electron-builder`，原样透传参数                                                                               | `npx erk build --mac --arm64`                               |
+| `headers <版本>` | 下载指定版本 Electron headers 并打印 SHA-256，供配置 `sparkle.headers.sha256` 参考                                                    | `npx erk headers 33.4.11`                                   |
 
-`init` 支持的可选参数：`--branch`（发布分支，默认 `main`）、`--head-branch`（限制来源 PR 分支）、`--working-directory`（Monorepo 子目录，默认 `.`）、`--build-command`（构建命令，默认 `npm run build`）、`--lang`（输出语言：`zh-CN` / `zh-TW` / `en`）、`--print`。
+`init` 支持的可选参数：`--branch`（发布分支，默认 `main`）、`--head-branch`（限制来源 PR 分支）、`--working-directory`（Monorepo 子目录，默认 `.`）、`--build-command`（构建命令，默认 `npm run build`）、`--workflow-ref`（工作流引用，默认不可变的 `v<kit 完整版本号>`；kit 版本号非稳定版时退回 `v<major>` 并打印提醒）、`--lang`（输出语言：`zh-CN` / `zh-TW` / `en`）、`--print`。
 
 ### 工作流内部与自测命令
 
 以下命令主要在 GitHub Actions 可复用工作流及仓库自测中使用，一般无需手动执行：
 
-| 命令                                                               | 作用                                                                             |
-| ------------------------------------------------------------------ | -------------------------------------------------------------------------------- |
-| `version [--dry-run]`                                              | 版本门禁，在 `npm ci` 前运行（仅依赖 Node 内置模块），输出 `version` / `publish` |
-| `workflow-check`                                                   | 校验项目安装的 `electron-release-kit` 与调用工作流的 major 版本一致              |
-| `mac-artifacts <arm64\|x64>`                                       | macOS 收尾：代码验签、原生桥加载冒烟、生成 `appcast-*.xml`、校验 DMG             |
-| `artifact-list <mac\|win\|linux> <arch>`                           | 输出本平台需上传的构建产物列表                                                   |
-| `collect <产物目录> <输出目录>`                                    | 汇总各发布目标的产物并交叉校验一致性                                             |
-| `checksums <附件目录> [产物目录]`                                  | 仅生成 `SHA256SUMS.txt`（用于 `dry-run` 模式）                                   |
-| `publish <附件目录> [产物目录]`                                    | 原子发布 GitHub Release                                                          |
-| `native-smoke --arch <arch> --electron <路径> [--bridge <源文件>]` | 在指定 Electron 二进制上编译并冒烟加载原生桥（支持 `--bridge` 测试自定义桥）     |
+| 命令                                                               | 作用                                                                                                                                                                                                                                                                              |
+| ------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `version [--dry-run]`                                              | 版本门禁，在 `npm ci` 前运行（仅依赖 Node 内置模块），输出 `version` / `publish`，补发时另有 `ref`（要构建的提交）                                                                                                                                                                |
+| `workflow-check`                                                   | 校验项目安装的 `electron-release-kit` 与调用工作流配套：大版本一致，且认识工作流声明的全部 CLI 能力（`ERK_WORKFLOW_REQUIRES`，形如 `release-plan@1.4.0`）；全部认识时输出确认行 `erk-workflow-capabilities: ok`，工作流以这一行为准（早于 1.4.0 的 CLI 不认识这个约定，不会输出） |
+| `mac-artifacts <arm64\|x64> [--config <文件>]`                     | macOS 收尾：核对更新 ZIP 与 DMG 中的应用、代码验签、原生桥加载冒烟、生成 `appcast-*.xml`、校验 DMG。私钥只在这一步使用，经 stdin 交给 `sign_update`，不传给任何子进程                                                                                                             |
+| `artifact-list <mac\|win\|linux> <arch> [--config <文件>]`         | 输出本平台需上传的构建产物列表                                                                                                                                                                                                                                                    |
+| `collect <产物目录> <输出目录> [--plan <文件>]`                    | 汇总各发布目标的产物并交叉校验一致性，与上一个公开版本比较（停发架构、提高最低系统版本会被拒绝）；`--plan` 另外写出发布计划                                                                                                                                                       |
+| `checksums <附件目录> [产物目录] [--plan <文件>]`                  | 仅生成 `SHA256SUMS.txt`（用于 `dry-run` 模式）；`--plan` 回读发布计划并核对附件                                                                                                                                                                                                   |
+| `publish <附件目录> [产物目录] [--plan <文件>]`                    | 原子发布 GitHub Release。`--plan` 只认发布计划与核对过的附件，不需要项目的配置与依赖；不带 `--plan` 且声明了 macOS 目标时产物目录必填（要核对 appcast）                                                                                                                           |
+| `native-smoke --arch <arch> --electron <路径> [--bridge <源文件>]` | 在指定 Electron 二进制上编译并冒烟加载原生桥（支持 `--bridge` 测试自定义桥）                                                                                                                                                                                                      |
 
 ---
 
@@ -160,13 +162,13 @@ import {
 } from 'electron-release-kit/sparkle'
 ```
 
-| 导出函数                                         | 说明                                                                                         |
-| ------------------------------------------------ | -------------------------------------------------------------------------------------------- |
-| `prepareSparkleSdk({ projectDir, log? })`        | 下载并校验 `sdk/sparkle.json` 钉死的 Sparkle SDK，返回解包目录                               |
-| `signArchive(file, sdkRoot)`                     | 调用官方 `sign_update` 给更新 ZIP 签名（私钥从环境变量 `SPARKLE_PRIVATE_KEY` 经 stdin 传入） |
-| `renderAppcast(input)`                           | 渲染 kit 约定的单版本 `appcast` XML 字符串                                                   |
-| `releaseUrls(repository)`                        | 返回 GitHub Release 的 `feed(arch)`、`download(version)` 与 `releases` URL                   |
-| `validateArchive(file, expected)`                | 校验更新 ZIP 内的 `Info.plist` 与主程序架构等是否与目标逐项一致                              |
-| `validateAppcast(directory, expected, options?)` | 逐字重建比对 `appcast`，并校验归档大小与 EdDSA 签名                                          |
+| 导出函数                                         | 说明                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| ------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `prepareSparkleSdk({ projectDir, log? })`        | 下载并校验 `sdk/sparkle.json` 钉死的 Sparkle SDK，返回解包目录                                                                                                                                                                                                                                                                                                                                                                          |
+| `signArchive(file, sdkRoot, { privateKey }?)`    | 调用官方 `sign_update` 给更新 ZIP 签名。私钥取自参数或环境变量 `SPARKLE_PRIVATE_KEY`，只经 stdin 传入；子进程的环境里没有它                                                                                                                                                                                                                                                                                                             |
+| `renderAppcast(input)`                           | 渲染 kit 约定的单版本 `appcast` XML 字符串。`buildVersion` 给出时写进 `sparkle:version`（应用实际的 `CFBundleVersion`，Sparkle 按它比较），`version` 用于 `sparkle:shortVersionString` 与标题；不给时两者相同。`notesSignature`/`notesLength` 给出时发布说明的签名与大小写进 `sparkle:releaseNotesLink` 属性；`feedSignature` 给出时在文件末尾追加 Sparkle 的签名块（`sparkle.signedFeed`）                                             |
+| `releaseUrls(repository)`                        | 返回 GitHub Release 的 `feed(arch)`、`download(version)` 与 `releases` URL                                                                                                                                                                                                                                                                                                                                                              |
+| `validateArchive(file, expected)`                | 校验更新 ZIP 内的 `Info.plist` 与主程序架构等是否与目标逐项一致（类型也要相同）；目标给出 `appId` 时一并比对 `CFBundleIdentifier`，给出 `buildVersion` 时一并比对 `CFBundleVersion`（不给时它必须等于 `version`）                                                                                                                                                                                                                       |
+| `validateAppcast(directory, expected, options?)` | 逐字重建比对 `appcast`，并校验归档大小与 EdDSA 签名；签名要求是规范的 Base64——`==` 前那个字符只有高 2 位参与解码，同组的其它写法解码相同但 kit 不会写出（一律拒绝）。`expected.date`（取自构建清单的 `builtAt`）给出时发布日期必须逐字一致，`expected.buildVersion` 给出时 `sparkle:version` 必须是它；`expected.sparkle.signedFeed` 为 true 时还要求文件末尾有 Sparkle 签名块，并用公钥验更新源自身的 EdDSA 签名，发布说明也必须带签名 |
 
 该子路径仅提供 ES Module 导入，完整类型定义见包内 [`src/sparkle/index.d.ts`](../src/sparkle/index.d.ts)。

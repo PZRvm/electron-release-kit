@@ -1,0 +1,23 @@
+# 签名自测专用配置：继承示例应用的配置，只把签名身份换成现场生成的自签证书。
+# 平时不生效——只有 `erk build --config signing-builder.yml` 显式指定才会读到。
+extends: ./electron-builder.yml
+mac:
+  # 换成自签证书的 CN；示例应用本身仍是 ad-hoc 签名（identity: '-'）。
+  # 说明：electron-builder 26 在这里总会给 codesign 加 --timestamp（@electron/osx-sign 的行为，
+  # mac.timestamp 关不掉），所以应用里每个嵌套二进制都会请求一次 Apple 的时间戳服务器。
+  # 自签证书的时间戳没有实际用途，但不影响结论，只是会让签名步骤慢一些。
+  identity: 'ERK Signing Test'
+win:
+  signtoolOptions:
+    # electron-builder 26 里 publisherName 属于 signtoolOptions。
+    # 写在顶层 win.publisherName 会过不了配置 schema。
+    publisherName: 'ERK Signing Test'
+publish:
+  # app-update.yml 里的 publisherName 只在 win.forceCodeSigning 打开时自动写入
+  # （app-builder-lib/out/publish/PublishManager.js），否则要在这里显式给。
+  # 缺了它，electron-updater 的 NsisUpdater.verifySignature() 直接返回 null，
+  # 等于更新时不校验发布者——见三语 faq.md。
+  # 注意这里是数组：publish 各 provider 的 publisherName 在 schema 里是 string[] | null，
+  # 写成字符串会被 electron-builder 拒绝（"should be one of these: array | null"）。
+  publisherName:
+    - 'ERK Signing Test'

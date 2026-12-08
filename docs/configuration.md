@@ -11,11 +11,18 @@
 2. `release-kit.config.cjs`
 3. `release-kit.config.json`
 
-本地试用或演练时，也可以通过环境变量 `ERK_KIT_CONFIG` 指定另一份配置文件路径（会覆盖上述自动查找）。
+本地试用或演练时，也可以通过环境变量 `ERK_KIT_CONFIG` 指定另一份配置文件路径（会覆盖上述自动查找）；工作流里对应的输入是 `kit-config`。
+
+这份指南里说的 electron-builder 配置（`electron-builder.yml`、`package.json` 的 `build` 字段等）同理：`erk build --config <文件>` 指定的配置，后续的 `erk mac-artifacts` / `erk artifact-list` 可以用同样的 `--config` 参数或环境变量 `ERK_BUILDER_CONFIG` 沿用；不指定时按 electron-builder 自己的顺序查找（先看 `package.json` 的 `build` 字段，再找 `electron-builder.yml` 等文件）。
+
+**同一个检出里并发构建（需要 1.4.0 或更高版本）**：`erk build --build-id <标识>` 让这次构建的产物进输出目录下的独占子目录（例如 `dist/build-1/`），并行的两次构建（比如一个打 macOS、一个打 Windows）互不覆盖；后续的 `erk mac-artifacts` / `erk artifact-list` 用同样的 `--build-id` 找到这一次的产物。标识只能用字母、数字、`-`、`_`、`.`（字母或数字开头，64 字符以内），不能是 Windows 保留设备名（con、prn、aux、nul、com1–9、lpt1–9），也不能以点号结尾。不给 `--build-id` 时行为与以前完全一样。
+
+**支持的配置格式（需要 1.4.0 或更高版本）**：kit 直接复用项目里 electron-builder 自己的配置加载器，`extends` 继承、JSON5、TOML、TypeScript 配置与工厂函数都支持，kit 读到的有效配置与实际打包用的完全相同。注意两点：`.toml` 需要 electron-builder 26.x 没有自带的 `toml` 包（装到自己项目里）；合并后的配置包含函数值（比如 `extends` 的 JS 父配置里的钩子函数）且配置文件不是 JS 模块时，kit 生成的发布配置无法保留它，会明确报错——把钩子写成模块路径字符串即可。项目没装 electron-builder 时（比如还没有 `npm install`），kit 退回内置加载器，只支持 yml/yaml/json/js/cjs/mjs，遇到 `extends` 与新格式会明确报错。
 
 ## 目录
 
 - [完整配置结构](#完整配置结构)
+- [依赖版本支持矩阵](#依赖版本支持矩阵)
 - [配置项详解](#配置项详解)
 - [常见场景配置配方](#常见场景配置配方)
 - [工作流输入与机密](#工作流输入与机密)
@@ -46,7 +53,9 @@
     "allowVersionOverride": false
   },
   "release": {
-    "bodyFooter": ""
+    "bodyFooter": "",
+    "allowDroppedTargets": false,
+    "allowRaisedMinimumSystemVersion": false
   },
   "sparkle": {
     "bridge": "",
@@ -56,20 +65,33 @@
     "infoPlist": {},
     "headers": "kit",
     "loadSmoke": "warn",
-    "allowInsecureFeed": false
+    "allowInsecureFeed": false,
+    "signedFeed": false
   }
 }
 ```
 
 ---
 
+## 依赖版本支持矩阵
+
+kit 在 `erk build` 开始时检查依赖的大版本，超出已验证范围时给出提醒（不阻断）。
+
+| 依赖                       | 支持范围                       | 已验证版本                                 | 说明                                                                           |
+| -------------------------- | ------------------------------ | ------------------------------------------ | ------------------------------------------------------------------------------ |
+| Node.js（构建机）          | ≥ 20                           | 22（CI）、26                               | 版本门禁等命令只依赖 Node 内置模块，可在 `npm ci` 之前运行                     |
+| electron-builder           | 26.x                           | 26.18.0                                    | 其它大版本的打包配置、更新清单格式可能与约定不一致                             |
+| Electron                   | 33 – 45                        | 33、45（原生桥加载冒烟）；45.3.0（全流程） | 原生桥用钉死的 headers 编译，与 Electron 版本解耦                              |
+| electron-updater（应用内） | ≥ 6.6.4（发布 `win-arm64` 时） | 6.6.4                                      | 更早的版本在 ARM 设备上会装成 x64 安装包，`erk build --win --arm64` 会直接报错 |
+| Sparkle                    | 2.10.1（钉死）                 | 2.10.1                                     | 版本与 SHA-256 记录在 `sdk/sparkle.json`                                       |
+
 ## 配置项详解
 
 ### `targets` · 发布目标
 
-| 字段      | 默认值                                | 说明                                                                                                                                                                                   |
-| --------- | ------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `targets` | `["mac-arm64", "mac-x64", "win-x64"]` | 本次发布要构建的目标。必须包含 `mac-arm64` 与 `win-x64`；`mac-x64`、`win-arm64`、`linux-x64`、`linux-arm64` 可以省略。Windows arm64 与 Linux 默认不构建，需要在这里声明（见配方 6、7） |
+| 字段      | 默认值                                | 说明                                                                                                                                                                                          |
+| --------- | ------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `targets` | `["mac-arm64", "mac-x64", "win-x64"]` | 本次发布要构建的目标，六个里任选，顺序不影响结果。可以只发 macOS、只发 Windows，或只发其中某个架构；唯一的要求是不能为空。Windows arm64 与 Linux 默认不构建，需要在这里声明（见配方 6、7、8） |
 
 ### `releaseNotes` · 发布说明
 
@@ -81,10 +103,10 @@
 
 ### `releaseInputs` · 触发版本更新的输入范围
 
-| 字段     | 默认值                                            | 说明                                                                  |
-| -------- | ------------------------------------------------- | --------------------------------------------------------------------- |
-| `paths`  | `[]`                                              | 打包输入路径白名单；留空表示除 `ignore` 外的仓库全部文件              |
-| `ignore` | `["**/*.md", "docs/**", ".github/**", "LICENSE"]` | 仅这些路径发生变更且版本 tag 已存在时，视为纯文档改动，跳过构建与发版 |
+| 字段     | 默认值                                            | 说明                                                                                                                                                                                                      |
+| -------- | ------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `paths`  | `[]`                                              | 打包输入路径白名单，相对仓库根目录；留空表示除 `ignore` 外的仓库全部文件。变更检测覆盖整个仓库（Monorepo 里共享包、根 lockfile 变了也要重新发布），只想把检测限定到某个应用自己的输入时在这里列出它的路径 |
+| `ignore` | `["**/*.md", "docs/**", ".github/**", "LICENSE"]` | 仅这些路径发生变更且版本 tag 已存在时，视为纯文档改动，跳过构建与发版                                                                                                                                     |
 
 ### `artifacts` · 安装包命名与版本策略
 
@@ -95,23 +117,26 @@
 
 ### `hooks` 与 `release`
 
-| 字段                 | 默认值 | 说明                                                                                                         |
-| -------------------- | ------ | ------------------------------------------------------------------------------------------------------------ |
-| `hooks.afterPack`    | `""`   | 仅在直接运行 `electron-builder` 时用于串接项目原有的 `afterPack` 钩子；使用 `erk build` 时自动串接，无需填写 |
-| `release.bodyFooter` | `""`   | 自定义 GitHub Release 正文页脚，支持 `<version>`、`<commit>`、`<repository>` 占位符                          |
+| 字段                                      | 默认值  | 说明                                                                                                                                                                                                                                                                                                                  |
+| ----------------------------------------- | ------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `hooks.afterPack`                         | `""`    | 仅在直接运行 `electron-builder` 时用于串接项目原有的 `afterPack` 钩子；使用 `erk build` 时自动串接，无需填写                                                                                                                                                                                                          |
+| `release.bodyFooter`                      | `""`    | 自定义 GitHub Release 正文页脚，支持 `<version>`、`<commit>`、`<repository>` 占位符                                                                                                                                                                                                                                   |
+| `release.allowRaisedMinimumSystemVersion` | `false` | 确认提高 macOS 的最低系统版本。比上一版高时被拒绝；放行后 kit 把上一版 appcast 里的全部条目带进这次发布，旧系统上的客户端挑到的就是它装得上的那一条（Sparkle 在兼容条目里挑最高的），不会被推一个装不上的版本；之后再提高也照样成立。与 `sparkle.signedFeed` 不能同时使用（插入条目需要重签更新源，汇总步骤没有私钥） |
+| `release.allowDroppedTargets`             | `false` | 确认停发某个架构。上一版发布过、这次不再发布的目标会被拒绝；放行后 kit 把上一版该架构的更新源（macOS 的 appcast 与更新 ZIP）或安装包与清单条目（Windows / Linux）按摘要核对后原样带进这次 Release，老客户端照旧读到自己的更新源，不会再拿到 404；停发之后的每一次发布都会继续带着，这个开关要保持打开                 |
 
 ### `sparkle` · macOS Sparkle 与原生桥
 
-| 字段                    | 默认值   | 说明                                                                                                                                |
-| ----------------------- | -------- | ----------------------------------------------------------------------------------------------------------------------------------- |
-| `bridge`                | `""`     | 自定义 Objective-C 原生桥源码路径（`.m`，相对于应用目录）；留空则使用 kit 内置的最小桥                                              |
-| `deploymentTarget`      | `"13.0"` | macOS 最低支持版本（形如 `13.0`），同步写入编译参数与 `Info.plist`                                                                  |
-| `patchExecutableUUID`   | `true`   | 基于 `appId` 派生稳定的 `LC_UUID`，避免 ad-hoc 签名在版本升级后丢失 macOS 本地网络等权限                                            |
-| `localizedDisplayNames` | `{}`     | 写入应用 `*.lproj/InfoPlist.strings` 的本地化名称，例：`{ "zh_CN": "示例应用", "en": "Example App" }`                               |
-| `infoPlist`             | `{}`     | 追加或覆盖 `Info.plist` 中的键（值支持字符串/布尔/数字）；`SUPublicEDKey`、`SUFeedURL`、`LSMinimumSystemVersion` 为保留键，不能覆盖 |
-| `headers`               | `"kit"`  | 编译原生桥使用的 Electron headers 来源，详见[Electron headers 策略](./how-it-works.md#electron-headers-策略)                        |
-| `loadSmoke`             | `"warn"` | 打包后用成品 `.app` 加载 `bridge.node` 的冒烟策略：`warn` \| `required` \| `off`                                                    |
-| `allowInsecureFeed`     | `false`  | 允许构建期通过 `SPARKLE_FEED_URL` 指定非 HTTPS（如 `http://127.0.0.1`）更新源，仅用于[本地联调更新](./faq.md#本地联调更新完整指南)  |
+| 字段                    | 默认值   | 说明                                                                                                                                                                                                                                                                                  |
+| ----------------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `bridge`                | `""`     | 自定义 Objective-C 原生桥源码路径（`.m`，相对于应用目录）；留空则使用 kit 内置的最小桥                                                                                                                                                                                                |
+| `deploymentTarget`      | `"13.0"` | macOS 最低支持版本（形如 `13.0`）。实际取三个值的最高者——应用自带的最低系统版本（Electron 决定）、这个配置、kit 的下限（13.0）——同一个值写入编译参数、`Info.plist` 与 appcast                                                                                                         |
+| `patchExecutableUUID`   | `true`   | 基于 `appId` 派生稳定的 `LC_UUID`，避免 ad-hoc 签名在版本升级后丢失 macOS 本地网络等权限                                                                                                                                                                                              |
+| `localizedDisplayNames` | `{}`     | 写入应用 `*.lproj/InfoPlist.strings` 的本地化名称，例：`{ "zh_CN": "示例应用", "en": "Example App" }`                                                                                                                                                                                 |
+| `infoPlist`             | `{}`     | 追加或覆盖 `Info.plist` 中的键（值支持字符串/布尔/数字）；`SUPublicEDKey`、`SUFeedURL`、`LSMinimumSystemVersion` 为保留键，不能覆盖；`SURequireSignedFeed` 由 `signedFeed` 托管，不能手动设置；`signedFeed` 打开时 `SUVerifyUpdateBeforeExtraction` 也不能设为 `false`                |
+| `headers`               | `"kit"`  | 编译原生桥使用的 Electron headers 来源，详见[Electron headers 策略](./how-it-works.md#electron-headers-策略)                                                                                                                                                                          |
+| `loadSmoke`             | `"warn"` | 打包后用成品 `.app` 加载 `bridge.node` 的冒烟策略：`warn` \| `required` \| `off`                                                                                                                                                                                                      |
+| `allowInsecureFeed`     | `false`  | 允许构建期通过 `SPARKLE_FEED_URL` 指定非 HTTPS（如 `http://127.0.0.1`）更新源，仅用于[本地联调更新](./faq.md#本地联调更新完整指南)                                                                                                                                                    |
+| `signedFeed`            | `false`  | 让 kit 签发 appcast 与发布说明，并把 `SURequireSignedFeed` 与 `SUVerifyUpdateBeforeExtraction` 写进应用（Sparkle 要求成对启用，缺了后者更新器起不来）：应用只认有 kit 签名的更新源，被篡改的更新源会被拒绝。默认关闭；需要 macOS 收尾步骤能取到 Sparkle 私钥（`SPARKLE_PRIVATE_KEY`） |
 
 ---
 
@@ -190,15 +215,16 @@ kit 内置桥采用极简设计：使用官方 `SPUStandardUserDriver` 标准更
 }
 ```
 
-打包时通过环境变量指向这份配置即可：
+打包时通过环境变量指向这份配置。`SPARKLE_FEED_URL` 改应用读取的更新源；`SPARKLE_DOWNLOAD_URL` 让 appcast 里的附件地址（更新包与发布说明）也指向本地服务——只改前者的话，应用会从本地拿到 appcast、却按里面的地址去 GitHub 下载一个并不存在的版本：
 
 ```bash
 ERK_KIT_CONFIG=./release-kit.trial.json \
 SPARKLE_FEED_URL="http://127.0.0.1:8787/appcast-<arch>.xml" \
+SPARKLE_DOWNLOAD_URL="http://127.0.0.1:8787" \
 npx erk build --mac --arm64
 ```
 
-打开 `allowVersionOverride` 后，构建清单与 appcast 会以应用实际写入的版本号（如 `extraMetadata.version`）为准。
+打开 `allowVersionOverride` 后，构建清单、appcast 与发布说明都会以应用实际写入的版本号（如 `extraMetadata.version`）为准。
 
 ### 6. 暂不支持 Intel Mac：只发 Apple Silicon 与 Windows
 
@@ -212,7 +238,7 @@ npx erk build --mac --arm64
 
 ### 7. 增加 Windows arm64 与 Linux
 
-在 `targets` 里声明即可。没声明的目标不会构建，也不会出现在 Release 里（需要 1.3.0 或更高版本）：
+在 `targets` 里声明需要构建的目标（以下新增目标需要 1.3.0 或更高版本）。如果启用了 `release.allowDroppedTargets`，Release 仍可携带停发目标上一次发布的更新附件：
 
 ```json
 {
@@ -226,38 +252,99 @@ npx erk build --mac --arm64
 - **自动更新**：Windows 与 Linux 都由应用里的 `electron-updater` 完成，kit 只负责产出安装包与清单；`initSparkle()` 在这两个平台照旧返回不可用。
 - **运行环境**：三个新目标默认使用 GitHub 托管的 `windows-11-arm`、`ubuntu-24.04`、`ubuntu-24.04-arm`，公开仓库免费；私有仓库按对应费率计入套餐时长。
 
+### 8. 只发 Windows，或只发 macOS
+
+`targets` 不要求一定有 macOS 或 Windows，只写一个平台也可以（需要 1.4.0 或更高版本）。只发 Windows 时没有 macOS 目标，工作流不需要任何 Sparkle 密钥：`sparkle-public-ed-key` 与 `SPARKLE_PRIVATE_KEY` 留空即可。声明了 macOS 目标却没有提供密钥时，版本门禁会直接报错，不会占用 macOS 构建机。
+
+```json
+{
+  "targets": ["win-x64", "win-arm64"]
+}
+```
+
+- **发布说明照常是发布附件**：它由 afterPack 钩子在每个平台的输出目录里写出，不依赖 macOS 收尾步骤；各平台的内容必须逐字一致。
+- **没有 macOS 时**：Release 里没有 `.dmg`、`.zip` 与 `appcast-*.xml`，`initSparkle()` 在 Windows / Linux 上照旧返回不可用。
+- **停发某个架构前请确认**：已经装了该架构旧版本的用户将收不到后续更新。
+
+### 9. 更新源与私有仓库
+
+kit 从两个方向保证「应用里的更新源 = 实际发布位置」：
+
+- **成品校验（需要 1.4.0 或更高版本）**：每个 Windows / Linux 构建任务在 `erk artifact-list` 时读取 `win-unpacked` / `linux-unpacked` 下 `resources/app-update.yml`（electron-builder 把 `publish` 的第一个 provider 写在那里，应用以后就去那里查更新），与发布计划的仓库比对；不一致或文件缺失都会让构建失败，不会悄悄放过。
+- **私有仓库明确拒绝（需要 1.4.0 或更高版本）**：`erk collect` 会查询仓库可见性（只需读权限）。私有仓库无法提供自动更新：Sparkle 与 electron-updater 的更新源都是公开下载地址（`…/releases/latest/download/<文件>`），对私有仓库返回 404，已安装的客户端收不到任何更新；把访问令牌写进更新源配置又会随安装包分发，kit 不会这样做。演练模式同样拒绝。
+
+### 10. 给 macOS 安装包加构建号
+
+Sparkle 判断「有没有新版本」，比较的是应用里的 `CFBundleVersion`（appcast 里的 `sparkle:version`）；显示给用户的是发布版本（`sparkle:shortVersionString`）。不带构建号时两者都是 `package.json` 的版本号（如 `1.2.3`），不需要任何配置，kit 的行为与以前完全一样。想让每次构建的 `CFBundleVersion` 都不同（例如与 CI 的构建次数对齐），用 electron-builder 自己的配置（需要 1.4.0 或更高版本）：
+
+```yaml
+# electron-builder.yml
+buildNumber: '7' # CFBundleVersion 是「版本号.构建号」：1.2.3.7
+# 也可以完全自己指定，原样写进 CFBundleVersion：
+# buildVersion: "20261207"
+# mac:
+#   bundleVersion: "20261207" # 只影响 macOS，优先于上面两项
+```
+
+- **来源与优先级和 electron-builder 一致**：`mac.bundleVersion` → `buildVersion` → `buildNumber`（配置里的，或构建机环境变量 `BUILD_NUMBER`、`TRAVIS_BUILD_NUMBER`、`APPVEYOR_BUILD_NUMBER`、`CIRCLE_BUILD_NUM`、`BUILD_BUILDNUMBER`、`CI_PIPELINE_IID` 中第一个非空的）。GitHub Actions 不设置这些变量；想用运行序号，在 `build-command` 里写 `echo "BUILD_NUMBER=$GITHUB_RUN_NUMBER" >> "$GITHUB_ENV"`，后面的打包步骤就能读到。多个 macOS 架构的构建号建议取自配置或整个运行共有的值，各架构才一致。
+- **格式受控**：构建版本只能由以点分隔的非负整数组成，每个分量不带前导零、不超过 `9223372036854775807`（Sparkle 用 64 位整数逐段比较）。例如 `7`、`1.2.3.7`、`20261207`；`1.2.3-rc.7`、`01` 这类值在 `erk build` 打包之前就被拒绝，写在命令行上的（如 `-c.buildNumber=…`）在 afterPack 钩子里、编译原生桥之前拒绝。Apple 对 `CFBundleVersion` 的约定是一至三个以点分隔的整数；`buildNumber` 的写法是四个分量（electron-builder 的默认行为，kit 的真实升级测试覆盖的就是它），要严格符合约定就用 `buildVersion` 或 `mac.bundleVersion`。
+- **kit 怎么用它**：构建清单里分开记录发布版本（`version`）与应用实际的 `CFBundleVersion`（`buildVersion`）。appcast 的 `sparkle:version` 用后者，`sparkle:shortVersionString` 与标题用前者；归档校验核对更新 ZIP 里的应用确实写着清单记的构建版本；发布计划（`erk collect --plan`）在 `buildVersions` 里按架构记下它，发布时再与附件里的 appcast 核对一次。
+- **不许回退**：`erk collect` 把这次的构建版本与上一个公开版本 appcast 里的 `sparkle:version` 逐个架构比较，不高于上一版就拒绝，**没有放行开关**——Sparkle 只在它更大时才提示更新，回退的版本对上一版的用户等于不存在。常见原因：纯计数的 `buildVersion` 比上一版小或相等（例如配置写过一次忘了改）、构建机的计数被重置、上一版带构建号而这一版去掉了。接在版本号后面的写法（`buildNumber`）不会出现这个问题。
+
 ---
 
 ## 工作流输入与机密
 
-调用 `PZRvm/electron-release-kit/.github/workflows/release.yml@v1` 时支持以下参数：
+调用 `PZRvm/electron-release-kit/.github/workflows/release.yml@<引用>` 时支持以下参数。引用可以是移动的 `v<major>` 标签（如 `@v1`），也可以是发版时打出的不可变版本标签（如 `@v1.4.0`）：`erk init` 默认生成后者（kit 版本号非稳定版时退回 `@v<major>` 并打印提醒），`--workflow-ref` 可显式指定。移动标签会随每次发版指到最新小版本，不可变标签需要升级 kit 后手动更新（迁移办法见 README 第 2 步）。`workflow-check` 只核对 major 版本，两种引用都满足。
 
 ### 必填参数与机密
 
+| 名称            | 类型  | 默认值 | 说明                                     |
+| --------------- | ----- | ------ | ---------------------------------------- |
+| `build-command` | Input | 必填   | 产出生产构建的命令，例如 `npm run build` |
+
+### 声明了 macOS 目标时必填
+
 | 名称                    | 类型       | 默认值 | 说明                                                                               |
 | ----------------------- | ---------- | ------ | ---------------------------------------------------------------------------------- |
-| `build-command`         | Input      | 必填   | 产出生产构建的命令，例如 `npm run build`                                           |
-| `sparkle-public-ed-key` | Input      | 必填   | Sparkle EdDSA 公钥（32 字节 Base64），非机密，建议放在仓库 **Variables**           |
-| `SPARKLE_PRIVATE_KEY`   | **Secret** | 必填   | Sparkle EdDSA 私钥（32 字节 seed Base64），放在仓库 **Secrets**，仅注入 macOS 任务 |
+| `sparkle-public-ed-key` | Input      | 空     | Sparkle EdDSA 公钥（32 字节 Base64），非机密，建议放在仓库 **Variables**           |
+| `SPARKLE_PRIVATE_KEY`   | **Secret** | 空     | Sparkle EdDSA 私钥（32 字节 seed Base64），放在仓库 **Secrets**，仅注入 macOS 任务 |
+
+`targets` 里没有 macOS 目标时这两项留空即可；声明了 macOS 目标却缺少任意一项时，版本门禁会报错并指出缺的是哪一个。
+
+### 可选的代码签名证书（Secret）
+
+| 名称                           | 平台    | 说明                                                                   |
+| ------------------------------ | ------- | ---------------------------------------------------------------------- |
+| `macos-certificate`            | macOS   | p12 证书的 Base64，作为 `CSC_LINK` 注入 macOS 的打包步骤               |
+| `macos-certificate-password`   | macOS   | 证书密码（`CSC_KEY_PASSWORD`）                                         |
+| `windows-certificate`          | Windows | p12 证书的 Base64，作为 `WIN_CSC_LINK` 注入 Windows / Linux 的打包步骤 |
+| `windows-certificate-password` | Windows | 证书密码（`WIN_CSC_KEY_PASSWORD`）                                     |
+
+留空时 macOS 做 ad-hoc 签名，Windows 不签名。证书只注入对应平台的打包步骤，互不可见。
+
+Windows 的更新校验还取决于发布者：把证书的发布者写进 `publish.publisherName`（数组），它才会进 `app-update.yml`，electron-updater 才会在更新时核对安装包的 Authenticode 签名；不写就跳过这一步。自签证书能做什么、不能做什么（过不了 Gatekeeper / SmartScreen）、以及 `win.signtoolOptions.publisherName` 该写在哪，见[常见问题](./faq.md#自签证书能验证打包签名吗)。
 
 ### 可选参数
 
-| 输入                   | 默认值               | 说明                                                                                               |
-| ---------------------- | -------------------- | -------------------------------------------------------------------------------------------------- |
-| `lint-command`         | `""`                 | 构建前运行的检查命令（如 `npm run lint`），留空则跳过                                              |
-| `install-command`      | `"npm ci"`           | 安装依赖的命令（支持替换为 `pnpm install --frozen-lockfile` 等）                                   |
-| `node-version`         | `"22"`               | 传给 `actions/setup-node` 的 Node.js 版本                                                          |
-| `node-cache`           | `"npm"`              | 传给 `actions/setup-node` 的缓存类型，留空则不缓存                                                 |
-| `working-directory`    | `"."`                | 应用所在目录，Monorepo 项目使用                                                                    |
-| `output-directory`     | `"dist"`             | `electron-builder` 的输出目录                                                                      |
-| `head-branch`          | `""`                 | 只允许来自该分支的已合并 PR 触发发布，留空则不限制来源分支                                         |
-| `macos-arm64-runner`   | `"macos-15"`         | macOS arm64 构建 runner                                                                            |
-| `macos-x64-runner`     | `"macos-15-intel"`   | macOS x64 构建 runner；`targets` 未包含 `mac-x64` 时不构建；声明了而此处留空，版本门禁会报错       |
-| `windows-runner`       | `"windows-2025"`     | Windows x64 构建 runner                                                                            |
-| `windows-arm64-runner` | `"windows-11-arm"`   | Windows arm64 构建 runner；`targets` 未包含 `win-arm64` 时不构建；声明了而此处留空，版本门禁会报错 |
-| `linux-x64-runner`     | `"ubuntu-24.04"`     | Linux x64 构建 runner；`targets` 未包含 `linux-x64` 时不构建；声明了而此处留空，版本门禁会报错     |
-| `linux-arm64-runner`   | `"ubuntu-24.04-arm"` | Linux arm64 构建 runner；`targets` 未包含 `linux-arm64` 时不构建；声明了而此处留空，版本门禁会报错 |
-| `dry-run`              | `false`              | 只执行版本门禁、各目标构建与产物校验，不创建 tag 和 GitHub Release                                 |
+| 输入                   | 默认值               | 说明                                                                                                                                                                                                                                                                |
+| ---------------------- | -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `lint-command`         | `""`                 | 构建前运行的检查命令（如 `npm run lint`），留空则跳过                                                                                                                                                                                                               |
+| `install-command`      | `"npm ci"`           | 安装依赖的命令（支持替换为 `pnpm install --frozen-lockfile` 等）                                                                                                                                                                                                    |
+| `node-version`         | `"22"`               | 传给 `actions/setup-node` 的 Node.js 版本                                                                                                                                                                                                                           |
+| `node-cache`           | `"npm"`              | 传给 `actions/setup-node` 的依赖缓存类型。从应用目录向上查找匹配的锁文件，留空或找不到锁文件时跳过依赖缓存                                                                                                                                                          |
+| `working-directory`    | `"."`                | 应用所在目录，Monorepo 项目使用                                                                                                                                                                                                                                     |
+| `output-directory`     | `"dist"`             | `electron-builder` 的输出目录                                                                                                                                                                                                                                       |
+| `head-branch`          | `""`                 | 只允许来自该分支的已合并 PR 触发发布，留空则不限制来源分支                                                                                                                                                                                                          |
+| `kit-config`           | `""`                 | 另一份 release-kit 配置文件的路径（相对 `working-directory`），对应环境变量 `ERK_KIT_CONFIG`；留空用项目自己的配置                                                                                                                                                  |
+| `smoke-command`        | `""`                 | 可选的安装包冒烟命令：工作流把每个 Windows / Linux 安装包下载到对应架构的机器上，带着环境变量 `ERK_INSTALLER_PATH`（安装包路径）与 `ERK_EXPECT_ARCH`（期望的进程架构）执行它，例如 `node scripts/smoke.mjs`。留空则跳过；设置了时正式发布会等冒烟通过才公开 Release |
+| `macos-arm64-runner`   | `"macos-15"`         | macOS arm64 构建 runner                                                                                                                                                                                                                                             |
+| `macos-x64-runner`     | `"macos-15-intel"`   | macOS x64 构建 runner；`targets` 未包含 `mac-x64` 时不构建；声明了而此处留空，版本门禁会报错                                                                                                                                                                        |
+| `windows-runner`       | `"windows-2025"`     | Windows x64 构建 runner                                                                                                                                                                                                                                             |
+| `windows-arm64-runner` | `"windows-11-arm"`   | Windows arm64 构建 runner；`targets` 未包含 `win-arm64` 时不构建；声明了而此处留空，版本门禁会报错                                                                                                                                                                  |
+| `linux-x64-runner`     | `"ubuntu-24.04"`     | Linux x64 构建 runner；`targets` 未包含 `linux-x64` 时不构建；声明了而此处留空，版本门禁会报错                                                                                                                                                                      |
+| `linux-arm64-runner`   | `"ubuntu-24.04-arm"` | Linux arm64 构建 runner；`targets` 未包含 `linux-arm64` 时不构建；声明了而此处留空，版本门禁会报错                                                                                                                                                                  |
+| `dry-run`              | `false`              | 只执行版本门禁、各目标构建与产物校验，不创建 tag 和 GitHub Release                                                                                                                                                                                                  |
 
 > **命令的执行环境**：`install-command`、`lint-command`、`build-command` 都在 `bash` 中执行（Windows runner 上是 Git Bash），跨平台只需写一种语法，也可以用 `VAR=value command` 给单条命令传环境变量。
 

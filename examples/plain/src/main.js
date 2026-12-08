@@ -3,10 +3,17 @@
 const { app, BrowserWindow, Menu } = require('electron')
 const { appendFileSync } = require('node:fs')
 const { initSparkle } = require('../out/release-kit-main.cjs')
+// CI 启动冒烟用的两个环境变量开关，与更新功能无关。
+const { applySmokeChecks } = require('./ci-smoke')
+// Windows / Linux 的联调开关 ERK_EXAMPLE_EU_FEED；不开时不会加载 electron-updater。
+const { applyUpdaterCheck } = require('./electron-updater-check')
 
 function createWindow() {
   const window = new BrowserWindow({ width: 640, height: 420 })
-  window.loadFile('../index.html')
+  // loadFile 的路径相对于应用根目录（打包后是 app.asar 的根）：index.html 就在那里。
+  // 写成 '../index.html' 会解析到 resources/index.html，窗口是一片空白。
+  window.loadFile('index.html')
+  return window
 }
 
 app.whenReady().then(() => {
@@ -14,13 +21,25 @@ app.whenReady().then(() => {
   // 安装重启时进程会被 Sparkle 结束，终端输出可能丢失，文件更可靠。
   const eventLog = process.env.ERK_EXAMPLE_EVENT_LOG
   const logEvent = (event) => {
-    console.log('[sparkle]', JSON.stringify(event))
+    console.log('[update]', JSON.stringify(event))
     if (eventLog) appendFileSync(eventLog, `${JSON.stringify(event)}\n`)
   }
-  logEvent({ type: 'app-start', version: app.getVersion() })
+  // pid、arch、execPath：升级演练靠它们判断重启后跑的是不是新版本、是不是本架构的包。
+  logEvent({
+    type: 'app-start',
+    version: app.getVersion(),
+    pid: process.pid,
+    arch: process.arch,
+    execPath: process.execPath
+  })
 
   // 必须在 app.whenReady() 之后调用；非 macOS 和未打包的开发模式下返回 false，不做任何事。
-  const sparkle = initSparkle({ onEvent: logEvent })
+  // ERK_EXAMPLE_HEADLESS=1：无界面模式，所有 Sparkle 询问自动应答“安装”，
+  // 供脚本化的升级演练使用（本地与 CI 相同路径）；不加时弹标准更新窗口。
+  const sparkle = initSparkle({
+    onEvent: logEvent,
+    interactive: process.env.ERK_EXAMPLE_HEADLESS !== '1'
+  })
   console.log('[sparkle] available:', sparkle.available, 'reason:', sparkle.reason)
   // Sparkle 即将安装并重启应用：只做同步收尾，不要在 before-quit 里阻止退出。
   sparkle.on('will-install', () => console.log('[sparkle] 即将安装更新'))
@@ -38,11 +57,9 @@ app.whenReady().then(() => {
       }
     ])
   )
-  createWindow()
-  // CI 冒烟开关 ERK_EXAMPLE_QUIT_AFTER_MS=<毫秒>：启动后到点自动正常退出，用来确认安装包能启动。
-  if (process.env.ERK_EXAMPLE_QUIT_AFTER_MS) {
-    setTimeout(() => app.quit(), Number(process.env.ERK_EXAMPLE_QUIT_AFTER_MS))
-  }
+  const window = createWindow()
+  // CI 冒烟开关：ERK_EXPECT_ARCH 核对进程架构；ERK_EXAMPLE_QUIT_AFTER_MS 在页面加载成功后到点自动正常退出。
+  applySmokeChecks({ app, window })
 
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow()
@@ -61,6 +78,15 @@ app.whenReady().then(() => {
       sparkle.checkForUpdates()
     }, 200)
   }
+
+  // Windows / Linux 的联调开关 ERK_EXAMPLE_EU_FEED=<url>：用 electron-updater 指向本地服务，
+  // 自动检查、下载并安装更新。开关不开时什么都不做，electron-updater 也不会被加载。
+  applyUpdaterCheck({
+    load: () => require('electron-updater').autoUpdater,
+    env: process.env,
+    platform: process.platform,
+    log: logEvent
+  })
 })
 
 app.on('window-all-closed', () => app.quit())

@@ -15,7 +15,7 @@
 #define ERK_STRINGIFY_(value) #value
 #define ERK_STRINGIFY(value) ERK_STRINGIFY_(value)
 
-static SPUStandardUserDriver *userDriver;
+static id<SPUUserDriver> userDriver;
 static SPUUpdater *updater;
 static id<SPUUpdaterDelegate> updaterDelegate;
 // 事件回调由这里强引用，环境销毁时释放并置空。
@@ -106,6 +106,49 @@ static BOOL ensureUpdater(napi_env env) {
   return YES;
 }
 
+// 无界面驱动：所有询问都自动选择“安装”，供自动化升级演练使用（init 的 interactive: false）。
+// 只应答流程，不发任何 UI；事件照常经 UpdaterDelegate 发给 JavaScript。
+@interface HeadlessUserDriver : NSObject <SPUUserDriver>
+@end
+@implementation HeadlessUserDriver
+- (void)showUpdatePermissionRequest:(SPUUpdatePermissionRequest *)request
+                              reply:(void (^)(SUUpdatePermissionResponse *))reply {
+  reply([[SUUpdatePermissionResponse alloc] initWithAutomaticUpdateChecks:YES sendSystemProfile:NO]);
+}
+- (void)showUserInitiatedUpdateCheckWithCancellation:(void (^)(void))cancellation {}
+- (void)showUpdateFoundWithAppcastItem:(SUAppcastItem *)appcastItem
+                                 state:(SPUUserUpdateState *)state
+                                 reply:(void (^)(SPUUserUpdateChoice))reply {
+  reply(SPUUserUpdateChoiceInstall);
+}
+- (void)showUpdateReleaseNotesWithDownloadData:(SPUDownloadData *)downloadData {}
+- (void)showUpdateReleaseNotesFailedToDownloadWithError:(NSError *)error {}
+- (void)showUpdateNotFoundWithError:(NSError *)error acknowledgement:(void (^)(void))acknowledgement {
+  acknowledgement();
+}
+- (void)showUpdaterError:(NSError *)error acknowledgement:(void (^)(void))acknowledgement {
+  acknowledgement();
+}
+- (void)showDownloadInitiatedWithCancellation:(void (^)(void))cancellation {}
+- (void)showDownloadDidReceiveExpectedContentLength:(uint64_t)expectedContentLength {}
+- (void)showDownloadDidReceiveDataOfLength:(uint64_t)length {}
+- (void)showDownloadDidStartExtractingUpdate {}
+- (void)showExtractionReceivedProgress:(double)progress {}
+- (void)showReadyToInstallAndRelaunch:(void (^)(SPUUserUpdateChoice))reply {
+  reply(SPUUserUpdateChoiceInstall);
+}
+- (void)showInstallingUpdateWithApplicationTerminated:(BOOL)applicationTerminated
+                           retryTerminatingApplication:(void (^)(void))retryTerminatingApplication {
+  // 无界面模式没有 UI 停留：退出被应用延迟时（保存确认之类）立即重试一次退出请求。
+  retryTerminatingApplication();
+}
+- (void)showUpdateInstalledAndRelaunched:(BOOL)relaunched
+                          acknowledgement:(void (^)(void))acknowledgement {
+  acknowledgement();
+}
+- (void)dismissUpdateInstallation {}
+@end
+
 static napi_value booleanValue(napi_env env, bool value) {
   napi_value result;
   napi_get_boolean(env, value, &result);
@@ -113,8 +156,9 @@ static napi_value booleanValue(napi_env env, bool value) {
 }
 
 static napi_value initialize(napi_env env, napi_callback_info info) {
-  size_t argc = 1;
-  napi_value argv[1], result;
+  size_t argc = 2;
+  napi_value argv[2] = {NULL, NULL};
+  napi_value result;
   napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
   if (updater) {
     napi_throw_error(env, NULL, "electron-release-kit: Sparkle 桥已经初始化");
@@ -124,7 +168,39 @@ static napi_value initialize(napi_env env, napi_callback_info info) {
     napi_throw_error(env, NULL, "electron-release-kit: Sparkle 桥必须在主线程初始化");
     return NULL;
   }
-  userDriver = [[SPUStandardUserDriver alloc] initWithHostBundle:NSBundle.mainBundle delegate:nil];
+  // 第二个参数是初始化选项（{ interactive: boolean }，缺省为 true）。
+  // interactive 为 false 时用无界面驱动：流程自动应答“安装”，供 CI 升级测试与自动化演练。
+  // 选项解析全部放在 startUpdater 之前：解析失败就抛错返回，不能让更新器半启动。
+  BOOL interactive = YES;
+  if (argc > 1 && argv[1] != NULL) {
+    napi_valuetype optionsType;
+    if (napi_typeof(env, argv[1], &optionsType) != napi_ok) return NULL;
+    if (optionsType == napi_undefined) {
+      // init(callback, undefined) 当成没给选项。
+    } else if (optionsType != napi_object) {
+      napi_throw_error(env, NULL, "electron-release-kit: init 的第二个参数必须是选项对象或缺省");
+      return NULL;
+    } else {
+      napi_value key, value;
+      if (napi_create_string_utf8(env, "interactive", NAPI_AUTO_LENGTH, &key) != napi_ok) return NULL;
+      if (napi_get_property(env, argv[1], key, &value) != napi_ok) return NULL;
+      if (value != NULL) {
+        napi_valuetype valueType;
+        if (napi_typeof(env, value, &valueType) != napi_ok) return NULL;
+        if (valueType != napi_boolean && valueType != napi_undefined) {
+          napi_throw_error(env, NULL, "electron-release-kit: init 选项 interactive 必须是布尔值");
+          return NULL;
+        }
+        if (valueType == napi_boolean) {
+          bool flag = false;
+          if (napi_get_value_bool(env, value, &flag) != napi_ok) return NULL;
+          interactive = flag;
+        }
+      }
+    }
+  }
+  userDriver = interactive ? [[SPUStandardUserDriver alloc] initWithHostBundle:NSBundle.mainBundle delegate:nil]
+                           : [[HeadlessUserDriver alloc] init];
   updaterDelegate = [UpdaterDelegate new];
   updater = [[SPUUpdater alloc] initWithHostBundle:NSBundle.mainBundle
                                applicationBundle:NSBundle.mainBundle

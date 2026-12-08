@@ -19,17 +19,28 @@
 ```text
 electron-release-kit/
 ├── cli.mjs                  # erk / electron-release-kit 命令列入口
+├── AGENTS.md                # 給自動化代理的說明：長期文件都在 docs/ 下，開工前先讀哪些
+├── docs/                    # 三語文件；分支與合併的工作流程在 docs/workflow/git-workflow.md
 ├── sdk/sparkle.json         # 釘死的 Sparkle SDK 與預設 Electron headers 版本及 SHA-256
 ├── native/sparkle/bridge.m  # macOS Objective-C 原生橋原始碼（Node-API v8）
 ├── src/
 │   ├── main/                # electron-release-kit/main 主程序零相依包裝層與型別定義
 │   ├── sparkle/             # electron-release-kit/sparkle 底層簽章 / 驗證介面與型別定義
 │   ├── hooks/               # electron-builder afterPack 鉤子入口
-│   └── lib/                 # 版本門禁、打包設定、appcast、原子發布、i18n 等核心模組
+│   └── lib/                 # 核心模組，按功能分目錄，詳見 docs/architecture.md
+│       ├── cli/             # 命令列參數解析、多語言文案、輔助命令（init、keys、headers、native-smoke）
+│       ├── config/          # release-kit.config 與 electron-builder 設定的讀取與驗證
+│       ├── plan/            # 產物約定：檔名、建置清單、版本號
+│       ├── sparkle/         # Sparkle SDK 與原生橋、簽章金鑰、plist 讀取
+│       ├── update/          # appcast、附件驗證、更新來源、發布說明
+│       ├── build/           # 打包階段：erk build / mac-artifacts / artifact-list，afterPack 嵌入 Sparkle
+│       └── release/         # 發布階段：版本門禁、彙總驗證、原子發布
 ├── examples/plain/          # 無打包工具最小 Electron 範例（同時用於 CI 全流程演練）
-├── test/                    # Node 原生 test runner 單元測試與回歸測試
-└── .github/workflows/       # release.yml（可複用發布流）、selftest.yml、publish-npm.yml
+├── test/                    # Node 原生 test runner 單元測試與回歸測試；test/bench/ 是效能基準，不在 npm test 裡
+└── .github/workflows/       # release.yml（可複用發布流）、selftest.yml、selftest-single-platform.yml、selftest-signing.yml、selftest-paths.yml、publish-npm.yml
 ```
+
+程式碼放在哪裡、目錄之間怎麼依賴、哪些約束不能破，見[程式碼架構](../architecture.md)（簡體中文）。
 
 ---
 
@@ -44,26 +55,46 @@ electron-release-kit/
 | `npm run format:check`   | 檢查程式碼與文件格式是否符合 `.prettierrc`                                                    |
 | `npm run lint:workflows` | 使用 `actionlint` 靜態檢查 `.github/workflows/*.yml`                                          |
 
+### 效能基準
+
+`node test/bench/speed.mjs` 給 `erk` 的啟動、彙總 / 演練 / 發布的各個階段、macOS 收尾與原生橋編譯計時（每個階段先預熱一次，再重複若干次取中位數），用來在改動前後對比：
+
+```bash
+node test/bench/speed.mjs            # 全部
+node test/bench/speed.mjs 整條 7     # 只跑名稱裡含「整條」的階段，每個重複 7 次
+```
+
+它不存取 GitHub，只測本地的讀取、驗證、複製與簽章。彙總與收尾用一份真實產物：沒有可複用的時候，指令碼用一對一次性金鑰現場打包 `examples/plain`（約一分鐘，會覆蓋它的 `dist`）。數字只在同一台機器、同樣的快取狀態下才可比：快取冷（第一次執行，要下載 Sparkle SDK 與 headers、重新解包、重新打包）和快取熱（之後的執行）要分開記。非 macOS 只跑啟動部分。
+
 ---
 
 ## CI 自測體系
 
-儲存庫的 [Kit self-test](../../.github/workflows/selftest.yml) 工作流程在每次推送到 `main` 或發起 PR 時自動執行完整驗證（無需預先設定任何 Secrets）：
+儲存庫的 [Kit self-test](../../.github/workflows/selftest.yml) 工作流程在推送到 `main`、發起 PR 或手動執行時觸發，無需預先設定 Secrets。只改文件、授權條款或 Prettier 設定時，保留單元測試和靜態檢查，跳過建置、發布演練與真實升級；按改動檔案判斷的邏輯在 [selftest-paths.yml](../../.github/workflows/selftest-paths.yml)。手動執行一律跑完整自測。
 
 ![Kit self-test CI 流水線實景](../assets/zh-TW/github-actions-pipeline.png)
 
 1. **單元測試與靜態檢查**：執行 `npm test`、`npm run format:check` 與 `actionlint`。
-2. **原生橋跨版本冒煙（4 矩陣）**：用 `sdk/sparkle.json` 釘死的同一份 headers 編譯內建橋與自訂測試橋（`test/fixtures/custom-bridge.m`），分別在 **Electron 33 與 Electron 45（macOS arm64 + x64）** 上執行真實載入驗證。
-3. **一次性金鑰 + 全流程 `dry-run` 演練**：現場產生一次性 Sparkle EdDSA 金鑰對，以 `examples/plain`（宣告全部六個目標）為目標跑通 `release.yml` 的版本門禁、各目標建置與產物彙總驗證（演練模式不建立 tag 與 GitHub Release）。
-4. **安裝包啟動冒煙**：把演練產出的 Windows（x64 / arm64）與 Linux AppImage（x64 / arm64）下載到對應架構的 runner 上，靜默安裝或直接啟動；應用依 `ERK_EXAMPLE_QUIT_AFTER_MS` 自動正常退出即視為通過，用來代替手邊沒有的實體機。
+2. **發布設定的 schema 驗證**：用範例應用程式鎖定的 electron-builder 驗證 kit 產生的發布設定，未知或放錯位置的鍵會在這裡被發現。
+3. **原生橋跨版本冒煙（4 矩陣）**：用 `sdk/sparkle.json` 釘死的同一份 headers 編譯內建橋與自訂測試橋（`test/fixtures/custom-bridge.m`），分別在 **Electron 33 與 Electron 45（macOS arm64 + x64）** 上執行真實載入驗證。arm64 + Electron 45 那一組同時再跑一遍完整 `npm test`，所以單元測試在 Linux 和 macOS 上各跑一次。
+4. **一次性金鑰 + 全流程 `dry-run` 演練**：現場產生一次性 Sparkle EdDSA 金鑰對，以 `examples/plain`（宣告全部六個目標）為目標跑通 `release.yml` 的版本門禁與各目標建置（演練模式不建立 tag 與 GitHub Release）。演練只等金鑰就緒，與上面幾項平行：最慢的是 Intel Mac 的建置，越早開工越好。
+5. **安裝包啟動冒煙**：Windows 和 Linux 建置完成後即可開始冒煙，無需等待 macOS。將 Windows（x64 / arm64）或 Linux AppImage（x64 / arm64）安裝包下載到對應架構的 runner 上，靜默安裝或直接啟動（`examples/plain/scripts/smoke.mjs`）。應用程式核對 `process.arch`，頁面載入成功後才依 `ERK_EXAMPLE_QUIT_AFTER_MS` 自動正常退出，以 0 退出才算通過；頁面載入失敗或架構不符都以非零碼退出。冒煙與下一步平行。
+6. **彙總驗證**：全部建置完成後 `erk collect` 合併並交叉驗證附件、與上一個公開版本比較（預設拒絕停發架構或提高最低系統版本，可用設定明確放行），再寫出發布計劃（含每個附件的大小與 SHA-256）；演練模式再由 `erk checksums` 回讀計劃並核對附件。它不等冒煙，也不被冒煙等。正式發布由單獨的任務執行：只檢出 kit、只認發布計劃與核對過的附件，不執行專案程式碼。
+7. **真實升級**：macOS 使用已簽章的舊版應用程式與新版 Sparkle 更新包。Windows 和 Linux 使用原生安裝包，Windows 平行建置兩個架構的新舊安裝包，兩台 Runner 共用新版。macOS 的範例應用程式演練和真實升級使用 `electron-builder.ci.yml` 的歸檔設定。測試確認遭竄改的更新包會被拒絕，完整的更新包能完成升級並重新啟動。
 
----
+演練重複使用 Electron、打包工具及 Sparkle SDK 和 headers 的下載快取。SDK 與 headers 命中快取時仍會驗證 SHA-256。
+
+儲存庫裡還有三個工作流程：
+
+- [Single-platform self-test](../../.github/workflows/selftest-single-platform.yml)：只發 Windows、不提供 Sparkle 金鑰的發布演練，證明單平台這條路能跑通。觸發條件與 Kit self-test 相同，同樣按改動檔案決定要不要建置。
+- [Signing self-test](../../.github/workflows/selftest-signing.yml)：用任務裡現場產生的自簽憑證走一遍帶憑證的打包，核對 macOS 與 Windows 的簽章身分。只在打包相關原始碼、發布工作流程或簽章設定有改動的 PR 上觸發，也可以手動執行；自簽憑證能做什麼、不能做什麼見[常見問題](./faq.md)第 7 條。
+- [Publish to npm](../../.github/workflows/publish-npm.yml)：推送版本標籤時發布，見下一節。
 
 ## 發布新版本（維護者指南）
 
 ### 1. 常規發布步驟
 
-1. 更新版本號並同步 lockfile，合併 PR 到 `main`：
+1. 更新版本號並同步 lockfile，PR 合併到 `dev`，再把 `dev` 合併進 `main`（分支怎麼走見 [Git 工作流程](../workflow/git-workflow.md)）：
 
    ```bash
    npm version <版本號> --no-git-tag-version
@@ -79,8 +110,8 @@ electron-release-kit/
 3. 推送標籤後，[Publish to npm](../../.github/workflows/publish-npm.yml) 工作流程會自動執行：
    - 驗證標籤名稱與 `package.json` 版本號一致；
    - 執行完整測試 `npm test`；
-   - 透過 OIDC Trusted Publisher 發布到 npm（若該版本已存在則安全跳過，重複推標籤不報錯）；
-   - 自動將主版本標籤（如 `v1`）強制指向新版本提交，保證消費方引用的 `@v1` 始終對應最新小版本。
+   - 透過 OIDC Trusted Publisher 發布到 npm（該版本已在 npm 上時跳過；查詢 npm 失敗時直接報錯，不會被誤判成未發布）；
+   - 把主版本標籤（如 `v1`）指向新版本提交，保證消費方引用的 `@v1` 對應最新小版本。這一步不以 npm 上是否已有該版本為條件（上一次執行在發布成功後才失敗時，重跑也能把標籤補上）；標籤已經指向不低於本版本的提交時保持不變，後完成的舊版本不會把入口拉回去。
 
 ### 2. npm Trusted Publisher、2FA 與暫存區注意事項
 
@@ -99,4 +130,4 @@ electron-release-kit/
 
 ## 範例應用程式
 
-[`examples/plain`](../../examples/plain) 是一個不依賴前端打包工具的純 HTML 最小 Electron 應用程式，既用於展示主程序 `initSparkle()` 的接入方式，也作為 `selftest.yml` 中 `release.yml` 全鏈路演練的真實建置對象。
+[`examples/plain`](../../examples/plain) 是一個不依賴前端打包工具的純 HTML 最小 Electron 應用程式，既用於展示主程序 `initSparkle()` 的接入方式，也作為 `selftest.yml` 中 `release.yml` 全鏈路演練的真實建置對象。`src/ci-smoke.js` 與 `scripts/smoke.mjs` 只為 CI 冒煙服務：前者在應用程式裡核對程序架構、等頁面載入成功後才自動退出，後者在 runner 上靜默安裝並啟動安裝包（Windows 上將安裝與啟動交給同目錄的 `smoke-windows.ps1`，用 `Start-Process -Wait` 等整個安裝過程結束）。

@@ -38,7 +38,7 @@
 
 ### 4. 我有 Apple 开发者证书，怎么配合本工具使用？
 
-- **解决方法**：在项目的 `electron-builder` 配置里设置 `mac.identity`，并按 `electron-builder` 文档配置证书环境变量（如 `CSC_LINK` 和 `CSC_KEY_PASSWORD`）。kit 只在**未提供证书材料**时才默认使用 `mac.identity: "-"`（ad-hoc 签名）。
+- **解决方法**：在项目的 `electron-builder` 配置里设置 `mac.identity`。本地打包时按 `electron-builder` 文档设置证书环境变量（`CSC_LINK`、`CSC_KEY_PASSWORD`）；在 GitHub Actions 里，仓库 Secret 不会自动变成环境变量——把证书（p12 的 Base64）与密码填进仓库 Secrets，再在调用可复用工作流时通过 `secrets.macos-certificate` / `secrets.macos-certificate-password` 传入，它们只会注入 macOS 的打包步骤。Windows 证书同理（`windows-certificate` / `windows-certificate-password`）。kit 只在 **macOS 没有提供证书材料**时才默认使用 `mac.identity: "-"`（ad-hoc 签名）；只提供 Windows 证书不影响 macOS。
 
 ### 5. CI 里 macOS 签名校验失败
 
@@ -58,21 +58,51 @@
 }
 ```
 
+### 7. 自签证书能验证打包签名吗？
+
+- **能验证代码路径，不能用于分发**：自签证书可以把"配了证书"这条路径完整跑一遍——`CSC_LINK` 导入钥匙串、`codesign` 用指定身份签名、`Get-AuthenticodeSignature` 与 electron-updater 读回发布者。但它过不了 Gatekeeper（macOS 提示"无法验证开发者"），也过不了 SmartScreen（Windows 提示"未知发布者"），只适合自测与 CI。
+- **macOS：证书要先设为受信任根**。electron-builder 只认钥匙串里"有效"的身份（`security find-identity -v`）；未受信任的自签证书会被过滤掉，打包会**跳过签名而不报错**，日志里是 `skipped macOS application code signing … 0 valid identities found`。CI 里先执行 `sudo security add-trusted-cert -d -r trustRoot -k /Library/Keychains/System.keychain cert.pem`。
+- **Windows：发布者要写在两处**。`win.signtoolOptions.publisherName`（electron-builder 26 的合法位置，顶层的 `win.publisherName` 过不了 schema），以及 `publish.publisherName`（**数组**）。后者决定 `app-update.yml` 里有没有 `publisherName`：app-builder-lib 只在 `win.forceCodeSigning` 打开时才把证书的发布者自动写进去，否则要显式配置。缺了它，electron-updater 的 `verifySignature()` 直接返回 `null`——**更新时根本不校验发布者**。
+
+```yaml
+win:
+  signtoolOptions:
+    publisherName: 'My Company Ltd'
+publish:
+  publisherName:
+    - 'My Company Ltd'
+```
+
+- **参考实现**：`.github/workflows/selftest-signing.yml` 配 `examples/plain/signing-builder.yml`（证书现场生成，私钥不进仓库）。注意 electron-builder 26 在 macOS 上签名时总会带 `--timestamp`（`@electron/osx-sign` 的行为，`mac.timestamp` 关不掉），应用里每个嵌套二进制都会请求一次 Apple 的时间戳服务器，这一步可能占掉自测的大部分时间。
+
 ---
 
 ## 网络与版本门禁
 
-### 7. 国内网络环境如何加速 Electron 下载？
+### 8. 如何自定义下载镜像（例如 `.npmrc`）？
 
 - **说明**：Sparkle 框架与编译期 headers 分别从 GitHub Releases 和 Electron 官方地址下载（可通过 `release-kit.config.json` 的 `sparkle.headers.url` 自定义）；应用依赖安装和 Electron 二进制下载完全遵循项目自己的 `.npmrc` 镜像设置，kit 不会强行覆盖任何镜像变量。
 
-### 8. 只改了 README 或文档，合并 PR 会重复发版吗？
+### 9. 只改了 README 或文档，合并 PR 会重复发版吗？
 
-- **不会**。如果 `package.json` 当前版本对应的 tag（如 `v1.2.0`）已存在，版本门禁会比对变更文件：若全部改动都位于 `**/*.md`、`docs/**`、`.github/**`、`LICENSE`（可通过 `releaseInputs` 自定义），门禁会自动跳过打包与发布，工作流直接绿灯通过。
+- **不会**，前提是这个版本已经发布过。如果 `package.json` 当前版本对应的 tag（如 `v1.2.0`）已存在，版本门禁会比对变更文件；若全部改动都位于 `**/*.md`、`docs/**`、`.github/**`、`LICENSE`（可通过 `releaseInputs` 自定义），门禁再去读 GitHub 上这个 tag 的 Release 状态：
+  - **已公开**：跳过打包与发布，工作流直接绿灯通过。
+  - **只有标签，或 Release 还是草稿**：上一次发布建好标签后中断了。门禁不跳过：后面的任务检出标签所在的提交，重新构建并续发，已有的草稿只补传缺的附件，然后公开。
+- 读 Release 状态需要 GitHub 的读取权限：工作流只把只读的令牌交给版本门禁这一步。本地手动运行 `erk version` 需要 `GH_TOKEN` 或已登录的 `gh`；只想核对版本号可以用 `erk version --dry-run`。读不到状态时门禁报错，不会按“跳过”处理。
+- 标签指向的提交不在当前分支的历史里，或那个提交里的版本号与标签不符时，门禁拒绝补发，并提示删除标签后重新运行。
 
-### 9. 版本门禁报错：`package.json 与 package-lock.json 版本不一致`
+### 10. 版本门禁报错：`package.json 与 package-lock.json 版本不一致`
 
 - **解决方法**：不要只手改 `package.json`，使用 `npm version <新版本> --no-git-tag-version` 同时更新 `package.json` 和 `package-lock.json` 后提交。
+
+### 11. 发布时被拒绝：仓库是私有的（或成品里的更新源与发布计划不一致）
+
+- **私有仓库**：自动更新要求仓库公开。Sparkle 与 electron-updater 的更新源都是公开下载地址（`…/releases/latest/download/<文件>`），对私有仓库返回 404，已安装的客户端将收不到任何更新；把访问令牌写进更新源配置又会随安装包分发，kit 不会这样做。`erk collect` 在汇总阶段查询仓库可见性（只需读权限），私有即失败。**解决方法**：把发布目标换成公开仓库。
+- **成品更新源不一致（Windows / Linux）**：`erk artifact-list` 会从 `win-unpacked` / `linux-unpacked` 读出实际写进应用的 `resources/app-update.yml` 并与发布计划比对；不一致、或文件缺失（electron-builder 没有解析出 GitHub 更新源）都会让构建任务失败。**解决方法**：检查 electron-builder 配置的 `publish`（github 必须是第一项、带 owner/repo），或让 package.json 的 `repository` 指向 GitHub，再重新打包。
+
+### 12. 发布时被拒绝：`macOS 构建版本（CFBundleVersion）不高于上一版`
+
+这次发布的 `CFBundleVersion` 没有比上一个公开版本的大。Sparkle 只在 appcast 的 `sparkle:version` 比已安装应用的大时才提示更新，这样的版本发出去，上一版的用户也收不到，所以 kit 直接拒绝，没有放行开关。**解决方法**：把构建号提到比上一版大（见[配置指南第 10 条](./configuration.md#10-给-macos-安装包加构建号)）。常见原因：纯计数的 `buildVersion` 比上一版小或相等（例如配置写过一次忘了改）、构建机的计数被重置、上一版带构建号而这一版去掉了。接在版本号后面的写法（`buildNumber`，如 `1.2.3.7`）不会出现这个问题。
 
 ---
 
@@ -96,27 +126,43 @@
 
 ### 第 2 步：构建旧版本与新版本
 
-通过 `SPARKLE_FEED_URL`（模板支持 `<arch>` 占位符）指向本地 HTTP 服务，并用 `ERK_KIT_CONFIG` 指定试用配置：
+`SPARKLE_FEED_URL`（模板支持 `<arch>` 占位符）让应用读取本地的更新源，`SPARKLE_DOWNLOAD_URL` 让 appcast 里的附件地址（更新包与发布说明）也指向本地服务，`ERK_KIT_CONFIG` 指定试用配置：
 
 ```bash
 export ERK_KIT_CONFIG=./release-kit.trial.json
 export SPARKLE_PUBLIC_ED_KEY="<你的测试公钥>"
 export SPARKLE_PRIVATE_KEY="<你的测试私钥>"
 export SPARKLE_FEED_URL="http://127.0.0.1:8787/appcast-<arch>.xml"
+export SPARKLE_DOWNLOAD_URL="http://127.0.0.1:8787"
+feed=$(mktemp -d)   # 本地服务目录；appcast 里的附件地址是 <SPARKLE_DOWNLOAD_URL>/v<版本>/…
 
-# 构建旧版（例如 1.0.0）与新版（例如 1.0.1），打包后用 mac-artifacts 生成 appcast
+# 旧版（例如 1.0.0）：安装它，用来演练“发现更新 → 下载 → 验签 → 替换重启”
 npx erk build --mac --arm64 -c.extraMetadata.version=1.0.0
-# 将新版产物与 appcast-arm64.xml 放到本地 HTTP 服务目录并在 8787 端口启动服务
+npx erk mac-artifacts arm64
+
+# 新版（例如 1.0.1）：打包、签发 appcast，再把新版的产物放进本地服务目录
+npx erk build --mac --arm64 -c.extraMetadata.version=1.0.1
+npx erk mac-artifacts arm64
+mkdir -p "$feed/v1.0.1"
+cp dist/appcast-arm64.xml "$feed/"
+cp dist/<包名>-1.0.1-mac-arm64.zip dist/release-notes-v1.0.1.md "$feed/v1.0.1/"
+
+# 在 8787 端口启动服务：服务根目录就是 appcast 里附件地址的基址
+python3 -m http.server 8787 --directory "$feed"
 ```
+
+`SPARKLE_DOWNLOAD_URL` 不可省略：只改 `SPARKLE_FEED_URL` 的话，应用会从本地拿到 appcast，却按里面指向 GitHub 的地址去下载一个并不存在的版本。
 
 如需在自定义脚本中为打补丁后的测试归档重新签名与生成 `appcast`，可使用 [`electron-release-kit/sparkle`](./api.md#本地试用底层接口electron-release-kitsparkle)。
 
 ### 第 3 步：使用示例应用联调开关（可选）
 
-仓库内置的 `examples/plain` 提供了三个环境变量开关，方便自动化观察完整升级事件：
+仓库内置的 `examples/plain` 提供了五个环境变量开关，方便自动化观察完整升级事件：
 
-| 环境变量                           | 作用                                                                        |
-| ---------------------------------- | --------------------------------------------------------------------------- |
-| `ERK_EXAMPLE_CHECK=1`              | 应用启动就绪后自动调用 `sparkle.checkForUpdates()`                          |
-| `ERK_EXAMPLE_QUIT_ON=downloaded`   | 收到指定事件（如 `downloaded`）后自动退出，用于演练触发安装与重启           |
-| `ERK_EXAMPLE_EVENT_LOG=<文件路径>` | 将每个 Sparkle 事件同步追加写入文件（因重启时终端输出可能丢失，落盘更可靠） |
+| 环境变量                           | 作用                                                                                                                                                 |
+| ---------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `ERK_EXAMPLE_CHECK=1`              | 应用启动就绪后自动调用 `sparkle.checkForUpdates()`                                                                                                   |
+| `ERK_EXAMPLE_HEADLESS=1`           | 无界面模式：所有 Sparkle 询问自动应答“安装”，不弹更新窗口；脚本化升级演练用（本地与 CI 同一路径）                                                    |
+| `ERK_EXAMPLE_EU_FEED=<url>`        | 只在 Windows / Linux 生效：让应用里的 electron-updater 指向这个更新服务，自动检查、下载，下载完成后静默安装并重启。不设置时不会加载 electron-updater |
+| `ERK_EXAMPLE_QUIT_ON=<事件名>`     | 收到指定事件（如 `downloaded`）后自动退出。注意：退出会丢弃尚未确认的更新，不会触发安装——安装要走标准窗口的“安装更新”按钮，或用上面的无界面模式      |
+| `ERK_EXAMPLE_EVENT_LOG=<文件路径>` | 将每个 Sparkle 事件同步追加写入文件（因重启时终端输出可能丢失，落盘更可靠）                                                                          |

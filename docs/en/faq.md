@@ -38,7 +38,7 @@
 
 ### 4. I have an Apple Developer certificate—how do I use it?
 
-- **Fix**: Configure `mac.identity` in your `electron-builder` config and supply standard `electron-builder` certificate variables (`CSC_LINK`, `CSC_KEY_PASSWORD`). The kit only defaults to `mac.identity: "-"` (ad-hoc signing) when no signing credentials are present.
+- **Fix**: Configure `mac.identity` in your `electron-builder` config. For local builds, set the standard `electron-builder` certificate variables (`CSC_LINK`, `CSC_KEY_PASSWORD`). In GitHub Actions, repository Secrets do **not** become environment variables automatically: store the certificate (Base64 of the p12) and its password as repository Secrets and pass them when calling the reusable workflow via `secrets.macos-certificate` / `secrets.macos-certificate-password`; they are injected only into the macOS packaging step. Windows works the same way (`windows-certificate` / `windows-certificate-password`). The kit only defaults to `mac.identity: "-"` (ad-hoc signing) when **no macOS signing credentials** are present; a Windows-only certificate does not affect macOS.
 
 ### 5. macOS signature verification fails in CI
 
@@ -58,21 +58,51 @@
 }
 ```
 
+### 7. Can a self-signed certificate verify the signing pipeline?
+
+- **It exercises the code path; it cannot be shipped.** A self-signed certificate runs the "certificate configured" path end to end: `CSC_LINK` imported into a keychain, `codesign` signing with that identity, `Get-AuthenticodeSignature` and electron-updater reading the publisher back. But it fails Gatekeeper ("cannot verify the developer") and SmartScreen ("unknown publisher"), so it is for self-tests and CI only.
+- **macOS: trust the certificate first.** electron-builder only accepts "valid" identities (`security find-identity -v`). An untrusted self-signed certificate is filtered out and packaging **skips signing instead of failing** — the log says `skipped macOS application code signing … 0 valid identities found`. Run `sudo security add-trusted-cert -d -r trustRoot -k /Library/Keychains/System.keychain cert.pem` before building in CI.
+- **Windows: the publisher goes in two places.** `win.signtoolOptions.publisherName` (the valid location in electron-builder 26; top-level `win.publisherName` fails schema validation) and `publish.publisherName` (**an array**). The latter decides whether `app-update.yml` carries a `publisherName`: app-builder-lib only writes the certificate's publisher automatically when `win.forceCodeSigning` is on, so set it explicitly. Without it electron-updater's `verifySignature()` returns `null` and **the publisher is not verified at update time at all**.
+
+```yaml
+win:
+  signtoolOptions:
+    publisherName: 'My Company Ltd'
+publish:
+  publisherName:
+    - 'My Company Ltd'
+```
+
+- **Reference implementation**: `.github/workflows/selftest-signing.yml` with `examples/plain/signing-builder.yml` (certificates generated on the fly, no private key in the repo). Note that electron-builder 26 always passes `--timestamp` when signing on macOS (`@electron/osx-sign` behaviour; `mac.timestamp` cannot turn it off), so every nested binary asks Apple's timestamp server once — that step can dominate a self-test run.
+
 ---
 
 ## Networking & Version Gate
 
-### 7. Customizing download mirrors (e.g. `.npmrc`)
+### 8. Customizing download mirrors (e.g. `.npmrc`)
 
 - **Note**: Sparkle and compile-time headers are fetched from GitHub Releases and Electron's official URLs (overridable via `sparkle.headers.url`). Dependency installation and Electron binary downloads honor your project's own `.npmrc` settings—the kit never overrides mirror environment variables.
 
-### 8. Will merging a docs-only PR trigger a duplicate release?
+### 9. Will merging a docs-only PR trigger a duplicate release?
 
-- **No**. If the tag for the current `package.json` version (e.g. `v1.2.0`) already exists, the version gate inspects `git diff`. If all changes fall under `**/*.md`, `docs/**`, `.github/**`, or `LICENSE` (customizable via `releaseInputs`), packaging and release are skipped automatically.
+- **No**, provided that version has already been published. If the tag for the current `package.json` version (e.g. `v1.2.0`) already exists, the version gate inspects `git diff`; if all changes fall under `**/*.md`, `docs/**`, `.github/**`, or `LICENSE` (customizable via `releaseInputs`), the gate then reads the state of that tag's Release on GitHub:
+  - **Published**: packaging and release are skipped and the workflow goes green.
+  - **Tag only, or the Release is still a draft**: the previous release was interrupted after the tag was created. The gate does not skip: the following jobs check out the tagged commit, rebuild, and resume the release. An existing draft only gets its missing assets uploaded before it is published.
+- Reading the Release state requires read access to GitHub: the workflow hands a read-only token to the version gate step only. Running `erk version` by hand needs `GH_TOKEN` or a logged-in `gh`; to check the version number only, use `erk version --dry-run`. If the state cannot be read, the gate fails instead of treating it as "skip".
+- If the tagged commit is not in the current branch's history, or its version number does not match the tag, the gate refuses to resume and asks you to delete the tag and run again.
 
-### 9. Version gate error: `package.json` and `package-lock.json` versions mismatch
+### 10. Version gate error: `package.json` and `package-lock.json` versions mismatch
 
 - **Fix**: Avoid editing `package.json` by hand—run `npm version <new-version> --no-git-tag-version` to bump both `package.json` and `package-lock.json` together.
+
+### 11. Release rejected: the repository is private (or the update source in the built app differs from the plan)
+
+- **Private repository**: auto-update requires a public repository. The update sources of Sparkle and electron-updater are public download URLs (`…/releases/latest/download/<file>`) that return 404 on private repositories, so installed clients would never receive an update; baking an access token into the update source would ship it inside every installer. `erk collect` queries the repository's visibility during collection (read access only) and fails on private repositories. **Fix**: publish to a public repository.
+- **Update source mismatch (Windows / Linux)**: `erk artifact-list` reads `resources/app-update.yml` from `win-unpacked` / `linux-unpacked` and compares it with the release plan; a mismatch or a missing file (electron-builder resolved no GitHub update source) fails the build job. **Fix**: check the electron-builder `publish` config (github must be the first entry with owner/repo), or point package.json's `repository` at GitHub, then rebuild.
+
+### 12. Release rejected: the macOS build version (`CFBundleVersion`) is not higher than the previous release
+
+This release's `CFBundleVersion` is not greater than the previous public release's. Sparkle only offers an update when the appcast's `sparkle:version` is greater than the installed app's, so this release would never reach users on the previous one — the kit therefore rejects it outright, with no override. **Fix**: raise the build number above the previous release (see [recipe 10 of the configuration guide](./configuration.md#10-build-numbers-for-macos-packages)). Common causes: a bare-counter `buildVersion` that is lower than or equal to the previous one (e.g. a value written once and forgotten), a reset counter on the build machine, or dropping the build number after a release that had one. The version-suffix form (`buildNumber`, e.g. `1.2.3.7`) cannot run into this.
 
 ---
 
@@ -96,27 +126,43 @@ Generate a test key pair outside your project and create `release-kit.trial.json
 
 ### Step 2: Build old and new versions pointing to your local feed
 
-Set `SPARKLE_FEED_URL` (supports `<arch>`) and `ERK_KIT_CONFIG`:
+`SPARKLE_FEED_URL` (supports `<arch>`) makes the app read the feed from your local server, `SPARKLE_DOWNLOAD_URL` points the asset URLs inside the appcast (update archive and release notes) at the same server, and `ERK_KIT_CONFIG` selects the trial config:
 
 ```bash
 export ERK_KIT_CONFIG=./release-kit.trial.json
 export SPARKLE_PUBLIC_ED_KEY="<your-test-public-key>"
 export SPARKLE_PRIVATE_KEY="<your-test-private-key>"
 export SPARKLE_FEED_URL="http://127.0.0.1:8787/appcast-<arch>.xml"
+export SPARKLE_DOWNLOAD_URL="http://127.0.0.1:8787"
+feed=$(mktemp -d)   # local server root; asset URLs in the appcast are <SPARKLE_DOWNLOAD_URL>/v<version>/…
 
-# Build an older version (e.g. 1.0.0) and a newer version (e.g. 1.0.1),
-# run `mac-artifacts` to generate appcast-arm64.xml, and serve the newer assets on port 8787
+# Older version (e.g. 1.0.0): install it to rehearse "update found → download → verify → replace & relaunch"
 npx erk build --mac --arm64 -c.extraMetadata.version=1.0.0
+npx erk mac-artifacts arm64
+
+# Newer version (e.g. 1.0.1): package, sign the appcast, then put its artifacts under the server root
+npx erk build --mac --arm64 -c.extraMetadata.version=1.0.1
+npx erk mac-artifacts arm64
+mkdir -p "$feed/v1.0.1"
+cp dist/appcast-arm64.xml "$feed/"
+cp dist/<package-name>-1.0.1-mac-arm64.zip dist/release-notes-v1.0.1.md "$feed/v1.0.1/"
+
+# Serve the directory on port 8787: its root is the base URL of every asset in the appcast
+python3 -m http.server 8787 --directory "$feed"
 ```
+
+`SPARKLE_DOWNLOAD_URL` is not optional: with only `SPARKLE_FEED_URL` changed, the app fetches the appcast locally but then tries to download a version that does not exist from GitHub.
 
 If your script patches binaries and needs to re-sign archives or regenerate `appcast` files, use [`electron-release-kit/sparkle`](./api.md#low-level-helpers-for-trial-tooling-electron-release-kitsparkle).
 
 ### Step 3: Example app test switches (optional)
 
-The bundled `examples/plain` app supports three environment flags for automated local testing:
+The bundled `examples/plain` app supports five environment flags for automated local testing:
 
-| Variable                         | Effect                                                                                                       |
-| -------------------------------- | ------------------------------------------------------------------------------------------------------------ |
-| `ERK_EXAMPLE_CHECK=1`            | Automatically calls `sparkle.checkForUpdates()` once ready                                                   |
-| `ERK_EXAMPLE_QUIT_ON=downloaded` | Quits automatically upon receiving the named event (e.g. `downloaded`) to exercise install & relaunch        |
-| `ERK_EXAMPLE_EVENT_LOG=<file>`   | Appends every Sparkle event synchronously to a file (stdout can be lost when Sparkle relaunches the process) |
+| Variable                       | Effect                                                                                                                                                                                                                                   |
+| ------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `ERK_EXAMPLE_CHECK=1`          | Automatically calls `sparkle.checkForUpdates()` once ready                                                                                                                                                                               |
+| `ERK_EXAMPLE_HEADLESS=1`       | Headless mode: every Sparkle prompt is answered with “Install” automatically and no dialog is shown; for scripted upgrade rehearsals (same path locally and in CI)                                                                       |
+| `ERK_EXAMPLE_EU_FEED=<url>`    | Windows / Linux only: points the app's electron-updater at this update server, checks, downloads, then silently installs and relaunches. When unset, electron-updater is never loaded                                                    |
+| `ERK_EXAMPLE_QUIT_ON=<event>`  | Quits automatically upon receiving the named event (e.g. `downloaded`). Note: quitting discards the unconfirmed update and does not trigger installation — install via the standard dialog's “Install” button or the headless mode above |
+| `ERK_EXAMPLE_EVENT_LOG=<file>` | Appends every Sparkle event synchronously to a file (stdout can be lost when Sparkle relaunches the process)                                                                                                                             |

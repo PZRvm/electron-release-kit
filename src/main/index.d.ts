@@ -14,6 +14,7 @@ export interface Sparkle {
   /**
    * 不可用的原因：unsupported-platform（非 macOS）、bridge-missing（未打包的开发模式）、
    * bridge-invalid（桥的接口不完整）或 init-failed（桥加载或 Sparkle 启动失败，详见日志）。
+   * 可用时为空字符串。
    */
   readonly reason: string
   /**
@@ -30,10 +31,15 @@ export interface Sparkle {
     type: K,
     listener: (event: Extract<SparkleEvent, { type: K }>) => void
   ): () => void
+  /**
+   * 解除本实例的事件接收：之后 on 的订阅与 onEvent 都不再收到事件。
+   * 不影响已启动的更新器与其他实例；重复调用无副作用。
+   */
+  dispose(): void
 }
 
 export interface SparkleOptions {
-  /** 每个更新事件都会调用；也可以之后用 sparkle.on 订阅。 */
+  /** 每个更新事件都会调用；也可以之后用 sparkle.on 订阅。与 init 传入的回调互不替代，两个都会收到事件。 */
   onEvent?: (event: SparkleEvent) => void
   /** 应用内桥文件的路径，默认 process.resourcesPath/sparkle/bridge.node。 */
   bridgePath?: () => string
@@ -41,6 +47,11 @@ export interface SparkleOptions {
   load?: (bridgePath: string) => unknown
   /** 覆盖平台判断，仅用于测试。 */
   platform?: string
+  /**
+   * 无界面模式（默认 true）：为 false 时所有 Sparkle 询问自动应答“安装”，不发 UI。
+   * 供 CI 升级测试与脚本化演练使用；事件照常发出。
+   */
+  interactive?: boolean
 }
 
 /** 创建并立即初始化。必须在 app.whenReady() 之后调用；不可用时不抛错，原因见 sparkle.reason。 */

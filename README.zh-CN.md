@@ -8,7 +8,7 @@
 [![Kit self-test](https://github.com/PZRvm/electron-release-kit/actions/workflows/selftest.yml/badge.svg)](https://github.com/PZRvm/electron-release-kit/actions/workflows/selftest.yml)
 
 **让任何基于 `electron-builder` 的 Electron 应用，10 分钟接入跨平台自动发版与自动更新。**  
-macOS 无需 Apple 开发者证书即可使用官方 Sparkle + EdDSA 自动更新；Windows 继续沿用 `electron-updater`（NSIS）；一个 GitHub Actions 可复用工作流完成多平台并行打包、交叉校验与原子发布；Windows arm64 与 Linux（AppImage）为可选目标。
+macOS 无需 Apple 开发者证书即可使用官方 Sparkle + EdDSA 自动更新；Windows 继续沿用 `electron-updater`（NSIS）；一个 GitHub Actions 可复用工作流完成多平台并行打包、交叉校验与原子发布；发布目标任选：Windows arm64 与 Linux（AppImage）为可选目标，也可以只发 macOS 或只发 Windows。
 
 ![electron-release-kit 全链路架构](https://raw.githubusercontent.com/PZRvm/electron-release-kit/main/docs/assets/architecture-overview.png)
 
@@ -20,13 +20,13 @@ macOS 无需 Apple 开发者证书即可使用官方 Sparkle + EdDSA 自动更�
 | **三平台各自打包，产物命名和清单容易对不上**        | 一个工作流并行构建 `macOS arm64`、`macOS x64`、`Windows x64`（可选 Windows arm64 与 Linux），自动生成并核对 `appcast-*.xml` 与 `latest*.yml` |
 | **CI 中途失败导致 Release 出现半成品或覆盖旧版**    | **原子发布**：先传草稿 Release，全部附件在远端逐一核对大小和 SHA-256 一致后才公开，已发布版本永不覆盖                                        |
 | **框架或打包器绑定，接入改造成本高**                | 主进程包装层 **零运行时依赖**，ESM / CommonJS 皆可用，支持 React、Vue、Svelte 或纯 HTML，无需改动原有 `electron-builder` 配置                |
-| **合并只改文档的 PR 却被迫重发一版**                | `npm ci` 前先跑**版本门禁**，若版本 tag 已存在且仅文档改动则自动跳过构建                                                                     |
+| **合并只改文档的 PR 却被迫重发一版**                | `npm ci` 前先跑**版本门禁**，若版本 tag 已存在、该版本已发布且仅文档改动则自动跳过构建                                                       |
 
 ## 接入前提
 
 开始前，请确认你的项目满足以下条件：
 
-- 使用 `electron-builder` 打包，且有一条产出生产构建的命令（如 `npm run build`）。
+- 使用 `electron-builder` 26.x 打包，且有一条产出生产构建的命令（如 `npm run build`）。完整的依赖版本范围见配置指南的[依赖版本支持矩阵](https://github.com/PZRvm/electron-release-kit/blob/main/docs/configuration.md#依赖版本支持矩阵)。
 - `package.json` 的 `version` 为稳定版本号（`X.Y.Z`）。
 - GitHub 仓库已声明在 `electron-builder` 配置的 `publish` 字段或 `package.json` 的 `repository` 字段中。
 - CI 环境为 Node.js 20 或更高版本。
@@ -63,7 +63,7 @@ name: Release
 
 on:
   pull_request:
-    branches: [main]
+    branches: ["main"]
     types: [closed]
 
 jobs:
@@ -71,7 +71,7 @@ jobs:
     if: >-
       github.event.pull_request.merged == true &&
       github.event.pull_request.head.repo.full_name == github.repository
-    uses: PZRvm/electron-release-kit/.github/workflows/release.yml@v1
+    uses: PZRvm/electron-release-kit/.github/workflows/release.yml@v1.4.0
     permissions:
       contents: write
     with:
@@ -80,6 +80,8 @@ jobs:
     secrets:
       SPARKLE_PRIVATE_KEY: ${{ secrets.SPARKLE_PRIVATE_KEY }}
 ```
+
+> **工作流引用**：`erk init` 默认生成与安装版本对应的**不可变版本标签**（如 `@v1.4.0`）：kit 升级后发布流程不会自动跟着变，升级 kit 之后把 `uses:` 行手动改成新版本的标签即可（`npm ls electron-release-kit` 可查当前版本）。想保持以前的行为（自动跟随 `v<major>` 标签移动）请加 `--workflow-ref v1`；kit 版本号不是稳定版（如 `1.4.0-beta.2`）时没有对应的发布标签，会退回 `@v<major>` 并打印提醒。已有工作流里的 `@v1` 可以保持不变，`v<major>` 标签仍随每次发版移动。
 
 常用生成参数（支持 `--lang zh-CN|zh-TW|en` 切换输出语言，默认自动识别系统区域或环境变量 `ERK_LANG`；加 `--print` 可先预览不写文件）：
 
@@ -105,6 +107,8 @@ npx erk keys generate --stdout
 >
 > 1. 不要把 `SPARKLE_PUBLIC_ED_KEY` 误填进 Secrets（工作流通过 `vars.SPARKLE_PUBLIC_ED_KEY` 读取）。
 > 2. **请务必离线备份 `SPARKLE_PRIVATE_KEY`**。已安装的应用只信任打包时写入 `Info.plist` 的那把公钥，应用整个生命周期都应沿用同一对密钥。
+
+> **只发 Windows / Linux 的应用可以跳过这一步**：`targets` 里没有 macOS 目标时不需要 Sparkle 密钥，两个值留空即可（需要 1.4.0 及以上版本）。
 
 ### 第 4 步：在主进程接入「检查更新」
 
@@ -166,7 +170,7 @@ CommonJS 项目同样支持：`const { initSparkle } = require('electron-release
 
 ## 一次发版会产出什么？
 
-每次成功发布会在 GitHub Release 公开 **10 项必需附件**（默认三个平台全发；不发 Intel Mac 时为 7 项），以及 Windows 可选的 `.blockmap` 增量文件：
+每次成功发布会在 GitHub Release 公开 **10 项必需附件**（默认三个平台全发；不发 Intel Mac 时为 7 项），以及 Windows 可选的 `.blockmap` 增量文件（只发其中一部分平台时，只包含对应平台的附件与发布说明）：
 
 - **macOS 首次安装**：`*-mac-arm64.dmg`、`*-mac-x64.dmg`（均通过 `hdiutil verify` 校验）
 - **macOS 自动更新**：`*-mac-arm64.zip`、`*-mac-x64.zip`、`appcast-arm64.xml`、`appcast-x64.xml`（含 EdDSA 签名）
@@ -179,7 +183,7 @@ CommonJS 项目同样支持：`const { initSparkle } = require('electron-release
 
 ## 选择发布哪些平台
 
-每个应用在自己的 `release-kit.config.json`（应用根目录）里决定，本仓库不需要为任何项目改动。不写 `targets` 就发原有的三个平台。只发 macOS Apple Silicon 与 Windows x64 时这样写：
+每个应用在自己的 `release-kit.config.json`（应用根目录）里决定，本仓库不需要为任何项目改动。不写 `targets` 就发原有的三个平台。六个目标任选，只写其中几个也可以，例如暂不支持 Intel Mac 的应用只发 macOS Apple Silicon 与 Windows x64：
 
 ```json
 {
@@ -187,7 +191,15 @@ CommonJS 项目同样支持：`const { initSparkle } = require('electron-release
 }
 ```
 
-工作流不再启动 Intel 构建任务，`collect` 与 `publish` 也只校验列出的目标；产物里出现没列出的目标会直接报错，不会被悄悄发布。
+工作流只启动列出的目标，`collect` 与 `publish` 也只校验它们；产物里出现没列出的目标会直接报错，不会被悄悄发布。
+
+也可以只发一个平台。`targets` 里没有 macOS 目标时，Sparkle 密钥（`sparkle-public-ed-key` 与 `SPARKLE_PRIVATE_KEY`）都不需要配置，例如一个只发 Windows 的应用：
+
+```json
+{
+  "targets": ["win-x64", "win-arm64"]
+}
+```
 
 Windows arm64 与 Linux 默认不构建，写上才会发布：
 
@@ -197,31 +209,31 @@ Windows arm64 与 Linux 默认不构建，写上才会发布：
 }
 ```
 
-| 想发布的内容                                          | 是否支持          |
-| ----------------------------------------------------- | ----------------- |
-| 原有的三个平台（macOS arm64、macOS x64、Windows x64） | ✅                |
-| macOS Apple Silicon + Windows x64                     | ✅                |
-| 加 Windows arm64（可选）                              | ✅                |
-| 加 Linux AppImage，x64 / arm64（可选）                | ✅                |
-| 缺 Apple Silicon 或缺 Windows x64                     | ❌ 两者都是必选项 |
-| 只发 Windows，或只发 macOS                            | ❌                |
-| 其它 Linux 包格式（deb、rpm、snap、Flatpak）          | ❌ 只发 AppImage  |
+| 想发布的内容                                             | 是否支持            |
+| -------------------------------------------------------- | ------------------- |
+| 原有的三个平台（macOS arm64、macOS x64、Windows x64）    | ✅                  |
+| macOS Apple Silicon + Windows x64                        | ✅                  |
+| 只发 macOS（Apple Silicon、Intel 任选）                  | ✅                  |
+| 只发 Windows（x64、arm64 任选）                          | ✅                  |
+| 加 Windows arm64（可选）                                 | ✅                  |
+| 加 Linux AppImage，x64 / arm64（可选，也可以只发 Linux） | ✅                  |
+| `targets` 为空                                           | ❌ 至少声明一个目标 |
 
-`targets` 需要 electron-release-kit 1.2.0 及以上版本；`win-arm64` 与 Linux 目标需要 1.3.0 及以上版本，旧版本会把它当作未知配置项报错。完整说明见[配置指南](https://github.com/PZRvm/electron-release-kit/blob/main/docs/configuration.md#完整配置结构)。
+**更新的信任模型**：macOS 的更新包由 Sparkle 用 EdDSA 验证来源（更新包里的应用另有 ad-hoc 或开发者签名）；Windows 与 Linux 的安装包**没有**独立的来源验证——应用里的 `electron-updater` 只核对发布清单里的 SHA-512 与文件名。这两个平台的更新来源就是 GitHub Release 本身：能改写仓库 Release 的人就能替换安装包。需要更强的来源保证时，配置 Windows 代码签名证书（见配置指南的可选 Secret）；Linux 目前只有校验和这一层。
 
----
+`targets` 需要 electron-release-kit 1.2.0 及以上版本；只发单一平台（或 `targets` 里没有 macOS）需要 1.4.0 及以上版本；`win-arm64` 与 Linux 目标需要 1.3.0 及以上版本，旧版本会把它当作未知配置项报错。完整说明见[配置指南](https://github.com/PZRvm/electron-release-kit/blob/main/docs/configuration.md#完整配置结构)。
 
 ## 常用工作流输入
 
-| 输入                    | 默认值   | 说明                                                       |
-| ----------------------- | -------- | ---------------------------------------------------------- |
-| `build-command`         | **必填** | 产出生产构建的命令（如 `npm run build`）                   |
-| `sparkle-public-ed-key` | **必填** | Sparkle EdDSA 公钥（填入仓库 Variable，非机密）            |
-| `working-directory`     | `.`      | 应用所在目录，Monorepo 项目使用                            |
-| `head-branch`           | 空       | 只允许来自该分支的已合并 PR 触发发布（空则不限制来源分支） |
-| `output-directory`      | `dist`   | `electron-builder` 的输出目录                              |
-| `lint-command`          | 空       | 构建前执行的检查命令，留空则跳过                           |
-| `dry-run`               | `false`  | 只构建、签名并校验，不创建 git tag 和 Release              |
+| 输入                    | 默认值          | 说明                                                                             |
+| ----------------------- | --------------- | -------------------------------------------------------------------------------- |
+| `build-command`         | **必填**        | 产出生产构建的命令（如 `npm run build`）                                         |
+| `sparkle-public-ed-key` | 发 macOS 时必填 | Sparkle EdDSA 公钥（填入仓库 Variable，非机密）；`targets` 没有 macOS 目标时留空 |
+| `working-directory`     | `.`             | 应用所在目录，Monorepo 项目使用                                                  |
+| `head-branch`           | 空              | 只允许来自该分支的已合并 PR 触发发布（空则不限制来源分支）                       |
+| `output-directory`      | `dist`          | `electron-builder` 的输出目录                                                    |
+| `lint-command`          | 空              | 构建前执行的检查命令，留空则跳过                                                 |
+| `dry-run`               | `false`         | 只构建、签名并校验，不创建 git tag 和 Release                                    |
 
 完整输入项与 `release-kit.config.json` 配置参考见[配置指南](https://github.com/PZRvm/electron-release-kit/blob/main/docs/configuration.md#工作流输入与机密)。
 

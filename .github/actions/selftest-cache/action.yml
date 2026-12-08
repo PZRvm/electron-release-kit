@@ -1,0 +1,38 @@
+name: Self-test build downloads
+description: Cache Electron, electron-builder and verified SDK downloads for repository self-tests
+inputs:
+  electron:
+    description: Electron major for the standalone native smoke matrix
+    default: ''
+  sdk:
+    description: Cache Sparkle and Electron headers
+    default: 'false'
+runs:
+  using: composite
+  steps:
+    - id: download-cache
+      shell: bash
+      # 目录计算的实现只有一份：.github/scripts/electron-cache-dirs.mjs。release.yml 在消费方仓库上
+      # 引用不到它，只能内联逐字一致的副本，由 test/invariants-workflow.test.mjs 守护两处同步。
+      # 复合动作只在本仓库的自测里用，run 步骤以调用方（本仓库检出）的工作区根为默认工作目录。
+      run: node "${{ github.workspace }}/.github/scripts/electron-cache-dirs.mjs"
+    - uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5
+      with:
+        path: |
+          ${{ steps.download-cache.outputs.electron }}
+          ${{ runner.temp }}/erk-electron-builder
+        key: erk-selftest-tools-v2-${{ runner.os }}-${{ runner.arch }}-${{ inputs.electron || hashFiles('examples/plain/package-lock.json') }}
+        restore-keys: |
+          erk-selftest-tools-v2-${{ runner.os }}-${{ runner.arch }}-
+    - if: inputs.sdk == 'true'
+      # 缓存路径与 release.yml 的 SDK 缓存块保持一致（test/invariants-workflow.test.mjs 守护）；
+      # key 不能照搬工作流里的 hashFiles：那里读的是消费方 node_modules 里 kit 的 sdk/sparkle.json。
+      uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5
+      with:
+        # 缓存压缩包，命中后由 kit 按 SDK 固定的 SHA-256 重新校验，再解包。
+        path: |
+          ${{ runner.temp }}/erk-cache/sparkle-sdk/*.tar.xz
+          ${{ runner.temp }}/erk-cache/electron-headers/*.tar.gz
+        key: erk-sdk-v1-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('sdk/sparkle.json') }}
+        restore-keys: |
+          erk-sdk-v1-${{ runner.os }}-${{ runner.arch }}-
