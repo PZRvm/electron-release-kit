@@ -14,6 +14,8 @@ import { resolvePlan } from '../src/lib/plan/plan.mjs'
 import { kitRoot } from '../src/lib/sparkle/sparkle-sdk.mjs'
 
 const require = createRequire(import.meta.url)
+// electron-builder 的 logger 默认写 stdout（结果通道）：改道 stderr，避免纯文本挤进测试帧（batch5 同款）。
+createRequire(require.resolve('app-builder-lib'))('builder-util').log.stream = process.stderr
 
 /** 找到 app-builder-lib 的 out 目录：优先用 ERK_APP_BUILDER_LIB 指定的安装目录。 */
 function findAppBuilderLib() {

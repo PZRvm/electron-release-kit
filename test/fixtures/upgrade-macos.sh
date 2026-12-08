@@ -5,7 +5,11 @@
 #   安装 1.0.0，演练“发现 → 下载 → EdDSA 验签 → 替换重启”，断言重启后是新版本；
 #   反例一：把更新包改坏一个字节必须被 Sparkle 拒绝，应用仍是旧版；
 #   反例二：appcast 的 sparkle:version 不高于旧版的 CFBundleVersion 时 Sparkle 不提示更新，
-#          哪怕 shortVersionString 是新版本——kit 的回退检查（erk collect）正是据此拒绝这类发布。
+#          哪怕 shortVersionString 是新版本——kit 的回退检查（erk collect）正是据此拒绝这类发布；
+#   反例三：sparkle.signedFeed 打开时更新源自身带 EdDSA 签名，内容被改一个字节必须被拒绝
+#          （应用带 SURequireSignedFeed，对照 Sparkle 2.10.1 的 SUAppcastDriver.m）；
+#   正例（签名更新源）：未被篡改的签名更新源照常提供更新——打开 signedFeed 不影响升级链路；
+#   收尾时逐字节扫描本次构建产物（更新 ZIP 与解包目录），不含这次的一次性私钥。
 # 用法：bash test/fixtures/upgrade-macos.sh build-old | build-new | test
 # 前置：仓库与 examples/plain 都已 npm ci；ERK_KIT_CONFIG、SPARKLE_PUBLIC_ED_KEY、
 #       SPARKLE_FEED_URL、SPARKLE_DOWNLOAD_URL、CSC_FOR_PULL_REQUEST=true 已在环境里；
@@ -26,6 +30,8 @@ NAME=erk-example-plain
 BUNDLE='ERK Example.app'
 MAIN="${BUNDLE}/Contents/MacOS/ERK Example"
 ZIP="${NAME}-${NEW_VERSION}-mac-arm64.zip"
+# signedFeed 试用配置：构建带 SURequireSignedFeed 的应用，收尾步骤签发更新源与发布说明。
+SIGNED_KIT_CONFIG="${GITHUB_WORKSPACE}/examples/plain/release-kit.trial-signed-feed.json"
 
 cd "${APP}"
 # Sparkle SDK 与 headers 的缓存放在 runner 的临时目录：三次调用共享同一份。
@@ -40,17 +46,23 @@ build_version() {
   plutil -extract CFBundleVersion raw "${1}/Contents/Info.plist"
 }
 
+# 应用是否要求签名更新源（SURequireSignedFeed）：signedFeed 打开的构建为 true。
+requires_signed_feed() {
+  plutil -extract SURequireSignedFeed raw "${1}/Contents/Info.plist" 2>/dev/null || echo false
+}
+
 # 第一个匹配所在的行号；没有匹配时输出空。
 line_of() {
   grep -n -m1 -- "${1}" "${2}" 2>/dev/null | cut -d: -f1 || true
 }
 
-# 收尾：结束两个安装目录下的应用进程与本地服务。脚本中途失败时也会执行。
+# 收尾：结束各安装目录下的应用进程与本地服务。脚本中途失败时也会执行。
 cleanup() {
   (
     set +e
     pkill -f "${WORK}/install/${BUNDLE}" 2>/dev/null
     pkill -f "${WORK}/install2/${BUNDLE}" 2>/dev/null
+    pkill -f "${WORK}/install3/${BUNDLE}" 2>/dev/null
     if [[ -n "${HTTP_PID:-}" ]]; then kill "${HTTP_PID}" 2>/dev/null; fi
     true
   )
@@ -92,13 +104,14 @@ start_server() {
   fi
 }
 
-# 启动一个已安装的旧版：自动检查更新，无界面模式，事件写进 ${1} 指定的日志。输出主进程的 pid。
+# 启动一个已安装的旧版：自动检查更新，无界面模式，事件写进 ${2} 指定的日志。输出主进程的 pid。
+# ${4} 是应用备份目录名（默认 old-app-backup，即不带 SURequireSignedFeed 的旧版）。
 launch_old() {
-  local dir="${1}"
+  local dir="${1}" backup="${4:-old-app-backup}"
   ( set +e; pkill -f "${dir}/${BUNDLE}" 2>/dev/null || true )
   sleep 1
   rm -rf "${dir:?}/${BUNDLE}"
-  cp -R "${WORK}/old-app-backup/${BUNDLE}" "${dir}/${BUNDLE}"
+  cp -R "${WORK}/${backup}/${BUNDLE}" "${dir}/${BUNDLE}"
   ERK_EXAMPLE_CHECK=1 ERK_EXAMPLE_HEADLESS=1 ERK_EXAMPLE_EVENT_LOG="${2}" \
     "${dir}/${MAIN}" >>"${3}" 2>&1 &
   echo $!
@@ -107,9 +120,10 @@ launch_old() {
 case "${PHASE}" in
   build-old)
     rm -rf "${WORK}"
-    mkdir -p "${WORK}/install" "${WORK}/install2" "${WORK}/old-app-backup" "${WORK}/logs"
-    # 发布说明不用另写：kit 读的是 package.json 版本号对应的那一份（示例里是 v0.0.1），
-    # 钩子按实际打包的版本号把它写成 release-notes-v<版本>.md。
+    mkdir -p "${WORK}/install" "${WORK}/install2" "${WORK}/install3" \
+      "${WORK}/old-app-backup" "${WORK}/old-app-signed-backup" "${WORK}/logs"
+    # 发布说明：afterPack 钩子按实际打包的版本号读 changelog，写成 release-notes-v<版本>.md
+    # （示例里 v1.0.0、v1.0.1 各有一份）。
     npm run build
     node node_modules/electron-release-kit/cli.mjs build --mac --arm64 --dir \
       "-c.extraMetadata.version=${OLD_VERSION}" "-c.buildNumber=${OLD_BUILD_NUMBER}" --publish never
@@ -117,21 +131,37 @@ case "${PHASE}" in
     codesign --verify --deep --strict "${WORK}/old-app-backup/${BUNDLE}"
     [[ "$(version "${WORK}/old-app-backup/${BUNDLE}")" == "${OLD_VERSION}" ]]
     [[ "$(build_version "${WORK}/old-app-backup/${BUNDLE}")" == "${OLD_BUILD_VERSION}" ]]
+    # 签名更新源变体：SURequireSignedFeed 打开的旧版，供反例三（更新源被篡改必须被拒）使用。
+    ERK_KIT_CONFIG="${SIGNED_KIT_CONFIG}" \
+      node node_modules/electron-release-kit/cli.mjs build --mac --arm64 --dir \
+      "-c.extraMetadata.version=${OLD_VERSION}" "-c.buildNumber=${OLD_BUILD_NUMBER}" --publish never
+    cp -R "dist/mac-arm64/${BUNDLE}" "${WORK}/old-app-signed-backup/${BUNDLE}"
+    codesign --verify --deep --strict "${WORK}/old-app-signed-backup/${BUNDLE}"
+    [[ "$(requires_signed_feed "${WORK}/old-app-signed-backup/${BUNDLE}")" == true ]]
     ;;
 
   build-new)
-    node node_modules/electron-release-kit/cli.mjs build --mac --arm64 \
+    # 新版也按 signedFeed 构建：清单里记下 signedFeed，收尾步骤据此签发更新源与发布说明。
+    ERK_KIT_CONFIG="${SIGNED_KIT_CONFIG}" \
+      node node_modules/electron-release-kit/cli.mjs build --mac --arm64 \
       "-c.extraMetadata.version=${NEW_VERSION}" "-c.buildNumber=${NEW_BUILD_NUMBER}" --publish never
     ;;
 
   test)
     # ---- 签发 1.0.1 的更新包与 appcast（私钥只在本阶段使用）----
+    # build-new 用 signedFeed 配置构建：清单里记了 signedFeed，这里签发更新源与发布说明。
     node node_modules/electron-release-kit/cli.mjs mac-artifacts arm64
     # appcast 用应用实际的 CFBundleVersion 做 Sparkle 的比较，发布版本只用于展示。
     echo "appcast 的版本字段（sparkle:version 应为 ${NEW_BUILD_VERSION}，shortVersionString 应为 ${NEW_VERSION}）："
     grep -o -E '<sparkle:(version|shortVersionString)>[^<]*</sparkle:[a-zA-Z]+>' dist/appcast-arm64.xml
     grep -q "<sparkle:version>${NEW_BUILD_VERSION}</sparkle:version>" dist/appcast-arm64.xml
     grep -q "<sparkle:shortVersionString>${NEW_VERSION}</sparkle:shortVersionString>" dist/appcast-arm64.xml
+    # signedFeed：文件末尾必须有 Sparkle 的签名块，官方工具验签必须通过，发布说明必须保持原样。
+    SIGN_UPDATE="${ERK_CACHE_DIR}/sparkle-sdk/2.10.1/bin/sign_update"
+    grep -q '<!-- sparkle-signatures:' dist/appcast-arm64.xml
+    printf '%s\n' "${SPARKLE_PRIVATE_KEY}" | "${SIGN_UPDATE}" --verify --ed-key-file - dist/appcast-arm64.xml
+    grep -q 'sparkle-sign-warning' "dist/release-notes-v${NEW_VERSION}.md" && { echo '!!! 发布说明文件被塞进了警告注释'; exit 1; }
+    echo '签名更新源已签发：官方工具验签通过'
     rm -rf "${WORK}/feed"
     mkdir -p "${WORK}/feed/v${NEW_VERSION}" "${WORK}/logs"
     cp dist/appcast-arm64.xml "${WORK}/feed/appcast-arm64.xml"
@@ -261,8 +291,163 @@ case "${PHASE}" in
       exit 1
     fi
 
+    # ---- 反例三：签名更新源被篡改，带 SURequireSignedFeed 的旧版必须拒绝 ----
+    # 内容改一个字节（版本号 1.0.1 → 1.0.2，长度不变），签名块的 EdDSA 签名不再覆盖改后的字节。
+    cp "dist/appcast-arm64.xml" "${WORK}/feed/appcast-arm64.xml"
+    sed -i '' 's|<title>1\.0\.1</title>|<title>1.0.2</title>|' "${WORK}/feed/appcast-arm64.xml"
+    grep -q '<title>1.0.2</title>' "${WORK}/feed/appcast-arm64.xml"
+    grep -q '<!-- sparkle-signatures:' "${WORK}/feed/appcast-arm64.xml"
+    rm -f "${WORK}/logs/tampered-feed.log" "${WORK}/logs/tampered-feed-stdout.log"
+    launch_old "${WORK}/install3" "${WORK}/logs/tampered-feed.log" \
+      "${WORK}/logs/tampered-feed-stdout.log" old-app-signed-backup >/dev/null
+    echo "反例三已启动带 SURequireSignedFeed 的旧版，更新源内容已被篡改，等待 Sparkle 拒绝…"
+
+    FSTATUS=timeout
+    for _ in $(seq 1 40); do
+      if grep -q 'improperly signed' "${WORK}/logs/tampered-feed.log" 2>/dev/null; then
+        FSTATUS=rejected
+        break
+      fi
+      sleep 3
+    done
+    echo "反例三等待结束：${FSTATUS}"
+    echo '--- 反例三事件日志 ---'
+    cat "${WORK}/logs/tampered-feed.log" || true
+    FVERSION=$(version "${WORK}/install3/${BUNDLE}")
+    echo "反例三安装目录的应用版本（应仍为 ${OLD_VERSION}）：${FVERSION}"
+    if [[ "${FSTATUS}" != rejected ]]; then
+      echo '!!! 反例三失败：没有等到 Sparkle 拒绝被篡改的更新源'
+      diagnose "${WORK}/logs/tampered-feed.log" "${WORK}/logs/tampered-feed-stdout.log"
+      exit 1
+    fi
+    if grep -q -E '"type":"(found|downloaded|will-install)"' "${WORK}/logs/tampered-feed.log" \
+      || [[ "${FVERSION}" != "${OLD_VERSION}" ]]; then
+      echo '!!! 反例三失败：被篡改的更新源走到了下载或安装'
+      exit 1
+    fi
+
+    # ---- 正例（签名更新源）：未篡改的签名更新源照常提供更新 ----
+    cp "dist/appcast-arm64.xml" "${WORK}/feed/appcast-arm64.xml"
+    rm -f "${WORK}/logs/signed-feed.log" "${WORK}/logs/signed-feed-stdout.log"
+    launch_old "${WORK}/install3" "${WORK}/logs/signed-feed.log" \
+      "${WORK}/logs/signed-feed-stdout.log" old-app-signed-backup >/dev/null
+    echo "签名更新源正例已启动带 SURequireSignedFeed 的旧版，等待 Sparkle 报告发现更新…"
+
+    GSTATUS=timeout
+    for _ in $(seq 1 40); do
+      if grep -q '"type":"found"' "${WORK}/logs/signed-feed.log" 2>/dev/null; then
+        GSTATUS=found
+        break
+      fi
+      sleep 3
+    done
+    echo "签名更新源正例等待结束：${GSTATUS}"
+    echo '--- 签名更新源正例事件日志 ---'
+    cat "${WORK}/logs/signed-feed.log" || true
+    pkill -f "${WORK}/install3/${BUNDLE}" 2>/dev/null || true
+    if [[ "${GSTATUS}" != found ]]; then
+      echo '!!! 签名更新源正例失败：未篡改的签名更新源没有被接受'
+      diagnose "${WORK}/logs/signed-feed.log" "${WORK}/logs/signed-feed-stdout.log"
+      exit 1
+    fi
+
+    # ---- 反例四：提高最低系统版本后，旧系统上的客户端不会被推一个装不上的版本 ----
+    # 主条目（1.0.1）的最低系统版本抬到 99.0（runner 的系统比它低，挑不到），
+    # 保留一条上一版兼容的条目（1.0.0，最低系统版本 13.0，附件与签名都是真的）。
+    # Sparkle 先按最低系统版本过滤再挑最高的（SUAppcastDriver.m）：旧系统上的客户端拿到的
+    # 就是这条旧条目——版本与自己相同，报告“没有更新”，而不是去装一个装不上的新版本。
+    RAISED="${WORK}/feed/appcast-raised.xml"
+    cp "dist/appcast-arm64.xml" "${RAISED}"
+    python3 - "${RAISED}" "${NEW_VERSION}" "${NEW_BUILD_VERSION}" "${OLD_VERSION}" "${OLD_BUILD_VERSION}" <<'PYRAISED'
+import io, re, sys
+p, new_v, new_b, old_v, old_b = sys.argv[1], sys.argv[2], sys.argv[3], sys.argv[4], sys.argv[5]
+s = io.open(p, encoding='utf-8').read()
+item = re.search(r'    <item>[\s\S]*?    </item>', s).group(0)
+raised = item.replace(
+    '<sparkle:minimumSystemVersion>13.0</sparkle:minimumSystemVersion>',
+    '<sparkle:minimumSystemVersion>99.0</sparkle:minimumSystemVersion>'
+)
+carried = item.replace(
+    '<title>' + new_v + '</title>',
+    '<title>' + old_v + '</title>'
+).replace(
+    '<sparkle:version>' + new_b + '</sparkle:version>',
+    '<sparkle:version>' + old_b + '</sparkle:version>'
+)
+s = s.replace(item, raised + '\n' + carried)
+io.open(p, "w", encoding="utf-8").write(s)
+PYRAISED
+    grep -q '<sparkle:minimumSystemVersion>99.0</sparkle:minimumSystemVersion>' "${RAISED}"
+    grep -q "<sparkle:version>${OLD_BUILD_VERSION}</sparkle:version>" "${RAISED}"
+    cp "${RAISED}" "${WORK}/feed/appcast-arm64.xml"
+    rm -f "${WORK}/logs/raised.log" "${WORK}/logs/raised-stdout.log"
+    launch_old "${WORK}/install2" "${WORK}/logs/raised.log" "${WORK}/logs/raised-stdout.log" >/dev/null
+    echo "反例四已启动旧版（1.0.0），appcast 的主条目要求 99.0、保留 1.0.0 兼容条目，等待 Sparkle 报告没有更新…"
+
+    USTATUS=timeout
+    for _ in $(seq 1 40); do
+      if grep -q '"type":"not-found"' "${WORK}/logs/raised.log" 2>/dev/null; then
+        USTATUS=compatible
+        break
+      fi
+      sleep 3
+    done
+    echo "反例四等待结束：${USTATUS}"
+    echo '--- 反例四事件日志 ---'
+    cat "${WORK}/logs/raised.log" || true
+    UVERSION=$(version "${WORK}/install2/${BUNDLE}")
+    echo "反例四安装目录的应用版本（应仍为 ${OLD_VERSION}）：${UVERSION}"
+    if [[ "${USTATUS}" != compatible ]]; then
+      echo '!!! 反例四失败：没有等到 Sparkle 报告“没有更新”'
+      diagnose "${WORK}/logs/raised.log" "${WORK}/logs/raised-stdout.log"
+      exit 1
+    fi
+    if grep -q -E '"type":"(found|downloaded|will-install)"' "${WORK}/logs/raised.log"       || [[ "${UVERSION}" != "${OLD_VERSION}" ]]; then
+      echo '!!! 反例四失败：旧系统上的客户端被推了装不上的版本或兼容条目没有生效'
+      exit 1
+    fi
+
+    # ---- 私钥逐字节扫描（R1 事项 9）：本次构建出的更新 ZIP 与解包目录不得含这次的一次性私钥 ----
+    # 比对 32 字节原始种子与它的 Base64 文本，任一命中即失败；所有输出都只有文件路径与数量，不含密钥内容。
+    SCAN_ZIP="dist/${ZIP}" SCAN_DIR="dist/mac-arm64/${BUNDLE}" node - <<'ERKKEYSCAN'
+const { lstatSync, readdirSync, readFileSync } = require('node:fs')
+const { join } = require('node:path')
+const raw = process.env.SPARKLE_PRIVATE_KEY || ''
+const key = Buffer.from(raw, 'base64')
+if (key.length !== 32) {
+  console.error('私钥扫描：环境里的 SPARKLE_PRIVATE_KEY 不是 32 字节种子')
+  process.exit(2)
+}
+const needles = [key, Buffer.from(raw, 'utf8')]
+const files = []
+const walk = (dir) => {
+  for (const name of readdirSync(dir)) {
+    const p = join(dir, name)
+    const st = lstatSync(p)
+    if (st.isDirectory()) walk(p)
+    else if (st.isFile()) files.push(p)
+  }
+}
+walk(process.env.SCAN_DIR)
+let hits = []
+for (const p of [process.env.SCAN_ZIP, ...files]) {
+  const bytes = readFileSync(p)
+  if (needles.some((needle) => bytes.includes(needle))) hits.push(p)
+}
+if (hits.length) {
+  console.error('私钥扫描失败：以下文件含有本次一次性私钥：')
+  for (const p of hits) console.error('  ' + p)
+  process.exit(1)
+}
+console.log(`私钥扫描：更新 ZIP 与解包目录共 ${files.length + 1} 个文件，未发现本次私钥`)
+ERKKEYSCAN
+    if (( $? != 0 )); then
+      echo '!!! 私钥扫描失败：构建产物里发现了本次的一次性私钥'
+      exit 1
+    fi
+
     cleanup
-    echo 'macOS 真实升级测试全部通过（含带构建号的旧版升级、篡改更新包被拒、构建版本回退不提示更新）'
+    echo 'macOS 真实升级测试全部通过（含带构建号的旧版升级、篡改更新包被拒、构建版本回退不提示更新、篡改的签名更新源被拒、签名更新源照常提供更新、提高最低系统版本时旧系统不被推装不上的版本、构建产物无本次私钥）'
     ;;
 
   *)

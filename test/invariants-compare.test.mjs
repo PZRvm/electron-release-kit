@@ -129,7 +129,7 @@ test('被停发的目标恰是“上一版发布过的目标减去本次声明�
 })
 
 test('没有可比的上一版时两者都为空', () => {
-  const empty = { previous: null, dropped: [], raised: [] }
+  const empty = { previous: null, dropped: [], raised: [], previousRelease: null }
   assert.deepEqual(check({ api: github({ tags: [] }) }), empty)
   // 不低于当前版本的 Release 不算上一版。
   assert.deepEqual(check({ api: github({ tags: ['v1.2.3', 'v1.2.4'] }) }), empty)

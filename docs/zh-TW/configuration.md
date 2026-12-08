@@ -15,6 +15,8 @@
 
 這份指南裡說的 electron-builder 設定（`electron-builder.yml`、`package.json` 的 `build` 欄位等）同理：`erk build --config <檔案>` 指定的設定，後續的 `erk mac-artifacts` / `erk artifact-list` 可以用同樣的 `--config` 參數或環境變數 `ERK_BUILDER_CONFIG` 沿用；不指定時按 electron-builder 自己的順序尋找（先看 `package.json` 的 `build` 欄位，再找 `electron-builder.yml` 等檔案）。
 
+**同一個檢出裡並行建置（需要 1.4.0 或更高版本）**：`erk build --build-id <識別碼>` 讓這次建置的產物進輸出目錄下的獨占子目錄（例如 `dist/build-1/`），並行的兩次建置（比如一個打 macOS、一個打 Windows）互不覆蓋；後續的 `erk mac-artifacts` / `erk artifact-list` 用同樣的 `--build-id` 找到這一次的產物。識別碼只能用字母、數字、`-`、`_`、`.`（字母或數字開頭，64 字元以內）。不給 `--build-id` 時行為與以前完全一樣。
+
 **支援的設定格式（需要 1.4.0 或更高版本）**：kit 直接複用專案裡 electron-builder 自己的設定載入器，`extends` 繼承、JSON5、TOML、TypeScript 設定與工廠函式都支援，kit 讀到的有效設定與實際打包用的完全相同。注意兩點：`.toml` 需要 electron-builder 26.x 沒有自帶的 `toml` 套件（裝到自己的專案裡）；合併後的設定包含函式值（比如 `extends` 的 JS 父設定裡的鉤子函式）且設定檔不是 JS 模組時，kit 產生的發布設定無法保留它，會明確報錯——把鉤子寫成模組路徑字串即可。專案沒裝 electron-builder 時（比如還沒有 `npm install`），kit 退回內建載入器，只支援 yml/yaml/json/js/cjs/mjs，遇到 `extends` 與新格式會明確報錯。
 
 ## 目錄
@@ -112,25 +114,26 @@ kit 在 `erk build` 開始時檢查相依的大版本，超出已驗證範圍時
 
 ### `hooks` 與 `release`
 
-| 欄位                                      | 預設值  | 說明                                                                                                                                                             |
-| ----------------------------------------- | ------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `hooks.afterPack`                         | `""`    | 僅在直接執行 `electron-builder` 時用於串接專案原有的 `afterPack` 鉤子；使用 `erk build` 時自動串接，無需填寫                                                     |
-| `release.bodyFooter`                      | `""`    | 自訂 GitHub Release 內文頁尾，支援 `<version>`、`<commit>`、`<repository>` 佔位符                                                                                |
-| `release.allowDroppedTargets`             | `false` | 確認停發某個架構。上一版發布過、這次不再發布的目標會被拒絕：那個架構上已安裝的使用者固定讀取 Latest Release 上的更新清單，清單消失後只會得到 404，再也收不到更新 |
-| `release.allowRaisedMinimumSystemVersion` | `false` | 確認提高 macOS 的最低系統版本。比上一版高時被拒絕：舊系統上的使用者從此看不到更新                                                                                |
+| 欄位                                      | 預設值  | 說明                                                                                                                                                                                                                                                                                                                      |
+| ----------------------------------------- | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `hooks.afterPack`                         | `""`    | 僅在直接執行 `electron-builder` 時用於串接專案原有的 `afterPack` 鉤子；使用 `erk build` 時自動串接，無需填寫                                                                                                                                                                                                              |
+| `release.bodyFooter`                      | `""`    | 自訂 GitHub Release 內文頁尾，支援 `<version>`、`<commit>`、`<repository>` 佔位符                                                                                                                                                                                                                                         |
+| `release.allowDroppedTargets`             | `false` | 確認停發某個架構。上一版發布過、這次不再發布的目標會被拒絕；放行後 kit 會把上一版該架構的更新來源（macOS 的 appcast 與更新 ZIP）或安裝套件與清單條目（Windows / Linux）按摘要核對後原樣帶進這次 Release，舊用戶端照舊讀到自己的更新來源，不會再拿到 404；停發之後的每一次發布都會繼續帶著，這個開關要保持打開             |
+| `release.allowRaisedMinimumSystemVersion` | `false` | 確認提高 macOS 的最低系統版本。比上一版高時被拒絕；放行後 kit 會把上一版 appcast 裡的全部條目帶進這次發布，舊系統上的用戶端挑到的就是它裝得上的那一條（Sparkle 在相容條目裡挑最高的），不會被推一個裝不上的版本；之後再提高也照樣成立。與 `sparkle.signedFeed` 不能同時使用（插入條目需要重簽更新來源，彙總步驟沒有私鑰） |
 
 ### `sparkle` · macOS Sparkle 與原生橋
 
-| 欄位                    | 預設值   | 說明                                                                                                                                                                                                                          |
-| ----------------------- | -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `bridge`                | `""`     | 自訂 Objective-C 原生橋原始碼路徑（`.m`，相對於應用程式目錄）；留空則使用 kit 內建的最小橋                                                                                                                                    |
-| `deploymentTarget`      | `"13.0"` | macOS 最低支援版本（形如 `13.0`）。實際取三個值的最高者——應用程式自帶的最低系統版本（由 Electron 決定）、這個設定、kit 的下限（13.0）——同一個值寫入編譯參數、`Info.plist` 與 appcast                                          |
-| `patchExecutableUUID`   | `true`   | 依據 `appId` 派生穩定的 `LC_UUID`，避免 ad-hoc 簽章在版本升級後遺失 macOS 本地網路等權限                                                                                                                                      |
-| `localizedDisplayNames` | `{}`     | 寫入應用程式 `*.lproj/InfoPlist.strings` 的在地化名稱，例：`{ "zh_TW": "範例應用", "en": "Example App" }`                                                                                                                     |
-| `infoPlist`             | `{}`     | 追加或覆蓋 `Info.plist` 中的鍵（值支援字串 / 布林 / 數字）；`SUPublicEDKey`、`SUFeedURL`、`LSMinimumSystemVersion` 為保留鍵，不能覆蓋；`SURequireSignedFeed` 不能開啟（kit 不簽 appcast，啟用後應用程式會拒絕自己的更新來源） |
-| `headers`               | `"kit"`  | 編譯原生橋使用的 Electron headers 來源，詳見 [Electron headers 策略](./how-it-works.md#electron-headers-策略)                                                                                                                 |
-| `loadSmoke`             | `"warn"` | 打包後用成品 `.app` 載入 `bridge.node` 的冒煙策略：`warn` \| `required` \| `off`                                                                                                                                              |
-| `allowInsecureFeed`     | `false`  | 允許建置期透過 `SPARKLE_FEED_URL` 指定非 HTTPS（如 `http://127.0.0.1`）更新來源，僅用於[本地聯調更新](./faq.md#本地聯調更新完整指南)                                                                                          |
+| 欄位                    | 預設值   | 說明                                                                                                                                                                                                                                                                                              |
+| ----------------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `bridge`                | `""`     | 自訂 Objective-C 原生橋原始碼路徑（`.m`，相對於應用程式目錄）；留空則使用 kit 內建的最小橋                                                                                                                                                                                                        |
+| `deploymentTarget`      | `"13.0"` | macOS 最低支援版本（形如 `13.0`）。實際取三個值的最高者——應用程式自帶的最低系統版本（由 Electron 決定）、這個設定、kit 的下限（13.0）——同一個值寫入編譯參數、`Info.plist` 與 appcast                                                                                                              |
+| `patchExecutableUUID`   | `true`   | 依據 `appId` 派生穩定的 `LC_UUID`，避免 ad-hoc 簽章在版本升級後遺失 macOS 本地網路等權限                                                                                                                                                                                                          |
+| `localizedDisplayNames` | `{}`     | 寫入應用程式 `*.lproj/InfoPlist.strings` 的在地化名稱，例：`{ "zh_TW": "範例應用", "en": "Example App" }`                                                                                                                                                                                         |
+| `infoPlist`             | `{}`     | 追加或覆蓋 `Info.plist` 中的鍵（值支援字串 / 布林 / 數字）；`SUPublicEDKey`、`SUFeedURL`、`LSMinimumSystemVersion` 為保留鍵，不能覆蓋；`SURequireSignedFeed` 由 `signedFeed` 託管，不能手動設定；`signedFeed` 打開時 `SUVerifyUpdateBeforeExtraction` 也不能設為 `false`                          |
+| `headers`               | `"kit"`  | 編譯原生橋使用的 Electron headers 來源，詳見 [Electron headers 策略](./how-it-works.md#electron-headers-策略)                                                                                                                                                                                     |
+| `loadSmoke`             | `"warn"` | 打包後用成品 `.app` 載入 `bridge.node` 的冒煙策略：`warn` \| `required` \| `off`                                                                                                                                                                                                                  |
+| `allowInsecureFeed`     | `false`  | 允許建置期透過 `SPARKLE_FEED_URL` 指定非 HTTPS（如 `http://127.0.0.1`）更新來源，僅用於[本地聯調更新](./faq.md#本地聯調更新完整指南)                                                                                                                                                              |
+| `signedFeed`            | `false`  | 讓 kit 簽發 appcast 與發布說明，並把 `SURequireSignedFeed` 與 `SUVerifyUpdateBeforeExtraction` 寫進應用程式（Sparkle 要求成對啟用，缺了後者更新器起不來）：應用程式只認有 kit 簽名的更新來源，被竄改的更新來源會被拒絕。預設關閉；需要 macOS 收尾步驟能取到 Sparkle 私鑰（`SPARKLE_PRIVATE_KEY`） |
 
 ---
 
@@ -218,7 +221,7 @@ SPARKLE_DOWNLOAD_URL="http://127.0.0.1:8787" \
 npx erk build --mac --arm64
 ```
 
-開啟 `allowVersionOverride` 後，建置清單與 appcast 會以應用程式實際寫入的版本號（如 `extraMetadata.version`）為準。
+開啟 `allowVersionOverride` 後，建置清單、appcast 與發布說明都會以應用程式實際寫入的版本號（如 `extraMetadata.version`）為準。
 
 ### 6. 尚不支援 Intel Mac：只發 Apple Silicon 與 Windows
 

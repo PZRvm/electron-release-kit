@@ -13,11 +13,18 @@ import {
 import { join } from 'node:path'
 import { createRequire } from 'node:module'
 import { PassThrough } from 'node:stream'
+import { format } from 'node:util'
 import { test } from 'node:test'
 import { WORKFLOW_CAPABILITIES } from '../src/lib/build/flow-build.mjs'
 import { parseLocaleChoice, promptLocale, resolveLocale } from '../src/lib/cli/i18n.mjs'
 import { generateSparkleKeys } from '../src/lib/sparkle/keys.mjs'
 import { kitVersion } from '../src/lib/sparkle/sparkle-sdk.mjs'
+// CLI 的控制台输出改道到 stderr（PR #16 同款）：结果通道（stdout）只留测试帧，
+// runner 把 stderr 按 test:stderr 原样展示，结论不变。用例内部的捕获侦听在此之后
+// 赋值、恢复时拿到的也是这份改道后的函数，链路不受影响。
+const cliLog = console.log
+console.log = (...args) => process.stderr.write(`${format(...args)}\n`)
+
 import {
   assertPrivateKeyMode,
   initCommand,
@@ -97,8 +104,18 @@ test('erk init 写入工作流，不覆盖已有文件，--print 只打印', () 
       new RegExp(`uses: ${repository}/\\.github/workflows/release\\.yml@v${options.major}`)
     )
     assert.throws(() => initCommand(options), /已存在，未覆盖/)
-    const printed = initCommand({ ...options, print: true })
+    // --print 的输出走 process.stdout.write 直写：捕获掉，不让它进结果通道。
+    const writes = []
+    const previousWrite = process.stdout.write
+    process.stdout.write = (chunk) => writes.push(String(chunk))
+    let printed
+    try {
+      printed = initCommand({ ...options, print: true })
+    } finally {
+      process.stdout.write = previousWrite
+    }
     assert.equal(printed.written, false)
+    assert.ok(writes.join('').includes('name: Release'), '--print 应当打印工作流内容')
   } finally {
     process.chdir(cwd)
   }

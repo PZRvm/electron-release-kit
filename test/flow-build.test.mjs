@@ -1,9 +1,18 @@
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
-import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, symlinkSync } from 'node:fs'
+import {
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  readdirSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync
+} from 'node:fs'
 import { join } from 'node:path'
 import { createRequire } from 'node:module'
 import { pathToFileURL } from 'node:url'
+import { format } from 'node:util'
 import { test } from 'node:test'
 import { loadBuilderConfig } from '../src/lib/config/builder-config.mjs'
 import { defaultConfig } from '../src/lib/config/config.mjs'
@@ -13,6 +22,8 @@ import {
   assertWindowsArm64Updater,
   artifactListCommand,
   buildCommand,
+  deleteMacGenericFiles,
+  loadBuiltPlan,
   buildPlatforms,
   packagingEnv,
   toolchainWarnings,
@@ -21,9 +32,16 @@ import {
   writeChain,
   writeGeneratedConfig
 } from '../src/lib/build/flow-build.mjs'
-import { resolvePlan } from '../src/lib/plan/plan.mjs'
+import { artifactNames, resolvePlan } from '../src/lib/plan/plan.mjs'
+import { writeManifest } from '../src/lib/plan/manifest.mjs'
 import { kitRoot, kitVersion } from '../src/lib/sparkle/sparkle-sdk.mjs'
 import { commitAll, initRepo, json, tempDir, write } from './helpers.mjs'
+
+// CLI 的控制台输出改道到 stderr（PR #16 同款）：结果通道（stdout）只留测试帧，
+// runner 把 stderr 按 test:stderr 原样展示，结论不变。用例内部的捕获侦听在此之后
+// 赋值、恢复时拿到的也是这份改道后的函数，链路不受影响。
+const cliLog = console.log
+console.log = (...args) => process.stderr.write(`${format(...args)}\n`)
 
 const require = createRequire(import.meta.url)
 
@@ -547,11 +565,20 @@ test('artifact-list 沿用 erk build --config 指定的配置（参数或 ERK_BU
       else process.env[key] = value
     }
   })
-  const output = () =>
-    artifactListCommand('win32', 'x64', configPath.value).then(
-      () => readFileSync(outputFile, 'utf8'),
-      (error) => error
-    )
+  // artifact-list 的列表走 process.stdout.write 直写：捕获掉，不让它进结果通道。
+  const output = () => {
+    const writes = []
+    const previousWrite = process.stdout.write
+    process.stdout.write = (chunk) => writes.push(String(chunk))
+    return artifactListCommand('win32', 'x64', configPath.value)
+      .then(
+        () => readFileSync(outputFile, 'utf8'),
+        (error) => error
+      )
+      .finally(() => {
+        process.stdout.write = previousWrite
+      })
+  }
   const configPath = { value: undefined }
   // 不给配置：默认搜索找不到 custom.yml——这正是 --config 没有被沿用时的表现。
   const missing = await output()
@@ -564,4 +591,90 @@ test('artifact-list 沿用 erk build --config 指定的配置（参数或 ERK_BU
   configPath.value = undefined
   process.env.ERK_BUILDER_CONFIG = 'custom.yml'
   assert.match(await output(), /files<<ERK_ARTIFACTS\nout\/demo-app-1\.2\.3-win-x64-setup\.exe\n/)
+})
+
+test('loadBuiltPlan：版本覆盖时以构建清单记录的版本重算产物名', () => {
+  const dir = tempDir('erk-built-plan-')
+  writeManifest(dir, 'darwin', 'arm64', { version: '9.9.9', baseName: 'demo-app' })
+  const plan = {
+    outDir: dir,
+    version: '1.0.0',
+    artifacts: artifactNames('demo-app', '1.0.0')
+  }
+  const { manifest, plan: built } = loadBuiltPlan(plan, 'darwin', 'arm64')
+  assert.equal(manifest.version, '9.9.9')
+  assert.equal(built.version, '9.9.9')
+  assert.equal(built.artifacts.mac('arm64').zip, 'demo-app-9.9.9-mac-arm64.zip')
+  assert.equal(built.artifacts.mac('arm64').dmg, 'demo-app-9.9.9-mac-arm64.dmg')
+  assert.notEqual(built.artifacts, plan.artifacts)
+})
+
+test('loadBuiltPlan：版本一致时原样返回计划', () => {
+  const dir = tempDir('erk-built-plan-')
+  writeManifest(dir, 'darwin', 'arm64', { version: '1.2.3', baseName: 'demo-app' })
+  const plan = { outDir: dir, version: '1.2.3', artifacts: artifactNames('demo-app', '1.2.3') }
+  const { plan: built } = loadBuiltPlan(plan, 'darwin', 'arm64')
+  assert.equal(built, plan)
+})
+
+test('deleteMacGenericFiles：删通用 mac 清单与 mac blockmap，不动别的产物', () => {
+  const dir = tempDir('erk-mac-generic-')
+  const write = (name) => writeFileSync(join(dir, name), 'x')
+  write('latest-mac.yml')
+  write('demo-app-1.2.3-mac-arm64.zip.blockmap')
+  write('demo-app-1.2.3-mac-arm64.dmg.blockmap')
+  write('demo-app-1.2.3-win-x64-setup.exe.blockmap')
+  write('demo-app-1.2.3-mac-arm64.zip')
+  deleteMacGenericFiles(dir)
+  assert.deepStrictEqual(readdirSync(dir).sort(), [
+    'demo-app-1.2.3-mac-arm64.zip',
+    'demo-app-1.2.3-win-x64-setup.exe.blockmap'
+  ])
+})
+
+test('试用构建的版本覆盖：构建配置的 releaseInfo 与 afterPack 写出的说明同源（都按实际版本）', async (t) => {
+  const dir = tempDir('erk-notes-version-')
+  initRepo(dir)
+  json(join(dir, 'package.json'), { name: 'demo-app', version: '1.2.3', main: 'index.js' })
+  write(
+    join(dir, 'electron-builder.yml'),
+    'appId: com.octo.app\npublish:\n  provider: github\n  owner: octo\n  repo: app\n'
+  )
+  write(join(dir, 'changelogs', 'release-notes-v1.2.3.md'), '默认版本的说明')
+  write(join(dir, 'changelogs', 'release-notes-v9.9.9.md'), '覆盖版本的说明')
+  mkdirSync(join(dir, 'node_modules', 'electron-builder'), { recursive: true })
+  write(join(dir, 'node_modules', 'electron-builder', 'cli.js'), '')
+  write(
+    join(dir, 'node_modules', 'electron-builder', 'package.json'),
+    JSON.stringify({ name: 'electron-builder', version: '26.18.0' })
+  )
+  commitAll(dir, 'app')
+  const cwd = process.cwd()
+  process.chdir(dir)
+  const saved = { ...process.env }
+  process.env.SPARKLE_PUBLIC_ED_KEY = 'A'.repeat(43) + '='
+  t.after(() => {
+    process.chdir(cwd)
+    for (const key of Object.keys(process.env)) if (!(key in saved)) delete process.env[key]
+    Object.assign(process.env, saved)
+  })
+  const configs = []
+  const run = (exe, args) => {
+    configs.push(readFileSync(args[args.indexOf('--config') + 1], 'utf8'))
+    return ''
+  }
+  await buildCommand(
+    ['--mac', '--arm64', '--dir', '-c.extraMetadata.version=9.9.9', '--publish', 'never'],
+    { run }
+  )
+  assert.match(configs[0], /"releaseNotes":"覆盖版本的说明"/)
+  // 不给覆盖时按 package.json 的版本读，行为不变。
+  await buildCommand(['--mac', '--arm64', '--publish', 'never'], { run })
+  assert.match(configs[1], /"releaseNotes":"默认版本的说明"/)
+  // 点属性参数的另一种写法（--config.xxx）同样认得。
+  await buildCommand(
+    ['--mac', '--arm64', '--dir', '--config.extraMetadata.version=9.9.9', '--publish', 'never'],
+    { run }
+  )
+  assert.match(configs[2], /"releaseNotes":"覆盖版本的说明"/)
 })

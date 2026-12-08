@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
-import { chmodSync, cpSync, existsSync, readFileSync, rmSync } from 'node:fs'
+import { createHash } from 'node:crypto'
+import { chmodSync, cpSync, existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { createRequire } from 'node:module'
 import { delimiter, join } from 'node:path'
 import { test } from 'node:test'
 import {
@@ -9,6 +11,9 @@ import {
   publishCommand
 } from '../src/lib/release/flow-release.mjs'
 import { prepareUpdateAssets } from '../src/lib/update/update-assets.mjs'
+import { renderAppcast } from '../src/lib/update/appcast.mjs'
+import { resolveTargets } from '../src/lib/config/config.mjs'
+import { artifactNames } from '../src/lib/plan/plan.mjs'
 import {
   ALL_TARGETS,
   BASE_TARGETS,
@@ -19,8 +24,10 @@ import {
   buildFixture,
   plan
 } from './fixtures/release-assets.mjs'
-import { commitAll, initRepo, json, tempDir, write } from './helpers.mjs'
+import { commitAll, initRepo, json, makeKeys, signEd25519, tempDir, write } from './helpers.mjs'
 
+const require = createRequire(import.meta.url)
+const yaml = require('js-yaml')
 const ORIGINAL_CWD = process.cwd()
 
 /**
@@ -59,17 +66,23 @@ async function releaseProject(
     process.chdir(ORIGINAL_CWD)
     delete process.env.SPARKLE_PUBLIC_ED_KEY
   })
-  return { dir, assets, artifacts: fixture.root, commit }
+  return { dir, assets, artifacts: fixture.root, commit, keys: fixture.keys }
 }
 
 // 不真的调用 GitHub：默认没有上一个 Release。releases 是 Release 列表，appcasts 是按附件 id 给出的内容。
 function fakeApi({ releases = [], appcasts = {} } = {}) {
+  // 兼容性检查按附件 id 取上一版 appcast，过渡准备按文件名取：两个都支持。
+  const nameOfId = new Map(
+    releases.flatMap((release) => (release.assets || []).map((asset) => [asset.id, asset.name]))
+  )
   return {
     get(path) {
       return path.includes('/releases?') ? releases : null
     },
     asset(path) {
-      return appcasts[Number(path.match(/assets\/(\d+)$/)?.[1])] ?? null
+      const name = path.split('/').pop()
+      const id = Number(path.match(/assets\/(\d+)$/)?.[1])
+      return appcasts[name] ?? appcasts[nameOfId.get(id)] ?? appcasts[id] ?? null
     },
     removeAsset: () => ''
   }
@@ -81,6 +94,8 @@ function previousRelease(
     'appcast-arm64.xml',
     'appcast-x64.xml',
     'demo-app-1.2.2-mac-arm64.dmg',
+    'demo-app-1.2.2-mac-arm64.zip',
+    'demo-app-1.2.2-mac-x64.zip',
     'demo-app-1.2.2-win-x64-setup.exe',
     'demo-app-1.2.2-win-arm64-setup.exe',
     'demo-app-1.2.2-linux-x86_64.AppImage',
@@ -92,7 +107,7 @@ function previousRelease(
       tag_name: 'v1.2.2',
       draft: false,
       prerelease: false,
-      assets: names.map((name, index) => ({ id: index + 1, name }))
+      assets: names.map((name, index) => ({ id: index + 1, name, size: 2048 }))
     }
   ]
 }
@@ -399,24 +414,52 @@ test('release.allowDroppedTargets 打开后放行，放行的目标记进发布�
   t.after(() => {
     console.warn = original
   })
-  const { dir, assets, artifacts } = await releaseProject(t, TWO_TARGETS, {
+  const { dir, assets, artifacts, keys } = await releaseProject(t, TWO_TARGETS, {
     collect: false,
     config: { release: { allowDroppedTargets: true } }
   })
   const planFile = join(dir, 'dist', 'release-plan.json')
+  // 停发目标 = 上一版发过、这次没声明的 mac-x64：上一版的 appcast 与更新 ZIP 用公钥验过
+  // EdDSA 签名之后原样带进这次发布（上一版与这一版同一把密钥）。
+  const previousAppcast = renderAppcast({
+    baseName: 'demo-app',
+    productName: 'Demo App',
+    version: '1.2.2',
+    arch: 'x64',
+    length: 2048,
+    signature: signEd25519(keys.privateKey, Buffer.alloc(2048)),
+    date: 'Fri, 04 Dec 2026 00:00:00 GMT',
+    repository: { owner: 'octo', repo: 'app' },
+    minimumSystemVersion: '13.0'
+  })
   await collectCommand(artifacts, assets, {
     planFile,
-    api: fakeApi({ releases: previousRelease() })
+    api: fakeApi({
+      releases: previousRelease([
+        'appcast-arm64.xml',
+        'appcast-x64.xml',
+        'demo-app-1.2.2-mac-arm64.zip',
+        'demo-app-1.2.2-mac-x64.zip'
+      ]),
+      appcasts: { 'appcast-x64.xml': previousAppcast }
+    }),
+    run: (_command, args) => {
+      const pattern = args[args.indexOf('--pattern') + 1]
+      const dir = args[args.indexOf('--dir') + 1]
+      writeFileSync(join(dir, pattern), Buffer.alloc(2048))
+      return { status: 0, stderr: '' }
+    }
   })
   const written = JSON.parse(readFileSync(planFile, 'utf8'))
   assert.equal(written.compatibility.previous, '1.2.2')
-  assert.deepEqual([...written.compatibility.dropped].sort(), [
-    'linux-arm64',
-    'linux-x64',
-    'mac-x64',
-    'win-arm64'
-  ])
+  assert.deepEqual(written.compatibility.dropped, ['mac-x64'])
   assert.ok(warnings.some((line) => /已放行.*mac-x64/.test(line)))
+  // 发布计划记下带进来的旧产物。
+  assert.equal(written.carried.length, 2)
+  assert.deepEqual(
+    written.carried.map((entry) => entry.name),
+    ['appcast-x64.xml', 'demo-app-1.2.2-mac-x64.zip']
+  )
 })
 
 test('提高 macOS 最低系统版本时 collect 拒绝', async (t) => {
@@ -452,7 +495,17 @@ test('release.allowRaisedMinimumSystemVersion 打开后放行', async (t) => {
     api: fakeApi({
       releases: previousRelease(['appcast-arm64.xml']),
       appcasts: {
-        1: '<rss><sparkle:minimumSystemVersion>12.0</sparkle:minimumSystemVersion></rss>'
+        'appcast-arm64.xml': renderAppcast({
+          baseName: 'demo-app',
+          productName: 'Demo App',
+          version: '1.2.2',
+          arch: 'arm64',
+          length: 2048,
+          signature: 'A'.repeat(86) + '==',
+          date: 'Fri, 04 Dec 2026 00:00:00 GMT',
+          repository: { owner: 'octo', repo: 'app' },
+          minimumSystemVersion: '12.0'
+        })
       }
     })
   })
@@ -640,4 +693,347 @@ test('计划模式发布：appcast 的 sparkle:version 与计划记录的构建�
   write(planFile, JSON.stringify(plan))
   await publishCommand(assets, undefined, { planFile, publish: fakePublish(calls), api: fakeApi() })
   assert.equal(calls.length, 1)
+})
+
+// ---- 过渡方案（T8b）：停发与提高之后的每一次发布都走得通 ----
+
+const sha512 = (bytes) => createHash('sha512').update(bytes).digest('base64')
+const itemOf = (text) => text.match(/^ {4}<item>\n[\s\S]*?^ {4}<\/item>$/m)[0]
+
+// 上一版的 appcast（与这次的产物同一把密钥）：enclosure 对应伪 gh 下载写出的 2048 个零。
+const previousAppcast = (
+  keys,
+  arch,
+  { version = '1.2.2', minimumSystemVersion = '13.0', carriedItem } = {}
+) =>
+  renderAppcast({
+    baseName: 'demo-app',
+    productName: 'Demo App',
+    version,
+    arch,
+    length: 2048,
+    signature: signEd25519(keys.privateKey, Buffer.alloc(2048)),
+    date: 'Fri, 04 Dec 2026 00:00:00 GMT',
+    repository: { owner: 'octo', repo: 'app' },
+    minimumSystemVersion,
+    carriedItem
+  })
+
+// 伪 gh release download：更新 ZIP 写 2048 个零（上一版 appcast 的签名对应它），其余按 contents 写。
+const fakeDownload =
+  (contents = {}) =>
+  (_command, args) => {
+    const name = args[args.indexOf('--pattern') + 1]
+    writeFileSync(join(args[args.indexOf('--dir') + 1], name), contents[name] ?? Buffer.alloc(2048))
+    return { status: 0, stderr: '' }
+  }
+
+const silenceWarnings = (t) => {
+  const original = console.warn
+  console.warn = () => {}
+  t.after(() => {
+    console.warn = original
+  })
+}
+
+const DROPPED = { release: { allowDroppedTargets: true } }
+
+test('停发之后的第二次发布：上一版 Release 里的 x64 产物是更早一版带过来的，照样带得动', async (t) => {
+  silenceWarnings(t)
+  const { dir, assets, artifacts, keys } = await releaseProject(t, TWO_TARGETS, {
+    collect: false,
+    config: DROPPED
+  })
+  const planFile = join(dir, 'dist', 'release-plan.json')
+  // 上一版 v1.2.2 自己就停发过 mac-x64：它 Release 里的 x64 产物是从 v1.2.1 带过来的。
+  await collectCommand(artifacts, assets, {
+    planFile,
+    api: fakeApi({
+      releases: previousRelease([
+        'appcast-arm64.xml',
+        'demo-app-1.2.2-mac-arm64.zip',
+        'appcast-x64.xml',
+        'demo-app-1.2.1-mac-x64.zip'
+      ]),
+      appcasts: {
+        'appcast-arm64.xml': previousAppcast(keys, 'arm64'),
+        'appcast-x64.xml': previousAppcast(keys, 'x64', { version: '1.2.1' })
+      }
+    }),
+    run: fakeDownload()
+  })
+  const written = JSON.parse(readFileSync(planFile, 'utf8'))
+  assert.deepEqual(written.compatibility.dropped, ['mac-x64'])
+  // 带进来的还是 v1.2.1 的那两份，from 记的是它们真正来自哪一版。
+  assert.deepEqual(
+    written.carried.map((entry) => [entry.name, entry.from]),
+    [
+      ['appcast-x64.xml', '1.2.1'],
+      ['demo-app-1.2.1-mac-x64.zip', '1.2.1']
+    ]
+  )
+  // 带进来的附件记了大小与 SHA-256，发布时据此核对。
+  assert.equal(written.carried[1].size, 2048)
+  assert.equal(
+    written.carried[1].sha256,
+    createHash('sha256').update(Buffer.alloc(2048)).digest('hex')
+  )
+})
+
+test('停发 win-arm64：上一版的安装包带进来，条目并进这次的 latest.yml', async (t) => {
+  silenceWarnings(t)
+  const { dir, assets, artifacts, keys } = await releaseProject(t, TWO_TARGETS, {
+    collect: false,
+    config: DROPPED
+  })
+  const previous = artifactNames('demo-app', '1.2.2')
+  const arm64 = previous.win('arm64').exe
+  const x64 = previous.win('x64').exe
+  const exe = Buffer.alloc(1024, 7)
+  const api = fakeApi({
+    releases: previousRelease(['appcast-arm64.xml', x64, arm64, 'latest.yml']),
+    appcasts: {
+      'appcast-arm64.xml': previousAppcast(keys, 'arm64'),
+      'latest.yml': yaml.dump(
+        {
+          version: '1.2.2',
+          path: x64,
+          files: [
+            { url: x64, sha512: sha512(Buffer.alloc(900)), size: 900 },
+            { url: arm64, sha512: sha512(exe), size: 1024 }
+          ],
+          releaseNotes: NOTES
+        },
+        { lineWidth: -1 }
+      )
+    }
+  })
+  const planFile = join(dir, 'dist', 'release-plan.json')
+  await collectCommand(artifacts, assets, { planFile, api, run: fakeDownload({ [arm64]: exe }) })
+  // x64 依旧是这次的那一条，排在最前；arm64 是上一版的条目。
+  const merged = yaml.load(readFileSync(join(assets, 'latest.yml'), 'utf8'))
+  assert.equal(merged.version, '1.2.3')
+  assert.deepEqual(
+    merged.files.map((entry) => entry.url),
+    ['demo-app-1.2.3-win-x64-setup.exe', arm64]
+  )
+  const written = JSON.parse(readFileSync(planFile, 'utf8'))
+  assert.deepEqual(
+    written.carried.map((entry) => [entry.name, entry.from]),
+    [[arm64, '1.2.2']]
+  )
+  // 发布任务只认计划：带进来的安装包与计划核对一致。
+  await checksumsCommand(assets, artifacts, { planFile, api })
+})
+
+test('停发 linux-arm64：上一版的 AppImage 与它那份更新清单原样带进来', async (t) => {
+  silenceWarnings(t)
+  const { dir, assets, artifacts, keys } = await releaseProject(
+    t,
+    resolveTargets({ targets: ['mac-arm64', 'win-x64', 'linux-x64'] }),
+    { collect: false, config: DROPPED }
+  )
+  const previous = artifactNames('demo-app', '1.2.2')
+  const linux = previous.linux('arm64')
+  const image = Buffer.alloc(1024, 7)
+  const manifest = yaml.dump(
+    {
+      version: '1.2.2',
+      files: [{ url: linux.appImage, sha512: sha512(image) }],
+      releaseNotes: '上一版说明'
+    },
+    { lineWidth: -1 }
+  )
+  const planFile = join(dir, 'dist', 'release-plan.json')
+  await collectCommand(artifacts, assets, {
+    planFile,
+    api: fakeApi({
+      releases: previousRelease([
+        'appcast-arm64.xml',
+        previous.win('x64').exe,
+        previous.linux('x64').appImage,
+        linux.appImage,
+        linux.latest
+      ]),
+      appcasts: { 'appcast-arm64.xml': previousAppcast(keys, 'arm64'), [linux.latest]: manifest }
+    }),
+    run: fakeDownload({ [linux.appImage]: image })
+  })
+  assert.equal(readFileSync(join(assets, linux.latest), 'utf8'), manifest)
+  const written = JSON.parse(readFileSync(planFile, 'utf8'))
+  assert.deepEqual(
+    written.carried.map((entry) => [entry.name, entry.from]),
+    [
+      [linux.appImage, '1.2.2'],
+      [linux.latest, '1.2.2']
+    ]
+  )
+})
+
+test('整个 Windows 平台停发：上一版的安装包与 latest.yml 原样带进来', async (t) => {
+  silenceWarnings(t)
+  const { dir, assets, artifacts, keys } = await releaseProject(t, MAC_ONLY, {
+    collect: false,
+    config: DROPPED
+  })
+  const previous = artifactNames('demo-app', '1.2.2')
+  const exe = previous.win('x64').exe
+  const bytes = Buffer.alloc(1024, 7)
+  const manifest = yaml.dump(
+    { version: '1.2.2', files: [{ url: exe, sha512: sha512(bytes) }], releaseNotes: '上一版说明' },
+    { lineWidth: -1 }
+  )
+  const planFile = join(dir, 'dist', 'release-plan.json')
+  await collectCommand(artifacts, assets, {
+    planFile,
+    api: fakeApi({
+      releases: previousRelease([
+        'appcast-arm64.xml',
+        'appcast-x64.xml',
+        'demo-app-1.2.2-mac-x64.zip',
+        exe,
+        'latest.yml'
+      ]),
+      appcasts: {
+        'appcast-arm64.xml': previousAppcast(keys, 'arm64'),
+        'appcast-x64.xml': previousAppcast(keys, 'x64'),
+        'latest.yml': manifest
+      }
+    }),
+    run: fakeDownload({ [exe]: bytes })
+  })
+  assert.equal(readFileSync(join(assets, 'latest.yml'), 'utf8'), manifest)
+  const written = JSON.parse(readFileSync(planFile, 'utf8'))
+  assert.deepEqual(written.compatibility.dropped, ['win-x64'])
+  assert.deepEqual(
+    written.carried.map((entry) => entry.name),
+    [exe, 'latest.yml']
+  )
+})
+
+test('先提高过最低系统版本、再停发该架构：带着旧条目的 appcast 原样带进来', async (t) => {
+  silenceWarnings(t)
+  const { dir, assets, artifacts, keys } = await releaseProject(
+    t,
+    resolveTargets({ targets: ['mac-arm64'] }),
+    { collect: false, config: DROPPED }
+  )
+  const twoItems = previousAppcast(keys, 'x64', {
+    carriedItem: itemOf(
+      previousAppcast(keys, 'x64', { version: '1.2.1', minimumSystemVersion: '12.0' })
+    )
+  })
+  const planFile = join(dir, 'dist', 'release-plan.json')
+  await collectCommand(artifacts, assets, {
+    planFile,
+    api: fakeApi({
+      releases: previousRelease([
+        'appcast-arm64.xml',
+        'appcast-x64.xml',
+        'demo-app-1.2.2-mac-x64.zip'
+      ]),
+      appcasts: { 'appcast-arm64.xml': previousAppcast(keys, 'arm64'), 'appcast-x64.xml': twoItems }
+    }),
+    run: fakeDownload()
+  })
+  assert.equal(readFileSync(join(assets, 'appcast-x64.xml'), 'utf8'), twoItems)
+})
+
+const RAISED = { release: { allowRaisedMinimumSystemVersion: true } }
+
+test('连续两次提高最低系统版本：上一版的全部条目都带进这次的 appcast', async (t) => {
+  silenceWarnings(t)
+  const { dir, assets, artifacts, keys } = await releaseProject(t, TWO_TARGETS, {
+    collect: false,
+    config: RAISED
+  })
+  // 上一版 v1.2.2 自己就提高过一次（12.0），还带着 v1.2.1（11.0）的条目。
+  const twoItems = previousAppcast(keys, 'arm64', {
+    minimumSystemVersion: '12.0',
+    carriedItem: itemOf(
+      previousAppcast(keys, 'arm64', { version: '1.2.1', minimumSystemVersion: '11.0' })
+    )
+  })
+  const planFile = join(dir, 'dist', 'release-plan.json')
+  await collectCommand(artifacts, assets, {
+    planFile,
+    api: fakeApi({
+      releases: previousRelease(['appcast-arm64.xml', 'demo-app-1.2.2-win-x64-setup.exe']),
+      appcasts: { 'appcast-arm64.xml': twoItems }
+    })
+  })
+  const text = readFileSync(join(assets, 'appcast-arm64.xml'), 'utf8')
+  const items = text.match(/^ {4}<item>\n[\s\S]*?^ {4}<\/item>$/gm)
+  // 新条目在最前（这次的 13.0），后面是上一版的两个条目：macOS 12 与 11 上的客户端各挑到它装得上的那条。
+  assert.equal(items.length, 3)
+  assert.match(items[0], /<title>1\.2\.3<\/title>/)
+  assert.match(items[0], /<sparkle:minimumSystemVersion>13\.0</)
+  // 第二个条目起到结尾，与上一版 appcast 从它第一个条目起到结尾逐字相同。
+  const fromFirstItem = (appcast) => appcast.slice(appcast.indexOf('    <item>'))
+  const rest = fromFirstItem(text)
+  assert.equal(rest.slice(rest.indexOf('    <item>', 1)), fromFirstItem(twoItems))
+  assert.match(items[1], /<sparkle:minimumSystemVersion>12\.0</)
+  assert.match(items[2], /<sparkle:minimumSystemVersion>11\.0</)
+})
+
+test('提高最低系统版本：上一版 appcast 不是规范格式时拒绝，不带没核对过的条目', async (t) => {
+  silenceWarnings(t)
+  const { dir, assets, artifacts, keys } = await releaseProject(t, TWO_TARGETS, {
+    collect: false,
+    config: RAISED
+  })
+  const tampered = previousAppcast(keys, 'arm64', { minimumSystemVersion: '12.0' }).replace(
+    '<enclosure url=',
+    '<enclosure foo="1" url='
+  )
+  await assert.rejects(
+    collectCommand(artifacts, assets, {
+      planFile: join(dir, 'dist', 'release-plan.json'),
+      api: fakeApi({
+        releases: previousRelease(['appcast-arm64.xml']),
+        appcasts: { 'appcast-arm64.xml': tampered }
+      })
+    }),
+    /不是 kit 的规范格式/
+  )
+})
+
+test('不带计划文件发布：目录里带进来的上一版产物被改动时拒绝', async (t) => {
+  silenceWarnings(t)
+  const { assets, artifacts, keys } = await releaseProject(t, TWO_TARGETS, {
+    collect: false,
+    config: DROPPED
+  })
+  const api = fakeApi({
+    releases: previousRelease([
+      'appcast-arm64.xml',
+      'appcast-x64.xml',
+      'demo-app-1.2.2-mac-arm64.zip',
+      'demo-app-1.2.2-mac-x64.zip'
+    ]),
+    appcasts: {
+      'appcast-arm64.xml': previousAppcast(keys, 'arm64'),
+      'appcast-x64.xml': previousAppcast(keys, 'x64')
+    }
+  })
+  await collectCommand(artifacts, assets, { api, run: fakeDownload() })
+  // 原样：照常通过。
+  await checksumsCommand(assets, artifacts, { api })
+  const appcast = join(assets, 'appcast-x64.xml')
+  writeFileSync(
+    appcast,
+    readFileSync(appcast, 'utf8').replace('<title>1.2.2</title>', '<title>9.9.9</title>')
+  )
+  await assert.rejects(
+    checksumsCommand(assets, artifacts, { api }),
+    /带进来的上一版产物与上一版 Release 里的那一份不一致：appcast-x64\.xml/
+  )
+  // 更新 ZIP 多了一个字节：大小与上一版附件对不上，EdDSA 签名也不再覆盖它。
+  writeFileSync(appcast, previousAppcast(keys, 'x64'))
+  const zip = join(assets, 'demo-app-1.2.2-mac-x64.zip')
+  writeFileSync(zip, Buffer.concat([readFileSync(zip), Buffer.from([0])]))
+  await assert.rejects(
+    checksumsCommand(assets, artifacts, { api }),
+    /带进来的上一版产物与上一版 Release 里的那一份不一致：demo-app-1\.2\.2-mac-x64\.zip/
+  )
 })

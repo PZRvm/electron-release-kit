@@ -51,6 +51,22 @@ export function buildPlan(context, kitConfig) {
   })
 }
 
+/**
+ * 打包阶段写进应用的 Sparkle 策略键。sparkle.signedFeed 托管 SURequireSignedFeed，
+ * 同时必须启用 SUVerifyUpdateBeforeExtraction：Sparkle 2.10 的启动校验要求两者成对
+ * （SPUUpdater.m），缺了后者更新器起不来（表现为主进程 init-failed）。
+ */
+export function infoPlistPolicy(kitConfig) {
+  return {
+    ...POLICY_KEYS,
+    ...(kitConfig.sparkle.signedFeed && {
+      SURequireSignedFeed: true,
+      SUVerifyUpdateBeforeExtraction: true
+    }),
+    ...kitConfig.sparkle.infoPlist
+  }
+}
+
 function plistType(value) {
   if (typeof value === 'boolean') return 'bool'
   if (Number.isInteger(value)) return 'integer'
@@ -140,14 +156,14 @@ function baseManifest(context, plan, platform, arch) {
 /**
  * 把发布说明写进输出目录。每个平台写出的都是同一份，汇总时作为发布附件逐字比对；
  * 它不再由 macOS 收尾步骤独占，只发 Windows / Linux 的发布同样带着它。
- * 试用构建允许版本号覆盖时，文件名用应用的实际版本号，正文仍取自 package.json 版本对应的更新日志，
- * 与 macOS 收尾步骤（appcast 的 releaseNotesLink）保持一致。
+ * 版本号一律用实际打包的版本号（plan.version）：文件名和正文来自同一处，
+ * 与 macOS 收尾步骤（appcast 的 releaseNotesLink）保持一致；
+ * artifacts.allowVersionOverride 打开时 package.json 的版本号不再参与。
  */
 export function writeReleaseNotes(context, kitConfig) {
   const projectDir = context.packager.projectDir || process.cwd()
   const plan = buildPlan(context, kitConfig)
-  const pkg = JSON.parse(readFileSync(join(projectDir, 'package.json'), 'utf8'))
-  const { body } = readReleaseNotes(pkg.version, kitConfig.releaseNotes, {
+  const { body } = readReleaseNotes(plan.version, kitConfig.releaseNotes, {
     root: projectDir,
     repository: plan.repository
   })
@@ -222,7 +238,7 @@ export function embedSparkle(context, { kitConfig, arch, log = console.log }) {
 
   // 桥的最低系统版本高于 Electron 默认值时抬高 LSMinimumSystemVersion，否则旧系统上无法加载桥。
   const minimumSystemVersion = deploymentTarget
-  const policy = { ...POLICY_KEYS, ...kitConfig.sparkle.infoPlist }
+  const policy = infoPlistPolicy(kitConfig)
   setPlist(info, 'LSMinimumSystemVersion', 'string', minimumSystemVersion)
   setPlist(info, 'SUPublicEDKey', 'string', key)
   setPlist(info, 'SUFeedURL', 'string', feed.url)
@@ -283,6 +299,8 @@ export function embedSparkle(context, { kitConfig, arch, log = console.log }) {
       feedUrl: feed.url,
       publicKey: key,
       policy,
+      // sparkle.signedFeed 打开时，收尾步骤签发更新源与发布说明，校验逻辑据此要求签名块存在。
+      signedFeed: kitConfig.sparkle.signedFeed === true,
       // appcast 里的附件地址默认指向 GitHub；本地联调时记下覆盖值，收尾步骤照它渲染。
       downloadBase: resolveDownloadBase({ config: kitConfig })
     }

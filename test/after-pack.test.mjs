@@ -136,6 +136,9 @@ test('应用版本与 package.json 不一致时拒绝', async () => {
 
 test('打开 artifacts.allowVersionOverride 后，清单以应用的实际版本号为准', async () => {
   const dir = project()
+  // 发布说明按实际版本号读（与文件名同源）：为覆盖版本补一份自己的说明。
+  const OVERRIDDEN = '## 90.0.2 试用版\n- 覆盖版本的说明'
+  write(join(dir, 'changelogs', 'release-notes-v90.0.2.md'), OVERRIDDEN)
   json(join(dir, 'release-kit.config.json'), { artifacts: { allowVersionOverride: true } })
   const ctx = context(dir)
   ctx.packager.appInfo.version = '90.0.2'
@@ -144,9 +147,9 @@ test('打开 artifacts.allowVersionOverride 后，清单以应用的实际版本
     readFileSync(join(dir, 'dist', 'erk-manifest-win32-x64.json'), 'utf8')
   )
   assert.equal(manifest.version, '90.0.2')
-  // 发布说明的文件名跟随应用的实际版本号，正文仍取自 package.json 版本对应的更新日志。
+  // 发布说明的文件名与正文都跟随应用的实际版本号（STACK 第 5 层 R1 事项 4 的修复）。
   const notes = join(dir, 'dist', 'release-notes-v90.0.2.md')
-  assert.equal(readFileSync(notes, 'utf8'), NOTES)
+  assert.equal(readFileSync(notes, 'utf8'), OVERRIDDEN)
 })
 
 test('默认导出与 module.exports 是同一个钩子', () => {

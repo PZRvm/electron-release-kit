@@ -63,7 +63,35 @@ export function parseReleasePlan(text) {
       )
     }
   }
+  // carried：放行停发/提高后带进来的上一版产物记录。没有带进来时没有这一项。
+  if (plan.carried !== undefined) {
+    if (!Array.isArray(plan.carried)) throw new Error('发布计划里的过渡记录无效：应为数组')
+    for (const entry of plan.carried) {
+      assertCarriedRecord(entry)
+      if (
+        !Number.isInteger(entry.size) ||
+        entry.size <= 0 ||
+        !/^[0-9a-f]{64}$/.test(entry.sha256 || '')
+      ) {
+        throw new Error(`发布计划里的过渡记录无效：${JSON.stringify(entry)}`)
+      }
+    }
+  }
   return plan
+}
+
+/** 一条过渡记录：name 是附件名（不能带路径），from 是它来自哪一版。 */
+function assertCarriedRecord(entry) {
+  if (
+    !isPlainObject(entry) ||
+    typeof entry.name !== 'string' ||
+    !entry.name ||
+    /[\\/]|\.\./.test(entry.name) ||
+    typeof entry.from !== 'string' ||
+    !STABLE_VERSION.test(entry.from)
+  ) {
+    throw new Error(`发布计划里的过渡记录无效：${JSON.stringify(entry)}`)
+  }
 }
 
 /** 写出发布计划：逐个记录附件的大小与 SHA-256，发布时据此确认拿到的是校验过的那一份。 */
@@ -71,6 +99,15 @@ export async function writeReleasePlan(file, release) {
   const entryOf = async (name) => {
     const path = join(release.directory, name)
     return { name, size: lstatSync(path).size, sha256: await hashFile(path) }
+  }
+  const files = await Promise.all(release.files.map(entryOf))
+  const recorded = new Map(files.map((entry) => [entry.name, entry]))
+  // 带进来的上一版产物：from 来自过渡准备，大小与 SHA-256 取自发布目录里的那一份（与附件记录同一次计算）。
+  const carried = []
+  for (const { name, from } of release.carried ?? []) {
+    assertCarriedRecord({ name, from })
+    const entry = recorded.get(name) ?? (await entryOf(name))
+    carried.push({ name, from, size: entry.size, sha256: entry.sha256 })
   }
   const plan = {
     planVersion: PLAN_VERSION,
@@ -84,7 +121,8 @@ export async function writeReleasePlan(file, release) {
     targets: release.targets,
     compatibility: release.compatibility ?? null,
     ...(release.buildVersions && { buildVersions: release.buildVersions }),
-    files: await Promise.all(release.files.map(entryOf))
+    ...(carried.length && { carried }),
+    files
   }
   parseReleasePlan(JSON.stringify(plan))
   writeFileSync(file, `${JSON.stringify(plan, null, 2)}\n`)

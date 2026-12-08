@@ -5,6 +5,8 @@
 //   build-new  只构建当前架构的新版；Windows 的两个升级任务共享这两份新版产物。
 //   test       用 kit 的汇总逻辑合并并校验新版的更新清单，起本地服务提供清单与安装包，然后：
 //              反例：把新版的安装包改坏一个字节，electron-updater 必须拒绝（校验和不符），应用仍是旧版；
+//              停发架构的过渡（仅 Windows arm64）：带进来的清单条目让 ARM 设备不被推 x64 的安装包，
+//              并反证清单里没有过渡条目时会被回退下载 x64；
 //              正例：换回完好的安装包，旧版发现 → 下载 → 校验 → 安装 → 重启，重启后的进程是新版本，
 //                    且架构与本 runner 一致（Windows 上是在两个架构合并的清单里选到自己那一个安装包）。
 // 环境变量：ERK_TARGET_PLATFORM=win|linux、ERK_TARGET_ARCH=x64|arm64、GITHUB_WORKSPACE、RUNNER_TEMP。
@@ -200,6 +202,26 @@ function windows(action, installer, target) {
   return JSON.parse(result.stdout.trim().split('\n').at(-1))
 }
 
+/**
+ * 同步删除，Windows 上刚结束的进程释放文件句柄有延迟（EBUSY / EPERM）：稍等重试。
+ * Atomics.wait 是 Node 里唯一的同步 sleep：升级测试的脚本是同步流程，用不了 await。
+ */
+function rmSyncRetry(path, options) {
+  const wait = (ms) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms)
+  let cause
+  for (let attempt = 0; attempt < 20; attempt++) {
+    try {
+      rmSync(path, options)
+      return
+    } catch (error) {
+      cause = error
+      if (!['EBUSY', 'EPERM'].includes(error.code)) throw error
+      wait(500)
+    }
+  }
+  throw cause
+}
+
 /** 装一份旧版：Windows 静默安装到临时目录，Linux 把 AppImage 拷到可写的临时目录。返回主程序路径。 */
 function installOld() {
   const source = join(
@@ -210,7 +232,7 @@ function installOld() {
   )
   if (!existsSync(source)) fail(`没有找到旧版的安装包：${source}`)
   const installDir = join(WORK, 'install')
-  rmSync(installDir, { recursive: true, force: true })
+  rmSyncRetry(installDir, { recursive: true, force: true })
   if (PLATFORM === 'win') return { exe: windows('install', source, installDir).exe, installDir }
   mkdirSync(installDir, { recursive: true })
   const target = join(installDir, basename(source))
@@ -305,9 +327,8 @@ async function mergeRelease() {
     kitConfig: config,
     projectDir: APP
   })
-  // 发布说明取 package.json 版本号对应的那一份：覆盖版本号的构建里，钩子写出的说明文件与
-  // 打包配置写进清单的 releaseNotes 用的都是它（文件名才是实际构建的版本号）。
-  const { body } = readReleaseNotes(pkg.version, config.releaseNotes, {
+  // 发布说明与文件名同源：按实际构建的版本号取（kit 的 afterPack 钩子也按它写）。
+  const { body } = readReleaseNotes(NEW_VERSION, config.releaseNotes, {
     root: APP,
     repository: plan.repository
   })
@@ -339,7 +360,7 @@ function assertManifest(release) {
   }
 }
 
-function startServer(root) {
+function startServer(root, port = PORT) {
   const requests = []
   const server = createServer((request, response) => {
     const pathname = decodeURIComponent(new URL(request.url, 'http://localhost').pathname)
@@ -364,7 +385,7 @@ function startServer(root) {
       .pipe(response)
   })
   return new Promise((resolvePromise) =>
-    server.listen(PORT, '127.0.0.1', () => resolvePromise({ server, requests }))
+    server.listen(port, '127.0.0.1', () => resolvePromise({ server, requests }))
   )
 }
 
@@ -590,6 +611,8 @@ async function test() {
     copyFileSync(join(WORK, 'new', installerFolder(targetOf(ARCH)), basename(installer)), installer)
     console.log('已换回完好的安装包')
     await positiveCase({ exe, installer, installDir, requests })
+    // 停发架构的过渡演练（只在 Windows arm64 上跑）：会把上面的服务器换成本地的“停发发布”。
+    await droppedArchCase({ server, exe, installDir })
   } finally {
     stopApp(installDir)
     server.close()
@@ -639,3 +662,108 @@ if (phase === 'build-old') buildOld()
 else if (phase === 'build-new') buildNew()
 else if (phase === 'test') test().catch((error) => fail(error.stack || error.message))
 else fail('用法：upgrade-electron-updater.mjs build-old | build-new | test')
+
+/**
+ * 停发架构的过渡（只在 Windows arm64 上跑）：这次发布只发 x64、arm64 停发时，带进来的清单里
+ * 保留 arm64 的条目。ARM 设备挑到自己的条目（版本与已安装相同），不会被回退装成 x64。
+ * 反证：清单里没有过渡条目时，electron-updater 按 files[0] 回退，会去下载 x64 的安装包——
+ * 这正是带进清单条目要挡住的事。
+ */
+async function droppedArchCase({ server, exe, installDir }) {
+  if (PLATFORM !== 'win' || ARCH !== 'arm64') return
+  console.log('== 停发架构的过渡：arm64 停发后，ARM 设备不被推 x64 的安装包 ==')
+  server.close()
+  await new Promise((resolvePromise) => server.close(resolvePromise))
+  const carried = join(WORK, 'dropped-release')
+  rmSync(carried, { recursive: true, force: true })
+  mkdirSync(carried, { recursive: true })
+  // 这次的 x64 安装包 + 上一版 arm64 的安装包，按 kit 的合并方式合成一份清单（x64 在前）。
+  const newX64 = installerName('win', 'x64', NEW_VERSION)
+  const oldArm64 = installerName('win', 'arm64', OLD_VERSION)
+  copyFileSync(join(WORK, 'release', newX64), join(carried, newX64))
+  copyFileSync(
+    join(WORK, 'old', installerFolder(targetOf(ARCH)), oldArm64),
+    join(carried, oldArm64)
+  )
+  const requireYaml = createRequire(import.meta.url)('js-yaml')
+  const newManifest = requireYaml.load(readFileSync(join(WORK, 'release', 'latest.yml'), 'utf8'))
+  const oldManifest = requireYaml.load(
+    readFileSync(join(WORK, 'old', installerFolder(targetOf(ARCH)), 'latest.yml'), 'utf8')
+  )
+  const oldEntry = oldManifest.files.find((entry) => /arm64/.test(entry.url))
+  if (!oldEntry) fail('旧版 arm64 的更新清单里没有自己的条目')
+  const merged = {
+    version: NEW_VERSION,
+    path: newManifest.path,
+    releaseNotes: newManifest.releaseNotes,
+    files: [newManifest.files.find((entry) => /x64/.test(entry.url)), oldEntry]
+  }
+  writeFileSync(join(carried, 'latest.yml'), requireYaml.dump(merged, { lineWidth: -1 }))
+  const assertNoInstallerFetch = (label) => {
+    const bad = requests2
+      .filter((entry) => entry.method === 'GET' && /\.exe$/.test(entry.path))
+      .map((entry) => entry.path)
+    if (bad.length) fail(`${label}：本地服务被下载了安装包（${bad.join('、')}）`)
+  }
+  // 正例（有过渡条目）：启动 ARM 旧版，它挑到自己的条目（1.0.0 = 已安装版本），不提供更新、不下载任何安装包。
+  // 服务必须起在应用更新源指向的同一个端口（8787）：换端口应用根本连不上；requests 要从这个服务拿。
+  const { server: server2, requests: requests2 } = await startServer(carried, PORT)
+  try {
+    stopApp(installDir)
+    clearUpdaterCache()
+    rmSync(join(WORK, 'logs', 'dropped.log'), { force: true })
+    launch(exe, join(WORK, 'logs', 'dropped.log'))
+    const events = await waitForEvents(
+      join(WORK, 'logs', 'dropped.log'),
+      (list) => list.some((event) => event.type === 'eu-update-not-available'),
+      90 * 1000
+    )
+    console.log(`事件：${describe(events)}`)
+    if (!events.some((event) => event.type === 'eu-update-not-available')) {
+      reject('停发架构过渡正例失败：没有等到“没有可用更新”', {
+        logFile: join(WORK, 'logs', 'dropped.log'),
+        requests: requests2
+      })
+    }
+    assertNoInstallerFetch('停发架构过渡正例')
+    // 反证（没有过渡条目）：清单里只有 x64 的条目，electron-updater 会按 files[0] 回退去下载 x64。
+    console.log('== 反证：没有过渡条目时，ARM 设备会被回退装成 x64 ==')
+    const x64Only = {
+      version: NEW_VERSION,
+      path: merged.path,
+      releaseNotes: merged.releaseNotes,
+      files: [merged.files[0]]
+    }
+    writeFileSync(join(carried, 'latest.yml'), requireYaml.dump(x64Only, { lineWidth: -1 }))
+    clearUpdaterCache()
+    rmSync(join(WORK, 'logs', 'dropped-control.log'), { force: true })
+    stopApp(installDir)
+    // 正例的升级把安装目录变成了 1.0.1；反证要看的是“上一版设备被推 x64”，先装回旧版 1.0.0。
+    installOld()
+    const pid2 = launch(exe, join(WORK, 'logs', 'dropped-control.log'))
+    const controlEvents = await waitForEvents(
+      join(WORK, 'logs', 'dropped-control.log'),
+      (list) =>
+        requests2.some(
+          (entry) => entry.method === 'GET' && entry.path === `/${newX64}` && entry.bytes > 0
+        ),
+      120 * 1000
+    )
+    console.log(`事件：${describe(controlEvents)}`)
+    if (
+      !requests2.some(
+        (entry) => entry.method === 'GET' && entry.path === `/${newX64}` && entry.bytes > 0
+      )
+    ) {
+      reject('停发架构过渡反证失败：没有过渡条目时 ARM 设备没有被推 x64 的安装包（与预期不符）', {
+        logFile: join(WORK, 'logs', 'dropped-control.log'),
+        requests: requests2
+      })
+    }
+    console.log('反证确认：没有过渡条目时 ARM 设备会去下载 x64 的安装包（过渡正是挡住这件事）')
+  } finally {
+    stopApp(installDir)
+    server2.close()
+    printRequests(requests2)
+  }
+}

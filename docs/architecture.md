@@ -67,6 +67,7 @@ src/lib/
 | `sparkle/keys.mjs`           | Sparkle EdDSA 密钥的校验与生成                                                                             |
 | `sparkle/plist.mjs`          | 只读的 XML plist 读取器                                                                                    |
 | `update/appcast.mjs`         | appcast 的渲染、签发与校验；更新 ZIP 内元数据的核对                                                        |
+| `update/zip-entries.mjs`     | 只读 ZIP 需要的条目：不整包入内存，只碰 EOCD、中央目录与命中的条目                                         |
 | `update/update-assets.mjs`   | 各平台更新附件的校验与汇总                                                                                 |
 | `update/update-source.mjs`   | 成品里的更新源与发布计划比对；私有仓库拒绝                                                                 |
 | `update/release-notes.mjs`   | 发布说明的查找与读取                                                                                       |
@@ -76,6 +77,7 @@ src/lib/
 | `release/flow-release.mjs`   | `erk version`、`collect`、`checksums`、`publish`                                                           |
 | `release/version-gate.mjs`   | 版本门禁                                                                                                   |
 | `release/compatibility.mjs`  | 与上一个公开版本比较：停发架构、提高最低系统版本                                                           |
+| `release/carryover.mjs`      | 停发架构 / 提高最低系统版本放行后的过渡：把上一版对应架构的附件带进这次发布并核对                          |
 | `release/release-plan.mjs`   | 发布计划文件：汇总校验通过后固化要发的附件、大小与 SHA-256，发布任务只认它                                 |
 | `release/github-release.mjs` | 原子发布 GitHub Release                                                                                    |
 

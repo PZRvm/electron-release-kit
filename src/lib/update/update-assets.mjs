@@ -13,7 +13,12 @@ import {
 } from 'node:fs'
 import { basename, dirname, join } from 'node:path'
 import { createRequire } from 'node:module'
-import { appcastExpectation, assertManifestMatchesArchive, validateAppcast } from './appcast.mjs'
+import {
+  appcastExpectation,
+  assertManifestMatchesArchive,
+  validateAppcast,
+  verifyArchiveSignature
+} from './appcast.mjs'
 import { isBuildVersion } from '../plan/build-version.mjs'
 import { defaultTargets } from '../config/config.mjs'
 import { isManifest, manifestName, readManifest } from '../plan/manifest.mjs'
@@ -35,17 +40,26 @@ export function installerFolder(target) {
   return `${installerPrefix}${FOLDER_PLATFORM[target.platform]}-${target.arch}`
 }
 
+// electron-updater 取 files 里文件名含当前架构的第一个，找不到则取 files[0]，所以 x64 排最前。
+const x64First = (a, b) => Number(/x64|x86_64/.test(b)) - Number(/x64|x86_64/.test(a))
+
 /**
  * electron-updater 读取的更新清单，按声明目标给出每份清单里应当出现的文件。
  * Windows 的各架构共用一份 latest.yml；Linux 的各架构各有一份。
+ * 停发的 Windows 架构带进来的条目（carried.entries）也在共用清单里，排在这次声明的架构后面。
  */
-function channelFiles(names, targets) {
+function channelFiles(names, targets, carried) {
   const files = []
   const windows = targets.filter((target) => target.platform === 'win32')
   if (windows.length) {
+    const file = names.win('x64').latest
     files.push({
-      file: names.win('x64').latest,
-      files: windows.map((target) => installerOf(targetArtifacts(names, target)))
+      file,
+      // 顺序与汇总时合并出来的一致（见 prepareUpdateAssets）。
+      files: [
+        ...windows.map((target) => installerOf(targetArtifacts(names, target))),
+        ...(carried?.entries?.[file]?.entries ?? []).map((entry) => entry.url)
+      ].sort(x64First)
     })
   }
   for (const target of targets) {
@@ -103,17 +117,49 @@ export async function validateChannelYml(directory, { file, files, version, note
 }
 
 /**
+ * 带进来的上一版产物必须在目录里，且是带进来的那一份。
+ * 汇总时它们刚从上一版 Release 取来、核对过，只看它在不在；直接面对已汇总目录时
+ * （erk checksums / publish 不带计划文件）逐份对上一版 Release 核对：expect 是它在上一版里的样子。
+ */
+async function assertCarriedFile(directory, entry) {
+  const path = join(directory, entry.name)
+  const stat = lstatSync(path, { throwIfNoEntry: false })
+  if (!stat?.isFile() || stat.size === 0) {
+    throw new Error(`带进来的上一版产物缺失或为空：${entry.name}`)
+  }
+  const { expect } = entry
+  if (!expect) return
+  const mismatch = () =>
+    new Error(`带进来的上一版产物与上一版 Release 里的那一份不一致：${entry.name}`)
+  if (expect.text !== undefined) {
+    if (readFileSync(path, 'utf8') !== expect.text) throw mismatch()
+    return
+  }
+  const { size, sha256, sha512, ed25519 } = expect
+  if (
+    (size !== undefined && stat.size !== size) ||
+    (sha256 !== undefined && (await hashFile(path)) !== sha256) ||
+    (sha512 !== undefined && (await hashFile(path, 'sha512', 'base64')) !== sha512) ||
+    (ed25519 !== undefined &&
+      !verifyArchiveSignature(path, ed25519, process.env.SPARKLE_PUBLIC_ED_KEY))
+  ) {
+    throw mismatch()
+  }
+}
+
+/**
  * 校验汇总目录恰好是一份完整的发布附件：声明的每个目标都在，没声明的目标不出现。
  * appcasts 按架构给出构建时实际写入的最低系统版本与发布时间（builtAt），缺省取发布计划；
  * 带构建号时再给出构建版本 buildVersion（应用的 CFBundleVersion）。
  * 发布说明是每次发布的附件，与声明了哪些平台无关。
+ * carried 是放行停发 / 提高之后带进来的上一版产物（见 carryover.mjs）：它们算这次发布的一部分。
  */
 export async function validateUpdateAssets(
   directory,
-  { plan, notes, appcasts = {}, targets = defaultTargets() }
+  { plan, notes, appcasts = {}, targets = defaultTargets(), carried = null }
 ) {
   const names = artifactNames(plan.baseName, plan.version)
-  const channels = channelFiles(names, targets)
+  const channels = channelFiles(names, targets, carried)
   for (const channel of channels) {
     await validateChannelYml(directory, { ...channel, version: plan.version, notes })
   }
@@ -121,8 +167,12 @@ export async function validateUpdateAssets(
   if (stored !== notes) throw new Error('release-notes 附件与发布说明不一致')
   const macArchs = targets.flatMap((target) => (target.platform === 'darwin' ? [target.arch] : []))
   for (const arch of macArchs) {
-    // 清单里记了构建版本（带构建号）时，appcast 的 sparkle:version 必须是它。
-    validateAppcast(directory, appcastExpectation(plan, arch, appcasts[arch] ?? {}))
+    // 清单里记了构建版本（带构建号）时，appcast 的 sparkle:version 必须是它；
+    // 提高了最低系统版本的架构，appcast 里还带着上一版兼容的条目。
+    validateAppcast(directory, {
+      ...appcastExpectation(plan, arch, appcasts[arch] ?? {}),
+      ...(carried?.items?.[arch] && { carriedItem: carried.items[arch] })
+    })
   }
   const required = [
     ...macArchs.flatMap((arch) => [
@@ -146,19 +196,33 @@ export async function validateUpdateAssets(
     if (!stat.isFile() || stat.size === 0) throw new Error(`附件为空：${file}`)
   }
   const all = readdirSync(directory)
+  const carriedFiles = carried?.carried ?? []
+  const carriedNames = carriedFiles.map((entry) => entry.name)
   // SHA256SUMS.txt 每次发布都重新生成，上一次运行留下的那份不算意外文件。
   const extra = all.filter(
-    (file) => !required.includes(file) && !optional.includes(file) && file !== CHECKSUMS_FILE
+    (file) =>
+      !required.includes(file) &&
+      !optional.includes(file) &&
+      file !== CHECKSUMS_FILE &&
+      !carriedNames.includes(file)
   )
   if (extra.length) throw new Error(`发布目录包含意外文件：${extra.join('、')}`)
-  return [...required, ...optional.filter((file) => all.includes(file))]
+  for (const entry of carriedFiles) await assertCarriedFile(directory, entry)
+  return [...required, ...optional.filter((file) => all.includes(file)), ...carriedNames]
 }
 
 /**
  * 汇总各目标的产物：先在临时目录里逐份校验、复制，全部通过后再整体替换输出目录。
  * 所以中途失败不会在输出目录里留下半成品，重复运行的结果与第一次相同。
  */
-export async function prepareUpdateAssets(input, output, plan, notes, targets = defaultTargets()) {
+export async function prepareUpdateAssets(
+  input,
+  output,
+  plan,
+  notes,
+  targets = defaultTargets(),
+  carried = null
+) {
   const names = artifactNames(plan.baseName, plan.version)
   const folders = targets.map(installerFolder)
   // 没声明的目标即使构建过也不发布，更不能悄悄混进这次发布。
@@ -172,6 +236,10 @@ export async function prepareUpdateAssets(input, output, plan, notes, targets = 
   mkdirSync(dirname(output), { recursive: true })
   const staging = mkdtempSync(join(dirname(output), `.${basename(output)}.tmp-`))
   try {
+    // 带进来的上一版产物先放进暂存目录：与这次的产物一起接受校验，一起进发布计划。
+    for (const entry of carried?.carried ?? []) {
+      copyFileSync(join(carried.carriedDir, entry.name), join(staging, entry.name))
+    }
     const manifests = {}
     const channels = []
     for (const target of targets) {
@@ -270,29 +338,31 @@ export async function prepareUpdateAssets(input, output, plan, notes, targets = 
       }
     }
     // Windows 的各架构共用一份 latest.yml：分开构建时每个架构只写自己那一条，这里合并。
-    // electron-updater 取 files 里文件名含当前架构的第一个，找不到则取 files[0]，所以 x64 排最前。
+    // 停发的 Windows 架构带进来的条目（carried.entries）也并进来；校验时按同样的顺序核对。
+    // 没有谁再用这份清单时（整个平台停发），上一版的清单由 carryover 原样带进来，不在这一步处理。
     const windows = channels.filter((channel) => channel.target.platform === 'win32')
     if (windows.length) {
       const { file, data } = windows[0]
-      writeFileSync(
-        join(staging, file),
-        yaml().dump(
-          { ...data, files: windows.flatMap((channel) => channel.data.files) },
-          {
-            lineWidth: -1
-          }
-        )
-      )
+      const carriedEntries = carried?.entries?.[file]?.entries ?? []
+      const merged = [...windows.flatMap((channel) => channel.data.files), ...carriedEntries]
+      merged.sort((a, b) => x64First(a.url, b.url))
+      writeFileSync(join(staging, file), yaml().dump({ ...data, files: merged }, { lineWidth: -1 }))
+    }
+    // 提高最低系统版本的 macOS 架构：appcast 追加上一版兼容的条目，供旧系统上的客户端挑到。
+    for (const [arch, item] of Object.entries(carried?.items ?? {})) {
+      const path = join(staging, `appcast-${arch}.xml`)
+      const text = readFileSync(path, 'utf8')
+      writeFileSync(path, text.replace('\n  </channel>', `\n${item}\n  </channel>`))
     }
     const appcasts = {}
     for (const { platform, arch } of targets) {
       if (platform === 'darwin') appcasts[arch] = manifests[`darwin-${arch}`]
     }
-    const assets = await validateUpdateAssets(staging, { plan, notes, appcasts, targets })
+    const assets = await validateUpdateAssets(staging, { plan, notes, appcasts, targets, carried })
     // 校验全部通过，才用新目录替换输出目录。
     rmSync(output, { recursive: true, force: true })
     renameSync(staging, output)
-    return { assets, manifests }
+    return { assets, manifests, carried }
   } finally {
     rmSync(staging, { recursive: true, force: true })
   }

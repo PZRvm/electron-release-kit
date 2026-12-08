@@ -192,13 +192,16 @@ jobs:
   # macOS 真实升级测试：装旧版 1.0.0，本地 HTTP 服务提供 1.0.1（试用配置 + 一次性密钥），
   # 演练“发现 → 下载 → EdDSA 验签 → 替换重启”，断言重启后是新版本；
   # 反例一：把更新包改坏一个字节，必须被 Sparkle 拒绝，应用仍是旧版；
-  # 反例二：appcast 的 sparkle:version 不高于旧版的 CFBundleVersion 时 Sparkle 不提示更新（两个版本都带构建号）。
+  # 反例二：appcast 的 sparkle:version 不高于旧版的 CFBundleVersion 时 Sparkle 不提示更新（两个版本都带构建号）；
+  # 反例三：sparkle.signedFeed 的更新源被篡改一个字节，带 SURequireSignedFeed 的应用必须拒绝；
+  # 正例：未篡改的签名更新源照常提供更新；
+  # 收尾：逐字节扫描本次构建产物（更新 ZIP 与解包目录），不含这次的一次性私钥。
   # 私钥只在最后一个阶段交给脚本，不进打包环境。
   upgrade-macos:
     name: macOS 真实升级（1.0.0 → 1.0.1）
     needs: [keys]
     runs-on: macos-15
-    timeout-minutes: 45
+    timeout-minutes: 60
     env:
       # 由 PR 触发时 electron-builder 默认跳过签名，连 mac.identity 为 "-" 的 ad-hoc 签名也不执行；
       # 没有签名的应用过不了收尾时的归档校验，也装不上 Sparkle。与 release.yml 的构建任务一样显式开启。
