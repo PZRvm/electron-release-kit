@@ -237,3 +237,81 @@ test('原生桥是进程级单例：第二个包装实例共用第一个的更�
   assert.equal(second.canCheckForUpdates(), false)
   assert.deepEqual(errors, [])
 })
+
+test('同一桥文件、不同 load 函数：require 缓存返回同一份模块时共用更新器', (t) => {
+  const original = console.error
+  const errors = []
+  console.error = (...args) => errors.push(args.join(' '))
+  t.after(() => {
+    console.error = original
+  })
+  const state = {}
+  const nativeModule = fakeNative(state)
+  let initCalls = 0
+  const originalInit = nativeModule.init
+  nativeModule.init = (callback, options) => {
+    initCalls += 1
+    originalInit(callback, options)
+  }
+  const first = createSparkle({
+    platform: 'darwin',
+    bridgePath: () => '/app/Resources/sparkle/bridge.node',
+    load: () => nativeModule
+  })
+  assert.equal(first.init(), true)
+  const second = createSparkle({
+    platform: 'darwin',
+    bridgePath: () => '/app/Resources/sparkle/bridge.node',
+    load: () => nativeModule
+  })
+  assert.equal(second.init(), true)
+  assert.equal(second.available, true)
+  assert.equal(second.reason, '')
+  // 模块的 init 只被调用一次：第二个实例没有重复启动更新器。
+  assert.equal(initCalls, 1)
+  assert.deepEqual(errors, [])
+})
+
+test('init 的同步调用栈里发来的事件不丢', () => {
+  const state = {}
+  const events = []
+  const sparkle = initSparkle({
+    platform: 'darwin',
+    bridgePath: () => '/app/Resources/sparkle/bridge.node',
+    load: () => ({
+      init(callback) {
+        state.emit = callback
+        // 桥在初始化的同步调用栈里发事件：分发器必须已经登记。
+        state.emit('{"type":"found","version":"0.0.1"}')
+      },
+      checkForUpdates: () => true,
+      canCheckForUpdates: () => false
+    }),
+    onEvent: (event) => events.push(event.type)
+  })
+  assert.equal(sparkle.available, true)
+  assert.deepEqual(events, ['found'])
+})
+
+test('dispose 之后本实例不再收事件，其他实例与更新器不受影响', () => {
+  const state = {}
+  const firstEvents = []
+  const secondEvents = []
+  const options = {
+    platform: 'darwin',
+    bridgePath: () => '/app/Resources/sparkle/bridge.node',
+    load: () => fakeNative(state)
+  }
+  const first = createSparkle({ ...options, onEvent: (event) => firstEvents.push(event.type) })
+  assert.equal(first.init(), true)
+  const second = createSparkle({ ...options, onEvent: (event) => secondEvents.push(event.type) })
+  assert.equal(second.init(), true)
+  first.dispose()
+  state.emit('{"type":"downloaded","version":"2.0.0"}')
+  assert.deepEqual(firstEvents, [])
+  assert.deepEqual(secondEvents, ['downloaded'])
+  // 更新器还在：可用性不变，重复 dispose 无副作用。
+  assert.equal(first.available, true)
+  first.dispose()
+  assert.equal(first.checkForUpdates(), true)
+})

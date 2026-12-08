@@ -3,12 +3,14 @@
 //   隐患 27/28 + T10a  配置发现顺序：--config > ERK_BUILDER_CONFIG > package.json#build > 候选文件列表
 //   隐患 28            ERK_BUILDER_CONFIG 让后续命令沿用同一份配置
 //   T8a                解包目录名按 getArchSuffix 规则带架构后缀（win-arm64-unpacked 等）
+//   review             SPARKLE_FEED_URL 的字符白名单：展开占位符后必须是干净的 http(s) 地址
 import assert from 'node:assert/strict'
 import { readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { test } from 'node:test'
 import fc from 'fast-check'
 import { loadBuilderConfig, BUILDER_CONFIG_ENV } from '../src/lib/config/builder-config.mjs'
+import { defaultConfig, resolveFeedUrl } from '../src/lib/config/config.mjs'
 import { updateSourcePath } from '../src/lib/update/update-source.mjs'
 import { tempDir } from './helpers.mjs'
 
@@ -108,6 +110,59 @@ test('属性（T8a）：解包目录名对任意（架构, defaultArch, 平台�
       }
     ),
     { numRuns: 60 }
+  )
+})
+
+// resolveFeedUrl 支持的占位符与它的 fill 取值一致（owner / repo / arch）；白名单与 resolveDownloadBase 相同。
+const FEED_REPOSITORY = { owner: 'octo', repo: 'app' }
+const FEED_PLACEHOLDERS = { '<arch>': 'x64', '<owner>': 'octo', '<repo>': 'app' }
+const FEED_CLEAN = /^https?:\/\/[^\s<>"']+$/
+
+test('属性（feed URL 白名单）：展开占位符后必须是不含空白与引号的 http(s) 地址', () => {
+  fc.assert(
+    fc.property(
+      fc.constantFrom('https://example.com/appcast', 'http://127.0.0.1:8787/appcast'),
+      fc.constantFrom(
+        '',
+        '.xml',
+        '-<arch>.xml',
+        '-<owner>.xml',
+        '?a=1#f',
+        ' ',
+        '\t',
+        '"',
+        "'",
+        '<>',
+        '/x y'
+      ),
+      (base, tail) => {
+        const url = base + tail
+        const https = url.startsWith('https://')
+        const config = defaultConfig()
+        const run = () =>
+          resolveFeedUrl({
+            arch: 'x64',
+            repository: FEED_REPOSITORY,
+            config: { ...config, sparkle: { ...config.sparkle, allowInsecureFeed: !https } },
+            env: { SPARKLE_FEED_URL: url }
+          })
+        const expanded = url.replace(
+          /<(arch|owner|repo)>/g,
+          (placeholder) => FEED_PLACEHOLDERS[placeholder]
+        )
+        if (FEED_CLEAN.test(expanded)) {
+          // 干净的 http(s)：照常放行；非 HTTPS 只在显式允许后放行（insecure 如实记录）。
+          const feed = run()
+          assert.equal(feed.url, expanded)
+          assert.equal(feed.insecure, !https)
+          assert.equal(feed.overridden, true)
+        } else {
+          // 展开后仍含空白、引号、尖括号，或不是 http(s)：无论 allowInsecureFeed 与否都拒绝。
+          assert.throws(run, /SPARKLE_FEED_URL/)
+        }
+      }
+    ),
+    { numRuns: 100 }
   )
 })
 

@@ -10,6 +10,7 @@ import {
   buildIdOption,
   macArtifactsCommand
 } from '../src/lib/build/flow-build.mjs'
+import { getCliMessages } from '../src/lib/cli/i18n.mjs'
 import { commitAll, initRepo, json, tempDir, write } from './helpers.mjs'
 
 // 一个能调用 erk build 的最小项目（与 flow-build.test.mjs 的 buildableProject 相同的做法）。
@@ -142,6 +143,54 @@ test('--build-id 的值（erk mac-artifacts / artifact-list）：两种写法都
   for (const args of [['--build-id'], ['--build-id', '--config'], ['--build-id=']]) {
     assert.throws(() => buildIdOption(args), /--build-id 后面要跟一个标识/, args.join(' '))
   }
+})
+
+test('--build-id 拒绝 Windows 保留设备名与结尾点号：这些目录名落到 Windows 上就找不到', () => {
+  for (const id of [
+    'con',
+    'CON',
+    'aux',
+    'nul',
+    'prn',
+    'com1',
+    'com9',
+    'lpt1',
+    'lpt9',
+    'Com3',
+    'build-1.',
+    'x..'
+  ]) {
+    assert.throws(() => buildIdOption(['--build-id', id]), /--build-id 只能用/, id)
+  }
+  // 保留名只是裸名字：更长的名字或带后缀的照常放行，其余字符的大小写不受影响。
+  assert.equal(buildIdOption(['--build-id', 'console-1']), 'console-1')
+  assert.equal(buildIdOption(['--build-id', 'build-2.tar']), 'build-2.tar')
+})
+
+test('--config 与 --build-id 的 zh-CN 兜底文案与 i18n 的 MESSAGES.build 一致', async () => {
+  const build = getCliMessages('zh-CN').build
+  assert.throws(
+    () => buildIdOption(['--build-id', '--config']),
+    (error) => error.message === build.buildIdMissing()
+  )
+  assert.throws(
+    () => buildIdOption(['--build-id', 'con']),
+    (error) => error.message === build.buildIdInvalid('con')
+  )
+  // erk build 的 --config 在解析参数时就校验：漏值（最后一个参数、空值、跟着别的选项）都明确报错，
+  // 不能当成没写——那会悄悄走默认配置发现。
+  await assert.rejects(
+    buildCommand(['--mac', '--config'], { run: () => Buffer.alloc(0) }),
+    (error) => error.message === build.configMissing()
+  )
+  await assert.rejects(
+    buildCommand(['--mac', '--config='], { run: () => Buffer.alloc(0) }),
+    (error) => error.message === build.configMissing()
+  )
+  await assert.rejects(
+    buildCommand(['--mac', '--config', '--arm64'], { run: () => Buffer.alloc(0) }),
+    (error) => error.message === build.configMissing()
+  )
 })
 
 // 把 artifact-list 的输出收进来（它直写 process.stdout）。路径是相对工作区根目录的：

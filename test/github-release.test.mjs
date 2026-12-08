@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
-import { readFileSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
 import { basename, join } from 'node:path'
 import { test } from 'node:test'
 import {
@@ -271,7 +272,10 @@ const release = {
 test('全新发布：建标签、建草稿、上传全部附件、对账后以 Latest 公开', async () => {
   const github = fakeGithub()
   const quiet = console.log
+  const quietWarn = console.warn
+  const warned = []
   console.log = () => {}
+  console.warn = (message) => warned.push(message)
   try {
     const result = await publishRelease({
       ...assets(),
@@ -283,8 +287,16 @@ test('全新发布：建标签、建草稿、上传全部附件、对账后以 L
     assert.equal(github.uploads(), 3)
     const patch = github.calls.find((call) => call.includes('--method PATCH'))
     assert.match(patch, /-f make_latest=true -F body=@/)
+    // Release 正文用系统临时目录里的一次性文件（不再写到附件目录旁边：并发发布共享父目录
+    // 时固定文件名会互相覆盖），PATCH 用完即删。
+    const notesPath = patch.split('-F body=@')[1]
+    assert.ok(notesPath.startsWith(join(tmpdir(), 'erk-release-notes-')))
+    assert.equal(existsSync(notesPath), false, '临时正文文件应当用完即删')
+    // Latest 复核一致时不告警。
+    assert.equal(warned.length, 0)
   } finally {
     console.log = quiet
+    console.warn = quietWarn
   }
 })
 
@@ -299,6 +311,31 @@ test('远端 Latest 已是更高的版本时，晚完成的旧版本不占据 La
   }
   const patch = github.calls.find((call) => call.includes('--method PATCH'))
   assert.match(patch, /-f make_latest=false/)
+})
+
+test('公开后回读复核 Latest：被并发发布拉回时告警，但不失败', async () => {
+  const github = fakeGithub()
+  // 模拟绕过工作流串行组的并发调用：PATCH 之后，晚完成的旧版本把 Latest 拉了回去。
+  const run = async (...args) => {
+    const result = await github.run(...args)
+    if (args[2] === 'PATCH') github.state.latest = { tag_name: 'v1.3.9' }
+    return result
+  }
+  const quietLog = console.log
+  const quietWarn = console.warn
+  const warned = []
+  console.log = () => {}
+  console.warn = (message) => warned.push(message)
+  try {
+    const result = await publishRelease({ ...assets(1), ...release, api: github.api, run })
+    // 不失败：客户端按版本号比较不受影响，下一次发布自愈。
+    assert.equal(result.published, true)
+  } finally {
+    console.log = quietLog
+    console.warn = quietWarn
+  }
+  assert.equal(warned.length, 1)
+  assert.match(warned[0], /Latest 现在是 v1\.3\.9 而不是 v1\.4\.0/)
 })
 
 test('草稿恢复：多余的旧附件被删掉，内容一致的附件不再重传', async () => {
@@ -333,7 +370,10 @@ test('草稿恢复：多余的旧附件被删掉，内容一致的附件不再�
     ]
   })
   const quiet = console.log
+  const quietWarn = console.warn
+  const warned = []
   console.log = () => {}
+  console.warn = (message) => warned.push(message)
   try {
     const result = await publishRelease({
       directory,
@@ -345,9 +385,15 @@ test('草稿恢复：多余的旧附件被删掉，内容一致的附件不再�
     assert.equal(result.published, true)
   } finally {
     console.log = quiet
+    console.warn = quietWarn
   }
-  // 上次中断留下的多余附件被删掉，否则数量永远对不上。
+  // 上次中断留下的多余附件被删掉，否则数量永远对不上；删除不能一声不响。
   assert.ok(github.calls.includes('DELETE repos/octo/app/releases/assets/50'))
+  assert.equal(
+    warned.filter((message) => message.includes('stale-asset.zip')).length,
+    1,
+    warned.join('\n')
+  )
   // 只有内容不一致的那一个与校验和文件需要重传。
   assert.equal(github.uploads(), 2)
   assert.ok(

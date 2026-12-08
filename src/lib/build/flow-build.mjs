@@ -47,32 +47,71 @@ import {
 } from '../sparkle/sparkle-sdk.mjs'
 
 // 同一个检出里并发构建用的独占输出目录标识：必须是安全的文件名成分。
-const BUILD_ID = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/
-const BUILD_ID_USAGE = '--build-id 后面要跟一个标识（字母或数字开头），例如 --build-id build-1'
+// Windows 落盘会丢掉结尾的点号，con / nul / com1 这类保留设备名会占用设备路径：
+// 这两类名字在 macOS / Linux 上合法，产物目录搬到 Windows（或被 Windows 工具消费）后就找不到了，一并拒绝。
+const BUILD_ID =
+  /^(?!con$|prn$|aux$|nul$|com[1-9]$|lpt[1-9]$)(?!.*\.$)[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/i
+
+// 面向用户的文案在 src/lib/cli/i18n.mjs 的 MESSAGES.build 里维护（三语）。
+// 依赖方向不允许 build 引用 cli（test/architecture.test.mjs 守着这条规则）：cli.mjs 会把
+// 当前语言的 messages.build 注入下来，这里的表只是没注入时（直接调用、测试）的 zh-CN 兜底。
+const DEFAULT_BUILD_MESSAGES = {
+  configMissing: () =>
+    '--config（或 -c）后面要跟一个 electron-builder 配置文件，例如 --config electron-builder.yml',
+  buildIdMissing: () => '--build-id 后面要跟一个标识（字母或数字开头），例如 --build-id build-1',
+  buildIdInvalid: (buildId) =>
+    `--build-id 只能用字母、数字、-、_、.（字母或数字开头，64 字符以内，不能是 Windows 保留设备名或以点结尾）：${buildId}`
+}
+
+// --build-id 的值校验：先分清“漏值”与“格式不对”，两者的提示不一样。
+function assertBuildId(value, messages) {
+  // 值是另一个选项（或干脆没有）时按“漏值”报错：当成没给的话，构建会写进默认的输出目录，
+  // 后续命令就去那里找产物。
+  if (!value || !/^[A-Za-z0-9]/.test(value)) throw new Error(messages.buildIdMissing())
+  if (!BUILD_ID.test(value)) throw new Error(messages.buildIdInvalid(value))
+  return value
+}
 
 /**
  * 给了 --build-id 时，这次构建的产物进 outDir 下的子目录（例如 dist/build-1/）：
  * 同一个检出里并发的两次构建互不覆盖。不给时与以前完全一样。
+ * parseBuildId 已完整校验过 --build-id；这里再查一遍，兜住绕过参数解析的直接调用。
  */
-function withBuildId(plan, buildId) {
+function withBuildId(plan, buildId, messages = DEFAULT_BUILD_MESSAGES) {
   if (!buildId) return plan
-  if (!BUILD_ID.test(buildId)) {
-    throw new Error(
-      `--build-id 只能用字母、数字、-、_、.（字母或数字开头，64 字符以内）：${buildId}`
-    )
-  }
+  if (!BUILD_ID.test(buildId)) throw new Error(messages.buildIdInvalid(buildId))
   return { ...plan, outDir: join(plan.outDir, buildId) }
 }
 
+/**
+ * 提取并校验 --build-id：erk build 与 mac-artifacts / artifact-list 共用这一个实现，
+ * 两种写法（--build-id <值> / --build-id=<值>）都认。返回 { buildId, rest }：
+ * buildId 是第一个 --build-id 的值（没写时为 undefined），rest 是去掉全部 --build-id
+ * 及其值之后的剩余参数。出现过的每个 --build-id 都会校验。
+ */
+export function parseBuildId(args, messages = DEFAULT_BUILD_MESSAGES) {
+  let buildId
+  const rest = []
+  for (let index = 0; index < args.length; index++) {
+    const arg = args[index]
+    if (arg === '--build-id') {
+      const raw = args[index + 1]
+      buildId ??= assertBuildId(typeof raw === 'string' ? raw.trim() : '', messages)
+      index += 1 // 值是单独一个参数：从 rest 里一并去掉。
+      continue
+    }
+    if (arg.startsWith('--build-id=')) {
+      buildId ??= assertBuildId(arg.slice('--build-id='.length).trim(), messages)
+      continue
+    }
+    rest.push(arg)
+  }
+  return { buildId, rest }
+}
+
 /** erk mac-artifacts / artifact-list 的 --build-id：与 erk build 用的是同一个标识，产物才找得到。 */
-export function buildIdOption(args) {
-  const index = args.findIndex((arg) => arg === '--build-id' || arg.startsWith('--build-id='))
-  if (index === -1) return undefined
-  const inline = args[index].startsWith('--build-id=')
-  const value = (inline ? args[index].slice('--build-id='.length) : args[index + 1])?.trim()
-  // 写了却没给值（或后面跟着别的选项）时明确报错：当成没给的话，会去默认的输出目录找产物。
-  if (!value || !/^[A-Za-z0-9]/.test(value)) throw new Error(BUILD_ID_USAGE)
-  return value
+export function buildIdOption(args, messages = DEFAULT_BUILD_MESSAGES) {
+  return parseBuildId(args, messages).buildId
 }
 
 const requireFromKit = createRequire(import.meta.url)
@@ -80,25 +119,24 @@ const KIT_HOOK = realpathSync(requireFromKit.resolve('../../hooks/after-pack.cjs
 export const KIT_HOOK_SPECIFIER = 'electron-release-kit/after-pack'
 
 // --config / -c 与 --build-id 由 erk 消费，其余参数原样转给 electron-builder。
-function splitArgs(args) {
+function splitArgs(args, messages = DEFAULT_BUILD_MESSAGES) {
+  // --build-id 的提取与校验收敛在 parseBuildId。
+  const { buildId, rest } = parseBuildId(args, messages)
   const forward = []
   let explicit
-  let buildId
-  for (let i = 0; i < args.length; i++) {
-    const configMatch = args[i].match(/^(?:--config|-c)(?:=(.*))?$/)
+  for (let i = 0; i < rest.length; i++) {
+    const configMatch = rest[i].match(/^(?:--config|-c)(?:=(.*))?$/)
     if (configMatch) {
-      explicit = configMatch[1] ?? args[++i]
+      // --config 写了就必须有合法值：漏值（是最后一个参数、空值、或跟着另一个选项）时明确报错，
+      // 当成没写的话会悄悄走默认配置发现，与调用方的意图不符。
+      const inline = configMatch[1]
+      const value = inline !== undefined ? inline : rest[i + 1]
+      if (!value || /^-{1,2}[A-Za-z]/.test(value)) throw new Error(messages.configMissing())
+      explicit = value
+      if (inline === undefined) i += 1
       continue
     }
-    const idMatch = args[i].match(/^--build-id(?:=(.*))?$/)
-    if (idMatch) {
-      buildId = idMatch[1] ?? args[i + 1]
-      // 写了却没给值（或后面跟着别的选项）时明确报错：当成没给的话，这次构建会写进默认的输出目录。
-      if (!buildId || !/^[A-Za-z0-9]/.test(buildId)) throw new Error(BUILD_ID_USAGE)
-      i += idMatch[1] === undefined ? 1 : 0
-      continue
-    }
-    forward.push(args[i])
+    forward.push(rest[i])
   }
   return { explicit, forward, buildId }
 }
@@ -376,10 +414,13 @@ export function packagingEnv(env = process.env, extra = {}) {
  * 用生成的发布配置调用 electron-builder。
  * 只通过 --config 传配置，不传 -c. 点属性参数（Windows PowerShell 会剥掉 -c 前缀）。
  */
-export async function buildCommand(args, { run = defaultRun } = {}) {
-  const { explicit, forward, buildId } = splitArgs(args)
+export async function buildCommand(
+  args,
+  { run = defaultRun, messages = DEFAULT_BUILD_MESSAGES } = {}
+) {
+  const { explicit, forward, buildId } = splitArgs(args, messages)
   const { projectDir, kitConfig, builder: loaded, plan } = await loadPlan(explicit)
-  const outDir = withBuildId(plan, buildId).outDir
+  const outDir = withBuildId(plan, buildId, messages).outDir
   // extraMetadata.version 覆盖实际打包的版本号（试用构建）：写进构建配置的 releaseInfo
   // 必须与 afterPack 写出的说明文件一致（文件名与正文都按实际版本），否则汇总校验会
   // 报"更新日志与发布说明不一致"。
@@ -547,17 +588,21 @@ const execFileAsync = promisify(execFile)
  */
 export async function verifyDmgApp(dmg, app, manifest) {
   const mount = mkdtempSync(join(tmpdir(), 'erk-dmg-'))
-  await execFileAsync(
-    'hdiutil',
-    ['attach', dmg, '-readonly', '-nobrowse', '-noautoopen', '-mountpoint', mount],
-    { stdio: 'ignore' }
-  )
+  let attached = false
   try {
+    // attach 也在 try 里：镜像损坏或不存在时它非零退出，finally 才有机会清掉挂载点目录，
+    // 不然 /tmp 里会留下一个空壳。没挂上时不需要 detach（hdiutil 只会再报一次错）。
+    await execFileAsync(
+      'hdiutil',
+      ['attach', dmg, '-readonly', '-nobrowse', '-noautoopen', '-mountpoint', mount],
+      { stdio: 'ignore' }
+    )
+    attached = true
     const inside = findDirectory(mount, manifest.appName)
     if (!inside) throw new Error(`DMG 里没有找到应用：${manifest.appName}`)
     assertSameExecutable(inside, app, manifest, 'DMG 里的')
   } finally {
-    await execFileAsync('hdiutil', ['detach', mount, '-force'], { stdio: 'ignore' })
+    if (attached) await execFileAsync('hdiutil', ['detach', mount, '-force'], { stdio: 'ignore' })
     rmSync(mount, { recursive: true, force: true })
   }
 }
@@ -669,7 +714,12 @@ export function loadBuiltPlan(plan, platform, arch) {
  * DMG 的校验与更新 ZIP 的那一路并行（见 verifyDmg）；两路都通过才算完成。
  * configPath 是 erk build 用过的 --config，后续命令要沿用同一份配置。
  */
-export async function macArtifactsCommand(arch, configPath, buildId) {
+export async function macArtifactsCommand(
+  arch,
+  configPath,
+  buildId,
+  messages = DEFAULT_BUILD_MESSAGES
+) {
   if (process.platform !== 'darwin') throw new Error('erk mac-artifacts 只能在 macOS 上运行')
   // 私钥只用于这一步里的签名：先从环境里摘掉，下面启动的子进程（codesign、ditto、Electron、hdiutil）都拿不到它。
   const privateKey = takePrivateKey()
@@ -677,7 +727,7 @@ export async function macArtifactsCommand(arch, configPath, buildId) {
   const { kitConfig } = context
   // --build-id 与 erk build 用的是同一个：产物在输出目录下的独占子目录里。
   const { manifest, plan: built } = loadBuiltPlan(
-    withBuildId(context.plan, buildId),
+    withBuildId(context.plan, buildId, messages),
     'darwin',
     arch
   )
@@ -716,10 +766,16 @@ export async function macArtifactsCommand(arch, configPath, buildId) {
 }
 
 /** 列出需要上传的构建产物，每行一个相对 GitHub 工作区根目录的路径。 */
-export async function artifactListCommand(platform, arch, configPath, buildId) {
+export async function artifactListCommand(
+  platform,
+  arch,
+  configPath,
+  buildId,
+  messages = DEFAULT_BUILD_MESSAGES
+) {
   const { projectDir, builder, plan } = await loadPlan(configPath)
   // --build-id 与 erk build 用的是同一个：产物在输出目录下的独占子目录里。
-  const scoped = withBuildId(plan, buildId)
+  const scoped = withBuildId(plan, buildId, messages)
   // Windows / Linux 的成品里带着实际写进应用的更新源（app-update.yml）：与发布计划比对，不一致就失败。
   if (platform !== 'darwin') {
     assertUpdateSource({

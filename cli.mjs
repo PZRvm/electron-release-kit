@@ -15,7 +15,7 @@ import {
 } from './src/lib/release/flow-release.mjs'
 import { VALUE_OPTIONS, option, parseCommandLine } from './src/lib/cli/cli-args.mjs'
 import { getCliMessages, promptLocale, resolveLocale } from './src/lib/cli/i18n.mjs'
-import { kitVersion } from './src/lib/sparkle/sparkle-sdk.mjs'
+import { ARCHS, kitVersion } from './src/lib/sparkle/sparkle-sdk.mjs'
 import {
   headersCommand,
   initCommand,
@@ -31,15 +31,20 @@ function requireValue(value, message) {
   return value
 }
 
+// 用法/参数错误这类面向用户的文案按当前语言取：--lang > ERK_LANG > 系统区域 > 默认简体中文。
+function cliMessages(lang) {
+  return getCliMessages(resolveLocale(lang))
+}
+
 // electron-builder 配置文件：--config <文件> 或 -c <文件>。
 function configOption(args) {
   return option(args, '--config') ?? option(args, '-c')
 }
 
-// 除第一个之外的位置参数：跳过选项以及选项的值。
-function restPositional(args) {
+// 位置参数：跳过选项以及选项的值。全局选项可以写在命令前面（或命令后面），都不占位置参数。
+function positionals(args) {
   const values = []
-  for (let index = 1; index < args.length; index++) {
+  for (let index = 0; index < args.length; index++) {
     if (args[index].startsWith('-')) {
       if (VALUE_OPTIONS.includes(args[index])) index += 1
       continue
@@ -72,42 +77,60 @@ async function main() {
     case 'version':
       return versionCommand({ dryRun: args.includes('--dry-run') })
     case 'build':
-      return buildCommand(args)
+      // --config / --build-id 的报错文案跟随当前语言；三语表在 src/lib/cli/i18n.mjs 的 MESSAGES.build。
+      return buildCommand(args, { messages: cliMessages(lang).build })
     // --config / -c 沿用 erk build 指定的 electron-builder 配置；不写时取 ERK_BUILDER_CONFIG 或默认配置。
-    case 'mac-artifacts':
+    case 'mac-artifacts': {
+      const messages = cliMessages(lang)
+      // arch 是第一个位置参数：漏写或不认识时立刻报错，不能把 --build-id（或全局选项）当成 arch 拿去找产物。
+      const arch = positionals(args)[0]
+      if (!ARCHS.includes(arch)) throw new Error(messages.usage.macArtifacts(arch))
       return macArtifactsCommand(
-        requireValue(args[0], '用法：erk mac-artifacts <arm64|x64> [--config <文件>]'),
+        arch,
         configOption(args),
-        buildIdOption(args)
+        buildIdOption(args, messages.build),
+        messages.build
       )
+    }
     case 'artifact-list': {
-      const platform = PLATFORMS[args[0]]
-      if (!platform || !args[1] || args[1].startsWith('-')) {
-        throw new Error('用法：erk artifact-list <mac|win|linux> <arch> [--config <文件>]')
-      }
-      return artifactListCommand(platform, args[1], configOption(args), buildIdOption(args))
+      const messages = cliMessages(lang)
+      const [platformName, arch] = positionals(args)
+      const platform = PLATFORMS[platformName]
+      if (!platform || !arch) throw new Error(messages.usage.artifactList())
+      return artifactListCommand(
+        platform,
+        arch,
+        configOption(args),
+        buildIdOption(args, messages.build),
+        messages.build
+      )
     }
     case 'workflow-check':
       return workflowCheckCommand()
     // --plan <文件>：汇总时写出发布计划；演练时回读核对；发布时只认计划与校验过的附件。
-    case 'collect':
+    case 'collect': {
+      const messages = cliMessages(lang)
+      const [artifactsDir, outputDir] = positionals(args)
       return collectCommand(
-        requireValue(args[0], '用法：erk collect <产物目录> <输出目录> [--plan <文件>]'),
-        requireValue(args[1], '用法：erk collect <产物目录> <输出目录> [--plan <文件>]'),
+        requireValue(artifactsDir, messages.usage.collect()),
+        requireValue(outputDir, messages.usage.collect()),
         { planFile: option(args, '--plan') }
       )
-    case 'checksums':
-      return checksumsCommand(
-        requireValue(args[0], '用法：erk checksums <附件目录> [产物目录] [--plan <文件>]'),
-        restPositional(args)[0],
-        { planFile: option(args, '--plan') }
-      )
-    case 'publish':
-      return publishCommand(
-        requireValue(args[0], '用法：erk publish <附件目录> [产物目录] [--plan <文件>]'),
-        restPositional(args)[0],
-        { planFile: option(args, '--plan') }
-      )
+    }
+    case 'checksums': {
+      const messages = cliMessages(lang)
+      const [assetsDir, artifactsDir] = positionals(args)
+      return checksumsCommand(requireValue(assetsDir, messages.usage.checksums()), artifactsDir, {
+        planFile: option(args, '--plan')
+      })
+    }
+    case 'publish': {
+      const messages = cliMessages(lang)
+      const [assetsDir, artifactsDir] = positionals(args)
+      return publishCommand(requireValue(assetsDir, messages.usage.publish()), artifactsDir, {
+        planFile: option(args, '--plan')
+      })
+    }
     case 'keys':
       if (args[0] === 'generate') {
         return keysGenerateCommand({
@@ -118,15 +141,15 @@ async function main() {
         })
       }
       if (args[0] === 'check') return keysCheckCommand({ lang })
-      throw new Error('用法：erk keys generate | check')
+      throw new Error(cliMessages(lang).usage.keys())
     case 'headers':
-      return headersCommand(requireValue(args[0], '用法：erk headers <Electron 版本>'))
+      return headersCommand(requireValue(args[0], cliMessages(lang).usage.headers()))
     case 'native-smoke':
       return nativeSmokeCommand({
         arch: option(args, '--arch') || process.arch,
         electron: requireValue(
           option(args, '--electron'),
-          '请用 --electron 指定 Electron 可执行文件'
+          cliMessages(lang).usage.nativeSmokeElectron()
         ),
         bridge: option(args, '--bridge')
       })
@@ -135,11 +158,11 @@ async function main() {
     case 'help':
     case '--help':
     case '-h':
-      process.stdout.write(getCliMessages(resolveLocale(lang)).help(kitVersion))
+      process.stdout.write(cliMessages(lang).help(kitVersion))
       return
     default:
       // 拼错命令不能返回成功，否则脚本会把“什么都没做”当成已完成。
-      throw new Error(getCliMessages(resolveLocale(lang)).unknownCommand(command))
+      throw new Error(cliMessages(lang).unknownCommand(command))
   }
 }
 

@@ -5,6 +5,7 @@ import { randomBytes, verify } from 'node:crypto'
 import { execFileSync, spawnSync } from 'node:child_process'
 import { copyFileSync, cpSync, mkdirSync, readFileSync, readdirSync } from 'node:fs'
 import { basename, join } from 'node:path'
+import { tmpdir } from 'node:os'
 import { createRequire } from 'node:module'
 import { test } from 'node:test'
 import {
@@ -493,6 +494,17 @@ mac('DMG 里的应用必须是输出目录里的那一份', async (t) => {
   await assert.rejects(
     verifyDmgApp(dmg, other, appManifest),
     /DMG 里的主程序与输出目录里的应用不一致/
+  )
+})
+
+mac('hdiutil attach 失败时也清掉挂载点目录，不在 /tmp 里留下空壳', async (t) => {
+  const erkDmgDirs = () => readdirSync(tmpdir()).filter((name) => name.startsWith('erk-dmg-'))
+  const before = erkDmgDirs()
+  // 镜像不存在：attach 非零退出，函数要拒绝，同时 finally 把挂载点目录删干净。
+  await assert.rejects(verifyDmgApp(join(tempDir(), 'missing.dmg'), 'x', appManifest))
+  assert.deepEqual(
+    erkDmgDirs().filter((name) => !before.includes(name)),
+    []
   )
 })
 

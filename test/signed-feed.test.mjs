@@ -6,7 +6,7 @@ import { join } from 'node:path'
 import { test } from 'node:test'
 import { loadKitConfig } from '../src/lib/config/config.mjs'
 import { renderAppcast, validateAppcast } from '../src/lib/update/appcast.mjs'
-import { makeKeys, signEd25519, tempDir, write } from './helpers.mjs'
+import { makeKeys, signEd25519, tempDir, withKey, write } from './helpers.mjs'
 
 const repository = { owner: 'octo', repo: 'app' }
 const DATE = 'Fri, 04 Dec 2026 00:00:00 GMT'
@@ -45,17 +45,6 @@ function signedFixture() {
   const text = buildSignedFeed({ keys, bytes, expected, notesBytes: notes, notesSignature })
   write(join(dir, 'appcast-arm64.xml'), text)
   return { dir, keys, bytes, notes, notesSignature, expected, text }
-}
-
-function withKey(key, run) {
-  const previous = process.env.SPARKLE_PUBLIC_ED_KEY
-  process.env.SPARKLE_PUBLIC_ED_KEY = key
-  try {
-    return run()
-  } finally {
-    if (previous === undefined) delete process.env.SPARKLE_PUBLIC_ED_KEY
-    else process.env.SPARKLE_PUBLIC_ED_KEY = previous
-  }
 }
 
 test('带签名块的规范 appcast 通过校验（含发布说明的签名属性）', () => {

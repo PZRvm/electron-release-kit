@@ -304,6 +304,89 @@ test('计划模式下附件被改动、多出文件或计划与附件对不上�
   await assert.rejects(publish(), /发布计划与附件不一致.*v9\.9\.9/)
 })
 
+// 计划里的 body 不再只被原样发布：按同一规则从已核对哈希的发布说明附件重算比对。
+test('计划模式：正文与发布说明附件对不上时拒绝发布', async (t) => {
+  const { dir, assets, artifacts } = await releaseProject(t, TWO_TARGETS, { collect: false })
+  const planFile = join(dir, 'dist', 'release-plan.json')
+  await collectCommand(artifacts, assets, { planFile, api: fakeApi() })
+  const original = JSON.parse(readFileSync(planFile, 'utf8'))
+  const publish = () =>
+    publishCommand(assets, undefined, { planFile, publish: fakePublish([]), api: fakeApi() })
+
+  // 正文被单独改动：产品名换了，或末尾多出一行。
+  write(
+    planFile,
+    JSON.stringify({ ...original, body: original.body.replace('Demo App', 'Evil App') })
+  )
+  await assert.rejects(publish(), /计划里的正文与 release-notes-v1\.2\.3\.md 重算的结果不符/)
+  write(planFile, JSON.stringify({ ...original, body: `${original.body}\n多余的一行` }))
+  await assert.rejects(publish(), /重算的结果不符/)
+  // 改回去：照常发布。
+  write(planFile, JSON.stringify(original))
+  const calls = []
+  await publishCommand(assets, undefined, { planFile, publish: fakePublish(calls), api: fakeApi() })
+  assert.equal(calls.length, 1)
+})
+
+test('自定义页脚随计划走：计划模式按同一规则重算正文，一致才放行', async (t) => {
+  const { dir, assets, artifacts } = await releaseProject(t, TWO_TARGETS, {
+    collect: false,
+    config: { release: { bodyFooter: '版本 <version>，仓库 <repository>' } }
+  })
+  const planFile = join(dir, 'dist', 'release-plan.json')
+  await collectCommand(artifacts, assets, { planFile, api: fakeApi() })
+  const written = JSON.parse(readFileSync(planFile, 'utf8'))
+  assert.equal(written.bodyFooter, '版本 <version>，仓库 <repository>')
+  assert.match(written.body, /版本 1\.2\.3，仓库 octo\/app/)
+  // 演练与发布都按同一规则重算：一致才放行。
+  await checksumsCommand(assets, artifacts, { planFile, api: fakeApi() })
+  const calls = []
+  await publishCommand(assets, undefined, { planFile, publish: fakePublish(calls), api: fakeApi() })
+  assert.equal(calls.length, 1)
+  assert.match(calls[0].body, /版本 1\.2\.3，仓库 octo\/app/)
+
+  // 计划里的页脚被单独改动：重算出的正文对不上。
+  const original = JSON.parse(readFileSync(planFile, 'utf8'))
+  write(planFile, JSON.stringify({ ...original, bodyFooter: '被改过的页脚 <version>' }))
+  await assert.rejects(
+    publishCommand(assets, undefined, { planFile, publish: fakePublish([]), api: fakeApi() }),
+    /重算的结果不符/
+  )
+})
+
+test('不带计划文件的发布与演练同样拒绝私有仓库', async (t) => {
+  const { assets, artifacts } = await releaseProject(t, WIN_ONLY)
+  const calls = []
+  const api = fakeApi()
+  const originalGet = api.get
+  api.get = (path) => (path === 'repos/octo/app' ? { private: true } : originalGet(path))
+  await assert.rejects(
+    publishCommand(assets, artifacts, { publish: fakePublish(calls), api }),
+    /仓库 octo\/app 是私有的/
+  )
+  await assert.rejects(checksumsCommand(assets, artifacts, { api }), /仓库 octo\/app 是私有的/)
+  assert.deepEqual(calls, [])
+})
+
+test('省略产物目录且声明了 macOS 目标时，发布与演练都以明确的错误拒绝', async (t) => {
+  const { assets } = await releaseProject(t, MAC_ONLY, { collect: false })
+  const calls = []
+  await assert.rejects(
+    publishCommand(assets, undefined, { publish: fakePublish(calls), api: fakeApi() }),
+    /缺少产物目录，无法核对 appcast.*mac-arm64、mac-x64/
+  )
+  await assert.rejects(
+    checksumsCommand(assets, undefined, { api: fakeApi() }),
+    /缺少产物目录，无法核对 appcast/
+  )
+  assert.deepEqual(calls, [])
+  // 只发 Windows 的项目没有 appcast 可核对：不需要产物目录，照常走完。
+  const win = await releaseProject(t, WIN_ONLY)
+  await checksumsCommand(win.assets, undefined, { api: fakeApi() })
+  await publishCommand(win.assets, undefined, { publish: fakePublish(calls), api: fakeApi() })
+  assert.equal(calls.length, 1)
+})
+
 // 隐患 22：带写权限的发布任务不检出消费方的仓库，只运行 kit 自己。这里按 release.yml 的原样命令、
 // 在同样的目录条件下走一遍：工作目录里只有下载下来的附件与发布计划，没有 package.json、node_modules，
 // 也不是 git 仓库。gh 是假的（test/fixtures/fake-gh.cjs），不访问 GitHub。

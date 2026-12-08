@@ -87,3 +87,73 @@ test('readZipEntries：本地文件头里的名字比中央目录的长时，数
     rmSync(dir, { recursive: true, force: true })
   }
 })
+
+// EOCD（22 字节头）位于文件末尾：偏移 12 是中央目录大小、16 是中央目录偏移、20 是注释长度。
+test('readZipEntries：EOCD 注释长度与实际剩余字节数不符时报中央目录损坏', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'erk-zip-entries-comment-'))
+  try {
+    const zip = new AdmZip()
+    zip.addFile('a.txt', Buffer.from('hello'))
+    const good = join(dir, 'good.zip')
+    zip.writeZip(good)
+    const file = join(dir, 'bad.zip')
+    // 注释长度字段声称有 4 字节注释，文件末尾却一个字节都没有。
+    const claimed = readFileSync(good)
+    claimed.writeUInt16LE(4, claimed.length - 2)
+    writeFileSync(file, claimed)
+    throws(() => readZipEntries(file, () => true), /中央目录损坏/)
+    // 反过来：真的追加了注释字节，字段却还停在 0。
+    const appended = Buffer.concat([readFileSync(good), Buffer.from('cmt!')])
+    writeFileSync(file, appended)
+    throws(() => readZipEntries(file, () => true), /中央目录损坏/)
+    // 带真实注释的 ZIP（字段与字节一致）照常解析：EOCD 头从注释前的 22 字节开始。
+    const commented = Buffer.concat([readFileSync(good), Buffer.from('cmt!')])
+    commented.writeUInt16LE(4, commented.length - 6)
+    writeFileSync(file, commented)
+    deepStrictEqual(
+      readZipEntries(file, () => true),
+      { 'a.txt': Buffer.from('hello') }
+    )
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('readZipEntries：中央目录大小超过文件大小时拒绝，不再按伪造字段做超大分配', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'erk-zip-entries-cdsize-'))
+  try {
+    const zip = new AdmZip()
+    zip.addFile('a.txt', Buffer.from('hello'))
+    const good = join(dir, 'good.zip')
+    zip.writeZip(good)
+    const bytes = readFileSync(good)
+    bytes.writeUInt32LE(0x10000000, bytes.length - 22 + 12) // 256 MiB，远超这个几 KB 的文件
+    const file = join(dir, 'bad.zip')
+    writeFileSync(file, bytes)
+    throws(() => readZipEntries(file, () => true), /中央目录损坏.*超过文件大小/)
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('readZipEntries：EOCD 字段带 zip64 标记（0xFFFFFFFF）时明确拒绝', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'erk-zip-entries-zip64-'))
+  try {
+    const zip = new AdmZip()
+    zip.addFile('a.txt', Buffer.from('hello'))
+    const good = join(dir, 'good.zip')
+    zip.writeZip(good)
+    const file = join(dir, 'bad.zip')
+    // 中央目录大小与中央目录偏移分别标成 0xFFFFFFFF：都是 zip64 的信号。
+    const bytes = readFileSync(good)
+    const eocd = bytes.length - 22
+    for (const offset of [eocd + 12, eocd + 16]) {
+      const marked = readFileSync(good)
+      marked.writeUInt32LE(0xffffffff, offset)
+      writeFileSync(file, marked)
+      throws(() => readZipEntries(file, () => true), /不支持 zip64/)
+    }
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})

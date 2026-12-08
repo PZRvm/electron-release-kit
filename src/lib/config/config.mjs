@@ -299,19 +299,29 @@ export function resolveRepository({ publish, pkg, env = process.env } = {}) {
  * SPARKLE_FEED_URL 可在构建期覆盖，用于本地联调（非 HTTPS 需显式允许）。
  */
 export function resolveFeedUrl({ arch, repository, config, env = process.env }) {
-  const secure = /^https:\/\//.test(env.SPARKLE_FEED_URL || '')
-  const insecure = Boolean(env.SPARKLE_FEED_URL) && !secure
+  const value = env.SPARKLE_FEED_URL || ''
+  const secure = /^https:\/\//.test(value)
+  const insecure = Boolean(value) && !secure
   if (insecure && !config.sparkle.allowInsecureFeed) {
     throw new Error(
       'SPARKLE_FEED_URL 不是 HTTPS：本地联调请在 release-kit.config.json 设置 sparkle.allowInsecureFeed: true'
     )
   }
   const url =
-    env.SPARKLE_FEED_URL ||
+    value ||
     `https://github.com/${repository.owner}/${repository.repo}/releases/latest/download/appcast-${arch}.xml`
+  // 与 resolveDownloadBase 同一道字符白名单（^https?:\/\/[^\s<>"']+$）。占位符（<arch> 等）
+  // 先展开再校验：写进 Info.plist 与 appcast 的是展开后的地址，空白与引号一定会写坏 XML，
+  // 非 http(s) 的协议（如 ftp://）在这道校验一并拦下。
+  const filled = fill(url, { ...repository, arch })
+  if (!/^https?:\/\/[^\s<>"']+$/.test(filled)) {
+    throw new Error(
+      'SPARKLE_FEED_URL 必须是 http(s) 地址，且除 <arch> 等占位符外不含空白、引号或尖括号，例如 http://127.0.0.1:8787/appcast-<arch>.xml'
+    )
+  }
   return {
-    url: fill(url, { ...repository, arch }),
-    overridden: Boolean(env.SPARKLE_FEED_URL),
+    url: filled,
+    overridden: Boolean(value),
     insecure
   }
 }

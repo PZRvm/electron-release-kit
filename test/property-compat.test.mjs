@@ -7,6 +7,20 @@ import { test } from 'node:test'
 import fc from 'fast-check'
 import { checkCompatibility, publishedTargets } from '../src/lib/release/compatibility.mjs'
 
+// 分页列表的假 api：GitHub 按创建时间从新到旧返回，每页最多 100 条。
+function pagedApi(pages) {
+  const calls = []
+  const api = {
+    get(path) {
+      calls.push(path)
+      const page = Number(path.match(/[?&]page=(\d+)/)?.[1] ?? 1)
+      return pages[page - 1] ?? null
+    },
+    asset: () => null
+  }
+  return { api, calls }
+}
+
 const ALL_TARGETS = ['mac-arm64', 'mac-x64', 'win-x64', 'win-arm64', 'linux-x64', 'linux-arm64']
 
 // raised 的顺序由 targets 的顺序决定，断言前按目标名排序；排序两个对象数组时不能省比较函数
@@ -137,4 +151,91 @@ test('属性（隐患 4）：checkCompatibility 的规则表——dropped 与 ra
     ),
     { numRuns: 250 }
   )
+})
+
+// 曾经只取第一页：release 超过一页时上一版跌出列表，停发架构、提高最低系统版本、
+// 构建版本回退三条防线静默失效（本应默认拒绝的检查 fail-open）。
+test('上一版跌出第一页时分页遍历：第二页才找到上一版', () => {
+  // 第一页的 100 条全部比当前版本新，上一版 v0.9.0 在第二页。
+  const pages = [
+    Array.from({ length: 100 }, (_, index) => ({
+      tag_name: `v2.${index}.0`,
+      draft: false,
+      prerelease: false,
+      assets: []
+    })),
+    [{ tag_name: 'v0.9.0', draft: false, prerelease: false, assets: [] }]
+  ]
+  const { api, calls } = pagedApi(pages)
+  const result = checkCompatibility({
+    repository: { owner: 'o', repo: 'r' },
+    version: '1.0.0',
+    targets: [],
+    api
+  })
+  assert.equal(result.previous, '0.9.0')
+  assert.deepEqual(calls, [
+    'repos/o/r/releases?per_page=100&page=1',
+    'repos/o/r/releases?per_page=100&page=2'
+  ])
+})
+
+test('扫到页数上限还没找到上一版时提示，返回值行为不变', () => {
+  // 10 页都是满页且全部比当前版本新：上一版可能在更后面，也可能不存在。
+  const pages = Array.from({ length: 10 }, () =>
+    Array.from({ length: 100 }, (_, index) => ({
+      tag_name: `v2.${index}.0`,
+      draft: false,
+      prerelease: false,
+      assets: []
+    }))
+  )
+  const { api } = pagedApi(pages)
+  const quiet = console.warn
+  const warned = []
+  console.warn = (message) => warned.push(message)
+  try {
+    const result = checkCompatibility({
+      repository: { owner: 'o', repo: 'r' },
+      version: '1.0.0',
+      targets: [],
+      api
+    })
+    assert.equal(result.previous, null)
+    assert.deepEqual(result.dropped, [])
+    assert.deepEqual(result.raised, [])
+  } finally {
+    console.warn = quiet
+  }
+  assert.equal(warned.length, 1)
+  assert.match(warned[0], /兼容性比较只扫了前 1000 条 release，上一版可能更旧/)
+})
+
+test('列表自然扫完而没有上一版（首次发布）时不提示', () => {
+  // 第二页不满 100 条：列表确实到头了，没有上一版就是没有，不需要告警。
+  const pages = [
+    Array.from({ length: 100 }, (_, index) => ({
+      tag_name: `v1.${index + 1}.0`,
+      draft: false,
+      prerelease: false,
+      assets: []
+    })),
+    [{ tag_name: 'v1.0.0', draft: false, prerelease: false, assets: [] }]
+  ]
+  const { api } = pagedApi(pages)
+  const quiet = console.warn
+  const warned = []
+  console.warn = (message) => warned.push(message)
+  try {
+    const result = checkCompatibility({
+      repository: { owner: 'o', repo: 'r' },
+      version: '1.0.0',
+      targets: [],
+      api
+    })
+    assert.equal(result.previous, null)
+  } finally {
+    console.warn = quiet
+  }
+  assert.equal(warned.length, 0)
 })

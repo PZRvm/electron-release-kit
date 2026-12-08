@@ -109,6 +109,35 @@ function releaseBodyOf(context, commit) {
 const appcastsFor = (artifactsDir, context) =>
   artifactsDir ? appcastsFrom(resolve(artifactsDir), context.targets) : {}
 
+// 发布计划里的目标 id（mac-arm64）到 PLATFORM_LABELS 键（darwin-arm64）的平台映射。
+const PLATFORM_OF_FAMILY = { mac: 'darwin', win: 'win32', linux: 'linux' }
+
+/**
+ * 计划模式的正文对账：计划里的 body 由附件里的发布说明按固定规则渲染而来（见 releaseBodyOf）。
+ * 发布说明附件的哈希已在计划里核对过，这里再按同一规则重算正文比对：计划被单独改动时当场拒绝，
+ * 不至于把对不上号的正文发出去。
+ */
+function assertPlannedBody(directory, plan) {
+  const notesName = `release-notes-v${plan.version}.md`
+  const body = renderReleaseBody({
+    notes: readFileSync(join(directory, notesName), 'utf8'),
+    productName: plan.productName,
+    version: plan.version,
+    repository: plan.repository,
+    commit: plan.commit,
+    platforms: plan.targets.map((id) => {
+      const [family, arch] = id.split('-')
+      return PLATFORM_LABELS[`${PLATFORM_OF_FAMILY[family]}-${arch}`]
+    }),
+    footer: plan.bodyFooter
+  })
+  if (body !== plan.body) {
+    throw new Error(
+      `发布计划与附件不一致：计划里的正文与 ${notesName} 重算的结果不符，计划可能被改动过或与附件不是同一次汇总的`
+    )
+  }
+}
+
 // 与上一个公开版本比较：停发某个架构、提高 macOS 的最低系统版本，都会让老客户端收不到更新，默认拒绝。
 function checkClientCompatibility(context, appcasts, api) {
   const { plan, targets, kitConfig } = context
@@ -157,6 +186,7 @@ async function writePlan(
         : []
     )
   )
+  const { bodyFooter } = context.kitConfig.release
   return writeReleasePlan(resolve(planFile), {
     directory,
     files,
@@ -169,6 +199,9 @@ async function writePlan(
     targets: context.targets.map((target) => target.id),
     compatibility: recorded,
     carried: carried?.carried,
+    // 自定义页脚也记进计划：计划模式核对正文时按同一规则重算（见 assertPlannedBody）。
+    // 没有自定义页脚时没有这一项，计划与以前逐字节相同。
+    ...(bodyFooter && { bodyFooter }),
     ...(Object.keys(buildVersions).length && { buildVersions })
   })
 }
@@ -234,6 +267,20 @@ export async function collectCommand(input, output, { planFile, api = createApi(
  */
 async function preparePublish(directory, artifactsDir, api) {
   const context = await loadReleaseContext()
+  // 私有仓库发不出自动更新：无计划路径同样拒绝（与 erk collect 同一检查，从同一份汇总结果拿仓库）。
+  assertPublicRepository(api, context.plan.repository)
+  // 声明了 macOS 目标却没给产物目录：appcast 的最低系统版本只能回退到配置缺省值，
+  // 与实际构建不符时会以含混的「appcast 格式、版本或 URL 不符」失败，在这里明确拒绝。
+  const macTargets = context.targets.filter((target) => target.platform === 'darwin')
+  if (!artifactsDir && macTargets.length) {
+    throw new Error(
+      `缺少产物目录，无法核对 appcast：这次发布声明了 macOS 目标（${macTargets
+        .map((target) => target.id)
+        .join(
+          '、'
+        )}）。appcast 的最低系统版本、发布时间与构建版本取自产物目录里的构建清单，请把它作为第二个位置参数传给 erk checksums / publish`
+    )
+  }
   const appcasts = appcastsFor(artifactsDir, context)
   const compatibility = checkClientCompatibility(context, appcasts, api)
   // 校验放行的停发/提高：目录里带着过渡产物与上一版条目（erk collect 放进去的）。
@@ -276,9 +323,11 @@ export async function checksumsCommand(
   const assets = await collectAssets(resolve(directory), context.files)
   let planned = null
   if (planFile) {
-    // 演练发布任务要做的事：计划通常由 erk collect 写好，这里回读并核对附件；没有时在这里补写。
+    // 演练发布任务要做的事：计划通常由 erk collect 写好，这里回读并核对附件与正文；没有时在这里补写。
     if (existsSync(resolve(planFile))) {
-      await verifyPlannedAssets(resolve(directory), readReleasePlan(resolve(planFile)))
+      const existing = readReleasePlan(resolve(planFile))
+      await verifyPlannedAssets(resolve(directory), existing)
+      assertPlannedBody(resolve(directory), existing)
       console.log(`[erk] 发布计划与附件核对一致：${planFile}`)
     } else {
       planned = await writePlan(planFile, context, context.appcasts, {
@@ -310,6 +359,7 @@ export async function publishCommand(
       )
     }
     await verifyPlannedAssets(resolve(directory), plan)
+    assertPlannedBody(resolve(directory), plan)
     return publish({
       directory: resolve(directory),
       files: plan.files.map((entry) => entry.name),

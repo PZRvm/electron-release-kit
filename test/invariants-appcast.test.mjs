@@ -8,7 +8,7 @@ import { test } from 'node:test'
 import { renderAppcast, validateAppcast } from '../src/lib/update/appcast.mjs'
 import { defaultConfig, resolveFeedUrl } from '../src/lib/config/config.mjs'
 import { appcastTarget } from '../src/lib/build/flow-build.mjs'
-import { makeKeys, signEd25519, tempDir, write } from './helpers.mjs'
+import { makeKeys, signEd25519, tempDir, withKey, write } from './helpers.mjs'
 
 const repository = { owner: 'octo', repo: 'app' }
 const DATE = 'Fri, 04 Dec 2026 00:00:00 GMT'
@@ -34,17 +34,6 @@ function fixture({ productName = 'Demo App', bytesLength = 2048 } = {}) {
   })
   write(join(dir, 'appcast-arm64.xml'), text)
   return { dir, keys, bytes, expected, text }
-}
-
-function withKey(key, run) {
-  const previous = process.env.SPARKLE_PUBLIC_ED_KEY
-  process.env.SPARKLE_PUBLIC_ED_KEY = key
-  try {
-    return run()
-  } finally {
-    if (previous === undefined) delete process.env.SPARKLE_PUBLIC_ED_KEY
-    else process.env.SPARKLE_PUBLIC_ED_KEY = previous
-  }
 }
 
 test('appcast 是参数的纯函数：同样参数两次渲染逐字节相同', () => {
@@ -128,10 +117,10 @@ test('length 与归档实际大小不符时拒绝', () => {
   )
 })
 
-test('appcast 超过 8192 字节时拒绝，签名或 length 格式非法时拒绝', () => {
+test('appcast 超过 65536 字符时拒绝，签名或 length 格式非法时拒绝', () => {
   const { dir, keys, expected, bytes, text } = fixture()
-  // 超长 productName 把渲染结果顶过 8192 上限。
-  const huge = fixture({ productName: 'X'.repeat(9000) })
+  // 超长 productName 把渲染结果顶过 65536 上限。
+  const huge = fixture({ productName: 'X'.repeat(70000) })
   write(join(huge.dir, 'appcast-arm64.xml'), huge.text)
   assert.throws(
     () => withKey(huge.keys.publicKey, () => validateAppcast(huge.dir, huge.expected)),
@@ -157,6 +146,51 @@ test('appcast 超过 8192 字节时拒绝，签名或 length 格式非法时拒�
   )
   assert.throws(() => withKey(keys.publicKey, () => validateAppcast(dir, expected)), /appcast 格式/)
   void text
+})
+
+// 上限只是提前退出，不许挡住合法路径：连续提高最低系统版本时，每次都把上一版全部条目原样
+// 追进 appcast（每条约 800 字符），几十次之后文本逼近 64 KiB，仍必须照常通过校验。
+test('appcast 上限的边界：65537 字符拒绝，逼近上限的合法多条目 appcast 通过', () => {
+  const { dir, keys, expected, bytes, text } = fixture()
+  // 65537 个字符：长度检查最先拦，报「appcast 过大」。
+  write(join(dir, 'appcast-arm64.xml'), `${text}${' '.repeat(65537 - text.length)}`)
+  assert.throws(() => withKey(keys.publicKey, () => validateAppcast(dir, expected)), /appcast 过大/)
+
+  // 按真实带进流程构造携带条目：每个都是上一版自己的规范条目，版本一条比一条低，直到再放
+  // 一条就要越过 65536 上限为止。
+  const itemOf = (version) =>
+    renderAppcast({
+      baseName: expected.baseName,
+      productName: expected.productName,
+      version,
+      arch: expected.arch,
+      repository,
+      minimumSystemVersion: expected.minimumSystemVersion,
+      length: 1000,
+      signature: 'A'.repeat(86) + '==',
+      date: DATE
+    }).match(/^ {4}<item>\n[\s\S]*?^ {4}<\/item>$/m)[0]
+  const carried = []
+  let joined = ''
+  for (let version = 84; version >= 4; version--) {
+    const block = itemOf(`1.2.${version}`)
+    const next = joined ? `${joined}\n${block}` : block
+    if (text.length + 1 + next.length > 65536) break
+    carried.push(block)
+    joined = next
+  }
+  const carriedItem = joined
+  const full = renderAppcast({
+    ...expected,
+    length: bytes.length,
+    signature: signEd25519(keys.privateKey, bytes),
+    date: DATE,
+    carriedItem
+  })
+  assert.ok(full.length > 60000, `多条目 appcast 应逼近上限，实际只有 ${full.length} 字符`)
+  assert.ok(full.length <= 65536, '逼近上限的合法 appcast 不应越过 65536')
+  write(join(dir, 'appcast-arm64.xml'), full)
+  withKey(keys.publicKey, () => validateAppcast(dir, { ...expected, carriedItem }))
 })
 
 // 不变量 14：应用里的更新源、appcast 里的附件地址、实际的发布位置，三者指向同一个仓库。

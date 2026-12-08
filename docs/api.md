@@ -92,7 +92,7 @@ const { initSparkle } = require('electron-release-kit/main')
 ### `SparkleOptions`
 
 - `onEvent?: (event: SparkleEvent) => void`：监听所有更新事件（也可以之后通过 `sparkle.on()` 订阅）。
-- `interactive?: boolean`：无界面模式（默认 `true`）。为 `false` 时所有 Sparkle 询问自动应答“安装”，不发出任何 UI；供 CI 的升级测试与脚本化演练使用，事件照常发出。
+- `interactive?: boolean`：无界面模式（默认 `true`）。为 `false` 时所有 Sparkle 询问自动应答“安装”，不发出任何 UI；供 CI 的升级测试与脚本化演练使用，事件照常发出。无界面模式应答不了操作系统弹出的授权对话框（它们不经用户驱动）；退出被应用延迟时驱动会立即重试退出请求，应用持续阻止退出则流程一直等待——升级演练要求应用不阻止退出。
 - `bridgePath?: () => string`：自定义桥文件路径（默认 `process.resourcesPath/sparkle/bridge.node`）。
 - `load?: (bridgePath: string) => unknown` / `platform?: string`：主要用于测试注入。
 
@@ -106,6 +106,7 @@ const { initSparkle } = require('electron-release-kit/main')
 | `sparkle.checkForUpdates()`    | `boolean`     | 弹出官方标准更新窗口。不可用或上一个会话尚未结束时忽略本次调用并返回 `false`                                                                                                  |
 | `sparkle.canCheckForUpdates()` | `boolean`     | 更新器是否已就绪且可发起新检查（适合程序化触发前轮询判断或控制菜单置灰）                                                                                                      |
 | `sparkle.on(type, listener)`   | `() => void`  | 按事件类型订阅，返回取消订阅的函数                                                                                                                                            |
+| `sparkle.dispose()`            | `void`        | 解除本实例的事件接收：之后 `on` 的订阅与 `onEvent` 都不再收到事件；不影响已启动的更新器与其他实例。重复调用无副作用                                                           |
 
 > 原生桥只导出 `init`、`checkForUpdates`、`canCheckForUpdates` 三个底层函数，更新界面、下载、验签和替换重启均由官方 `Sparkle.framework` 完成。
 
@@ -141,7 +142,7 @@ const { initSparkle } = require('electron-release-kit/main')
 | `artifact-list <mac\|win\|linux> <arch> [--config <文件>]`         | 输出本平台需上传的构建产物列表                                                                                                                                                                                                                                                    |
 | `collect <产物目录> <输出目录> [--plan <文件>]`                    | 汇总各发布目标的产物并交叉校验一致性，与上一个公开版本比较（停发架构、提高最低系统版本会被拒绝）；`--plan` 另外写出发布计划                                                                                                                                                       |
 | `checksums <附件目录> [产物目录] [--plan <文件>]`                  | 仅生成 `SHA256SUMS.txt`（用于 `dry-run` 模式）；`--plan` 回读发布计划并核对附件                                                                                                                                                                                                   |
-| `publish <附件目录> [产物目录] [--plan <文件>]`                    | 原子发布 GitHub Release。`--plan` 只认发布计划与核对过的附件，不需要项目的配置与依赖                                                                                                                                                                                              |
+| `publish <附件目录> [产物目录] [--plan <文件>]`                    | 原子发布 GitHub Release。`--plan` 只认发布计划与核对过的附件，不需要项目的配置与依赖；不带 `--plan` 且声明了 macOS 目标时产物目录必填（要核对 appcast）                                                                                                                           |
 | `native-smoke --arch <arch> --electron <路径> [--bridge <源文件>]` | 在指定 Electron 二进制上编译并冒烟加载原生桥（支持 `--bridge` 测试自定义桥）                                                                                                                                                                                                      |
 
 ---

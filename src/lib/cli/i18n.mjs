@@ -142,6 +142,26 @@ const MESSAGES = {
       symlinkRefused: (file) => `不能通过符号链接写入私钥：${file}`,
       keysMatched: 'SPARKLE_PUBLIC_ED_KEY 与 SPARKLE_PRIVATE_KEY 格式正确且相互匹配'
     },
+    usage: {
+      macArtifacts: (received) =>
+        '用法：erk mac-artifacts <arm64|x64> [--config <文件>]' +
+        (received === undefined ? '' : `：不认识 "${received}"，架构只能是 arm64 / x64`),
+      artifactList: () => '用法：erk artifact-list <mac|win|linux> <arch> [--config <文件>]',
+      collect: () => '用法：erk collect <产物目录> <输出目录> [--plan <文件>]',
+      checksums: () => '用法：erk checksums <附件目录> [产物目录] [--plan <文件>]',
+      publish: () => '用法：erk publish <附件目录> [产物目录] [--plan <文件>]',
+      keys: () => '用法：erk keys generate | check',
+      headers: () => '用法：erk headers <Electron 版本>',
+      nativeSmokeElectron: () => '请用 --electron 指定 Electron 可执行文件'
+    },
+    build: {
+      configMissing: () =>
+        '--config（或 -c）后面要跟一个 electron-builder 配置文件，例如 --config electron-builder.yml',
+      buildIdMissing: () =>
+        '--build-id 后面要跟一个标识（字母或数字开头），例如 --build-id build-1',
+      buildIdInvalid: (buildId) =>
+        `--build-id 只能用字母、数字、-、_、.（字母或数字开头，64 字符以内，不能是 Windows 保留设备名或以点结尾）：${buildId}`
+    },
     unknownCommand: (command) => `未知命令 "${command}"：运行 erk 查看全部命令`
   },
   'zh-TW': {
@@ -208,6 +228,26 @@ const MESSAGES = {
         `${file} 已存在，未覆蓋。已發布的應用程式只認打包時寫入的公鑰：私鑰一旦遺失或被換掉，舊用戶將再也收不到更新。確認要換一把新私鑰請加 --force`,
       symlinkRefused: (file) => `不能透過符號連結寫入私鑰：${file}`,
       keysMatched: 'SPARKLE_PUBLIC_ED_KEY 與 SPARKLE_PRIVATE_KEY 格式正確且相互配對'
+    },
+    usage: {
+      macArtifacts: (received) =>
+        '用法：erk mac-artifacts <arm64|x64> [--config <檔案>]' +
+        (received === undefined ? '' : `：不認識 "${received}"，架構只能是 arm64 / x64`),
+      artifactList: () => '用法：erk artifact-list <mac|win|linux> <arch> [--config <檔案>]',
+      collect: () => '用法：erk collect <產物目錄> <輸出目錄> [--plan <檔案>]',
+      checksums: () => '用法：erk checksums <附件目錄> [產物目錄] [--plan <檔案>]',
+      publish: () => '用法：erk publish <附件目錄> [產物目錄] [--plan <檔案>]',
+      keys: () => '用法：erk keys generate | check',
+      headers: () => '用法：erk headers <Electron 版本>',
+      nativeSmokeElectron: () => '請使用 --electron 指定 Electron 執行檔'
+    },
+    build: {
+      configMissing: () =>
+        '--config（或 -c）後面要跟一個 electron-builder 設定檔，例如 --config electron-builder.yml',
+      buildIdMissing: () =>
+        '--build-id 後面要跟一個識別碼（字母或數字開頭），例如 --build-id build-1',
+      buildIdInvalid: (buildId) =>
+        `--build-id 只能用字母、數字、-、_、.（字母或數字開頭，64 字元以內，不能是 Windows 保留裝置名稱或以點結尾）：${buildId}`
     },
     unknownCommand: (command) => `未知指令 "${command}"：執行 erk 查看全部指令`
   },
@@ -278,6 +318,28 @@ Global options: --lang <zh-CN|zh-TW|en> (also honors ERK_LANG or system LANG)
       symlinkRefused: (file) =>
         `Refusing to write the private key through a symbolic link: ${file}`,
       keysMatched: 'SPARKLE_PUBLIC_ED_KEY and SPARKLE_PRIVATE_KEY are valid and match'
+    },
+    usage: {
+      macArtifacts: (received) =>
+        'Usage: erk mac-artifacts <arm64|x64> [--config <file>]' +
+        (received === undefined
+          ? ''
+          : `: unrecognized "${received}"; the arch must be arm64 or x64`),
+      artifactList: () => 'Usage: erk artifact-list <mac|win|linux> <arch> [--config <file>]',
+      collect: () => 'Usage: erk collect <artifacts-dir> <output-dir> [--plan <file>]',
+      checksums: () => 'Usage: erk checksums <assets-dir> [artifacts-dir] [--plan <file>]',
+      publish: () => 'Usage: erk publish <assets-dir> [artifacts-dir] [--plan <file>]',
+      keys: () => 'Usage: erk keys generate | check',
+      headers: () => 'Usage: erk headers <electron-version>',
+      nativeSmokeElectron: () => 'Specify the Electron executable with --electron'
+    },
+    build: {
+      configMissing: () =>
+        '--config (or -c) must be followed by an electron-builder config file, e.g. --config electron-builder.yml',
+      buildIdMissing: () =>
+        '--build-id must be followed by an identifier (starting with a letter or digit), e.g. --build-id build-1',
+      buildIdInvalid: (buildId) =>
+        `--build-id only accepts letters, digits, -, _, . (starting with a letter or digit, at most 64 characters, never a Windows reserved device name and never ending with a dot): ${buildId}`
     },
     unknownCommand: (command) => `Unknown command "${command}". Run erk to list all commands`
   }
