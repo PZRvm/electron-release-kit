@@ -4,6 +4,7 @@ import { verify } from 'node:crypto'
 import { readFileSync, statSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { isBuildVersion } from '../plan/build-version.mjs'
+import { compareVersions } from '../plan/version-compare.mjs'
 import { readZipEntries } from './zip-entries.mjs'
 import { publicKey, validateSigningKeys } from '../sparkle/keys.mjs'
 import { readPlistDict, sameScalar } from '../sparkle/plist.mjs'
@@ -143,7 +144,7 @@ process.exit(verify(null, readFileSync(file), key, Buffer.from(signature, 'base6
 `
 
 /** 验更新 ZIP 的 EdDSA 签名；返回 false 或抛错都算验签失败。 */
-function verifyArchiveSignature(file, signature, key) {
+export function verifyArchiveSignature(file, signature, key) {
   const size = statSync(file).size
   if (size <= VERIFY_INLINE_LIMIT) {
     return verify(null, readFileSync(file), publicKey(key), Buffer.from(signature, 'base64'))
@@ -163,29 +164,23 @@ function verifyArchiveSignature(file, signature, key) {
 }
 
 /**
- * 仅接受 kit 生成的单版本规范格式：逐字重建比较，拒绝实体、额外条目、重复字段与任意 URL，
- * 签名的 Base64 还要求是规范写法，再核对归档大小与 EdDSA 签名。
+ * appcast 的文本必须与规范格式一致：逐字重建比较，拒绝实体、额外条目、重复字段与任意 URL，
+ * 签名的 Base64 还要求是规范写法。只看文本，不读文件、不核对归档——带进这次发布的上一版 appcast
+ * 手头只有文本，用它核对。返回 enclosure 里的归档大小与签名，调用方再拿它们去核对归档。
  *
  * sparkle.signedFeed 打开时（expected.sparkle.signedFeed === true）还要求文件末尾有 Sparkle 的
  * 签名块：解析出签名与内容长度，内容必须逐字重建一致、长度必须等于内容字节数、Base64 必须规范，
  * 再用公钥验 Ed25519。这正是 Sparkle 应用端（SUAppcastDriver.m）在 SURequireSignedFeed 下做的事。
  */
-export function validateAppcast(directory, expected, { key } = {}) {
-  const names = checkedNames(
-    expected.baseName,
-    expected.version,
-    expected.arch,
-    expected.buildVersion
-  )
-  const mac = names.mac(expected.arch)
-  const text = readFileSync(join(directory, mac.appcast), 'utf8')
-  if (text.length > 8192) throw new Error(`appcast 过大：${mac.appcast}`)
+export function validateAppcastText(text, expected, { key } = {}) {
+  const file = `appcast-${expected.arch}.xml`
+  if (text.length > 8192) throw new Error(`appcast 过大：${file}`)
   const signedFeed = expected.sparkle?.signedFeed === true
   // 签名块只在 signedFeed 打开时出现，也只能在它打开时出现：未打开时规范格式里没有签名块，
   // 逐字重建自然拒绝多余的块，无需单独检查。
   const block = signedFeed ? parseFeedSignatureBlock(text) : null
   if (signedFeed && !block) {
-    throw new Error(`appcast 缺少 Sparkle 签名块：${mac.appcast}`)
+    throw new Error(`appcast 缺少 Sparkle 签名块：${file}`)
   }
   const content = block ? block.content : text
   // enclosure 的签名与大小只从 enclosure 元素里取：signedFeed 打开时 releaseNotesLink 也带
@@ -218,7 +213,7 @@ export function validateAppcast(directory, expected, { key } = {}) {
         Buffer.from(block.signature, 'base64')
       )
     ) {
-      throw new Error(`appcast 的 EdDSA 签名不符：${mac.appcast}`)
+      throw new Error(`appcast 的 EdDSA 签名不符：${file}`)
     }
   }
   if (
@@ -251,14 +246,136 @@ export function validateAppcast(directory, expected, { key } = {}) {
           carriedItem: expected.carriedItem
         }))
   ) {
-    throw new Error(`appcast 格式、版本或 URL 不符：${mac.appcast}`)
+    throw new Error(`appcast 格式、版本或 URL 不符：${file}`)
   }
+  return { signature, length }
+}
+
+/**
+ * 仅接受 kit 生成的规范格式：逐字重建比较（validateAppcastText），再核对归档大小与 EdDSA 签名。
+ */
+export function validateAppcast(directory, expected, options = {}) {
+  const mac = checkedNames(
+    expected.baseName,
+    expected.version,
+    expected.arch,
+    expected.buildVersion
+  ).mac(expected.arch)
+  const { signature, length } = validateAppcastText(
+    readFileSync(join(directory, mac.appcast), 'utf8'),
+    expected,
+    options
+  )
   // Ed25519 验签需要完整的文件内容：小文件直接在进程内验，大文件挪到子进程（见 verifyArchiveSignature）。
   if (
     statSync(join(directory, mac.zip)).size !== Number(length) ||
-    !verifyArchiveSignature(join(directory, mac.zip), signature, key)
+    !verifyArchiveSignature(join(directory, mac.zip), signature, options.key)
   ) {
     throw new Error(`Sparkle 归档大小或 EdDSA 签名不符：${mac.zip}`)
+  }
+}
+
+/** 解开 renderAppcast 转义的五个 XML 实体。 */
+function unxml(value) {
+  return value
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&quot;/g, '"')
+    .replace(/&apos;/g, "'")
+    .replace(/&amp;/g, '&')
+}
+
+const GITHUB_RELEASE = /^https:\/\/github\.com\/([^/"]+)\/([^/"]+)\/releases$/
+const GITHUB_ASSET =
+  /^https:\/\/github\.com\/([^/"]+)\/([^/"]+)\/releases\/download\/v([^/"]+)\/(.+)-\d+\.\d+\.\d+-mac-(?:arm64|x64)\.zip$/
+const itemSource = (text) => text.match(/^ {4}<item>\n[\s\S]*?^ {4}<\/item>$/m)?.[0]
+
+/** 渲染一个条目用的输入，全部取自条目自身的字段；条目不是 kit 渲染出来的原文时返回 null。 */
+function itemInputOf(item, arch) {
+  const match =
+    /^ {4}<item>\n {6}<title>([^<]*)<\/title>\n {6}<pubDate>([^<]*)<\/pubDate>\n {6}<sparkle:version>([^<]*)<\/sparkle:version>\n {6}<sparkle:shortVersionString>([^<]*)<\/sparkle:shortVersionString>\n {6}<sparkle:minimumSystemVersion>([^<]*)<\/sparkle:minimumSystemVersion>\n {6}<sparkle:fullReleaseNotesLink>([^<]*)<\/sparkle:fullReleaseNotesLink>\n {6}<sparkle:releaseNotesLink(?: sparkle:edSignature="([A-Za-z0-9+/]{86}==)" length="([1-9]\d*)")?>([^<]*)<\/sparkle:releaseNotesLink>\n {6}<enclosure url="([^"]*)" length="([1-9]\d*)" type="application\/octet-stream" sparkle:edSignature="([A-Za-z0-9+/]{86}==)" \/>\n {4}<\/item>$/.exec(
+      item
+    )
+  if (!match) return null
+  const [
+    ,
+    title,
+    date,
+    built,
+    short,
+    minimum,
+    releases,
+    notesSignature,
+    notesLength,
+    ,
+    url,
+    length,
+    signature
+  ] = match
+  const version = unxml(title)
+  const release = GITHUB_RELEASE.exec(unxml(releases))
+  const enclosure = GITHUB_ASSET.exec(unxml(url))
+  // 发布说明、更新包与发布页面必须同在一个仓库，版本也都得是条目自己声明的那个。
+  if (
+    !release ||
+    !enclosure ||
+    release[1] !== enclosure[1] ||
+    release[2] !== enclosure[2] ||
+    enclosure[3] !== version ||
+    unxml(short) !== version
+  ) {
+    return null
+  }
+  const input = {
+    baseName: enclosure[4],
+    version,
+    ...(unxml(built) !== version && { buildVersion: unxml(built) }),
+    arch,
+    repository: { owner: release[1], repo: release[2] },
+    minimumSystemVersion: unxml(minimum),
+    date: unxml(date),
+    length,
+    signature,
+    ...(notesSignature && { notesSignature, notesLength })
+  }
+  // 重新渲染必须逐字相同：字段之外不能有多余的属性、元素或实体，发布说明的地址也得是约定推出来的那个。
+  try {
+    return itemSource(renderAppcast(input)) === item ? input : null
+  } catch {
+    return null
+  }
+}
+
+/**
+ * 读出一份 kit 规范格式的 appcast（上一版的）：停发架构时整份带进这次发布，提高最低系统版本时
+ * 把它的条目带进这次的 appcast。返回 { expectation, items }：
+ *   items        全部条目的原文，按出现顺序，新的在前。
+ *   expectation  渲染第一个条目用的输入，带上其余条目（carriedItem）与签名更新源的标记，
+ *                可以直接交给 validateAppcast / validateAppcastText。
+ * 每一条都必须是 kit 渲染出来的原文（字段重新渲染后逐字相同），否则抛错：带进这次发布的东西里
+ * 不能夹带别的属性、元素或实体。条目的版本号必须一条比一条低：兼容性检查把第一条当作上一版。
+ */
+export function parseAppcast(text, arch) {
+  const notCanonical = () =>
+    new Error(`上一版 appcast 不是 kit 的规范格式，无法带进这次发布：appcast-${arch}.xml`)
+  const items = text.match(/^ {4}<item>\n[\s\S]*?^ {4}<\/item>$/gm) ?? []
+  if (!items.length || items.length !== (text.match(/^ {4}<item>$/gm) ?? []).length) {
+    throw notCanonical()
+  }
+  const inputs = items.map((item) => itemInputOf(item, arch))
+  const productName = /<channel>\n {4}<title>([^<]*)<\/title>\n {4}<item>/.exec(text)?.[1]
+  if (inputs.some((input) => !input) || productName === undefined) throw notCanonical()
+  for (let index = 1; index < inputs.length; index++) {
+    if (compareVersions(inputs[index - 1].version, inputs[index].version) <= 0) throw notCanonical()
+  }
+  return {
+    items,
+    expectation: {
+      ...inputs[0],
+      productName: unxml(productName),
+      ...(items.length > 1 && { carriedItem: items.slice(1).join('\n') }),
+      ...(text.includes('<!-- sparkle-signatures:') && { sparkle: { signedFeed: true } })
+    }
   }
 }
 

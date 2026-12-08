@@ -203,7 +203,6 @@ export async function collectCommand(input, output, { planFile, api = createApi(
       compatibility,
       targets,
       plan,
-      output,
       staging: carriedDir,
       run
     })
@@ -242,7 +241,8 @@ async function preparePublish(directory, artifactsDir, api) {
     api,
     repository: context.plan.repository,
     compatibility,
-    plan: context.plan
+    plan: context.plan,
+    targets: context.targets
   })
   const files = await validateUpdateAssets(directory, {
     plan: context.plan,
