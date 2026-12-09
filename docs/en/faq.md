@@ -104,6 +104,12 @@ publish:
 
 This release's `CFBundleVersion` is not greater than the previous public release's. Sparkle only offers an update when the appcast's `sparkle:version` is greater than the installed app's, so this release would never reach users on the previous one — the kit therefore rejects it outright, with no override. **Fix**: raise the build number above the previous release (see [recipe 10 of the configuration guide](./configuration.md#10-build-numbers-for-macos-packages)). Common causes: a bare-counter `buildVersion` that is lower than or equal to the previous one (e.g. a value written once and forgotten), a reset counter on the build machine, or dropping the build number after a release that had one. The version-suffix form (`buildNumber`, e.g. `1.2.3.7`) cannot run into this.
 
+### 13. How do I upgrade electron-release-kit? Why does the build job stop and say the installed kit is not paired with this workflow?
+
+- **The dependency and the workflow ref are two separate things; change both**: the reusable workflow runs at the version named in `uses:`, while `erk build` and the other commands use the copy installed in the project. After upgrading the dependency (e.g. `npm install -D electron-release-kit@^1.6.1`), change `uses:` in `.github/workflows/release.yml` to the same version's tag (`npm ls electron-release-kit` shows the installed version).
+- **The build job stops before packaging because the workflow is newer than the installed CLI**: this bites projects that reference `@v<major>`. The tag moves with every kit release, so the workflow is already on the new version while the dependency is still on the old one. The stop is deliberate — the kit will not keep packaging with an old CLI. **Fix**: upgrade the kit in the project's dependencies, or change `uses:` back to the tag matching the installed version. Projects that reference an immutable version tag (e.g. `@v1.6.1`) upgrade the workflow and the dependency together and do not run into this.
+- **An upgrade needs a new release**: upgrading the dependency changes `package.json` and the lockfile, which are packaging inputs. With the version unchanged, the version gate refuses and asks you to bump the version first. Prepare the new version and its release notes with `npx erk prepare-release`, then release as usual.
+
 ---
 
 ## Local Update Debugging Guide
