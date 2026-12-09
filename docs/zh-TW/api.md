@@ -16,7 +16,7 @@
 
 ## 主程序接入（`electron-release-kit/main`）
 
-主程序包裝層**零執行期相依**，同時支援 ESM 與 CommonJS。Windows 繼續沿用你原有的 `electron-updater` 邏輯。
+主程序包裝層**零執行期相依**，同時支援 ESM 與 CommonJS。Windows 沿用你原有的 `electron-updater` 邏輯。
 
 > **安裝位置提示**：主程序不經過打包工具（Webpack / Vite / esbuild）直接執行的專案，請把 `electron-release-kit` 裝在 `dependencies`；主程序會一起打包的專案裝在 `devDependencies` 即可。
 
@@ -60,7 +60,7 @@ const { initSparkle } = require('electron-release-kit/main')
 
 ### 優雅降級
 
-初始化失敗**絕對不會拋出未捕獲例外**：在非 macOS 平台、未打包的本地開發模式、或原生橋載入失敗時，應用程式照常啟動，`sparkle.available` 為 `false`，同時具體原因會記錄在 `sparkle.reason` 並印出至主程序日誌。
+初始化失敗**絕對不會拋出未捕獲例外**：在非 macOS 平台、未打包的本地開發模式、或原生橋載入失敗時，應用程式照常啟動，`sparkle.available` 為 `false`，具體原因會記錄在 `sparkle.reason` 並印出至主程序日誌。
 
 ---
 
@@ -92,7 +92,7 @@ const { initSparkle } = require('electron-release-kit/main')
 ### `SparkleOptions`
 
 - `onEvent?: (event: SparkleEvent) => void`：監聽所有更新事件（也可以之後透過 `sparkle.on()` 訂閱）。
-- `interactive?: boolean`：無介面模式（預設 `true`）。為 `false` 時所有 Sparkle 詢問自動應答「安裝」，不發出任何 UI；供 CI 的升級測試與腳本化演練使用，事件照常發出。無介面模式應答不了作業系統彈出的授權對話框（它們不經使用者驅動）；退出被應用延遲時驅動會立即重試退出請求，應用持續阻止退出則流程一直等待——升級演練要求應用不阻止退出。
+- `interactive?: boolean`：無介面模式（預設 `true`）。為 `false` 時所有 Sparkle 詢問自動應答「安裝」，不發出任何 UI；供 CI 的升級測試與腳本化演練使用，事件照常發出。無介面模式應答不了作業系統彈出的授權對話框（它們不經使用者驅動）；應用延遲退出時驅動會立即重試退出請求，應用持續阻止退出則流程一直等待——升級演練要求應用不阻止退出。
 - `bridgePath?: () => string`：自訂橋檔案路徑（預設 `process.resourcesPath/sparkle/bridge.node`）。
 - `load?: (bridgePath: string) => unknown` / `platform?: string`：主要用於測試注入。
 
@@ -104,7 +104,7 @@ const { initSparkle } = require('electron-release-kit/main')
 | `sparkle.reason`               | `string`      | 不可用原因：`unsupported-platform`（非 macOS）、`bridge-missing`（開發模式無橋檔案）、`bridge-invalid`（橋匯出介面不完整）、`init-failed`（載入或啟動失敗）；可用時為空字串 |
 | `sparkle.init(onEvent?)`       | `boolean`     | 手動啟動 Sparkle；重複呼叫無副作用                                                                                                                                          |
 | `sparkle.checkForUpdates()`    | `boolean`     | 彈出官方標準更新視窗。不可用或上一個會話尚未結束時忽略本次呼叫並回傳 `false`                                                                                                |
-| `sparkle.canCheckForUpdates()` | `boolean`     | 更新器是否已就緒且可發起新檢查（適合程式化觸發前輪詢判斷或控制選單置灰）                                                                                                    |
+| `sparkle.canCheckForUpdates()` | `boolean`     | 更新器是否已就緒且可發起新檢查（適合在程式化觸發前輪詢判斷，或控制選單置灰）                                                                                                |
 | `sparkle.on(type, listener)`   | `() => void`  | 依事件類型訂閱，回傳取消訂閱的函式                                                                                                                                          |
 | `sparkle.dispose()`            | `void`        | 解除本實例的事件接收：之後 `on` 的訂閱與 `onEvent` 都不再收到事件；不影響已啟動的更新器與其他實例。重複呼叫無副作用                                                         |
 
@@ -165,10 +165,10 @@ import {
 | 匯出函式                                         | 說明                                                                                                                                                                                                                                                                                                                                                                                                                                          |
 | ------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `prepareSparkleSdk({ projectDir, log? })`        | 下載並驗證 `sdk/sparkle.json` 釘死的 Sparkle SDK，回傳解壓縮目錄                                                                                                                                                                                                                                                                                                                                                                              |
-| `signArchive(file, sdkRoot, { privateKey }?)`    | 呼叫官方 `sign_update` 給更新 ZIP 簽章。私鑰取自參數或環境變數 `SPARKLE_PRIVATE_KEY`，只經 stdin 傳入；子程序的环境裡沒有它                                                                                                                                                                                                                                                                                                                   |
-| `renderAppcast(input)`                           | 渲染 kit 約定的單版本 `appcast` XML 字串。給出 `buildVersion` 時寫進 `sparkle:version`（應用程式實際的 `CFBundleVersion`，Sparkle 按它比較），`version` 用於 `sparkle:shortVersionString` 與標題；不給時兩者相同。`notesSignature`/`notesLength` 給出時發布說明的簽章與大小寫進 `sparkle:releaseNotesLink` 屬性；`feedSignature` 給出時在檔案末尾追加 Sparkle 的簽章區塊（`sparkle.signedFeed`）                                              |
+| `signArchive(file, sdkRoot, { privateKey }?)`    | 呼叫官方 `sign_update` 給更新 ZIP 簽章。私鑰取自參數或環境變數 `SPARKLE_PRIVATE_KEY`，只經 stdin 傳入；子程序的環境裡沒有它                                                                                                                                                                                                                                                                                                                   |
+| `renderAppcast(input)`                           | 渲染 kit 約定的單版本 `appcast` XML 字串。給出 `buildVersion` 時寫進 `sparkle:version`（應用程式實際的 `CFBundleVersion`，Sparkle 按它比較），`version` 用於 `sparkle:shortVersionString` 與標題；不給時兩者相同。`notesSignature`/`notesLength` 給出時，發布說明的簽章與大小會寫進 `sparkle:releaseNotesLink` 屬性；`feedSignature` 給出時在檔案末尾追加 Sparkle 的簽章區塊（`sparkle.signedFeed`）                                          |
 | `releaseUrls(repository)`                        | 回傳 GitHub Release 的 `feed(arch)`、`download(version)` 與 `releases` URL                                                                                                                                                                                                                                                                                                                                                                    |
-| `validateArchive(file, expected)`                | 驗證更新 ZIP 內的 `Info.plist` 與主程序架構等是否與目標逐項一致（類型也要相同）；目標給出 `appId` 時一併比對 `CFBundleIdentifier`，給出 `buildVersion` 時一併比對 `CFBundleVersion`（不給時它必須等於 `version`）                                                                                                                                                                                                                             |
+| `validateArchive(file, expected)`                | 驗證更新 ZIP 內的 `Info.plist` 與主程序架構等是否與目標逐項一致（類型也要相同）；目標給出 `appId` 時一併比對 `CFBundleIdentifier`，給出 `buildVersion` 時一併比對 `CFBundleVersion`（不給時必須等於 `version`）                                                                                                                                                                                                                               |
 | `validateAppcast(directory, expected, options?)` | 逐字重建比對 `appcast`，並驗證壓縮檔大小與 EdDSA 簽章；簽章要求是規範的 Base64——`==` 前那個字元只有高 2 位參與解碼，同組的其它寫法解碼相同但 kit 不會寫出（一律拒絕）。`expected.date`（取自建置清單的 `builtAt`）給出時發布日期必須逐字一致，`expected.buildVersion` 給出時 `sparkle:version` 必須是它；`expected.sparkle.signedFeed` 為 true 時還要求檔案末尾有 Sparkle 簽章區塊，並用公鑰驗更新來源自身的 EdDSA 簽章，發布說明也必須帶簽章 |
 
 該子路徑僅提供 ES Module 匯入，完整型別定義見套件內 [`src/sparkle/index.d.ts`](../../src/sparkle/index.d.ts)。

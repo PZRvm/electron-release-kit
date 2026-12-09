@@ -16,7 +16,7 @@
 
 ## Main-Process Integration (`electron-release-kit/main`)
 
-The main-process wrapper has **zero runtime dependencies** and works with both ESM and CommonJS. Windows continues to use `electron-updater` as usual.
+The main-process wrapper has **zero runtime dependencies** and works with both ESM and CommonJS. Windows continues to use your existing `electron-updater` logic.
 
 > **Where to install**: If your main process is **not** bundled (Webpack / Vite / esbuild), install `electron-release-kit` in `dependencies`; if your main process is bundled, `devDependencies` is sufficient.
 
@@ -92,7 +92,7 @@ Full TypeScript declarations live in [`src/main/index.d.ts`](../../src/main/inde
 ### `SparkleOptions`
 
 - `onEvent?: (event: SparkleEvent) => void` — Listener invoked for every update event (you can also subscribe later via `sparkle.on()`).
-- `interactive?: boolean` — Headless mode (default `true`). When `false`, every Sparkle prompt is answered with “Install” automatically and no UI is shown; for the CI upgrade test and scripted rehearsals. Events are still emitted. Headless mode cannot answer OS authorization dialogs (they do not go through the user driver); when the app delays termination the driver retries the quit request immediately, and an app that keeps blocking termination stalls the flow — upgrade rehearsals require apps that do not block quitting.
+- `interactive?: boolean` — Headless mode (default `true`). When `false`, every Sparkle prompt is answered with “Install” automatically and no UI is shown; it is intended for the CI upgrade test and scripted rehearsals. Events are still emitted. Headless mode cannot answer OS authorization dialogs (they do not go through the user driver); when the app delays termination, the driver retries the quit request immediately, and an app that keeps blocking termination stalls the flow — upgrade rehearsals require apps that do not block quitting.
 - `bridgePath?: () => string` — Override path to `bridge.node` (defaults to `process.resourcesPath/sparkle/bridge.node`).
 - `load?: (bridgePath: string) => unknown` / `platform?: string` — Primarily for test injection.
 
@@ -116,7 +116,7 @@ Full TypeScript declarations live in [`src/main/index.d.ts`](../../src/main/inde
 
 Installing the package exposes two identical CLI commands: `npx erk <command>` and `npx electron-release-kit <command>`.
 
-**Trilingual CLI (`zh-CN` / `zh-TW` / `en`)**: Running `npx erk init` in an interactive terminal prompts you to pick `1) English`, `2) 简体中文`, or `3) 繁體中文`. In non-interactive mode (or to skip the prompt), `init`, `keys generate`, `keys check`, and help output accept `--lang <zh-CN|zh-TW|en>`, the `ERK_LANG` environment variable, or fall back to `LC_ALL` / `LC_MESSAGES` / `LANG` (defaulting to `zh-CN`).
+**Trilingual CLI (`zh-CN` / `zh-TW` / `en`)**: Running `npx erk init` in an interactive terminal prompts you to pick `1) English`, `2) 简体中文`, or `3) 繁體中文`. In non-interactive mode (or to skip the prompt), `init`, `keys generate`, `keys check`, and help output accept `--lang <zh-CN|zh-TW|en>` or the `ERK_LANG` environment variable; otherwise they fall back to `LC_ALL` / `LC_MESSAGES` / `LANG` (defaulting to `zh-CN`).
 
 ### Everyday Commands
 
@@ -132,7 +132,7 @@ Options for `init`: `--branch` (default `main`), `--head-branch` (restrict sourc
 
 ### Workflow-Internal & Self-Test Commands
 
-These commands are invoked inside the reusable GitHub Actions workflow and CI self-tests:
+These commands are invoked inside the reusable GitHub Actions workflow and CI self-tests; you normally do not need to run them by hand:
 
 | Command                                                          | Purpose                                                                                                                                                                                                                                                                                                                                                                                                    |
 | ---------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
