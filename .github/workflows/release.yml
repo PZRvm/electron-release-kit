@@ -563,7 +563,8 @@ jobs:
           cli=node_modules/electron-release-kit/cli.mjs
           plan="$ERK_OUTPUT_DIRECTORY/release-plan.json"
           assets="$ERK_OUTPUT_DIRECTORY/release-assets"
-          if node "$cli" workflow-check 2>/dev/null | grep -Fxq 'erk-workflow-capabilities: ok'; then
+          if output=$(node "$cli" workflow-check 2>/dev/null) &&
+            grep -Fxq 'erk-workflow-capabilities: ok' <<< "$output"; then
             node "$cli" checksums "$assets" --plan "$plan"
           else
             # 旧版 CLI 需要原始构建产物和只读令牌来核对上一版。
