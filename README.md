@@ -147,7 +147,15 @@ Sparkle handles the update UI, download, EdDSA verification, and relaunch automa
 
 ### Step 5: Add release notes and merge a PR
 
-1. Create `changelogs/release-notes-v<version>.md` matching `package.json` (for example, `changelogs/release-notes-v1.2.0.md`):
+Run the release wizard from the directory containing the app's `package.json`. Choose `patch`, `minor`, `major`, or a specific version, then decide whether to generate a Markdown file for the release. Confirm to update the version and npm lockfiles. Use `--print` to preview.
+
+```bash
+npx erk prepare-release
+```
+
+The wizard reuses existing notes for the target version. With `releaseNotes.strict: false`, you can skip writing notes and use the default text. [Release wizard](./docs/en/api.md#prepare-release)
+
+1. If you write the notes by hand, name the file to match `package.json` (for example, `changelogs/release-notes-v1.2.0.md`):
 
    ```markdown
    ### What's New

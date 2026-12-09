@@ -33,6 +33,8 @@
 | 4 校验和       | `erk checksums`                                           | `release/flow-release.mjs`                                                                                      | 回读发布计划、核对附件，写出 `SHA256SUMS.txt`                                                                                    |
 | 5 发布         | `erk publish --plan`                                      | `release/flow-release.mjs`、`release/github-release.mjs`                                                        | 只认发布计划和核对过的附件：建标签、建草稿、上传、远端逐个核对大小与 SHA-256，最后公开                                           |
 
+`erk prepare-release` 由应用维护者在本地运行，交互预览并写入应用版本和发布说明，入口在 `release/prepare-release.mjs`。
+
 `erk keys check`、`erk headers <版本>`、`erk native-smoke` 是辅助命令，都在 `cli/tools.mjs`，底层用 `sparkle/`。
 
 应用运行时用到的代码不在发布流程里：`src/main/index.cjs` 是应用主进程里的 Sparkle 包装层，`native/sparkle/bridge.m` 是它加载的原生桥的源码，`src/sparkle/index.mjs` 是给本地试用工具用的底层接口。

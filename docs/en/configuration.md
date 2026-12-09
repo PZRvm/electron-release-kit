@@ -101,6 +101,8 @@ At the start of `erk build` the kit checks the major versions of your dependenci
 | `strict`    | `true`                                      | When `true`, missing notes fail fast at the version gate; when `false`, falls back to a default note linking to the Releases page |
 | `maxLength` | `12000`                                     | Maximum allowed length of release notes (positive integer)                                                                        |
 
+Use `npx erk prepare-release` to reuse or generate notes under the same path template. To make handwritten notes optional, set `releaseNotes.strict` to `false` in the app's configuration and skip the notes when prompted.
+
 ### `releaseInputs` · Version Bump Input Scope
 
 | Field    | Default                                           | Description                                                                                                                                                                                                                                                                                                              |
