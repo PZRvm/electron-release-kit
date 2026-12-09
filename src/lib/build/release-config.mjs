@@ -29,11 +29,22 @@ function withTarget(target, required) {
 // electron-builder 的平台级 releaseInfo 会整体取代顶层配置：消费方设了它时，更新日志要写进去。
 const withNotes = (info, notes) => ({ ...info, releaseNotes: notes })
 
+// 各配置段属于哪个平台：告警只针对这次要打包的平台。
+const PLATFORM_OF_SECTION = {
+  mac: 'darwin',
+  dmg: 'darwin',
+  nsis: 'win32',
+  linux: 'linux',
+  appImage: 'linux'
+}
+
 /**
  * 正式发布所需的配置补全：ad-hoc 签名、dmg + zip / nsis / AppImage 目标、安装包命名、更新日志与 afterPack 钩子。
  * macOS 的 zip 目标没有自己的配置段（electron-builder 的 schema 里没有顶层 zip），它的文件名取自 mac.artifactName。
+ * platforms 是这次要打包的平台（erk build 按参数解析出的 darwin / win32 / linux）：告警只针对它们，
+ * 不给时每一段都提示。发布配置本身不随之变化，各平台一律按约定补全。
  */
-export function applyReleaseDefaults(config, plan, notes) {
+export function applyReleaseDefaults(config, plan, notes, { platforms } = {}) {
   const mac = { ...(config.mac || {}) }
   const win = { ...(config.win || {}) }
   const nsis = { ...(config.nsis || {}) }
@@ -45,6 +56,9 @@ export function applyReleaseDefaults(config, plan, notes) {
     if (platform.releaseInfo) platform.releaseInfo = withNotes(platform.releaseInfo, notes)
   }
   const templates = artifactTemplates(plan.baseName)
+  // 只提示这次构建用得到的平台。配置里留着别的平台的 Linux 目标或自定义文件名很常见（平时用
+  // electron-builder 本地打 Linux 包，只用 erk 发 macOS 与 Windows），打 macOS / Windows 时不为它们告警。
+  const built = (platform) => !platforms || platforms.includes(platform)
   // kit 只发布 DMG 本身，不发布它的 blockmap（Sparkle 读 appcast，用不到）：不算 blockmap，
   // 省掉打包里最耗时的一步（Intel runner 上约 70 秒）。DMG 文件本身不受影响。
   dmg.writeUpdateInfo = false
@@ -63,7 +77,7 @@ export function applyReleaseDefaults(config, plan, notes) {
   // Linux 只发 AppImage：它是 electron-updater 在 Linux 上能自动更新的格式，也是唯一跨发行版的单文件。
   // 其它 Linux 目标进不了发布附件，还会一起写进更新清单，所以直接按约定覆盖，不留给后面的汇总去报错。
   const others = targetNames(linux.target).filter((name) => name !== 'AppImage')
-  if (others.length) {
+  if (others.length && built('linux')) {
     console.warn(
       `[erk] Linux 只发布 AppImage，已忽略 electron-builder 配置里的其它目标：${others.join('、')}`
     )
@@ -72,16 +86,20 @@ export function applyReleaseDefaults(config, plan, notes) {
   // 消费方常用 ${name} 写模板，它与 kit 用具体包名写出的模板展开后完全相同，不算不一致。
   const sameNaming = (template, expected) =>
     template === expected || template.replaceAll('${name}', plan.baseName) === expected
-  for (const [object, expected] of [
-    [mac, templates.mac],
-    [dmg, templates.mac],
-    [nsis, templates.win],
-    [linux, templates.linux],
+  const sections = { mac, dmg, nsis, linux, appImage }
+  for (const [section, expected] of [
+    ['mac', templates.mac],
+    ['dmg', templates.mac],
+    ['nsis', templates.win],
+    ['linux', templates.linux],
     // 目标级配置的优先级高于平台级：不覆盖的话，消费方给 appImage 设的名字会盖过约定。
-    [appImage, templates.linux]
+    ['appImage', templates.linux]
   ]) {
+    const object = sections[section]
     if (object.artifactName !== undefined && !sameNaming(object.artifactName, expected)) {
-      console.warn(`[erk] artifactName 与 kit 的文件名约定不一致，已按约定覆盖：${expected}`)
+      if (built(PLATFORM_OF_SECTION[section])) {
+        console.warn(`[erk] artifactName 与 kit 的文件名约定不一致，已按约定覆盖：${expected}`)
+      }
     }
     object.artifactName = expected
   }

@@ -248,7 +248,7 @@ npx erk build --mac --arm64
 }
 ```
 
-- **Linux 只发布 AppImage**：它是 `electron-updater` 在 Linux 上能自动更新、又不依赖具体发行版的格式。`electron-builder` 配置里的其它 Linux 目标会被忽略，构建时有提示。
+- **Linux 只发布 AppImage**：它是 `electron-updater` 在 Linux 上能自动更新、又不依赖具体发行版的格式。`electron-builder` 配置里的其它 Linux 目标会被忽略，构建 Linux 目标时有提示；只打 macOS 或 Windows 时，不为这些 Linux 配置提示。
 - **更新清单**：Windows 的两个安装包共用一份 `latest.yml`（`x64` 排在前面），`electron-updater` 按设备架构选择安装包，应用里的版本需要是 6.6.4 或更高（更早的版本在 ARM 设备上会装成 x64，`erk build --win --arm64` 会直接报错）；Linux 的每个架构各有一份（`latest-linux.yml`、`latest-linux-arm64.yml`）。
 - **建议 Linux 使用静态运行时**：在 `electron-builder` 配置里加 `toolsets: { appimage: "1.0.3" }`，打出的 AppImage 不依赖 FUSE2，在 Ubuntu 24.04+、Fedora、Arch 上可以直接启动。
 - **自动更新**：Windows 与 Linux 都由应用里的 `electron-updater` 完成，kit 只负责产出安装包与清单；`initSparkle()` 在这两个平台照旧返回不可用。
