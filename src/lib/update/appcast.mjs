@@ -4,12 +4,14 @@ import { verify } from 'node:crypto'
 import { readFileSync, statSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { isBuildVersion } from '../plan/build-version.mjs'
-import { compareVersions } from '../plan/version-compare.mjs'
+import { compareVersions } from '../shared/versions.mjs'
 import { readZipEntries } from './zip-entries.mjs'
-import { publicKey, validateSigningKeys } from '../sparkle/keys.mjs'
-import { readPlistDict, sameScalar } from '../sparkle/plist.mjs'
+import { publicKey, validateSigningKeys } from '../macos/keys.mjs'
+import { readPlistDict, sameScalar } from '../macos/plist.mjs'
 import { artifactNames } from '../plan/plan.mjs'
-import { ARCHS, prepareSparkleSdk, STABLE_VERSION } from '../sparkle/sparkle-sdk.mjs'
+import { ARCHS } from '../macos/sparkle-pin.mjs'
+import { prepareSparkleSdk } from '../macos/sparkle-sdk.mjs'
+import { STABLE_VERSION } from '../shared/versions.mjs'
 
 /**
  * 更新源里的各个地址。downloadBase 是更新包与发布说明的下载基址：
@@ -149,18 +151,24 @@ export function verifyArchiveSignature(file, signature, key) {
   if (size <= VERIFY_INLINE_LIMIT) {
     return verify(null, readFileSync(file), publicKey(key), Buffer.from(signature, 'base64'))
   }
-  execFileSync(
-    process.execPath,
-    [
-      '-e',
-      VERIFY_CHILD_SCRIPT,
-      file,
-      signature,
-      publicKey(key).export({ type: 'spki', format: 'der' }).toString('base64')
-    ],
-    { stdio: ['ignore', 'ignore', 'pipe'], env: envWithoutPrivateKey() }
-  )
-  return true
+  try {
+    execFileSync(
+      process.execPath,
+      [
+        '-e',
+        VERIFY_CHILD_SCRIPT,
+        file,
+        signature,
+        publicKey(key).export({ type: 'spki', format: 'der' }).toString('base64')
+      ],
+      { stdio: ['ignore', 'ignore', 'pipe'], env: envWithoutPrivateKey() }
+    )
+    return true
+  } catch {
+    // 子进程退出非零（验签不过）或启动失败都算验签失败：execFileSync 抛错时会把整段子进程
+    // 脚本塞进错误消息，这里吞掉它，调用方照常报既定的「EdDSA 签名不符」。
+    return false
+  }
 }
 
 /**
@@ -174,7 +182,11 @@ export function verifyArchiveSignature(file, signature, key) {
  */
 export function validateAppcastText(text, expected, { key } = {}) {
   const file = `appcast-${expected.arch}.xml`
-  if (text.length > 8192) throw new Error(`appcast 过大：${file}`)
+  // 这个上限只是防御不可信文本的提前退出：超长文本不可能是 kit 渲染出的 appcast，先用最便宜的
+  // 长度检查挡掉，避免对无谓的大文本做正则匹配。真正的防线是下面的逐字重建比较与 EdDSA 验签，
+  // 超长与否不影响它们。65536 给「连续提高最低系统版本」留足余量：每次提高都把上一版全部条目
+  // 原样追进这次的 appcast（每条约 800 字符），连续几十次提高后的合法 appcast 仍装得下。
+  if (text.length > 65536) throw new Error(`appcast 过大：${file}`)
   const signedFeed = expected.sparkle?.signedFeed === true
   // 签名块只在 signedFeed 打开时出现，也只能在它打开时出现：未打开时规范格式里没有签名块，
   // 逐字重建自然拒绝多余的块，无需单独检查。
@@ -483,16 +495,23 @@ export function envWithoutPrivateKey(env = process.env) {
 }
 
 /**
- * 用官方 sign_update 签名归档。私钥只走 stdin：不出现在参数、产物、日志或子进程的环境变量中。
- * privateKey 缺省取自环境变量 SPARKLE_PRIVATE_KEY。
+ * 调官方 sign_update 一次的公共样板：私钥只经标准输入传入（不出现在参数、产物、日志或子进程的
+ * 环境变量中），输出按 UTF-8 文本读回。args 是除私钥通道外的命令行参数。
  */
-export function signArchive(file, sdkRoot, { privateKey = process.env.SPARKLE_PRIVATE_KEY } = {}) {
-  return execFileSync(join(sdkRoot, 'bin', 'sign_update'), ['--ed-key-file', '-', '-p', file], {
+function runSignUpdate(sdkRoot, args, privateKey) {
+  return execFileSync(join(sdkRoot, 'bin', 'sign_update'), args, {
     input: `${privateKey}\n`,
     encoding: 'utf8',
     stdio: ['pipe', 'pipe', 'pipe'],
     env: envWithoutPrivateKey()
-  }).trim()
+  })
+}
+
+/**
+ * 用官方 sign_update 签名归档。privateKey 缺省取自环境变量 SPARKLE_PRIVATE_KEY。
+ */
+export function signArchive(file, sdkRoot, { privateKey = process.env.SPARKLE_PRIVATE_KEY } = {}) {
+  return runSignUpdate(sdkRoot, ['--ed-key-file', '-', '-p', file], privateKey).trim()
 }
 
 /**
@@ -501,15 +520,10 @@ export function signArchive(file, sdkRoot, { privateKey = process.env.SPARKLE_PR
  * releaseNotesLinkDictionary：sparkle:edSignature 与 length 属性）。
  */
 function signReleaseNotes(file, sdkRoot, privateKey) {
-  return execFileSync(
-    join(sdkRoot, 'bin', 'sign_update'),
+  return runSignUpdate(
+    sdkRoot,
     ['--ed-key-file', '-', '-p', '--disable-signing-warning', file],
-    {
-      input: `${privateKey}\n`,
-      encoding: 'utf8',
-      stdio: ['pipe', 'pipe', 'pipe'],
-      env: envWithoutPrivateKey()
-    }
+    privateKey
   ).trim()
 }
 
@@ -556,15 +570,10 @@ export function generateAppcast(
     // 就地签发更新源：--disable-signing-warning 让官方工具不重排 XML、不加警告注释，签名的就是
     // kit 渲染出的原始字节。签出来的文件必须与 kit 的规范格式逐字节一致（签名块里的 length
     // 字段与 Ed25519 验签由 validateAppcast 再核对一遍）。
-    execFileSync(
-      join(sdkRoot, 'bin', 'sign_update'),
+    runSignUpdate(
+      sdkRoot,
       ['--ed-key-file', '-', '--disable-signing-warning', appcastPath],
-      {
-        input: `${privateKey}\n`,
-        encoding: 'utf8',
-        stdio: ['pipe', 'pipe', 'pipe'],
-        env: envWithoutPrivateKey()
-      }
+      privateKey
     )
     const signedText = readFileSync(appcastPath, 'utf8')
     const feedSignature = signedText.match(/edSignature: ([A-Za-z0-9+/]{86}==)/)?.[1]

@@ -71,7 +71,7 @@ jobs:
     if: >-
       github.event.pull_request.merged == true &&
       github.event.pull_request.head.repo.full_name == github.repository
-    uses: PZRvm/electron-release-kit/.github/workflows/release.yml@v1.4.0
+    uses: PZRvm/electron-release-kit/.github/workflows/release.yml@v1.6.1
     permissions:
       contents: write
     with:
@@ -81,7 +81,7 @@ jobs:
       SPARKLE_PRIVATE_KEY: ${{ secrets.SPARKLE_PRIVATE_KEY }}
 ```
 
-> **工作流程引用**：`erk init` 預設產生與安裝版本對應的**不可變版本標籤**（如 `@v1.4.0`）：kit 升級後發布流程不會自動跟著變，升級 kit 之後把 `uses:` 行手動改成新版本的標籤即可（`npm ls electron-release-kit` 可查目前版本）。想保持以前的行為（自動跟隨 `v<major>` 標籤移動）請加 `--workflow-ref v1`；kit 版本號不是穩定版（如 `1.4.0-beta.2`）時沒有對應的發布標籤，會退回 `@v<major>` 並列印提醒。已有工作流程裡的 `@v1` 可以保持不變，`v<major>` 標籤仍隨每次發版移動。
+> **工作流程引用**：`erk init` 預設產生與安裝版本對應的**不可變版本標籤**（如 `@v1.6.1`）：kit 升級後發布流程不會自動跟著變，把 `uses:` 行手動改成新版本的標籤即可（`npm ls electron-release-kit` 可查目前版本）。想保持以前的行為（自動跟隨 `v<major>` 標籤移動）請加 `--workflow-ref v1`；kit 版本號不是穩定版（如 `1.4.0-beta.2`）時沒有對應的發布標籤，會退回 `@v<major>` 並列印提醒。已有工作流程裡的 `@v1` 可以保持不變，`v<major>` 標籤仍隨每次發版移動。
 
 常用產生參數（加 `--print` 可先預覽而不寫入檔案）：
 
@@ -148,7 +148,15 @@ CommonJS 專案同樣支援：`const { initSparkle } = require('electron-release
 
 ### 第 5 步：撰寫更新說明並合併 PR 觸發發布
 
-1. 依據 `package.json` 的版本號，建立對應的更新日誌檔案（例如 `1.2.0` 對應 `changelogs/release-notes-v1.2.0.md`）：
+在應用程式的 `package.json` 所在目錄執行發行引導指令。依提示選擇 `patch`、`minor`、`major` 或指定版本，並選擇是否產生同版本的 Markdown。確認後會同步版本號與 npm 鎖定檔。加上 `--print` 可先預覽。
+
+```bash
+npx erk prepare-release
+```
+
+已有說明會直接沿用。若設定 `releaseNotes.strict: false`，可以略過手寫說明，由 kit 提供預設內容。 [發行引導指令](./docs/zh-TW/api.md#prepare-release)
+
+1. 如果手動撰寫發行說明，請按 `package.json` 的版本號命名 Markdown（例如 `1.2.0` 對應 `changelogs/release-notes-v1.2.0.md`）：
 
    ```markdown
    ### 新增功能

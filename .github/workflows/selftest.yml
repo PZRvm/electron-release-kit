@@ -46,7 +46,7 @@ jobs:
   # 用示例应用锁定的 electron-builder 版本校验；不跑安装脚本，所以不会下载 Electron。
   schema:
     needs: paths
-    if: needs.paths.outputs.heavy == 'true'
+    if: needs.paths.outputs.full == 'true'
     name: 发布配置符合 electron-builder 的配置 schema
     runs-on: ubuntu-24.04
     timeout-minutes: 10
@@ -60,11 +60,11 @@ jobs:
           package-manager-cache: false
       - run: npm ci --prefix examples/plain --ignore-scripts --no-audit --no-fund
       - run: npm ci --no-audit --no-fund
-      - run: node --test test/builder-schema.test.mjs
+      - run: node --test test/suites/build/builder-schema.test.mjs
 
   native:
     needs: paths
-    if: needs.paths.outputs.heavy == 'true'
+    if: needs.paths.outputs.full == 'true'
     name: 原生桥冒烟（${{ matrix.arch }} / Electron ${{ matrix.electron }}）
     runs-on: ${{ matrix.os }}
     timeout-minutes: 15
@@ -122,7 +122,7 @@ jobs:
   # 演练不发布任何东西，密钥每次现场生成、用完即弃，仓库里不需要预先配置。
   keys:
     needs: paths
-    if: needs.paths.outputs.heavy == 'true'
+    if: needs.paths.outputs.full == 'true'
     name: 生成演练用的一次性密钥
     runs-on: ubuntu-24.04
     timeout-minutes: 5
@@ -149,7 +149,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           list="repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/artifacts?per_page=100"
-          for id in $(gh api "$list" --paginate --jq '.artifacts[] | select((.name | startswith("installer-")) or .name == "release-assets") | .id'); do
+          for id in $(gh api "$list" --paginate --jq '.artifacts[] | select((.name | startswith("installer-") or startswith("win-only-installer-")) or (.name == "release-assets" or .name == "win-only-release-assets")) | .id'); do
             gh api -X DELETE "repos/$GITHUB_REPOSITORY/actions/artifacts/$id" \
               || echo "::warning::无法删除旧产物 $id（令牌可能没有写权限）"
           done
@@ -157,9 +157,17 @@ jobs:
         run: |
           node cli.mjs keys generate --stdout > "$RUNNER_TEMP/keys.txt"
           pattern='^[A-Za-z0-9+/]{43}=$'
+          # 公钥取第一条、私钥取最后一条：输出格式变化后两条可能取到同一个值或空值，
+          # 在这里立刻拦下并说清楚，别等到演练或升级测试的验签步骤才失败。
+          public=$(grep -m1 -E "$pattern" "$RUNNER_TEMP/keys.txt" || true)
+          private=$(grep -E "$pattern" "$RUNNER_TEMP/keys.txt" | tail -n 1)
+          if [[ -z "$public" || -z "$private" || "$public" == "$private" ]]; then
+            echo "::error::演练密钥解析异常：公钥与私钥必须非空且互不相同，请检查 keys generate --stdout 的输出格式"
+            exit 1
+          fi
           {
-            echo "public=$(grep -m1 -E "$pattern" "$RUNNER_TEMP/keys.txt")"
-            echo "private=$(grep -E "$pattern" "$RUNNER_TEMP/keys.txt" | tail -n 1)"
+            echo "public=$public"
+            echo "private=$private"
           } >> "$GITHUB_OUTPUT"
 
   # 演练只依赖一次性密钥，与单元测试、原生桥冒烟并行：最慢的是 Intel Mac 的打包，越早开工越好。
@@ -189,6 +197,26 @@ jobs:
     secrets:
       SPARKLE_PRIVATE_KEY: ${{ needs.keys.outputs.private }}
 
+  # 只发 Windows 的演练：不传任何 Sparkle 密钥，证明“没配密钥也能走完发布链路”。
+  # 两份演练共用一次运行，通过产物前缀分开上传和汇总。
+  release-win-only:
+    name: 只发 Windows 的发布流程演练（不发布）
+    needs: [keys]
+    uses: ./.github/workflows/release.yml
+    permissions:
+      contents: write
+    with:
+      working-directory: examples/plain
+      # 示例用 file:../.. 链接本仓库，npm 不会替被链接的包安装它自己的依赖，需要单独装一次。
+      install-command: npm ci && npm ci --prefix ../.. --omit=dev
+      build-command: npm run build
+      # 两个 Windows 安装包也各做一次启动冒烟：没有 macOS 目标时这条路径同样要能装、能启动。
+      smoke-command: node scripts/smoke.mjs
+      # 这份配置只声明 Windows 目标；不传公钥输入，也不传私钥机密。
+      kit-config: release-kit.win-only.json
+      artifact-name-prefix: win-only-
+      dry-run: true
+
   # macOS 真实升级测试：装旧版 1.0.0，本地 HTTP 服务提供 1.0.1（试用配置 + 一次性密钥），
   # 演练“发现 → 下载 → EdDSA 验签 → 替换重启”，断言重启后是新版本；
   # 反例一：把更新包改坏一个字节，必须被 Sparkle 拒绝，应用仍是旧版；
@@ -199,7 +227,10 @@ jobs:
   # 私钥只在最后一个阶段交给脚本，不进打包环境。
   upgrade-macos:
     name: macOS 真实升级（1.0.0 → 1.0.1）
-    needs: [keys]
+    needs: [paths, keys]
+    # macOS 升级演练贵（macos-15 全套打包与真实升级）：只在全流程 gate 走——
+    # dev→main 的发版 PR、推送 main、手动触发；发往 dev 的 PR 不跑。
+    if: needs.paths.outputs.full == 'true'
     runs-on: macos-15
     timeout-minutes: 60
     env:
@@ -250,7 +281,7 @@ jobs:
   upgrade-windows-build:
     name: Windows ${{ matrix.arch }} 升级测试安装包（${{ matrix.version }}）
     needs: paths
-    if: needs.paths.outputs.heavy == 'true'
+    if: needs.paths.outputs.full == 'true'
     runs-on: ${{ matrix.os }}
     timeout-minutes: 25
     strategy:
@@ -318,7 +349,7 @@ jobs:
   upgrade-linux:
     name: linux-${{ matrix.arch }} 真实升级（electron-updater）
     needs: paths
-    if: needs.paths.outputs.heavy == 'true'
+    if: needs.paths.outputs.full == 'true'
     runs-on: ${{ matrix.os }}
     timeout-minutes: 35
     strategy:

@@ -4,7 +4,9 @@ import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { loadBuilderConfig } from '../config/builder-config.mjs'
 import { loadKitConfig, resolveBaseName, resolveRepository } from '../config/config.mjs'
-import { resolveElectronHeaders, STABLE_VERSION } from '../sparkle/sparkle-sdk.mjs'
+import { resolveElectronHeaders } from '../macos/electron-headers.mjs'
+import { STABLE_VERSION } from '../shared/versions.mjs'
+import { readManifest } from './manifest.mjs'
 
 export const CHECKSUMS_FILE = 'SHA256SUMS.txt'
 export const ARTIFACT_PLATFORM = { darwin: 'mac', win32: 'win', linux: 'linux' }
@@ -16,6 +18,23 @@ export function readPackage(projectDir = process.cwd()) {
   }
   if (typeof pkg.name !== 'string' || !pkg.name) throw new Error('package.json 缺少 name')
   return pkg
+}
+
+/**
+ * 读取构建清单，并给出与它一致的计划。
+ * 试用构建允许应用版本与 package.json 不同，产物文件名以清单记录的实际版本为准。
+ */
+export function loadBuiltPlan(plan, platform, arch) {
+  const manifest = readManifest(plan.outDir, platform, arch)
+  if (manifest.version === plan.version) return { manifest, plan }
+  return {
+    manifest,
+    plan: {
+      ...plan,
+      version: manifest.version,
+      artifacts: artifactNames(manifest.baseName, manifest.version)
+    }
+  }
 }
 
 /**

@@ -19,8 +19,10 @@ import { join } from 'node:path'
 import { spawnSync } from 'node:child_process'
 import { parseAppcast, validateAppcast, validateAppcastText } from '../update/appcast.mjs'
 import { artifactNames, installerOf, targetArtifacts } from '../plan/plan.mjs'
-import { STABLE_VERSION, hashFile } from '../sparkle/sparkle-sdk.mjs'
+import { STABLE_VERSION } from '../shared/versions.mjs'
+import { hashFile } from '../shared/file-hash.mjs'
 import { TARGETS } from '../config/config.mjs'
+import { GH_TIMEOUT_MS } from './github-release.mjs'
 
 const yaml = () => createRequire(import.meta.url)('js-yaml')
 
@@ -61,6 +63,8 @@ function previousText(api, repository, assets, name) {
 
 /** 下载上一版的二进制附件（gh release download）。run 可以在测试里替换。 */
 function downloadBinary({ repository, tag, name, outDir, run = spawnSync }) {
+  // 与 github-release 的 gh 调用同一超时纪律：安装包可能几百 MB，给上传同级的时限。
+  // 没有超时的话，网络一卡住整个汇总任务会一直挂着，直到被平台终止。
   const result = run(
     'gh',
     [
@@ -74,7 +78,7 @@ function downloadBinary({ repository, tag, name, outDir, run = spawnSync }) {
       '--dir',
       outDir
     ],
-    { encoding: 'utf8' }
+    { encoding: 'utf8', timeout: GH_TIMEOUT_MS.upload }
   )
   if (result.status !== 0) {
     throw new Error(`上一版附件下载失败：${name}（${result.stderr || result.error}）`)
@@ -117,6 +121,146 @@ function assertCarriedChannel(text, file, installers) {
   return data.version
 }
 
+/**
+ * 按停发 / 提高分好类的上一版产物：prepareCarryover 与 carryoverForValidation 的公共内核。
+ * 停发 / 提高的分类、上一版附件的定位与一致性核对（appcast 与更新 ZIP 同版、清单条目的 SHA-512、
+ * 提高路径的规范格式校验）只有一种正确做法，两条路径必须共用它，改一处即可。
+ * download 给出时（汇总路径）把二进制附件下载到指定目录；安装包的条目核对带着下载好的那一份，
+ * 当场对 SHA-512。不给时（校验路径）不下载，只记下附件在上一版 Release 里的样子。
+ * 返回 null 表示没有要带的东西；否则返回：
+ *   mac        停发的 macOS 架构：appcast 名与原文、更新 ZIP 附件、版本、appcast 的核对依据
+ *   flat       停发的 Windows / Linux 架构（保持 dropped 的顺序）：附件、版本、更新清单条目
+ *   channels   更新清单文件名到 { target, text, entries } 的映射，entries 保持 dropped 的顺序
+ *   installers 全部安装包的附件名（assertCarriedChannel 用它核对整份带进来的清单）
+ *   raised     提高最低系统版本的架构：appcast 要追加的上一版条目，键是架构
+ */
+async function classifyCarryover({ api, repository, compatibility, plan, download }) {
+  const { previous, dropped = [], raised = [] } = compatibility
+  if (!previous || (!dropped.length && !raised.length)) return null
+  const assets = compatibility.previousRelease?.assets || []
+  const textOf = (name) => previousText(api, repository, assets, name)
+
+  const mac = []
+  for (const id of dropped.filter((target) => target.startsWith('mac-'))) {
+    const arch = id.slice(4)
+    const { asset: zip, version } = carriedBinaryOf(assets, plan.baseName, {
+      platform: 'darwin',
+      arch
+    })
+    const appcastName = `appcast-${arch}.xml`
+    const text = textOf(appcastName)
+    const { expectation } = parseAppcast(text, arch)
+    if (expectation.version !== version) {
+      throw new Error(
+        `上一版的 ${appcastName}（v${expectation.version}）与更新 ZIP（${zip.name}）不是同一个版本，无法带进这次发布`
+      )
+    }
+    mac.push({
+      arch,
+      appcastName,
+      text,
+      zip,
+      version,
+      expectation,
+      // 汇总路径下载好的那一份；校验路径是 undefined。
+      zipPath: download?.(zip.name)
+    })
+  }
+
+  const installers = new Set()
+  const flat = []
+  const channels = new Map()
+  for (const id of dropped.filter((target) => !target.startsWith('mac-'))) {
+    const target = TARGETS.find((item) => item.id === id)
+    const { asset, version } = carriedBinaryOf(assets, plan.baseName, target)
+    const file = targetArtifacts(artifactNames(plan.baseName, version), target).latest
+    if (!channels.has(file)) channels.set(file, { target, text: textOf(file), entries: [] })
+    const channel = channels.get(file)
+    const entry = await carriedEntryOf(channel.text, asset.name, download?.(asset.name))
+    channel.entries.push(entry)
+    installers.add(asset.name)
+    flat.push({ asset, version, entry })
+  }
+
+  // 提高最低系统版本的 macOS 架构：appcast 追加上一版的全部条目（原文），供旧系统上的客户端挑到。
+  // 手头只有文本、没有上一版的更新包：核对它是 kit 的规范格式（每一条的字段重渲染后逐字相同），
+  // 签过名的再验更新源自己的 EdDSA 签名。
+  const raisedItems = {}
+  for (const { target } of raised) {
+    const arch = target.slice(4)
+    const text = textOf(`appcast-${arch}.xml`)
+    const { items, expectation } = parseAppcast(text, arch)
+    validateAppcastText(text, expectation, { key: process.env.SPARKLE_PUBLIC_ED_KEY })
+    raisedItems[arch] = items.join('\n')
+  }
+  return { mac, installers, flat, channels, raised: raisedItems }
+}
+
+/**
+ * 放行后的过渡：把上一版的东西带进这次发布。
+ * compatibility 是 checkCompatibility 的结果（previous/previousRelease/dropped/raised），targets 是这次声明的目标。
+ * 返回 null 表示没有要带的东西；否则返回 { carried, items, entries, carriedDir }：
+ *   carried    已复制进输出目录的上一版附件，每项记下它来自哪一版（from）：{ name, from }
+ *   items      提高最低系统版本的架构：appcast 要追加的上一版条目（原文），键是架构
+ *   entries    停发的 Windows 架构：并进这次 latest.yml 的上一版条目，键是清单文件名
+ */
+export async function prepareCarryover({
+  api,
+  repository,
+  compatibility,
+  targets,
+  plan,
+  staging,
+  run
+}) {
+  // 先做不涉及 I/O 的判断：没有要带的东西时不建暂存目录（内核里还有同一道判断，供校验路径用）。
+  const { previous, dropped = [], raised = [] } = compatibility
+  if (!previous || (!dropped.length && !raised.length)) return null
+  if (!compatibility.previousRelease) {
+    throw new Error('上一版 Release 的附件不可见，无法准备过渡产物')
+  }
+  mkdirSync(staging, { recursive: true })
+  const classified = await classifyCarryover({
+    api,
+    repository,
+    compatibility,
+    plan,
+    download: (name) =>
+      downloadBinary({ repository, tag: compatibility.previous, name, outDir: staging, run })
+  })
+  const result = { carried: [], items: classified.raised, entries: {}, carriedDir: staging }
+
+  // 停发的 macOS 架构：appcast 与更新 ZIP 落进暂存目录，用公钥验 EdDSA 签名与逐字规范格式。
+  // appcast 可能带着更早的条目（之前提高过最低系统版本）：每一条都核对过是 kit 渲染的原文才带。
+  for (const { appcastName, text, zip, version, expectation, zipPath } of classified.mac) {
+    writeFileSync(join(staging, appcastName), text)
+    if (zip.size !== undefined && statSync(zipPath).size !== zip.size) {
+      throw new Error(`带进来的更新 ZIP 与上一版附件大小不符：${zip.name}`)
+    }
+    validateAppcast(staging, expectation, { key: process.env.SPARKLE_PUBLIC_ED_KEY })
+    result.carried.push({ name: appcastName, from: version }, { name: zip.name, from: version })
+  }
+
+  // 停发的 Windows / Linux 架构：安装包已由内核下载并当场核对过 SHA-512，这里只记账。
+  for (const { asset, version } of classified.flat) {
+    result.carried.push({ name: asset.name, from: version })
+  }
+  for (const [file, { target, text, entries }] of classified.channels) {
+    if (targets.some((current) => sharesChannel(current, target))) {
+      // 这次还有别的架构在用这份清单：停发架构的条目并进去（见 update-assets 的合并）。
+      result.entries[file] = { file, entries }
+      continue
+    }
+    // 这次没有谁再用它：整份原样带进来，老客户端照旧读到自己的清单。
+    writeFileSync(join(staging, file), text)
+    result.carried.push({
+      name: file,
+      from: assertCarriedChannel(text, file, classified.installers)
+    })
+  }
+  return result
+}
+
 /** 附件在 GitHub 上的样子：大小一定有，sha256 digest 要看 GitHub 给没给。 */
 const remoteDigestOf = (asset) => ({
   size: asset.size,
@@ -125,98 +269,54 @@ const remoteDigestOf = (asset) => ({
   })
 })
 
-/** 下载并验证过渡产物。 */
-export function prepareCarryover(options) {
-  return collectCarryover(options, options.staging)
-}
+/**
+ * 校验路径用的过渡信息（erk checksums / publish 直接面对已汇总目录时）：带进来的附件名单，
+ * 以及每份附件在上一版 Release 里的样子（expect，validateUpdateAssets 据此核对目录里的那一份）、
+ * 并进 Windows 清单的条目、appcast 要追加的上一版条目。不下载二进制附件。
+ * expect 有三种：{ text } 是文本附件的原文；{ size, sha256?, sha512? } 是安装包；
+ * { size, ed25519 } 是更新 ZIP（enclosure 的大小与 EdDSA 签名）。
+ */
+export async function carryoverForValidation({
+  api,
+  repository,
+  compatibility,
+  plan,
+  targets = []
+}) {
+  const classified = await classifyCarryover({ api, repository, compatibility, plan })
+  if (!classified) return null
+  const carried = { carried: [], items: classified.raised, entries: {} }
 
-/** 只读取上一版的文本附件，给汇总后的目录校验提供预期值。 */
-export function carryoverForValidation(options) {
-  return collectCarryover(options)
-}
-
-async function collectCarryover(
-  { api, repository, compatibility, targets = [], plan, run },
-  staging
-) {
-  const { previous, previousRelease, dropped = [], raised = [] } = compatibility
-  if (!previous || (!dropped.length && !raised.length)) return null
-  if (staging && !previousRelease) {
-    throw new Error('上一版 Release 的附件不可见，无法准备过渡产物')
-  }
-  const assets = previousRelease?.assets || []
-  const textOf = (name) => previousText(api, repository, assets, name)
-  const download = (name) =>
-    downloadBinary({ repository, tag: previous, name, outDir: staging, run })
-  const result = { carried: [], items: {}, entries: {}, ...(staging && { carriedDir: staging }) }
-  if (staging) mkdirSync(staging, { recursive: true })
-
-  // 停发的 macOS 架构：保留同一版本的 appcast 和更新 ZIP。
-  for (const id of dropped.filter((target) => target.startsWith('mac-'))) {
-    const arch = id.slice(4)
-    const { asset, version } = carriedBinaryOf(assets, plan.baseName, { platform: 'darwin', arch })
-    const appcastName = `appcast-${arch}.xml`
-    const text = textOf(appcastName)
-    const { expectation } = parseAppcast(text, arch)
-    if (expectation.version !== version) {
-      throw new Error(
-        `上一版的 ${appcastName}（v${expectation.version}）与更新 ZIP（${asset.name}）不是同一个版本，无法带进这次发布`
-      )
-    }
-    const appcast = { name: appcastName, from: version }
-    const zip = { name: asset.name, from: version }
-    if (staging) {
-      writeFileSync(join(staging, appcastName), text)
-      const zipPath = download(asset.name)
-      if (asset.size !== undefined && statSync(zipPath).size !== asset.size) {
-        throw new Error(`带进来的更新 ZIP 与上一版附件大小不符：${asset.name}`)
+  // 停发的 macOS 架构：文本附件记原文；更新 ZIP 记 enclosure 的大小与 EdDSA 签名（还有 GitHub 给的附件大小）。
+  for (const { appcastName, text, zip, version, expectation } of classified.mac) {
+    carried.carried.push(
+      { name: appcastName, from: version, expect: { text } },
+      {
+        name: zip.name,
+        from: version,
+        expect: { ...remoteDigestOf(zip), ed25519: expectation.signature }
       }
-      validateAppcast(staging, expectation, { key: process.env.SPARKLE_PUBLIC_ED_KEY })
-    } else {
-      appcast.expect = { text }
-      zip.expect = { ...remoteDigestOf(asset), ed25519: expectation.signature }
-    }
-    result.carried.push(appcast, zip)
+    )
   }
 
-  // Windows / Linux 的安装包由上一版更新清单给出摘要，清单有的合并、有的原样保留。
-  const installers = new Set()
-  const channels = new Map()
-  for (const id of dropped.filter((target) => !target.startsWith('mac-'))) {
-    const target = TARGETS.find((item) => item.id === id)
-    const { asset, version } = carriedBinaryOf(assets, plan.baseName, target)
-    const file = targetArtifacts(artifactNames(plan.baseName, version), target).latest
-    if (!channels.has(file)) channels.set(file, { target, text: textOf(file), entries: [] })
-    const channel = channels.get(file)
-    const entry = await carriedEntryOf(channel.text, asset.name, staging && download(asset.name))
-    channel.entries.push(entry)
-    installers.add(asset.name)
-    result.carried.push({
+  // 停发的 Windows / Linux 架构：安装包记上一版更新清单条目里的大小与 SHA-512。
+  for (const { asset, version, entry } of classified.flat) {
+    carried.carried.push({
       name: asset.name,
       from: version,
-      ...(!staging && { expect: { size: entry.size ?? asset.size, sha512: entry.sha512 } })
+      expect: { size: entry.size ?? asset.size, sha512: entry.sha512 }
     })
   }
-  for (const [file, { target, text, entries }] of channels) {
+  for (const [file, { target, text, entries }] of classified.channels) {
     if (targets.some((current) => sharesChannel(current, target))) {
-      result.entries[file] = { file, entries }
+      carried.entries[file] = { file, entries }
       continue
     }
-    if (staging) writeFileSync(join(staging, file), text)
-    result.carried.push({
+    carried.carried.push({
       name: file,
-      from: assertCarriedChannel(text, file, installers),
-      ...(!staging && { expect: { text } })
+      from: assertCarriedChannel(text, file, classified.installers),
+      expect: { text }
     })
   }
-
-  // 提高最低系统版本时保留上一版 appcast 的全部条目，旧系统仍能找到兼容版本。
-  for (const { target } of raised) {
-    const arch = target.slice(4)
-    const text = textOf(`appcast-${arch}.xml`)
-    const { items, expectation } = parseAppcast(text, arch)
-    validateAppcastText(text, expectation, { key: process.env.SPARKLE_PUBLIC_ED_KEY })
-    result.items[arch] = items.join('\n')
-  }
-  return result
+  return carried
 }

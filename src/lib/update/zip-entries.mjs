@@ -18,18 +18,29 @@ export function readZipEntries(file, matcher) {
     const tailSize = Math.min(size, 65558)
     const tail = Buffer.alloc(tailSize)
     readSync(fd, tail, 0, tailSize, size - tailSize)
-    // 从后往前找 EOCD（ZIP 注释最长 65535 字节）。
+    // 从后往前找 EOCD（ZIP 注释最长 65535 字节）。找到的第一个签名必须就是文件末尾的 EOCD：
+    // 它的注释长度字段要与 EOCD 之后的实际剩余字节数一致，否则是伪造或损坏的结尾，fail-closed。
     let eocd = -1
     for (let i = tail.length - 22; i >= 0; i--) {
-      if (tail.readUInt32LE(i) === EOCD) {
-        eocd = i
-        break
+      if (tail.readUInt32LE(i) !== EOCD) continue
+      if (tail.readUInt16LE(i + 20) !== tail.length - i - 22) {
+        throw new Error('ZIP 中央目录损坏：EOCD 的注释长度与实际剩余字节数不符')
       }
+      eocd = i
+      break
     }
     if (eocd === -1) throw new Error('不是 ZIP 文件（找不到中央目录结尾）')
     const count = tail.readUInt16LE(eocd + 10)
     const cdSize = tail.readUInt32LE(eocd + 12)
     const cdOffset = tail.readUInt32LE(eocd + 16)
+    // EOCD 的任一 32 位字段是 0xFFFFFFFF 表示 zip64 归档：本工具只读普通 ZIP。
+    if (cdSize === 0xffffffff || cdOffset === 0xffffffff) {
+      throw new Error('不支持 zip64 格式的 ZIP 文件')
+    }
+    // 中央目录大小以文件大小为上限：字段被伪造到最大 4 GiB 时不再尝试同等大小的分配。
+    if (cdSize > size) {
+      throw new Error(`ZIP 中央目录损坏：中央目录大小 ${cdSize} 超过文件大小 ${size}`)
+    }
     const central = Buffer.alloc(cdSize)
     readSync(fd, central, 0, cdSize, cdOffset)
     const entries = {}

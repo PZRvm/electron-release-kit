@@ -9,17 +9,13 @@ import { patchExecutableUuid } from './mac-uuid.mjs'
 import { writeManifest } from '../plan/manifest.mjs'
 import { artifactNames, resolvePlan } from '../plan/plan.mjs'
 import { readReleaseNotes } from '../update/release-notes.mjs'
-import {
-  buildBridge,
-  cacheDir,
-  kitVersion,
-  prepareElectronHeaders,
-  prepareSparkleSdk,
-  readInstalledElectron,
-  sparklePin
-} from '../sparkle/sparkle-sdk.mjs'
-import { ED_KEY } from '../sparkle/keys.mjs'
-import { compareVersions } from '../plan/version-compare.mjs'
+import { buildBridge } from '../macos/native-bridge.mjs'
+import { cacheDir, kitVersion } from '../shared/kit.mjs'
+import { prepareElectronHeaders, readInstalledElectron } from '../macos/electron-headers.mjs'
+import { prepareSparkleSdk } from '../macos/sparkle-sdk.mjs'
+import { sparklePin } from '../macos/sparkle-pin.mjs'
+import { ED_KEY } from '../macos/keys.mjs'
+import { compareVersions } from '../shared/versions.mjs'
 
 export const ARCH_BY_NUMBER = { 1: 'x64', 3: 'arm64' }
 // 更新策略默认值：只做用户主动检查，不自动检查、下载或安装。可用 sparkle.infoPlist 覆盖。

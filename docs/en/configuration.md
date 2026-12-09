@@ -15,7 +15,7 @@ For local trial builds or dry-runs, you can also point `ERK_KIT_CONFIG` to an al
 
 The same goes for the electron-builder config this guide refers to (`electron-builder.yml`, the `build` field of `package.json`, and so on): a config given to `erk build --config <file>` can be reused by the later `erk mac-artifacts` / `erk artifact-list` calls through the same `--config` argument or the `ERK_BUILDER_CONFIG` environment variable. Without it, electron-builder's own lookup order applies (the `build` field of `package.json` first, then files such as `electron-builder.yml`).
 
-**Concurrent builds in the same checkout (requires 1.4.0 or later)**: `erk build --build-id <id>` puts this build's artifacts into an exclusive subdirectory of the output directory (e.g. `dist/build-1/`), so two builds running in parallel (e.g. one for macOS, one for Windows) do not overwrite each other; the follow-up `erk mac-artifacts` / `erk artifact-list` use the same `--build-id` to find that build's artifacts. The id may contain letters, digits, `-`, `_`, `.` (starting with a letter or digit, up to 64 characters). On a case-insensitive filesystem, IDs that differ only in letter case, such as `Build` and `build`, address the same directory. Without `--build-id` the behavior is exactly as before.
+**Concurrent builds in the same checkout (requires 1.4.0 or later)**: `erk build --build-id <id>` puts this build's artifacts into an exclusive subdirectory of the output directory (e.g. `dist/build-1/`), so two builds running in parallel (e.g. one for macOS, one for Windows) do not overwrite each other; the follow-up `erk mac-artifacts` / `erk artifact-list` use the same `--build-id` to find that build's artifacts. The id may contain letters, digits, `-`, `_`, `.` (starting with a letter or digit, up to 64 characters); it must not be a Windows reserved device name (con, prn, aux, nul, com1–9, lpt1–9) and must not end with a period. Without `--build-id` the behavior is exactly as before. On a case-insensitive file system, build IDs that differ only by case resolve to the same directory.
 
 **Supported config formats (requires 1.4.0 or later)**: the kit reuses electron-builder's own config loader from your project, so `extends` inheritance, JSON5, TOML, TypeScript configs, and factory functions all work, and the effective config the kit reads is identical to what packaging actually uses. Two caveats: `.toml` needs the `toml` package, which electron-builder 26.x does not bundle (install it in your project); when the merged config contains function values (e.g. hook functions in a JS parent config via `extends`) and the config file is not a JS module, the kit's generated release config cannot preserve them and fails with an explicit error—write hooks as module path strings instead. When electron-builder is not installed in the project (e.g. before `npm install`), the kit falls back to its built-in loader: only yml/yaml/json/js/cjs/mjs, with explicit errors on `extends` and the newer formats.
 
@@ -79,7 +79,7 @@ At the start of `erk build` the kit checks the major versions of your dependenci
 
 | Dependency                     | Supported range                     | Verified versions                                         | Notes                                                                                                     |
 | ------------------------------ | ----------------------------------- | --------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
-| Node.js (build machine)        | ≥ 20                                | 22 (CI), 26                                               | The version gate and friends use only Node built-ins, so they run before `npm ci`                         |
+| Node.js (build machine)        | ≥ 20                                | 22 (CI), 26                                               | The version gate and similar commands use only Node built-ins, so they run before `npm ci`                |
 | electron-builder               | 26.x                                | 26.18.0                                                   | Other majors may format packaging config or update manifests differently than the kit expects             |
 | Electron                       | 33 – 45                             | 33, 45 (native bridge load smoke); 45.3.0 (full pipeline) | The bridge is compiled against pinned headers, decoupled from the Electron version                        |
 | electron-updater (in your app) | ≥ 6.6.4 when publishing `win-arm64` | 6.6.4                                                     | Older versions install the x64 package on ARM devices; `erk build --win --arm64` fails with a clear error |
@@ -101,12 +101,14 @@ At the start of `erk build` the kit checks the major versions of your dependenci
 | `strict`    | `true`                                      | When `true`, missing notes fail fast at the version gate; when `false`, falls back to a default note linking to the Releases page |
 | `maxLength` | `12000`                                     | Maximum allowed length of release notes (positive integer)                                                                        |
 
+Use `npx erk prepare-release` to reuse or generate notes under the same path template. To make handwritten notes optional, set `releaseNotes.strict` to `false` in the app's configuration and skip the notes when prompted.
+
 ### `releaseInputs` · Version Bump Input Scope
 
 | Field    | Default                                           | Description                                                                                                                                                                                                                                                                                                              |
 | -------- | ------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `paths`  | `[]`                                              | Allowlist of packaging input paths, relative to the repository root; empty means every repository file except `ignore`. Change detection covers the whole repository (in a monorepo, a changed shared package or root lockfile must trigger a release too); list an app's own inputs here to scope detection to that app |
-| `ignore` | `["**/*.md", "docs/**", ".github/**", "LICENSE"]` | If the version tag already exists and only these paths changed, the build & release are skipped                                                                                                                                                                                                                          |
+| `ignore` | `["**/*.md", "docs/**", ".github/**", "LICENSE"]` | If the version tag already exists and only these paths changed, the change is treated as docs-only and the build & release are skipped                                                                                                                                                                                   |
 
 ### `artifacts` · Naming & Version Overrides
 
@@ -130,9 +132,9 @@ At the start of `erk build` the kit checks the major versions of your dependenci
 | ----------------------- | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `bridge`                | `""`     | Path to a custom Objective-C bridge source file (`.m`, relative to the app dir); empty uses the kit's minimal bridge                                                                                                                                                                                                                                |
 | `deploymentTarget`      | `"13.0"` | Minimum macOS version (e.g. `13.0`). The effective value is the highest of three — the minimum system version the app itself declares (set by Electron), this setting, and the kit's floor (13.0) — and that one value goes into the clang flags, `Info.plist`, and the appcast                                                                     |
-| `patchExecutableUUID`   | `true`   | Derives a deterministic `LC_UUID` from `appId` so ad-hoc signed updates preserve macOS Local Network permissions                                                                                                                                                                                                                                    |
+| `patchExecutableUUID`   | `true`   | Derives a deterministic `LC_UUID` from `appId`, so ad-hoc signed updates keep permissions like macOS Local Network across version upgrades                                                                                                                                                                                                          |
 | `localizedDisplayNames` | `{}`     | Writes localized app names into `*.lproj/InfoPlist.strings`, e.g. `{ "en": "Example App", "zh_CN": "示例应用" }`                                                                                                                                                                                                                                    |
-| `infoPlist`             | `{}`     | Adds or overrides Sparkle `Info.plist` keys (string/boolean/number); `SUPublicEDKey`, `SUFeedURL`, and `LSMinimumSystemVersion` are reserved; `SURequireSignedFeed` is managed by `signedFeed` and cannot be set manually; with `signedFeed` on, `SUVerifyUpdateBeforeExtraction` cannot be `false` either                                          |
+| `infoPlist`             | `{}`     | Adds or overrides `Info.plist` keys (string/boolean/number); `SUPublicEDKey`, `SUFeedURL`, and `LSMinimumSystemVersion` are reserved; `SURequireSignedFeed` is managed by `signedFeed` and cannot be set manually; with `signedFeed` on, `SUVerifyUpdateBeforeExtraction` cannot be `false` either                                                  |
 | `headers`               | `"kit"`  | Electron headers strategy for compiling the native bridge; see [Electron Headers Strategy](./how-it-works.md#electron-headers-strategy)                                                                                                                                                                                                             |
 | `loadSmoke`             | `"warn"` | Post-pack bridge load test on the built `.app`: `warn` \| `required` \| `off`                                                                                                                                                                                                                                                                       |
 | `allowInsecureFeed`     | `false`  | Allows non-HTTPS `SPARKLE_FEED_URL` (e.g. `http://127.0.0.1`) at build time; only for [Local Update Debugging](./faq.md#local-update-debugging-guide)                                                                                                                                                                                               |
@@ -195,11 +197,11 @@ The built-in bridge is intentionally minimal: it uses Sparkle's standard `SPUSta
 }
 ```
 
-The kit still downloads and verifies the Sparkle SDK & headers, compiles and links `Cocoa` + `Sparkle`, embeds `Sparkle.framework`, updates `Info.plist`, and signs the bundle. The compiled binary is placed at `Contents/Resources/sparkle/bridge.node`, and post-pack smoke testing only checks that Electron can load it.
+The kit still downloads and verifies the Sparkle SDK & headers, compiles and links `Cocoa` + `Sparkle`, embeds `Sparkle.framework`, updates `Info.plist`, and signs the bundle. The compiled binary is placed at `Contents/Resources/sparkle/bridge.node`, and post-pack smoke testing only checks that Electron can load it, with no restriction on exported symbols.
 
 ### 5. Local Trial Builds (Testing Upgrade from Old to New)
 
-To build two temporary versions pointing at a local HTTP update server, create a separate config file such as `release-kit.trial.json` (do not commit to production):
+When you need temporary old and new installers that point at a local HTTP update server, create a separate config file such as `release-kit.trial.json` (do not commit it to the production release config):
 
 ```json
 {
@@ -215,7 +217,7 @@ To build two temporary versions pointing at a local HTTP update server, create a
 }
 ```
 
-Point `ERK_KIT_CONFIG` to it during packaging. `SPARKLE_FEED_URL` changes the feed the app reads; `SPARKLE_DOWNLOAD_URL` also points the asset URLs inside the appcast (update archive and release notes) at the local server — changing only the former means the app fetches the appcast locally and then downloads a version that does not exist from GitHub:
+Point `ERK_KIT_CONFIG` to it during packaging. `SPARKLE_FEED_URL` changes the feed the app reads; `SPARKLE_DOWNLOAD_URL` also points the asset URLs inside the appcast (update archive and release notes) at the local server — changing only the former means the app fetches the appcast locally and then downloads from GitHub a version that does not exist:
 
 ```bash
 ERK_KIT_CONFIG=./release-kit.trial.json \
@@ -224,7 +226,7 @@ SPARKLE_DOWNLOAD_URL="http://127.0.0.1:8787" \
 npx erk build --mac --arm64
 ```
 
-When `allowVersionOverride` is enabled, manifests, appcasts, and release notes use the app's actual version (e.g. via `extraMetadata.version`).
+When `allowVersionOverride` is enabled, manifests, appcasts, and release notes use the version the app actually writes (e.g. via `extraMetadata.version`).
 
 ### 6. No Intel Mac Support: Ship Apple Silicon and Windows Only
 
@@ -262,7 +264,7 @@ List the targets to build in `targets` (the following targets require 1.3.0 or l
 }
 ```
 
-- **Release notes stay a release asset**: the afterPack hook writes them into every platform's output directory, so they do not depend on the macOS finalization step; their content must be identical across platforms.
+- **Release notes stay a release asset**: the afterPack hook writes them into every platform's output directory, so they do not depend on the macOS finalization step; their content must be word-for-word identical across platforms.
 - **Without macOS**: the Release has no `.dmg`, `.zip`, or `appcast-*.xml`, and `initSparkle()` keeps reporting unavailable on Windows / Linux.
 - **Check before dropping an architecture**: users who installed an older build for that architecture will no longer receive updates.
 
@@ -270,7 +272,7 @@ List the targets to build in `targets` (the following targets require 1.3.0 or l
 
 The kit verifies "the update source baked into the app = where this release actually publishes" in two ways:
 
-- **Built-artifact check (requires 1.4.0 or later)**: every Windows / Linux build job reads `resources/app-update.yml` from `win-unpacked` / `linux-unpacked` in `erk artifact-list` (electron-builder writes the first `publish` provider there, and the app will look for updates there) and compares it with the release plan. A mismatch or a missing file fails the build instead of being silently passed.
+- **Built-artifact check (requires 1.4.0 or later)**: every Windows / Linux build job reads `resources/app-update.yml` from `win-unpacked` / `linux-unpacked` in `erk artifact-list` (electron-builder writes the first `publish` provider there, and the app will look for updates there) and compares it with the release plan. A mismatch or a missing file fails the build instead of passing silently.
 - **Private repositories are rejected explicitly (requires 1.4.0 or later)**: `erk collect` queries the repository's visibility (read access only). A private repository cannot serve auto-updates: the update sources of Sparkle and electron-updater are public download URLs (`…/releases/latest/download/<file>`) that return 404 on private repositories, so installed clients would never receive an update; baking an access token into the update source would ship it inside every installer. Dry runs are rejected the same way.
 
 ### 10. Build numbers for macOS packages
@@ -295,7 +297,7 @@ buildNumber: '7' # CFBundleVersion becomes "<version>.<buildNumber>": 1.2.3.7
 
 ## Workflow Inputs & Secrets
 
-The reusable workflow `PZRvm/electron-release-kit/.github/workflows/release.yml@<ref>` accepts: the ref may be the moving `v<major>` tag (e.g. `@v1`) or the immutable version tag created at release time (e.g. `@v1.4.0`). `erk init` defaults to the latter (falling back to `@v<major>` with a notice when the kit version is not a stable release); pass `--workflow-ref` to choose explicitly. The moving tag follows the latest minor on each release; the immutable tag must be updated manually after upgrading the kit (migration notes in the README, step 2). `workflow-check` only checks the major version, so both refs pass.
+The reusable workflow `PZRvm/electron-release-kit/.github/workflows/release.yml@<ref>` supports the following inputs. The ref may be the moving `v<major>` tag (e.g. `@v1`) or the immutable version tag created at release time (e.g. `@v1.6.1`). `erk init` defaults to the latter (falling back to `@v<major>` with a notice when the kit version is not a stable release); pass `--workflow-ref` to choose explicitly. The moving tag follows the latest minor on each release; the immutable tag must be updated manually after upgrading the kit (migration notes in the README, step 2). `workflow-check` only checks the major version, so both refs pass.
 
 ### Required Inputs & Secrets
 
@@ -321,7 +323,7 @@ Leave both empty when `targets` has no macOS target. If a macOS target is declar
 | `windows-certificate`          | Windows  | Base64 of the p12 certificate, injected as `WIN_CSC_LINK` into the Windows / Linux packaging step |
 | `windows-certificate-password` | Windows  | Certificate password (`WIN_CSC_KEY_PASSWORD`)                                                     |
 
-Leave them empty for ad-hoc signing on macOS and no signing on Windows. Each certificate is only injected into its own platform's packaging step.
+Leave them empty for ad-hoc signing on macOS and no signing on Windows. Each certificate is only injected into its own platform's packaging step and is invisible to the others.
 
 Windows update verification also depends on the publisher: put the certificate's publisher into `publish.publisherName` (an array) so it lands in `app-update.yml` and electron-updater verifies the installer's Authenticode signature on update; without it that step is skipped. For what a self-signed certificate can and cannot do (it fails Gatekeeper / SmartScreen) and where `win.signtoolOptions.publisherName` belongs, see the [FAQ](./faq.md#can-a-self-signed-certificate-verify-the-signing-pipeline).
 
@@ -335,6 +337,7 @@ Windows update verification also depends on the publisher: put the certificate's
 | `node-cache`           | `"npm"`              | Dependency cache mode for `actions/setup-node`. Searches from the app directory up to the repository root. An empty mode or missing lockfile skips dependency caching                                                                                                                                                                                                                                              |
 | `working-directory`    | `"."`                | Directory of the Electron app (for monorepos)                                                                                                                                                                                                                                                                                                                                                                      |
 | `output-directory`     | `"dist"`             | Output directory of `electron-builder`                                                                                                                                                                                                                                                                                                                                                                             |
+| `artifact-name-prefix` | `""`                 | Prefix for workflow artifacts. Give each call a distinct prefix, such as `win-only-`, when calling the workflow multiple times in one run. An empty prefix keeps the default artifact names                                                                                                                                                                                                                        |
 | `head-branch`          | `""`                 | Only publish PRs merged from this source branch; empty allows any branch                                                                                                                                                                                                                                                                                                                                           |
 | `kit-config`           | `""`                 | Path to an alternate release-kit config file (relative to `working-directory`), passed as `ERK_KIT_CONFIG`; empty uses the project's own config                                                                                                                                                                                                                                                                    |
 | `smoke-command`        | `""`                 | Optional smoke command for installers: the workflow downloads each Windows / Linux installer onto a machine of the matching architecture and runs the command with `ERK_INSTALLER_PATH` (installer path) and `ERK_EXPECT_ARCH` (expected process architecture) set, e.g. `node scripts/smoke.mjs`. Empty skips it; when set, a production release waits for the smoke tests to pass before the Release goes public |
@@ -344,7 +347,7 @@ Windows update verification also depends on the publisher: put the certificate's
 | `windows-arm64-runner` | `"windows-11-arm"`   | Runner for Windows arm64 builds; skipped when `targets` omits `win-arm64`; left empty while declared, the version gate fails                                                                                                                                                                                                                                                                                       |
 | `linux-x64-runner`     | `"ubuntu-24.04"`     | Runner for Linux x64 builds; skipped when `targets` omits `linux-x64`; left empty while declared, the version gate fails                                                                                                                                                                                                                                                                                           |
 | `linux-arm64-runner`   | `"ubuntu-24.04-arm"` | Runner for Linux arm64 builds; skipped when `targets` omits `linux-arm64`; left empty while declared, the version gate fails                                                                                                                                                                                                                                                                                       |
-| `dry-run`              | `false`              | Build, sign, and validate only; create no git tag or GitHub Release                                                                                                                                                                                                                                                                                                                                                |
+| `dry-run`              | `false`              | Run the version gate, the per-target builds, and artifact validation only; create no git tag or GitHub Release                                                                                                                                                                                                                                                                                                     |
 
 > **Shell**: `install-command`, `lint-command`, and `build-command` all run in `bash` (Git Bash on Windows runners), so one syntax works on every platform and `VAR=value command` passes environment variables to a single command.
 

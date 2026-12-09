@@ -76,7 +76,7 @@ jobs:
           # 比较两个 X.Y.Z 版本：第一个不低于第二个时退出 0。
           not_lower() {
             node --input-type=module -e '
-              import { compareVersions } from "./src/lib/plan/version-compare.mjs"
+              import { compareVersions } from "./src/lib/shared/versions.mjs"
               const [a, b] = process.argv.slice(1)
               try { process.exit(compareVersions(a, b) < 0 ? 1 : 0) }
               catch { process.exit(1) }

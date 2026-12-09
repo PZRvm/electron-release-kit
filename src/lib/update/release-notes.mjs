@@ -1,6 +1,6 @@
 // 每个正式版本的发布说明的唯一来源。路径可配置，缺失时是否阻断由 releaseNotes.strict 决定。
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
-import { join } from 'node:path'
+import { join, posix } from 'node:path'
 import { fill } from '../config/config.mjs'
 
 const SKIPPED_DIRS = new Set(['node_modules', '.git'])
@@ -72,6 +72,21 @@ export function findReleaseNotesFile(template, version, root = process.cwd()) {
   return matches[0] || null
 }
 
+/** 检查尚未创建的应用相对路径能否被同一个发布说明模板找到。 */
+export function matchesReleaseNotesPath(template, version, path) {
+  const segments = fill(template, { version }).split('/')
+  const wildcard = segments.findIndex((segment) => /[*?]/.test(segment))
+  if (wildcard === -1) return posix.normalize(segments.join('/')) === path
+  const base = segments.slice(0, wildcard).join('/')
+  const suffix = posix.relative(base, path)
+  return (
+    suffix !== '..' &&
+    !suffix.startsWith('../') &&
+    !suffix.split('/').some((segment) => SKIPPED_DIRS.has(segment)) &&
+    globToRegExp(segments.slice(wildcard).join('/')).test(suffix)
+  )
+}
+
 function fallbackNotes(version, repository) {
   const url = `https://github.com/${repository.owner}/${repository.repo}/releases/tag/v${version}`
   return `本版本暂无独立的更新说明。\n\n[查看 v${version} 的发布页面](${url})`
@@ -88,7 +103,16 @@ export function readReleaseNotes(version, releaseNotes, { root = process.cwd(), 
     }
     return { body: fallbackNotes(version, repository), source: 'fallback', file: null }
   }
-  const text = readFileSync(file, 'utf8')
+  return {
+    body: validateReleaseNotesBody(readFileSync(file, 'utf8'), version, releaseNotes, file),
+    source: 'file',
+    file
+  }
+}
+
+/** 和发版使用同一套规则，也可在生成说明落盘前检查正文。 */
+export function validateReleaseNotesBody(content, version, releaseNotes, file) {
+  const text = content
     .replace(/^\uFEFF/, '')
     .replace(/^---\r?\n[\s\S]*?\r?\n---(?:\r?\n|$)/, '')
     .replace(/\r\n?/g, '\n')
@@ -96,7 +120,7 @@ export function readReleaseNotes(version, releaseNotes, { root = process.cwd(), 
   if (!text || text.length > releaseNotes.maxLength) {
     throw new Error(`版本 ${version} 的发布说明必须为 1—${releaseNotes.maxLength} 字符：${file}`)
   }
-  return { body: text, source: 'file', file }
+  return text
 }
 
 /** 这次发布的发布说明：版本号与仓库取自发布计划（loadPlan 的返回值）。 */

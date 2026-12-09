@@ -13,22 +13,18 @@ import {
 } from 'node:fs'
 import { basename, dirname, join, relative, resolve } from 'node:path'
 import { getCliMessages, resolveLocale } from './i18n.mjs'
-import { generateSparkleKeys, validateSigningKeys } from '../sparkle/keys.mjs'
+import { generateSparkleKeys, validateSigningKeys } from '../macos/keys.mjs'
+import { STABLE_VERSION } from '../shared/versions.mjs'
+import { buildBridge, loadBridgeSmoke } from '../macos/native-bridge.mjs'
+import { cacheDir, kitPkg, kitRoot, kitVersion } from '../shared/kit.mjs'
+import { download } from '../shared/download.mjs'
 import {
-  STABLE_VERSION,
-  buildBridge,
-  cacheDir,
-  download,
   electronHeadersUrl,
-  kitPkg,
-  kitRoot,
-  kitVersion,
-  loadBridgeSmoke,
   prepareElectronHeaders,
-  prepareSparkleSdk,
-  resolveElectronHeaders,
-  sha256
-} from '../sparkle/sparkle-sdk.mjs'
+  resolveElectronHeaders
+} from '../macos/electron-headers.mjs'
+import { prepareSparkleSdk } from '../macos/sparkle-sdk.mjs'
+import { sha256 } from '../shared/file-hash.mjs'
 
 // 目录可能还不存在：逐级向上找到第一个存在的祖先再取真实路径。
 function realPathOf(dir) {

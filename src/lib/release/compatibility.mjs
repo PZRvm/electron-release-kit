@@ -1,8 +1,8 @@
 // 发布前与上一个公开版本比较：停发某个架构、提高 macOS 的最低系统版本，都会让老客户端收不到更新。
 // 只使用 Node 内置模块；GitHub 的访问通过调用方传入的 api 完成，便于测试。
 import { compareBuildVersions, isBuildVersion } from '../plan/build-version.mjs'
-import { STABLE_VERSION } from '../sparkle/sparkle-sdk.mjs'
-import { compareVersions } from '../plan/version-compare.mjs'
+import { STABLE_VERSION } from '../shared/versions.mjs'
+import { compareVersions } from '../shared/versions.mjs'
 
 /** 从一个 Release 的附件名推断它发布过哪些目标。 */
 export function publishedTargets(assetNames) {
@@ -42,27 +42,44 @@ export function checkCompatibility({
   api
 }) {
   const base = `repos/${repository.owner}/${repository.repo}`
-  const releases = api.get(`${base}/releases?per_page=100`) || []
-  if (!Array.isArray(releases)) throw new Error('GitHub 返回的 Release 列表格式无效')
+  // 分页遍历（与 github-release 的 getReleaseByTag 同一条纪律，最多 10 页）：release 超过一页时
+  // 上一版可能跌出第一页，只取第一页会让停发架构、提高最低系统版本、构建版本回退三条防线静默失效。
+  const MAX_RELEASE_PAGES = 10
   const tagOf = (item) => String(item.tag_name || '').replace(/^v/, '')
-  // 只与公开的正式版本比：草稿对用户不可见，预发布不占据 Latest。
   let previous
   let previousVersion
-  for (const item of releases) {
-    const tag = tagOf(item)
-    if (
-      item.draft ||
-      item.prerelease ||
-      !STABLE_VERSION.test(tag) ||
-      compareVersions(tag, version) >= 0
-    )
-      continue
-    if (!previous || compareVersions(tag, previousVersion) >= 0) {
-      previous = item
-      previousVersion = tag
+  let scanned = 0
+  let truncated = false
+  for (let page = 1; page <= MAX_RELEASE_PAGES; page++) {
+    const list = api.get(`${base}/releases?per_page=100&page=${page}`) ?? []
+    if (!Array.isArray(list)) throw new Error('GitHub 返回的 Release 列表格式无效')
+    scanned += list.length
+    for (const item of list) {
+      const tag = tagOf(item)
+      // 只与公开的正式版本比较。
+      if (
+        item.draft ||
+        item.prerelease ||
+        !STABLE_VERSION.test(tag) ||
+        compareVersions(tag, version) >= 0
+      )
+        continue
+      if (!previous || compareVersions(tag, previousVersion) >= 0) {
+        previous = item
+        previousVersion = tag
+      }
     }
+    if (list.length < 100) break
+    if (page === MAX_RELEASE_PAGES) truncated = true
   }
-  if (!previous) return { previous: null, dropped: [], raised: [], previousRelease: null }
+  if (!previous) {
+    // 扫到的最后一页还是满页：列表可能还没扫完，上一版也许在更后面。返回值行为不变（仍是 null），
+    // 但要让操作者知道这次的防线可能没有生效。
+    if (truncated) {
+      console.warn(`兼容性比较只扫了前 ${scanned} 条 release，上一版可能更旧`)
+    }
+    return { previous: null, dropped: [], raised: [], previousRelease: null }
+  }
   const assets = previous.assets || []
   const published = publishedTargets(assets.map((asset) => asset.name))
   const current = targets.map((target) => target.id)

@@ -138,7 +138,10 @@ static BOOL ensureUpdater(napi_env env) {
   reply(SPUUserUpdateChoiceInstall);
 }
 - (void)showInstallingUpdateWithApplicationTerminated:(BOOL)applicationTerminated
-                           retryTerminatingApplication:(void (^)(void))retryTerminatingApplication {}
+                           retryTerminatingApplication:(void (^)(void))retryTerminatingApplication {
+  // 无界面模式没有 UI 停留：退出被应用延迟时（保存确认之类）立即重试一次退出请求。
+  retryTerminatingApplication();
+}
 - (void)showUpdateInstalledAndRelaunched:(BOOL)relaunched
                           acknowledgement:(void (^)(void))acknowledgement {
   acknowledgement();
@@ -167,13 +170,33 @@ static napi_value initialize(napi_env env, napi_callback_info info) {
   }
   // 第二个参数是初始化选项（{ interactive: boolean }，缺省为 true）。
   // interactive 为 false 时用无界面驱动：流程自动应答“安装”，供 CI 升级测试与自动化演练。
+  // 选项解析全部放在 startUpdater 之前：解析失败就抛错返回，不能让更新器半启动。
   BOOL interactive = YES;
   if (argc > 1 && argv[1] != NULL) {
-    napi_value key, value;
-    napi_create_string_utf8(env, "interactive", NAPI_AUTO_LENGTH, &key);
-    if (napi_get_property(env, argv[1], key, &value) == napi_ok && value != NULL) {
-      bool flag = true;
-      if (napi_get_value_bool(env, value, &flag) == napi_ok) interactive = flag;
+    napi_valuetype optionsType;
+    if (napi_typeof(env, argv[1], &optionsType) != napi_ok) return NULL;
+    if (optionsType == napi_undefined) {
+      // init(callback, undefined) 当成没给选项。
+    } else if (optionsType != napi_object) {
+      napi_throw_error(env, NULL, "electron-release-kit: init 的第二个参数必须是选项对象或缺省");
+      return NULL;
+    } else {
+      napi_value key, value;
+      if (napi_create_string_utf8(env, "interactive", NAPI_AUTO_LENGTH, &key) != napi_ok) return NULL;
+      if (napi_get_property(env, argv[1], key, &value) != napi_ok) return NULL;
+      if (value != NULL) {
+        napi_valuetype valueType;
+        if (napi_typeof(env, value, &valueType) != napi_ok) return NULL;
+        if (valueType != napi_boolean && valueType != napi_undefined) {
+          napi_throw_error(env, NULL, "electron-release-kit: init 选项 interactive 必须是布尔值");
+          return NULL;
+        }
+        if (valueType == napi_boolean) {
+          bool flag = false;
+          if (napi_get_value_bool(env, value, &flag) != napi_ok) return NULL;
+          interactive = flag;
+        }
+      }
     }
   }
   userDriver = interactive ? [[SPUStandardUserDriver alloc] initWithHostBundle:NSBundle.mainBundle delegate:nil]

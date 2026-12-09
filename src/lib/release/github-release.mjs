@@ -1,17 +1,18 @@
 // 原子发布 GitHub Release：不覆盖已发布版本，草稿内全部附件远程对账一致后才公开。
 import { execFileSync, spawnSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
-import { lstatSync, writeFileSync } from 'node:fs'
+import { lstatSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { setTimeout } from 'node:timers/promises'
 import { fill } from '../config/config.mjs'
-import { hashFile } from '../sparkle/sparkle-sdk.mjs'
+import { hashFile } from '../shared/file-hash.mjs'
 import { CHECKSUMS_FILE } from '../plan/plan.mjs'
-import { compareVersions } from '../plan/version-compare.mjs'
+import { compareVersions } from '../shared/versions.mjs'
 
 // gh 调用的超时：普通请求 30 秒；上传安装包可能要几分钟。
 // 没有超时的话，网络一卡住整个发布任务会一直挂着，直到被平台终止。
-const GH_TIMEOUT_MS = { default: 30_000, upload: 10 * 60_000 }
+export const GH_TIMEOUT_MS = { default: 30_000, upload: 10 * 60_000 }
 const MAX_BUFFER = 64 * 1024 * 1024
 
 export function git(args, { cwd } = {}) {
@@ -251,98 +252,111 @@ export async function publishRelease({
     console.log(`${tag} 已发布，保留已有附件：${draft.html_url}`)
     return { published: false, url: draft.html_url }
   }
-  const notesPath = join(directory, '..', 'release-notes.md')
+  // Release 正文写到系统临时目录里的一次性文件：并发发布共享附件目录的父目录时，
+  // 固定文件名会互相覆盖。用完即删，finally 里保证不留下临时目录。
+  const notesDir = mkdtempSync(join(tmpdir(), 'erk-release-notes-'))
+  const notesPath = join(notesDir, 'release-notes.md')
   writeFileSync(notesPath, body)
-  const findDraft = () => {
-    const current = getReleaseByTag(api, base, tag)
-    if (!current) {
-      // 草稿不在 /releases/tags/{tag} 暴露；刚建好时列表接口也可能还没同步，按可重试错误处理。
-      const error = new Error('Release 记录查询不到，保留草稿')
-      error.transient = true
-      throw error
+  try {
+    const findDraft = () => {
+      const current = getReleaseByTag(api, base, tag)
+      if (!current) {
+        // 草稿不在 /releases/tags/{tag} 暴露；刚建好时列表接口也可能还没同步，按可重试错误处理。
+        const error = new Error('Release 记录查询不到，保留草稿')
+        error.transient = true
+        throw error
+      }
+      return current
     }
-    return current
-  }
-  if (!draft) {
-    try {
-      await retry(() =>
-        run(
-          'release',
-          'create',
-          tag,
-          '--repo',
-          repo,
-          '--verify-tag',
-          '--draft',
-          '--title',
-          `${productName} ${tag}`,
-          '--notes-file',
-          notesPath
+    if (!draft) {
+      try {
+        await retry(() =>
+          run(
+            'release',
+            'create',
+            tag,
+            '--repo',
+            repo,
+            '--verify-tag',
+            '--draft',
+            '--title',
+            `${productName} ${tag}`,
+            '--notes-file',
+            notesPath
+          )
         )
-      )
-    } catch (error) {
-      if (!getReleaseByTag(api, base, tag)) throw error
+      } catch (error) {
+        if (!getReleaseByTag(api, base, tag)) throw error
+      }
+      draft = await retry(findDraft)
     }
-    draft = await retry(findDraft)
-  }
-  // 草稿里不属于这次发布的附件（上次中断留下的、或人工加进去的）删掉，否则数量永远对不上。
-  for (const remote of draft.assets) {
-    if (assets.some((asset) => asset.name === remote.name)) continue
-    await retry(() => api.removeAsset(`${base}/releases/assets/${remote.id}`))
-  }
-  // 草稿内可重传同名附件；公开版本永不覆盖。远端已经有内容一致的附件就不再重传：
-  // 中断后重跑只补缺的那几个。
-  for (const asset of assets) {
-    if (
-      matchesAsset(
-        draft.assets.find((file) => file.name === asset.name),
-        asset
+    // 草稿里不属于这次发布的附件（上次中断留下的、或人工加进去的）删掉，否则数量永远对不上。
+    // 删除前点名：人工放进草稿的东西也会被删，不能一声不响。
+    for (const remote of draft.assets) {
+      if (assets.some((asset) => asset.name === remote.name)) continue
+      console.warn(
+        `[erk] 删除草稿里的附件 ${remote.name}：它不在这次发布的附件清单里（上次中断留下或人工放入）`
+      )
+      await retry(() => api.removeAsset(`${base}/releases/assets/${remote.id}`))
+    }
+    // 草稿内可重传同名附件；公开版本永不覆盖。远端已经有内容一致的附件就不再重传：
+    // 中断后重跑只补缺的那几个。
+    for (const asset of assets) {
+      const remote = draft.assets.find((file) => file.name === asset.name)
+      if (matchesAsset(remote, asset)) continue
+      await retry(() => run('release', 'upload', tag, asset.path, '--repo', repo, '--clobber'))
+    }
+    const verified = await retry(() => {
+      const current = findDraft()
+      const uploaded = current.assets
+      const mismatch = (message) => {
+        const error = new Error(message)
+        error.transient = true
+        return error
+      }
+      if (uploaded.length !== assets.length) throw mismatch('远程附件数量不一致，保留草稿')
+      for (const asset of assets) {
+        const remote = uploaded.find((file) => file.name === asset.name)
+        if (!matchesAsset(remote, asset)) {
+          throw mismatch(`远程附件校验失败，保留草稿：${asset.name}`)
+        }
+      }
+      return current
+    })
+    // 远端 Latest 已是更高的版本时，这次（晚完成的旧版本）不能把入口拉回去。
+    const makeLatest = makeLatestFor(version, api.get(`${base}/releases/latest`)?.tag_name)
+    if (makeLatest === 'false') {
+      console.log(`远端 Latest 已是更高的版本，${tag} 照常发布但不占据 Latest`)
+    }
+    await retry(() =>
+      run(
+        'api',
+        '--method',
+        'PATCH',
+        `${base}/releases/${verified.id}`,
+        '-F',
+        'draft=false',
+        '-f',
+        `make_latest=${makeLatest}`,
+        '-F',
+        `body=@${notesPath}`
       )
     )
-      continue
-    await retry(() => run('release', 'upload', tag, asset.path, '--repo', repo, '--clobber'))
-  }
-  const verified = await retry(() => {
-    const current = findDraft()
-    const uploaded = current.assets
-    const mismatch = (message) => {
-      const error = new Error(message)
-      error.transient = true
-      return error
-    }
-    if (uploaded.length !== assets.length) throw mismatch('远程附件数量不一致，保留草稿')
-    for (const asset of assets) {
-      if (
-        !matchesAsset(
-          uploaded.find((file) => file.name === asset.name),
-          asset
+    // 回读复核：绕过工作流串行组的直接并发调用，可能让晚完成的旧版本把 Latest 拉回去。
+    // 不在这里失败：客户端按版本号比较不受影响，下一次发布会把 Latest 拉回；但要让操作者知道。
+    if (makeLatest === 'true') {
+      const latest = api.get(`${base}/releases/latest`)?.tag_name
+      if (latest && latest !== tag) {
+        console.warn(
+          `[erk] ${tag} 已公开，但 Latest 现在是 ${latest} 而不是 ${tag}：可能被并发发布的版本拉了回去。` +
+            '客户端按版本号比较不受影响，下一次发布会把 Latest 拉回'
         )
-      ) {
-        throw mismatch(`远程附件校验失败，保留草稿：${asset.name}`)
       }
     }
-    return current
-  })
-  // 远端 Latest 已是更高的版本时，这次（晚完成的旧版本）不能把入口拉回去。
-  const makeLatest = makeLatestFor(version, api.get(`${base}/releases/latest`)?.tag_name)
-  if (makeLatest === 'false') {
-    console.log(`远端 Latest 已是更高的版本，${tag} 照常发布但不占据 Latest`)
+    const url = `https://github.com/${repo}/releases/tag/${tag}`
+    console.log(`已发布：${url}`)
+    return { published: true, url }
+  } finally {
+    rmSync(notesDir, { recursive: true, force: true })
   }
-  await retry(() =>
-    run(
-      'api',
-      '--method',
-      'PATCH',
-      `${base}/releases/${verified.id}`,
-      '-F',
-      'draft=false',
-      '-f',
-      `make_latest=${makeLatest}`,
-      '-F',
-      `body=@${notesPath}`
-    )
-  )
-  const url = `https://github.com/${repo}/releases/tag/${tag}`
-  console.log(`已发布：${url}`)
-  return { published: true, url }
 }

@@ -5,8 +5,9 @@ import { join } from 'node:path'
 import { TARGETS, loadKitConfig, resolveBaseName, resolveTargets } from '../config/config.mjs'
 import { createApi, git, getReleaseByTag } from './github-release.mjs'
 import { readReleaseNotes } from '../update/release-notes.mjs'
-import { STABLE_VERSION, kitVersion } from '../sparkle/sparkle-sdk.mjs'
-import { compareVersions } from '../plan/version-compare.mjs'
+import { STABLE_VERSION } from '../shared/versions.mjs'
+import { kitVersion } from '../shared/kit.mjs'
+import { compareVersions } from '../shared/versions.mjs'
 
 /** 应用所在仓库的根目录；当前目录不在 git 仓库里时返回它本身。 */
 function repoRoot(cwd) {
