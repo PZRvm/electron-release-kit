@@ -149,7 +149,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           list="repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/artifacts?per_page=100"
-          for id in $(gh api "$list" --paginate --jq '.artifacts[] | select((.name | startswith("installer-")) or .name == "release-assets") | .id'); do
+          for id in $(gh api "$list" --paginate --jq '.artifacts[] | select((.name | startswith("installer-") or startswith("win-only-installer-")) or (.name == "release-assets" or .name == "win-only-release-assets")) | .id'); do
             gh api -X DELETE "repos/$GITHUB_REPOSITORY/actions/artifacts/$id" \
               || echo "::warning::无法删除旧产物 $id（令牌可能没有写权限）"
           done
@@ -197,6 +197,26 @@ jobs:
     secrets:
       SPARKLE_PRIVATE_KEY: ${{ needs.keys.outputs.private }}
 
+  # 只发 Windows 的演练：不传任何 Sparkle 密钥，证明“没配密钥也能走完发布链路”。
+  # 两份演练共用一次运行，通过产物前缀分开上传和汇总。
+  release-win-only:
+    name: 只发 Windows 的发布流程演练（不发布）
+    needs: [keys]
+    uses: ./.github/workflows/release.yml
+    permissions:
+      contents: write
+    with:
+      working-directory: examples/plain
+      # 示例用 file:../.. 链接本仓库，npm 不会替被链接的包安装它自己的依赖，需要单独装一次。
+      install-command: npm ci && npm ci --prefix ../.. --omit=dev
+      build-command: npm run build
+      # 两个 Windows 安装包也各做一次启动冒烟：没有 macOS 目标时这条路径同样要能装、能启动。
+      smoke-command: node scripts/smoke.mjs
+      # 这份配置只声明 Windows 目标；不传公钥输入，也不传私钥机密。
+      kit-config: release-kit.win-only.json
+      artifact-name-prefix: win-only-
+      dry-run: true
+
   # macOS 真实升级测试：装旧版 1.0.0，本地 HTTP 服务提供 1.0.1（试用配置 + 一次性密钥），
   # 演练“发现 → 下载 → EdDSA 验签 → 替换重启”，断言重启后是新版本；
   # 反例一：把更新包改坏一个字节，必须被 Sparkle 拒绝，应用仍是旧版；
@@ -225,10 +245,12 @@ jobs:
       SPARKLE_FEED_URL: 'http://127.0.0.1:8787/appcast-<arch>.xml'
       SPARKLE_DOWNLOAD_URL: 'http://127.0.0.1:8787'
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - &upgrade-checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - &upgrade-node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: '22'
           cache: npm
@@ -238,7 +260,8 @@ jobs:
       - uses: ./.github/actions/selftest-cache
         with:
           sdk: 'true'
-      - name: 安装依赖
+      - &upgrade-install
+        name: 安装依赖
         run: |
           npm ci --no-audit --no-fund
           npm ci --prefix examples/plain --no-audit --no-fund
@@ -279,25 +302,11 @@ jobs:
     steps:
       - &preserve-lf
         run: git config --global core.autocrlf false
-      - &upgrade-checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - &upgrade-node
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version: '22'
-          cache: npm
-          cache-dependency-path: |
-            package-lock.json
-            examples/plain/package-lock.json
+      - *upgrade-checkout
+      - *upgrade-node
       - &upgrade-cache
         uses: ./.github/actions/selftest-cache
-      - &upgrade-install
-        name: 安装依赖
-        run: |
-          npm ci --no-audit --no-fund
-          npm ci --prefix examples/plain --no-audit --no-fund
+      - *upgrade-install
       - name: 构建测试安装包
         run: node test/fixtures/upgrade-electron-updater.mjs build-${{ matrix.version }}
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -330,16 +339,9 @@ jobs:
           npm ci --prefix examples/plain --ignore-scripts --no-audit --no-fund
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: upgrade-win-old-${{ matrix.arch }}
-          path: ${{ runner.temp }}/upgrade-eu/old/installer-win-${{ matrix.arch }}
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          name: upgrade-win-new-x64
-          path: ${{ runner.temp }}/upgrade-eu/new/installer-win-x64
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          name: upgrade-win-new-arm64
-          path: ${{ runner.temp }}/upgrade-eu/new/installer-win-arm64
+          pattern: '{upgrade-win-old-${{ matrix.arch }},upgrade-win-new-x64,upgrade-win-new-arm64}'
+          path: ${{ runner.temp }}/upgrade-eu/downloads
+          merge-multiple: false
       - &test-upgrade
         name: 汇总清单、起本地服务并演练升级
         run: node test/fixtures/upgrade-electron-updater.mjs test
@@ -366,8 +368,6 @@ jobs:
       - *upgrade-node
       - *upgrade-cache
       - *upgrade-install
-      - name: 构建旧版 1.0.0
-        run: node test/fixtures/upgrade-electron-updater.mjs build-old
-      - name: 构建新版 1.0.1
-        run: node test/fixtures/upgrade-electron-updater.mjs build-new
+      - name: 并行构建旧版 1.0.0 与新版 1.0.1
+        run: node test/fixtures/upgrade-electron-updater.mjs build-pair
       - *test-upgrade

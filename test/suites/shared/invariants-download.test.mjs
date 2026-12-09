@@ -3,19 +3,10 @@
 import assert from 'node:assert/strict'
 import { execFileSync, spawn } from 'node:child_process'
 import { createHash } from 'node:crypto'
-import {
-  chmodSync,
-  existsSync,
-  mkdirSync,
-  readFileSync,
-  readdirSync,
-  rmSync,
-  writeFileSync
-} from 'node:fs'
+import { chmodSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 import { test } from 'node:test'
 import { tempDir, write } from '../../helpers.mjs'
-import { download } from '../../../src/lib/shared/download.mjs'
 import { prepareElectronHeaders } from '../../../src/lib/macos/electron-headers.mjs'
 
 const VERSION = '33.4.11'

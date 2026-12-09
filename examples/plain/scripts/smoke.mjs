@@ -6,7 +6,6 @@
 import { spawnSync } from 'node:child_process'
 import { chmodSync, statSync } from 'node:fs'
 import { join } from 'node:path'
-import { setTimeout as delay } from 'node:timers/promises'
 import { fileURLToPath } from 'node:url'
 
 // Electron 运行需要的系统库。某个包名在某个架构上不存在时只告警，是否缺库由后面的启动结果说话。

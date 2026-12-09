@@ -1,29 +1,10 @@
 #!/usr/bin/env node
 // electron-release-kit 命令行入口。version 等门禁命令只依赖 Node 内置模块，可在 npm ci 之前运行。
 import { parseArgs } from 'node:util'
-import { artifactListCommand } from './src/lib/build/artifact-list.mjs'
-import { buildCommand } from './src/lib/build/build-command.mjs'
-import { buildIdOption } from './src/lib/build/build-options.mjs'
-import { macArtifactsCommand } from './src/lib/build/mac-artifacts.mjs'
-import { workflowCheckCommand } from './src/lib/cli/workflow-check.mjs'
-import {
-  checksumsCommand,
-  collectCommand,
-  publishCommand,
-  versionCommand
-} from './src/lib/release/release-commands.mjs'
-import { prepareReleaseCommand } from './src/lib/release/prepare-release.mjs'
 import { VALUE_OPTIONS, option, parseCommandLine } from './src/lib/cli/cli-args.mjs'
 import { getCliMessages, promptLocale, resolveLocale } from './src/lib/cli/i18n.mjs'
 import { ARCHS } from './src/lib/macos/sparkle-pin.mjs'
 import { kitVersion } from './src/lib/shared/kit.mjs'
-import {
-  headersCommand,
-  initCommand,
-  keysCheckCommand,
-  keysGenerateCommand,
-  nativeSmokeCommand
-} from './src/lib/cli/tools.mjs'
 
 const PLATFORMS = { mac: 'darwin', win: 'win32', linux: 'linux' }
 
@@ -61,6 +42,7 @@ async function main() {
   const lang = option(argv, '--lang')
   switch (command) {
     case 'init': {
+      const { initCommand } = await import('./src/lib/cli/tools.mjs')
       const print = args.includes('--print')
       const interactive =
         !lang && !process.env.ERK_LANG && !print && process.stdin.isTTY && process.stdout.isTTY
@@ -89,15 +71,22 @@ async function main() {
         process.stdout.write(`${messages.help}\n`)
         return
       }
+      const { prepareReleaseCommand } = await import('./src/lib/release/prepare-release.mjs')
       return prepareReleaseCommand({ print: values.print, messages })
     }
-    case 'version':
+    case 'version': {
+      const { versionCommand } = await import('./src/lib/release/version-gate.mjs')
       return versionCommand({ dryRun: args.includes('--dry-run') })
-    case 'build':
+    }
+    case 'build': {
+      const { buildCommand } = await import('./src/lib/build/build-command.mjs')
       // --config / --build-id 的报错文案跟随当前语言；三语表在 src/lib/cli/i18n.mjs 的 MESSAGES.build。
       return buildCommand(args, { messages: cliMessages(lang).build })
+    }
     // --config / -c 沿用 erk build 指定的 electron-builder 配置；不写时取 ERK_BUILDER_CONFIG 或默认配置。
     case 'mac-artifacts': {
+      const { macArtifactsCommand } = await import('./src/lib/build/mac-artifacts.mjs')
+      const { buildIdOption } = await import('./src/lib/build/build-options.mjs')
       const messages = cliMessages(lang)
       // arch 是第一个位置参数：漏写或不认识时立刻报错，不能把 --build-id（或全局选项）当成 arch 拿去找产物。
       const arch = positionals(args)[0]
@@ -110,6 +99,8 @@ async function main() {
       )
     }
     case 'artifact-list': {
+      const { artifactListCommand } = await import('./src/lib/build/artifact-list.mjs')
+      const { buildIdOption } = await import('./src/lib/build/build-options.mjs')
       const messages = cliMessages(lang)
       const [platformName, arch] = positionals(args)
       const platform = PLATFORMS[platformName]
@@ -122,10 +113,13 @@ async function main() {
         messages.build
       )
     }
-    case 'workflow-check':
+    case 'workflow-check': {
+      const { workflowCheckCommand } = await import('./src/lib/cli/workflow-check.mjs')
       return workflowCheckCommand()
+    }
     // --plan <文件>：汇总时写出发布计划；演练时回读核对；发布时只认计划与校验过的附件。
     case 'collect': {
+      const { collectCommand } = await import('./src/lib/release/release-commands.mjs')
       const messages = cliMessages(lang)
       const [artifactsDir, outputDir] = positionals(args)
       return collectCommand(
@@ -135,6 +129,7 @@ async function main() {
       )
     }
     case 'checksums': {
+      const { checksumsCommand } = await import('./src/lib/release/release-commands.mjs')
       const messages = cliMessages(lang)
       const [assetsDir, artifactsDir] = positionals(args)
       return checksumsCommand(requireValue(assetsDir, messages.usage.checksums()), artifactsDir, {
@@ -142,13 +137,15 @@ async function main() {
       })
     }
     case 'publish': {
+      const { publishCommand } = await import('./src/lib/release/release-commands.mjs')
       const messages = cliMessages(lang)
       const [assetsDir, artifactsDir] = positionals(args)
       return publishCommand(requireValue(assetsDir, messages.usage.publish()), artifactsDir, {
         planFile: option(args, '--plan')
       })
     }
-    case 'keys':
+    case 'keys': {
+      const { keysCheckCommand, keysGenerateCommand } = await import('./src/lib/cli/tools.mjs')
       if (args[0] === 'generate') {
         return keysGenerateCommand({
           out: option(args, '--out'),
@@ -159,9 +156,13 @@ async function main() {
       }
       if (args[0] === 'check') return keysCheckCommand({ lang })
       throw new Error(cliMessages(lang).usage.keys())
-    case 'headers':
+    }
+    case 'headers': {
+      const { headersCommand } = await import('./src/lib/cli/tools.mjs')
       return headersCommand(requireValue(args[0], cliMessages(lang).usage.headers()))
-    case 'native-smoke':
+    }
+    case 'native-smoke': {
+      const { nativeSmokeCommand } = await import('./src/lib/cli/tools.mjs')
       return nativeSmokeCommand({
         arch: option(args, '--arch') || process.arch,
         electron: requireValue(
@@ -170,6 +171,7 @@ async function main() {
         ),
         bridge: option(args, '--bridge')
       })
+    }
     // 不带命令，或显式求帮助：打印用法，正常退出。
     case undefined:
     case 'help':

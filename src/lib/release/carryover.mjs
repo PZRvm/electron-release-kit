@@ -18,7 +18,7 @@ import { createRequire } from 'node:module'
 import { join } from 'node:path'
 import { spawnSync } from 'node:child_process'
 import { parseAppcast, validateAppcast, validateAppcastText } from '../update/appcast.mjs'
-import { artifactNames, targetArtifacts } from '../plan/plan.mjs'
+import { artifactNames, installerOf, targetArtifacts } from '../plan/plan.mjs'
 import { STABLE_VERSION } from '../shared/versions.mjs'
 import { hashFile } from '../shared/file-hash.mjs'
 import { TARGETS } from '../config/config.mjs'
@@ -26,28 +26,26 @@ import { GH_TIMEOUT_MS } from './github-release.mjs'
 
 const yaml = () => createRequire(import.meta.url)('js-yaml')
 
-const escapeRegExp = (value) => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-
 /**
  * 某个停发目标在上一版 Release 里留下的那一份二进制产物：macOS 是更新 ZIP，Windows / Linux 是安装包。
  * 按文件名的约定找，版本号取自文件名——停发之后的第二次、第三次发布里，它是更早的一版带进来、又被带了一次的旧产物。
  */
 function carriedBinaryOf(assets, baseName, target) {
-  const suffix = {
-    darwin: `mac-${target.arch}.zip`,
-    win32: `win-${target.arch}-setup.exe`,
-    linux: `linux-${target.arch === 'x64' ? 'x86_64' : target.arch}.AppImage`
-  }[target.platform]
-  const pattern = new RegExp(
-    `^${escapeRegExp(baseName)}-(\\d+\\.\\d+\\.\\d+)-${escapeRegExp(suffix)}$`
-  )
+  const prefix = `${baseName}-`
+  const packageOf = (version) => {
+    const names = targetArtifacts(artifactNames(baseName, version), target)
+    return installerOf(names) ?? names.zip
+  }
   const found = assets.flatMap((asset) => {
-    const version = pattern.exec(asset.name)?.[1]
-    return version && STABLE_VERSION.test(version) ? [{ asset, version }] : []
+    if (typeof asset.name !== 'string' || !asset.name.startsWith(prefix)) return []
+    const version = asset.name.slice(prefix.length).split('-', 1)[0]
+    return STABLE_VERSION.test(version) && asset.name === packageOf(version)
+      ? [{ asset, version }]
+      : []
   })
   if (found.length !== 1) {
     throw new Error(
-      `上一版 Release 里找不到唯一的 ${baseName}-<版本>-${suffix}（找到 ${found.length} 份），无法带进这次发布`
+      `上一版 Release 里找不到唯一的 ${packageOf('<版本>')}（找到 ${found.length} 份），无法带进这次发布`
     )
   }
   return found[0]
@@ -176,10 +174,10 @@ async function classifyCarryover({ api, repository, compatibility, plan, downloa
     const target = TARGETS.find((item) => item.id === id)
     const { asset, version } = carriedBinaryOf(assets, plan.baseName, target)
     const file = targetArtifacts(artifactNames(plan.baseName, version), target).latest
-    const text = textOf(file)
-    if (!channels.has(file)) channels.set(file, { target, text, entries: [] })
-    const entry = await carriedEntryOf(text, asset.name, download?.(asset.name))
-    channels.get(file).entries.push(entry)
+    if (!channels.has(file)) channels.set(file, { target, text: textOf(file), entries: [] })
+    const channel = channels.get(file)
+    const entry = await carriedEntryOf(channel.text, asset.name, download?.(asset.name))
+    channel.entries.push(entry)
     installers.add(asset.name)
     flat.push({ asset, version, entry })
   }

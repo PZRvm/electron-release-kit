@@ -15,6 +15,7 @@ import { createRequire } from 'node:module'
 import { PassThrough } from 'node:stream'
 import { format } from 'node:util'
 import { test } from 'node:test'
+import { Script } from 'node:vm'
 import { WORKFLOW_CAPABILITIES } from '../../../src/lib/cli/workflow-check.mjs'
 import { parseLocaleChoice, promptLocale, resolveLocale } from '../../../src/lib/cli/i18n.mjs'
 import { generateSparkleKeys } from '../../../src/lib/macos/keys.mjs'
@@ -22,7 +23,6 @@ import { kitVersion } from '../../../src/lib/shared/kit.mjs'
 // CLI 的控制台输出改道到 stderr（PR #16 同款）：结果通道（stdout）只留测试帧，
 // runner 把 stderr 按 test:stderr 原样展示，结论不变。用例内部的捕获侦听在此之后
 // 赋值、恢复时拿到的也是这份改道后的函数，链路不受影响。
-const cliLog = console.log
 console.log = (...args) => process.stderr.write(`${format(...args)}\n`)
 
 import {
@@ -372,7 +372,6 @@ test('仓库里的工作流都能解析，action 全部钉到提交', () => {
     'release.yml',
     'selftest-paths.yml',
     'selftest-signing.yml',
-    'selftest-single-platform.yml',
     'selftest.yml'
   ])
   for (const file of sources) {
@@ -392,6 +391,8 @@ test('可复用工作流声明了必需输入与机密，权限只降不升', ()
   // Sparkle 密钥只在声明了 macOS 目标时才需要：只发 Windows / Linux 的项目不必配置。
   assert.equal(inputs['sparkle-public-ed-key'].required, false)
   assert.equal(secrets.SPARKLE_PRIVATE_KEY.required, false)
+  // 产物名前缀默认为空：消费方不传它时，产物名与不写这个输入时逐字一致。
+  assert.equal(inputs['artifact-name-prefix'].default, '')
   assert.deepEqual(parsed.permissions, { contents: 'read' })
   assert.deepEqual(Object.keys(parsed.jobs), [
     'prepare',
@@ -589,10 +590,9 @@ test('带写权限的发布任务不检出消费方的仓库、不运行项目�
     tokenSteps[0].run,
     /publish "\$ERK_OUTPUT_DIRECTORY\/release-assets" --plan "\$ERK_OUTPUT_DIRECTORY\/release-plan\.json"/
   )
-  // 汇总任务里，运行项目代码的步骤拿不到令牌；令牌只交给 erk collect（兼容性检查要读上一个 Release）。
+  // 汇总任务给 collect 和旧版 checksums 提供读取历史版本所需的令牌。
   assert.equal(collect.permissions, undefined)
   const collectToken = collect.steps.filter((step) => JSON.stringify(step).includes('github.token'))
-  // 两个步骤都要和上一个公开版本比较（读 Release）：collect 与演练模式下的 checksums。
   assert.deepEqual(
     collectToken.map((step) => step.name),
     ['合并并校验更新附件', '演练模式：只生成校验和，不创建标签和 Release']
@@ -667,31 +667,37 @@ test('可复用工作流的阶段依赖：冒烟只等构建，汇总与冒烟�
   // 演练不创建任何东西：发布任务不会运行，汇总任务只生成校验和。
   const checksums = jobs.collect.steps.find((step) => step.name?.startsWith('演练模式'))
   assert.equal(checksums.if, '${{ inputs.dry-run }}')
-  assert.match(checksums.run, /cli\.mjs checksums/)
+  assert.equal(checksums.env.ERK_WORKFLOW_REQUIRES, 'plan-only-checksums@1.6.1')
+  assert.match(checksums.run, /checksums "\$assets" --plan "\$plan"/)
+  assert.match(
+    checksums.run,
+    /checksums "\$assets" "\$ERK_OUTPUT_DIRECTORY\/update-artifacts" --plan/
+  )
   // 并发组：正式发布按 PR 号串行；演练按运行号分组，同一个 PR 上的多个演练才不会互相排队。
   const group = yaml.load(
     readFileSync(join('.github', 'workflows', 'release.yml'), 'utf8')
   ).concurrency
-  assert.match(group.group, /inputs\.dry-run && format\('release-dry-run-\{0\}', github\.run_id\)/)
+  assert.match(
+    group.group,
+    /inputs\.dry-run && format\('release-dry-run-\{0\}-\{1\}', github\.run_id, inputs\.artifact-name-prefix\)/
+  )
   assert.match(
     group.group,
     /format\('release-pr-\{0\}', github\.event\.pull_request\.number \|\| github\.run_id\)/
   )
   assert.equal(group['cancel-in-progress'], false)
   // 汇总任务把校验过的附件和发布计划一起交给发布任务；发布任务原样下载。
-  const upload = jobs.collect.steps.find(
-    (step) => step.id !== 'version' && step.run?.includes('upload-artifact')
-  )
   const uploads = jobs.collect.steps.filter((step) =>
     String(step.uses).startsWith('actions/upload-artifact@')
   )
   assert.equal(uploads.length, 1)
-  assert.equal(uploads[0].with.name, 'release-assets')
+  // 产物名带可选前缀：默认为空时与以前的裸名字逐字一致。
+  assert.equal(uploads[0].with.name, '${{ inputs.artifact-name-prefix }}release-assets')
   assert.match(uploads[0].with.path, /release-assets\n.*release-plan\.json/)
   const downloads = jobs.publish.steps.filter((step) =>
     String(step.uses).startsWith('actions/download-artifact@')
   )
-  assert.equal(downloads[0].with.name, 'release-assets')
+  assert.equal(downloads[0].with.name, '${{ inputs.artifact-name-prefix }}release-assets')
 })
 
 test('冒烟任务定位安装包的脚本：目录名经环境变量传入，找到的是真实存在的绝对路径', () => {
@@ -776,10 +782,14 @@ test('自测工作流用演练模式调用发布流程', () => {
   assert.deepEqual(parsed.jobs.release.needs, ['keys'])
   assert.equal(parsed.jobs.release.with['smoke-command'], 'node scripts/smoke.mjs')
   assert.equal('smoke' in parsed.jobs, false)
-  // 重跑会换密钥，旧尝试留下的两类产物都要先删掉，否则同名产物上传会冲突。
+  // 重跑会换密钥，两份演练各自的产物都要先删掉，否则同名产物上传会冲突。
   assert.match(
     parsed.jobs.keys.steps.find((step) => step.id !== 'keys' && step.run?.includes('gh api')).run,
-    /startswith\("installer-"\)\) or \.name == "release-assets"/
+    /startswith\("installer-"\) or startswith\("win-only-installer-"\)/
+  )
+  assert.match(
+    parsed.jobs.keys.steps.find((step) => step.id !== 'keys' && step.run?.includes('gh api')).run,
+    /"release-assets" or \.name == "win-only-release-assets"/
   )
   // 生成的发布配置要按 electron-builder 自己的 schema 校验：这个任务真的装了 app-builder-lib 并运行该测试。
   const schema = parsed.jobs.schema
@@ -799,6 +809,43 @@ const matrixScript = () =>
 
 /** 脚本用 GITHUB_OUTPUT 的多行格式输出；这里取出名为 name 的那一项。 */
 const outputOf = (result, name) => result.stdout.match(new RegExp(`^${name}=(.*)$`, 'm'))[1]
+
+test('工作流矩阵穷举：每个目标子集恰好分配给应运行的任务', () => {
+  const script = new Script(matrixScript())
+  const targets = ['mac-arm64', 'mac-x64', 'win-x64', 'win-arm64', 'linux-x64', 'linux-arm64']
+  for (let mask = 0; mask < 2 ** targets.length; mask++) {
+    const selected = targets.filter((id, index) => mask & (1 << index))
+    const env = {
+      SPARKLE_PRIVATE_KEY_PROVIDED: 'true',
+      SPARKLE_PUBLIC_ED_KEY: 'A'.repeat(43) + '='
+    }
+    for (const id of targets) {
+      const key = id.replaceAll('-', '_').toUpperCase()
+      env[`BUILD_${key}`] = String(selected.includes(id))
+      env[`RUNNER_${key}`] = `runner-${id}`
+    }
+    const outputs = []
+    const run = () =>
+      script.runInNewContext({ process: { env }, console: { log: (line) => outputs.push(line) } })
+    if (!selected.length) {
+      assert.throws(run, /没有可构建的发布目标/)
+      continue
+    }
+    run()
+    const installed = selected.map((id) => {
+      const [platform, arch] = id.split('-')
+      return { platform, arch, os: `runner-${id}` }
+    })
+    const mac = installed.filter(({ platform }) => platform === 'mac')
+    const nonMac = installed.filter(({ platform }) => platform !== 'mac')
+    const encode = (targets) => (targets.length ? JSON.stringify({ include: targets }) : 'none')
+    assert.deepEqual(outputs, [
+      `mac=${encode(mac)}`,
+      `non-mac=${encode(nonMac)}`,
+      `smoke=${encode(nonMac.map((target) => ({ ...target, ext: target.platform === 'win' ? 'exe' : 'AppImage' })))}`
+    ])
+  }
+})
 
 function matrix(builds, { runners = {}, keys = {} } = {}) {
   const script = matrixScript()
@@ -874,46 +921,6 @@ test('构建矩阵：声明了 macOS 目标而没有 Sparkle 密钥时，版本�
   assert.equal(ok.status, 0, ok.stderr)
 })
 
-test('构建矩阵同时给出冒烟矩阵：只含 Windows / Linux 目标，没有时不展开空矩阵', () => {
-  const runners = {
-    RUNNER_MAC_ARM64: 'macos-15',
-    RUNNER_MAC_X64: 'macos-15-intel',
-    RUNNER_WIN_X64: 'windows-2025',
-    RUNNER_WIN_ARM64: 'windows-11-arm',
-    RUNNER_LINUX_X64: 'ubuntu-24.04',
-    RUNNER_LINUX_ARM64: 'ubuntu-24.04-arm'
-  }
-  const keys = { public: 'ZBe+bqOe6N6fyjKwVSFWusy+FzeTuSzk6Szhxf0SL24=', private: true }
-  const smokeOf = (result) => outputOf(result, 'smoke')
-  const all = matrix(
-    {
-      'mac-arm64': true,
-      'mac-x64': true,
-      'win-x64': true,
-      'win-arm64': true,
-      'linux-x64': true,
-      'linux-arm64': true
-    },
-    { runners, keys }
-  )
-  assert.equal(all.status, 0, all.stderr)
-  // macOS 的启动与桥加载已在构建任务里验证，不进冒烟矩阵。
-  // 必须是 { include: […] } 对象：strategy.matrix 不接受裸数组（第一次 CI 就是这样失败的）。
-  assert.deepEqual(JSON.parse(smokeOf(all)), {
-    include: [
-      { platform: 'win', arch: 'x64', os: 'windows-2025', ext: 'exe' },
-      { platform: 'win', arch: 'arm64', os: 'windows-11-arm', ext: 'exe' },
-      { platform: 'linux', arch: 'x64', os: 'ubuntu-24.04', ext: 'AppImage' },
-      { platform: 'linux', arch: 'arm64', os: 'ubuntu-24.04-arm', ext: 'AppImage' }
-    ]
-  })
-  // 只发 macOS：输出固定值，冒烟任务整组跳过。
-  const macOnly = matrix({ 'mac-arm64': true }, { runners, keys })
-  assert.equal(macOnly.status, 0, macOnly.stderr)
-  assert.equal(smokeOf(macOnly), 'none')
-  assert.equal(outputOf(macOnly, 'non-mac'), 'none')
-})
-
 test('构建矩阵：只发 Windows / Linux 时不需要任何 Sparkle 密钥', () => {
   const runners = {
     RUNNER_WIN_X64: 'windows-2025',
@@ -937,13 +944,14 @@ test('构建矩阵：只发 Windows / Linux 时不需要任何 Sparkle 密钥', 
 })
 
 test('单平台演练：只发 Windows 的调用不传 Sparkle 密钥，走的是正式的可复用工作流', () => {
-  const parsed = yaml.load(
-    readFileSync(join('.github', 'workflows', 'selftest-single-platform.yml'), 'utf8')
-  )
-  const call = parsed.jobs.release
+  const parsed = yaml.load(readFileSync(join('.github', 'workflows', 'selftest.yml'), 'utf8'))
+  const call = parsed.jobs['release-win-only']
   assert.equal(call.uses, './.github/workflows/release.yml')
   assert.equal(call.with['dry-run'], true)
   assert.equal(call.with['working-directory'], 'examples/plain')
+  // 与全量演练共用一次运行，产物名必须带前缀区分，否则 upload-artifact 会因重名直接失败。
+  assert.equal(call.with['artifact-name-prefix'], 'win-only-')
+  assert.deepEqual(call.needs, parsed.jobs.release.needs)
   // 不传公钥输入，也不传任何机密。
   assert.equal(call.with['sparkle-public-ed-key'], undefined)
   assert.equal(call.secrets, undefined)

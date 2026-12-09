@@ -8,13 +8,16 @@ import { TARGETS, isPlainObject } from '../config/config.mjs'
 import { STABLE_VERSION } from '../shared/versions.mjs'
 import { hashFile } from '../shared/file-hash.mjs'
 import { kitVersion } from '../shared/kit.mjs'
-import { CHECKSUMS_FILE } from '../update/update-assets.mjs'
+import { CHECKSUMS_FILE } from '../plan/plan.mjs'
 
-export const PLAN_VERSION = 1
+const PLAN_VERSION = 1
 
 const MAC_TARGETS = TARGETS.filter((target) => target.platform === 'darwin').map(
   (target) => target.id
 )
+
+const isAttachmentName = (name) =>
+  typeof name === 'string' && name && name !== '.' && name !== '..' && !/[\\/]/.test(name)
 
 /** 计划文件的结构检查：缺字段、类型不对、格式版本不认识，都在这里拦下。 */
 export function parseReleasePlan(text) {
@@ -44,12 +47,11 @@ export function parseReleasePlan(text) {
     throw new Error('发布计划里的正文页脚无效：应为字符串')
   }
   if (!Array.isArray(plan.files) || !plan.files.length) throw new Error('发布计划里没有附件')
+  const names = new Set()
   for (const entry of plan.files) {
     if (
       !isPlainObject(entry) ||
-      typeof entry.name !== 'string' ||
-      !entry.name ||
-      /[\\/]|\.\./.test(entry.name) ||
+      !isAttachmentName(entry.name) ||
       entry.name === CHECKSUMS_FILE ||
       !Number.isInteger(entry.size) ||
       entry.size <= 0 ||
@@ -57,6 +59,8 @@ export function parseReleasePlan(text) {
     ) {
       throw new Error(`发布计划里的附件记录无效：${JSON.stringify(entry)}`)
     }
+    if (names.has(entry.name)) throw new Error(`发布计划里的附件名重复：${entry.name}`)
+    names.add(entry.name)
   }
   // buildVersions：带构建号的 macOS 目标各自的构建版本（应用的 CFBundleVersion）。不带构建号时没有这一项。
   if (plan.buildVersions !== undefined && !isPlainObject(plan.buildVersions)) {
@@ -90,9 +94,7 @@ export function parseReleasePlan(text) {
 function assertCarriedRecord(entry) {
   if (
     !isPlainObject(entry) ||
-    typeof entry.name !== 'string' ||
-    !entry.name ||
-    /[\\/]|\.\./.test(entry.name) ||
+    !isAttachmentName(entry.name) ||
     typeof entry.from !== 'string' ||
     !STABLE_VERSION.test(entry.from)
   ) {
@@ -172,8 +174,11 @@ export async function verifyPlannedAssets(directory, plan) {
   for (const [id, buildVersion] of Object.entries(plan.buildVersions ?? {})) {
     const file = `appcast-${id.slice('mac-'.length)}.xml`
     const path = join(directory, file)
+    if (!expected.has(file)) {
+      throw new Error(`发布计划与附件不一致：${id} 记录了构建版本，但附件清单里没有 ${file}`)
+    }
     // 文件缺失或不是普通文件由下面的逐个核对去报。
-    const present = expected.has(file) && lstatSync(path, { throwIfNoEntry: false })?.isFile()
+    const present = lstatSync(path, { throwIfNoEntry: false })?.isFile()
     const actual = present
       ? /<sparkle:version>([^<]*)<\/sparkle:version>/.exec(readFileSync(path, 'utf8'))?.[1]
       : undefined
@@ -191,4 +196,5 @@ export async function verifyPlannedAssets(directory, plan) {
       throw new Error(`附件与发布计划不一致（大小或 SHA-256 不同）：${name}`)
     }
   }
+  return expected
 }

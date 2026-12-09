@@ -17,13 +17,13 @@
 
 ## 一次发布的流程
 
-`cli.mjs` 是唯一的命令入口，按子命令把参数交给对应的模块。构建命令各有入口，版本门禁、汇总、校验和与发布命令从 `release/release-commands.mjs` 进入。
+`cli.mjs` 是唯一的命令入口，按子命令把参数交给对应的模块。构建命令各有入口，`erk version` 从 `release/version-gate.mjs` 进入，汇总、校验和与发布从 `release/release-commands.mjs` 进入。
 
 | 步骤           | 命令                                                      | 主要代码                                                                                                            | 做什么                                                                                                                           |
 | -------------- | --------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
 | 接入（一次性） | `erk init`、`erk keys generate`                           | `cli/tools.mjs`、`macos/keys.mjs`                                                                                   | 生成调用方可复用工作流的入口文件；生成一对 Sparkle EdDSA 密钥                                                                    |
 | 能力确认       | `erk workflow-check`                                      | `cli/workflow-check.mjs`                                                                                            | 工作流声明的 `ERK_WORKFLOW_REQUIRES` 都被这版 CLI 认识时，输出 `erk-workflow-capabilities: ok`                                   |
-| 1 版本门禁     | `erk version`                                             | `release/release-commands.mjs`、`release/version-gate.mjs`                                                          | 在 `npm ci` 之前判断这次合并要不要发版、版本号能不能用；标签已存在时读 Release 的状态，决定跳过还是补发                          |
+| 1 版本门禁     | `erk version`                                             | `release/version-gate.mjs`                                                                                          | 在 `npm ci` 之前判断这次合并要不要发版、版本号能不能用；标签已存在时读 Release 的状态，决定跳过还是补发                          |
 | 2 打包         | `erk build`                                               | `build/build-command.mjs`、`build/release-config.mjs`，读 `config/`、`plan/`                                        | 读 kit 配置和 electron-builder 配置，写出生成的发布配置，只带公钥调用 electron-builder                                           |
 | 2 打包钩子     | electron-builder 的 afterPack：`src/hooks/after-pack.cjs` | `build/mac-app.mjs`，用 `macos/`、`update/release-notes.mjs`、`plan/manifest.mjs`                                   | 先执行项目自己的钩子；写出发布说明；macOS 上准备 SDK 与 headers、编译并嵌入原生桥、写 Info.plist、补 ad-hoc 签名；最后写构建清单 |
 | 2 产物清单     | `erk artifact-list`                                       | `build/artifact-list.mjs`、`update/update-source.mjs`                                                               | 列出这次构建的产物；从 `win-unpacked`、`linux-unpacked` 读出实际写进应用的 `app-update.yml`，与发布计划比对                      |
@@ -90,7 +90,7 @@ src/lib/
 | `build/mac-artifact-validation.mjs` | 核对更新 ZIP 与 DMG 中的应用、代码签名与主程序                                    |
 | `build/mac-app.mjs`                 | afterPack 阶段把 Sparkle 和原生桥嵌入 `.app`                                      |
 | `build/mac-uuid.mjs`                | 按 appId 和 CPU 类型给主程序派生稳定的 UUID                                       |
-| `release/release-commands.mjs`      | `erk version`、`collect`、`checksums`、`publish`                                  |
+| `release/release-commands.mjs`      | `erk collect`、`checksums`、`publish`                                             |
 | `release/version-gate.mjs`          | 版本门禁                                                                          |
 | `release/compatibility.mjs`         | 与上一个公开版本比较：停发架构、提高最低系统版本                                  |
 | `release/carryover.mjs`             | 停发架构 / 提高最低系统版本放行后的过渡：把上一版对应架构的附件带进这次发布并核对 |
@@ -155,6 +155,6 @@ src/lib/
 | `test/suites/repo/`                                                | 架构约束、三语文档同步、GitHub Actions 与示例工程测试 |
 | `test/bench/speed.mjs`                                             | 性能基准，单独运行                                    |
 
-CI 里还有真实演练：`.github/workflows/selftest.yml` 用 `examples/plain` 跑完整的发布演练和各目标的真实升级测试，`selftest-signing.yml` 跑带证书的打包，`selftest-single-platform.yml` 跑只发一个平台。触发时机分层：发往 `dev` 的 PR 只跑单元测试与静态检查，全流程只在 `dev`→`main` 发版 PR、推送 `main`、手动时走，细节见[参与开发](./development.md)。
+CI 里还有真实演练：`.github/workflows/selftest.yml` 用 `examples/plain` 跑全量、仅 Windows 两份发布演练和各目标的真实升级测试，`selftest-signing.yml` 跑带证书的打包。触发时机分层：发往 `dev` 的 PR 只跑单元测试与静态检查，全流程只在 `dev`→`main` 发版 PR、推送 `main`、手动时走，细节见[参与开发](./development.md)。
 
 测试里不要往 stdout 打印纯文本：`node --test` 的结果走 stdout，文本会打乱结果帧。需要输出时写到 stderr。

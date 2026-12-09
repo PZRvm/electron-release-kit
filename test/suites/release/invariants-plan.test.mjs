@@ -1,9 +1,16 @@
 // 不变量 4/9 与计划文件自描述性的缺口回归：parseReleasePlan 的字段级校验、
 // 六个目标的文件名对任意合法包名与版本互不冲突。
 import assert from 'node:assert/strict'
+import { createHash } from 'node:crypto'
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { test } from 'node:test'
-import { parseReleasePlan } from '../../../src/lib/release/release-plan.mjs'
-import { artifactNames } from '../../../src/lib/plan/plan.mjs'
+import fc from 'fast-check'
+import { renderReleaseBody } from '../../../src/lib/release/github-release.mjs'
+import { checksumsCommand, publishCommand } from '../../../src/lib/release/release-commands.mjs'
+import { parseReleasePlan, verifyPlannedAssets } from '../../../src/lib/release/release-plan.mjs'
+import { artifactNames, artifactTemplates } from '../../../src/lib/plan/plan.mjs'
+import { tempDir, write } from '../../helpers.mjs'
 
 const VALID = {
   planVersion: 1,
@@ -56,23 +63,124 @@ test('发布计划的格式版本与字段逐项校验', () => {
   }
 })
 
-test('六个目标的文件名互不冲突（任意合法包名与版本）', () => {
-  for (const baseName of ['demo-app', 'a', 'my_app.v2', 'App-Name_3']) {
-    for (const version of ['0.0.1', '1.2.3', '10.20.30']) {
-      const names = artifactNames(baseName, version)
-      const all = [
-        ...['arm64', 'x64'].flatMap((arch) => Object.values(names.mac(arch))),
-        ...['x64', 'arm64'].flatMap((arch) => Object.values(names.win(arch))),
-        ...['x64', 'arm64'].flatMap((arch) => Object.values(names.linux(arch))),
-        names.notes
-      ]
-      // 唯一允许的重名是 Windows 两个架构共用的 latest.yml；其余名字必须两两不同。
-      const counts = new Map()
-      for (const name of all) counts.set(name, (counts.get(name) || 0) + 1)
-      for (const [name, count] of counts) {
-        const shared = name === names.win('x64').latest
-        assert.equal(count, shared ? 2 : 1, `${baseName}@${version}: ${name} 出现 ${count} 次`)
+test('属性：每个 macOS 构建版本必须对应一个 appcast 附件', async () => {
+  const directory = tempDir('erk-plan-build-version-')
+  const name = VALID.files[0].name
+  const notes = Buffer.from('release notes')
+  write(join(directory, name), notes)
+  const files = [
+    { name, size: notes.length, sha256: createHash('sha256').update(notes).digest('hex') }
+  ]
+  await fc.assert(
+    fc.asyncProperty(fc.constantFrom('arm64', 'x64'), fc.nat(), async (arch, build) => {
+      const text = JSON.stringify({
+        ...VALID,
+        files,
+        buildVersions: { [`mac-${arch}`]: `1.0.${build}` }
+      })
+      await assert.rejects(
+        verifyPlannedAssets(directory, parseReleasePlan(text)),
+        /附件清单里没有 appcast/
+      )
+    })
+  )
+})
+
+// febba16：发布计划绑定实际附件，演练和发布在写出校验和或调用发布器前必须通过同一份核对。
+test('属性：演练与计划发布对一致字节放行，对任意单字节变化拒绝', async (t) => {
+  const directory = tempDir('erk-verified-release-')
+  const attachments = join(directory, 'assets')
+  const name = VALID.files[0].name
+  const file = join(attachments, name)
+  const planFile = join(directory, 'release-plan.json')
+  const checksums = join(attachments, 'SHA256SUMS.txt')
+  const release = t.mock.fn()
+  await fc.assert(
+    fc.asyncProperty(
+      fc.uint8Array({ minLength: 1, maxLength: 512 }),
+      fc.nat(),
+      async (bytes, index) => {
+        const sha256 = createHash('sha256').update(bytes).digest('hex')
+        const notes = Buffer.from(bytes)
+        const body = renderReleaseBody({
+          ...VALID,
+          notes: notes.toString('utf8'),
+          platforms: ['Windows x64']
+        })
+        write(file, notes)
+        write(
+          planFile,
+          JSON.stringify({
+            ...VALID,
+            body,
+            targets: ['win-x64'],
+            files: [{ name, size: bytes.length, sha256 }]
+          })
+        )
+        await checksumsCommand(attachments, undefined, { planFile })
+        assert.equal(readFileSync(checksums, 'utf8'), `${sha256}  ${name}\n`)
+        await publishCommand(attachments, undefined, { planFile, publish: release })
+        assert.equal(release.mock.callCount(), 1)
+        release.mock.resetCalls()
+        bytes[index % bytes.length] ^= 1
+        write(file, Buffer.from(bytes))
+        await assert.rejects(checksumsCommand(attachments, undefined, { planFile }), /SHA-256/)
+        await assert.rejects(
+          publishCommand(attachments, undefined, { planFile, publish: release }),
+          /SHA-256/
+        )
+        assert.equal(release.mock.callCount(), 0)
+        assert.equal(readFileSync(checksums, 'utf8'), `${sha256}  ${name}\n`)
       }
-    }
-  }
+    ),
+    { numRuns: 16 }
+  )
+})
+
+test('属性：打包模板与六个目标的发布计划接受相同的文件名', () => {
+  const segment = fc.string({ unit: fc.constantFrom(...'aZ09.-_'), maxLength: 64 })
+  fc.assert(
+    fc.property(
+      segment,
+      fc.nat(99999),
+      fc.constantFrom('..', '-', ''),
+      (suffix, patch, separator) => {
+        const baseName = `demo${separator}${suffix}`
+        const version = `1.2.${patch}`
+        const names = artifactNames(baseName, version)
+        const templates = artifactTemplates(baseName)
+        const expand = (platform, arch, ext) =>
+          templates[platform]
+            .replace('${version}', version)
+            .replace('${arch}', arch)
+            .replace('${ext}', ext)
+        const installers = ['arm64', 'x64'].flatMap((arch) => [
+          [expand('mac', arch, 'zip'), names.mac(arch).zip],
+          [expand('mac', arch, 'dmg'), names.mac(arch).dmg],
+          [expand('win', arch, 'exe'), names.win(arch).exe],
+          [
+            expand('linux', arch === 'x64' ? 'x86_64' : arch, 'AppImage'),
+            names.linux(arch).appImage
+          ]
+        ])
+        for (const [built, published] of installers) assert.equal(built, published)
+        const uniqueNames = ['mac', 'win', 'linux'].flatMap((platform) =>
+          ['arm64', 'x64'].flatMap((arch) => Object.values(names[platform](arch)))
+        )
+        uniqueNames.push(names.notes)
+        assert.equal(uniqueNames.filter((name) => name === 'latest.yml').length, 2)
+        assert.equal(new Set(uniqueNames).size, uniqueNames.length - 1)
+        const files = [...installers.map(([, name]) => name), names.notes].map((name) => ({
+          name,
+          size: 1,
+          sha256: 'b'.repeat(64)
+        }))
+        const plan = { ...VALID, baseName, version, files }
+        assert.deepEqual(parseReleasePlan(JSON.stringify(plan)).files, files)
+        const duplicate = { ...plan, files: [...files, files[0]] }
+        assert.throws(() => parseReleasePlan(JSON.stringify(duplicate)), /附件名重复/)
+      }
+    ),
+    { examples: [['app', 0, '..']] }
+  )
 })

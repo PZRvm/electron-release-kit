@@ -7,6 +7,7 @@ import { createHash, randomBytes } from 'node:crypto'
 import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { test } from 'node:test'
+import fc from 'fast-check'
 import { classifyDownloadFailure, download } from '../../../src/lib/shared/download.mjs'
 import { hashFile } from '../../../src/lib/shared/file-hash.mjs'
 import { tempDir } from '../../helpers.mjs'
@@ -15,6 +16,17 @@ const CHUNK = 64 * 1024
 const sha256 = (bytes) => createHash('sha256').update(bytes).digest('hex')
 // 测试里重试不等待。
 const quick = { delay: () => 0 }
+
+test('属性：任意 HTTP 4xx/5xx 的续传与重试分类符合规则', () => {
+  fc.assert(
+    fc.property(fc.integer({ min: 400, max: 599 }), (code) => {
+      const expected =
+        code === 416 ? 'complete' : code === 408 || code === 429 || code >= 500 ? 'retry' : 'fatal'
+      assert.equal(classifyDownloadFailure({ status: 22, httpCode: String(code) }), expected)
+    }),
+    { examples: [[408], [416], [429], [500], [599]] }
+  )
+})
 
 /** 起一个独立的下载服务器进程。返回 { url, requests }。 */
 async function serve(t, body, { drop = 0, ignoreRange = false, fail = {} } = {}) {

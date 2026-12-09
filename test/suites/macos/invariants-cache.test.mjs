@@ -1,11 +1,10 @@
 // 不变量 21 的补充回归：旧版本 kit 留下的无标记半成品被并发替换时的安全。
-// 调查与确定性复现见 .zcode/handoff/phase2/T4/report.md（交接材料，不进 git）。
 import assert from 'node:assert/strict'
 import { join } from 'node:path'
 import { test } from 'node:test'
 import { spawnSync } from 'node:child_process'
 import { copyFileSync, existsSync, mkdirSync, readdirSync, rmSync } from 'node:fs'
-import { json, tempDir, testCacheDir } from '../../helpers.mjs'
+import { tempDir, testCacheDir } from '../../helpers.mjs'
 import { prepareSparkleSdk } from '../../../src/lib/macos/sparkle-sdk.mjs'
 import { sparklePin } from '../../../src/lib/macos/sparkle-pin.mjs'
 
@@ -79,7 +78,6 @@ mac('旧版本 kit 留下的无标记半成品被并发替换时，已返回的�
   }
   // 结束后只留一个带完成标记的目录，没有任何解包 / 挪走 / 下载的临时文件。
   const root = join(cache, 'sparkle-sdk')
-  const archive = `sparkle-${sparklePin.sparkle.version}.tar.xz`
   assert.deepEqual(
     readdirSync(root)
       .filter((name) => !name.endsWith('.tar.xz'))

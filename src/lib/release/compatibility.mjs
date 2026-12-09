@@ -45,28 +45,38 @@ export function checkCompatibility({
   // 分页遍历（与 github-release 的 getReleaseByTag 同一条纪律，最多 10 页）：release 超过一页时
   // 上一版可能跌出第一页，只取第一页会让停发架构、提高最低系统版本、构建版本回退三条防线静默失效。
   const MAX_RELEASE_PAGES = 10
-  const releases = []
-  // 最后一页仍是满页时列表可能没有扫完：找不到上一版时据此提示，而不是静默放行。
+  const tagOf = (item) => String(item.tag_name || '').replace(/^v/, '')
+  let previous
+  let previousVersion
+  let scanned = 0
   let truncated = false
   for (let page = 1; page <= MAX_RELEASE_PAGES; page++) {
-    const list = api.get(`${base}/releases?per_page=100&page=${page}`)
-    if (!Array.isArray(list) || !list.length) break
-    releases.push(...list)
+    const list = api.get(`${base}/releases?per_page=100&page=${page}`) ?? []
+    if (!Array.isArray(list)) throw new Error('GitHub 返回的 Release 列表格式无效')
+    scanned += list.length
+    for (const item of list) {
+      const tag = tagOf(item)
+      // 只与公开的正式版本比较。
+      if (
+        item.draft ||
+        item.prerelease ||
+        !STABLE_VERSION.test(tag) ||
+        compareVersions(tag, version) >= 0
+      )
+        continue
+      if (!previous || compareVersions(tag, previousVersion) >= 0) {
+        previous = item
+        previousVersion = tag
+      }
+    }
     if (list.length < 100) break
     if (page === MAX_RELEASE_PAGES) truncated = true
   }
-  const tagOf = (item) => String(item.tag_name || '').replace(/^v/, '')
-  // 只与公开的正式版本比：草稿对用户不可见，预发布不占据 Latest。
-  const previous = releases
-    .filter((item) => !item.draft && !item.prerelease && STABLE_VERSION.test(tagOf(item)))
-    .filter((item) => compareVersions(tagOf(item), version) < 0)
-    .sort((a, b) => compareVersions(tagOf(a), tagOf(b)))
-    .at(-1)
   if (!previous) {
     // 扫到的最后一页还是满页：列表可能还没扫完，上一版也许在更后面。返回值行为不变（仍是 null），
     // 但要让操作者知道这次的防线可能没有生效。
     if (truncated) {
-      console.warn(`兼容性比较只扫了前 ${releases.length} 条 release，上一版可能更旧`)
+      console.warn(`兼容性比较只扫了前 ${scanned} 条 release，上一版可能更旧`)
     }
     return { previous: null, dropped: [], raised: [], previousRelease: null }
   }
@@ -99,7 +109,7 @@ export function checkCompatibility({
       regressed.push({ target: target.id, from: previousBuild, to: buildVersion })
     }
   }
-  const result = { previous: tagOf(previous), dropped, raised, previousRelease: previous }
+  const result = { previous: previousVersion, dropped, raised, previousRelease: previous }
   if (dropped.length && !release.allowDroppedTargets) {
     throw new Error(
       `这次发布不再包含上一版（v${result.previous}）发布过的目标：${dropped.join('、')}。那个架构上已安装的用户固定读取 Latest Release 上的更新清单，之后只会得到 404，再也收不到更新。确认要停发它，请在 release-kit.config.json 里设置 release.allowDroppedTargets: true`

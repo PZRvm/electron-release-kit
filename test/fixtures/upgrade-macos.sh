@@ -117,6 +117,14 @@ launch_old() {
   echo $!
 }
 
+build_old_variant() {
+  local output="${1}" backup="${2}"
+  node node_modules/electron-release-kit/cli.mjs build --mac --arm64 --dir --build-id "${output}" \
+    "-c.extraMetadata.version=${OLD_VERSION}" "-c.buildNumber=${OLD_BUILD_NUMBER}" --publish never
+  cp -R "dist/${output}/mac-arm64/${BUNDLE}" "${backup}"
+  codesign --verify --deep --strict "${backup}"
+}
+
 case "${PHASE}" in
   build-old)
     rm -rf "${WORK}"
@@ -125,18 +133,17 @@ case "${PHASE}" in
     # 发布说明：afterPack 钩子按实际打包的版本号读 changelog，写成 release-notes-v<版本>.md
     # （示例里 v1.0.0、v1.0.1 各有一份）。
     npm run build
-    node node_modules/electron-release-kit/cli.mjs build --mac --arm64 --dir \
-      "-c.extraMetadata.version=${OLD_VERSION}" "-c.buildNumber=${OLD_BUILD_NUMBER}" --publish never
-    cp -R "dist/mac-arm64/${BUNDLE}" "${WORK}/old-app-backup/${BUNDLE}"
-    codesign --verify --deep --strict "${WORK}/old-app-backup/${BUNDLE}"
+    build_old_variant unsigned-feed "${WORK}/old-app-backup/${BUNDLE}" &
+    unsigned_pid=$!
+    ERK_KIT_CONFIG="${SIGNED_KIT_CONFIG}" \
+      build_old_variant signed-feed "${WORK}/old-app-signed-backup/${BUNDLE}" &
+    signed_pid=$!
+    failed=0
+    wait "${unsigned_pid}" || failed=1
+    wait "${signed_pid}" || failed=1
+    [[ "${failed}" == 0 ]]
     [[ "$(version "${WORK}/old-app-backup/${BUNDLE}")" == "${OLD_VERSION}" ]]
     [[ "$(build_version "${WORK}/old-app-backup/${BUNDLE}")" == "${OLD_BUILD_VERSION}" ]]
-    # 签名更新源变体：SURequireSignedFeed 打开的旧版，供反例三（更新源被篡改必须被拒）使用。
-    ERK_KIT_CONFIG="${SIGNED_KIT_CONFIG}" \
-      node node_modules/electron-release-kit/cli.mjs build --mac --arm64 --dir \
-      "-c.extraMetadata.version=${OLD_VERSION}" "-c.buildNumber=${OLD_BUILD_NUMBER}" --publish never
-    cp -R "dist/mac-arm64/${BUNDLE}" "${WORK}/old-app-signed-backup/${BUNDLE}"
-    codesign --verify --deep --strict "${WORK}/old-app-signed-backup/${BUNDLE}"
     [[ "$(requires_signed_feed "${WORK}/old-app-signed-backup/${BUNDLE}")" == true ]]
     ;;
 
@@ -409,7 +416,7 @@ PYRAISED
 
     # ---- 私钥逐字节扫描（R1 事项 9）：本次构建出的更新 ZIP 与解包目录不得含这次的一次性私钥 ----
     # 比对 32 字节原始种子与它的 Base64 文本，任一命中即失败；所有输出都只有文件路径与数量，不含密钥内容。
-    SCAN_ZIP="dist/${ZIP}" SCAN_DIR="dist/mac-arm64/${BUNDLE}" node - <<'ERKKEYSCAN'
+    if ! SCAN_ZIP="dist/${ZIP}" SCAN_DIR="dist/mac-arm64/${BUNDLE}" node - <<'ERKKEYSCAN'
 const { lstatSync, readdirSync, readFileSync } = require('node:fs')
 const { join } = require('node:path')
 const raw = process.env.SPARKLE_PRIVATE_KEY || ''
@@ -441,8 +448,8 @@ if (hits.length) {
 }
 console.log(`私钥扫描：更新 ZIP 与解包目录共 ${files.length + 1} 个文件，未发现本次私钥`)
 ERKKEYSCAN
-    if (( $? != 0 )); then
-      echo '!!! 私钥扫描失败：构建产物里发现了本次的一次性私钥'
+    then
+      echo '!!! 私钥扫描失败'
       exit 1
     fi
 

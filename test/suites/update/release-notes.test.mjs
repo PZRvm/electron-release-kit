@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { join } from 'node:path'
 import { test } from 'node:test'
+import fc from 'fast-check'
 import { defaultConfig } from '../../../src/lib/config/config.mjs'
 import { findReleaseNotesFile, readReleaseNotes } from '../../../src/lib/update/release-notes.mjs'
 import { tempDir, write } from '../../helpers.mjs'
@@ -26,6 +27,39 @@ test('同名文件跨目录重复时拒绝猜测', () => {
   write(join(dir, 'changelogs', '2026-11', 'release-notes-v1.0.0.md'), 'a')
   write(join(dir, 'changelogs', '2026-12', 'release-notes-v1.0.0.md'), 'b')
   assert.throws(() => findReleaseNotesFile(notes.file, '1.0.0', dir), /找到 2 份/)
+})
+
+test('属性：通配符剪枝保留 0 个、1 个或多个匹配，且 ** 可匹配零层', () => {
+  const paths = [
+    ['pkg-a'],
+    ['pkg-a', 'nested'],
+    ['pkg-b', 'nested', 'deep'],
+    ['app-c'],
+    ['app-c', 'pkg-d'],
+    ['pkg-b', '.git'],
+    ['pkg-c', 'node_modules']
+  ]
+  fc.assert(
+    fc.property(fc.subarray(paths), fc.boolean(), (directories, recursive) => {
+      const root = tempDir('erk-notes-property-')
+      const version = '1.0.0'
+      const name = `notes-v${version}.md`
+      for (const parts of directories) write(join(root, ...parts, name), 'notes')
+      const pattern = recursive ? 'pkg-?/**/notes-v<version>.md' : 'pkg-?/notes-v<version>.md'
+      const expected = directories.filter(
+        ([first, ...rest]) =>
+          first.startsWith('pkg-') &&
+          !rest.some((part) => part === '.git' || part === 'node_modules') &&
+          (recursive || rest.length === 0)
+      )
+      const find = () => findReleaseNotesFile(pattern, version, root)
+      if (expected.length > 1) {
+        assert.throws(find, new RegExp(`找到 ${expected.length} 份`))
+      } else {
+        assert.equal(find(), expected.length ? join(root, ...expected[0], name) : null)
+      }
+    })
+  )
 })
 
 test('去掉 BOM 与 frontmatter，统一换行', () => {
