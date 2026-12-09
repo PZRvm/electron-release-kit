@@ -70,7 +70,7 @@ node test/bench/speed.mjs 整條 7     # 只跑名稱裡含「整條」的階段
 
 ## CI 自測體系
 
-儲存庫的 [Kit self-test](../../.github/workflows/selftest.yml) 工作流程在推送到 `main`、發起 PR 或手動執行時觸發，無需預先設定 Secrets。只改文件、授權條款或 Prettier 設定時，保留單元測試和靜態檢查，跳過建置、發布演練與真實升級；按改動檔案判斷的邏輯在 [selftest-paths.yml](../../.github/workflows/selftest-paths.yml)。手動執行一律跑完整自測。
+儲存庫的 [Kit self-test](../../.github/workflows/selftest.yml) 工作流程以 `dev`/`main` 為分界：發往 `dev` 的 PR 只跑單元測試和靜態檢查（約 1 分鐘）；完整流程（打包演練、安裝包冒煙、真實升級）只在推送到 `main`、目標為 `main` 的 PR（即 `dev`→`main` 發版 PR）或手動執行時觸發，無需預先設定 Secrets。只改文件、授權條款或 Prettier 設定時，即使在完整流程中也只保留單元測試和靜態檢查；按改動檔案判斷的邏輯在 [selftest-paths.yml](../../.github/workflows/selftest-paths.yml)。手動執行一律跑完整自測。
 
 ![Kit self-test CI 流水線實景](../assets/zh-TW/github-actions-pipeline.png)
 
@@ -80,14 +80,14 @@ node test/bench/speed.mjs 整條 7     # 只跑名稱裡含「整條」的階段
 4. **一次性金鑰 + 全流程 `dry-run` 演練**：現場產生一次性 Sparkle EdDSA 金鑰對，以 `examples/plain`（宣告全部六個目標）為目標跑通 `release.yml` 的版本門禁與各目標建置（演練模式不建立 tag 與 GitHub Release）。演練只等金鑰就緒，與上面幾項平行：最慢的是 Intel Mac 的建置，越早開工越好。
 5. **安裝包啟動冒煙**：Windows 和 Linux 建置完成後即可開始冒煙，無需等待 macOS。將 Windows（x64 / arm64）或 Linux AppImage（x64 / arm64）安裝包下載到對應架構的 runner 上，靜默安裝或直接啟動（`examples/plain/scripts/smoke.mjs`）。應用程式核對 `process.arch`，頁面載入成功後才依 `ERK_EXAMPLE_QUIT_AFTER_MS` 自動正常退出，以 0 退出才算通過；頁面載入失敗或架構不符都以非零碼退出。冒煙與下一步平行。
 6. **彙總驗證**：全部建置完成後 `erk collect` 合併並交叉驗證附件、與上一個公開版本比較（預設拒絕停發架構或提高最低系統版本，可用設定明確放行），再寫出發布計劃（含每個附件的大小與 SHA-256）；演練模式再由 `erk checksums` 回讀計劃並核對附件。它不等冒煙，也不被冒煙等。正式發布由單獨的任務執行：只檢出 kit、只認發布計劃與核對過的附件，不執行專案程式碼。
-7. **真實升級**：macOS 使用已簽章的舊版應用程式與新版 Sparkle 更新包（macOS 這一環只在推送 `main` 與手動執行時進行，PR 上跳過，發布打標籤前在 `main` 上必跑）。Windows 和 Linux 使用原生安裝包，Windows 平行建置兩個架構的新舊安裝包，兩台 Runner 共用新版。macOS 的範例應用程式演練和真實升級使用 `electron-builder.ci.yml` 的歸檔設定。測試確認遭竄改的更新包會被拒絕，完整的更新包能完成升級並重新啟動。
+7. **真實升級**：macOS 使用已簽章的舊版應用程式與新版 Sparkle 更新包（macOS 這一環隨完整流程 gate 走：`dev`→`main` 發版 PR、推送 `main`、手動；發往 `dev` 的 PR 跳過）。Windows 和 Linux 使用原生安裝包，Windows 平行建置兩個架構的新舊安裝包，兩台 Runner 共用新版。macOS 的範例應用程式演練和真實升級使用 `electron-builder.ci.yml` 的歸檔設定。測試確認遭竄改的更新包會被拒絕，完整的更新包能完成升級並重新啟動。
 
 演練重複使用 Electron、打包工具及 Sparkle SDK 和 headers 的下載快取。SDK 與 headers 命中快取時仍會驗證 SHA-256。
 
 儲存庫裡還有三個工作流程：
 
 - [Single-platform self-test](../../.github/workflows/selftest-single-platform.yml)：只發 Windows、不提供 Sparkle 金鑰的發布演練，證明單平台這條路能跑通。觸發條件與 Kit self-test 相同，同樣按改動檔案決定要不要建置。
-- [Signing self-test](../../.github/workflows/selftest-signing.yml)：用任務裡現場產生的自簽憑證走一遍帶憑證的打包，核對 macOS 與 Windows 的簽章身分。在推送 `main` 時、每週一 09:30（UTC+8）排程與手動執行時觸發；PR 快速鏈路不再執行，簽章路徑的覆蓋移到合併後（發布打標籤之前必跑）。自簽憑證能做什麼、不能做什麼見[常見問題](./faq.md)第 7 條。
+- [Signing self-test](../../.github/workflows/selftest-signing.yml)：用任務裡現場產生的自簽憑證走一遍帶憑證的打包，核對 macOS 與 Windows 的簽章身分。在推送 `main`、目標為 `main` 的 PR、每週一 09:30（UTC+8）排程與手動執行時觸發；發往 `dev` 的 PR 不跑。自簽憑證能做什麼、不能做什麼見[常見問題](./faq.md)第 7 條。
 - [Publish to npm](../../.github/workflows/publish-npm.yml)：推送版本標籤時發布，見下一節。
 
 ## 發布新版本（維護者指南）

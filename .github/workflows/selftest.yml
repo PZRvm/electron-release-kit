@@ -46,7 +46,7 @@ jobs:
   # 用示例应用锁定的 electron-builder 版本校验；不跑安装脚本，所以不会下载 Electron。
   schema:
     needs: paths
-    if: needs.paths.outputs.heavy == 'true'
+    if: needs.paths.outputs.full == 'true'
     name: 发布配置符合 electron-builder 的配置 schema
     runs-on: ubuntu-24.04
     timeout-minutes: 10
@@ -64,7 +64,7 @@ jobs:
 
   native:
     needs: paths
-    if: needs.paths.outputs.heavy == 'true'
+    if: needs.paths.outputs.full == 'true'
     name: 原生桥冒烟（${{ matrix.arch }} / Electron ${{ matrix.electron }}）
     runs-on: ${{ matrix.os }}
     timeout-minutes: 15
@@ -122,7 +122,7 @@ jobs:
   # 演练不发布任何东西，密钥每次现场生成、用完即弃，仓库里不需要预先配置。
   keys:
     needs: paths
-    if: needs.paths.outputs.heavy == 'true'
+    if: needs.paths.outputs.full == 'true'
     name: 生成演练用的一次性密钥
     runs-on: ubuntu-24.04
     timeout-minutes: 5
@@ -207,10 +207,10 @@ jobs:
   # 私钥只在最后一个阶段交给脚本，不进打包环境。
   upgrade-macos:
     name: macOS 真实升级（1.0.0 → 1.0.1）
-    needs: [keys]
-    # PR 上跳过：每个 PR 起一个 macos-15 runner 跑完整升级演练太贵；篡改反例与签名更新源的覆盖
-    # 在推送 main 与手动运行时同样执行，发布打标签前在 main 上必跑过。
-    if: github.event_name != 'pull_request'
+    needs: [paths, keys]
+    # macOS 升级演练贵（macos-15 全套打包与真实升级）：只在全流程 gate 走——
+    # dev→main 的发版 PR、推送 main、手动触发；发往 dev 的 PR 不跑。
+    if: needs.paths.outputs.full == 'true'
     runs-on: macos-15
     timeout-minutes: 60
     env:
@@ -258,7 +258,7 @@ jobs:
   upgrade-windows-build:
     name: Windows ${{ matrix.arch }} 升级测试安装包（${{ matrix.version }}）
     needs: paths
-    if: needs.paths.outputs.heavy == 'true'
+    if: needs.paths.outputs.full == 'true'
     runs-on: ${{ matrix.os }}
     timeout-minutes: 25
     strategy:
@@ -347,7 +347,7 @@ jobs:
   upgrade-linux:
     name: linux-${{ matrix.arch }} 真实升级（electron-updater）
     needs: paths
-    if: needs.paths.outputs.heavy == 'true'
+    if: needs.paths.outputs.full == 'true'
     runs-on: ${{ matrix.os }}
     timeout-minutes: 35
     strategy:
