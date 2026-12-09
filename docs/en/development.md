@@ -31,12 +31,13 @@ electron-release-kit/
 │       ├── cli/             # CLI argument parsing, localized messages, helper commands (init, keys, headers, native-smoke)
 │       ├── config/          # Loading and validating release-kit.config and the electron-builder config
 │       ├── plan/            # Artifact conventions: file names, build manifest, versions
-│       ├── sparkle/         # Sparkle SDK & native bridge, signing keys, plist reader
+│       ├── shared/          # Kit metadata, versions, file hashing, and downloads
+│       ├── macos/           # Sparkle SDK, Electron headers, native bridge, signing keys, and plist reader
 │       ├── update/          # appcast, asset validation, update source, release notes
 │       ├── build/           # Build stage: erk build / mac-artifacts / artifact-list, plus afterPack Sparkle embedding
 │       └── release/         # Release stage: version gate, collect, atomic publish
 ├── examples/plain/          # Bundler-free minimal Electron app (also used for CI dry-run tests)
-├── test/                    # Node built-in test runner unit & regression tests; test/bench/ holds the performance benchmark and is not part of npm test
+├── test/                    # test/suites/ Unit and regression tests grouped by module. test/bench/ holds the benchmark
 └── .github/workflows/       # release.yml (reusable workflow), selftest.yml, selftest-single-platform.yml, selftest-signing.yml, selftest-paths.yml, publish-npm.yml
 ```
 
@@ -54,6 +55,8 @@ Requires Node.js >= 20 and uses Node's built-in test runner:
 | `npm run format`         | Formats all files with Prettier                                                                                                 |
 | `npm run format:check`   | Verifies formatting matches `.prettierrc`                                                                                       |
 | `npm run lint:workflows` | Runs `actionlint` on `.github/workflows/*.yml`                                                                                  |
+
+Tests are grouped by module under `test/suites/`. For example, run `node --test test/suites/build/builder-schema.test.mjs` to check the generated build configuration on its own.
 
 ### Performance benchmark
 

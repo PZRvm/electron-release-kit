@@ -31,12 +31,13 @@ electron-release-kit/
 │       ├── cli/             # 命令行参数解析、多语言文案、辅助命令（init、keys、headers、native-smoke）
 │       ├── config/          # release-kit.config 与 electron-builder 配置的读取和校验
 │       ├── plan/            # 产物约定：文件名、构建清单、版本号
-│       ├── sparkle/         # Sparkle SDK 与原生桥、签名密钥、plist 读取
+│       ├── shared/          # kit 信息、版本号、文件哈希与下载
+│       ├── macos/           # Sparkle SDK、Electron headers、原生桥、签名密钥与 plist 读取
 │       ├── update/          # appcast、附件校验、更新源、发布说明
 │       ├── build/           # 打包阶段：erk build / mac-artifacts / artifact-list，afterPack 嵌入 Sparkle
 │       └── release/         # 发布阶段：版本门禁、汇总校验、原子发布
 ├── examples/plain/          # 无打包器最小 Electron 示例（同时用于 CI 全流程演练）
-├── test/                    # Node 原生 test runner 单元测试与回归测试；test/bench/ 是性能基准，不在 npm test 里
+├── test/                    # test/suites/ 按模块组织的单元测试与回归测试，test/bench/ 性能基准
 └── .github/workflows/       # release.yml（可复用发布流）、selftest.yml、selftest-single-platform.yml、selftest-signing.yml、selftest-paths.yml、publish-npm.yml
 ```
 
@@ -54,6 +55,8 @@ electron-release-kit/
 | `npm run format`         | 使用 Prettier 格式化全部文件                                                                  |
 | `npm run format:check`   | 检查代码与文档格式是否符合 `.prettierrc`                                                      |
 | `npm run lint:workflows` | 使用 `actionlint` 静态检查 `.github/workflows/*.yml`                                          |
+
+测试按模块放在 `test/suites/`。例如，可用 `node --test test/suites/build/builder-schema.test.mjs` 单独校验生成的构建配置。
 
 ### 性能基准
 

@@ -5,7 +5,9 @@ import { lstatSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { isBuildVersion } from '../plan/build-version.mjs'
 import { TARGETS, isPlainObject } from '../config/config.mjs'
-import { STABLE_VERSION, hashFile, kitVersion } from '../sparkle/sparkle-sdk.mjs'
+import { STABLE_VERSION } from '../shared/versions.mjs'
+import { hashFile } from '../shared/file-hash.mjs'
+import { kitVersion } from '../shared/kit.mjs'
 import { CHECKSUMS_FILE } from '../update/update-assets.mjs'
 
 export const PLAN_VERSION = 1
@@ -124,7 +126,7 @@ export async function writeReleasePlan(file, release) {
     body: release.body,
     targets: release.targets,
     compatibility: release.compatibility ?? null,
-    // 自定义页脚随计划走：发布任务不读项目配置，核对正文时按同一规则重算（flow-release 的
+    // 自定义页脚随计划走：发布任务不读项目配置，核对正文时按同一规则重算（release-commands 的
     // assertPlannedBody）。缺省页脚（空字符串）不写这一项，计划与以前逐字节相同。
     ...(release.bodyFooter && { bodyFooter: release.bodyFooter }),
     ...(release.buildVersions && { buildVersions: release.buildVersions }),

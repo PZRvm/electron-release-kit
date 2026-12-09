@@ -1,0 +1,185 @@
+// 第 5 批：把修过的 bug 变成属性测试。
+// 本文件覆盖"版本与工作流"一类的修复：
+//   隐患 7 / T4-N17  版本比较必须与整数语义一致（曾经按浮点数比较，超出 2^53 时认丢上一版）
+//   隐患 26          workflow-check 的能力声明解析（ERK_WORKFLOW_REQUIRES）
+//   T12a             resolveWorkflowRef 的规则（稳定版 → v<完整版本号>，否则 v<major>）
+//   隐患 17          renderWorkflow 的分支名必须按字符串写进 YAML（true/no/123 不是布尔或数字）
+import assert from 'node:assert/strict'
+import { createRequire } from 'node:module'
+import { test } from 'node:test'
+import fc from 'fast-check'
+import { compareVersions } from '../../../src/lib/shared/versions.mjs'
+import { kitVersion } from '../../../src/lib/shared/kit.mjs'
+import { getCliMessages, SUPPORTED_LOCALES } from '../../../src/lib/cli/i18n.mjs'
+import {
+  WORKFLOW_CAPABILITIES,
+  workflowCheckCommand
+} from '../../../src/lib/cli/workflow-check.mjs'
+import { renderWorkflow, resolveWorkflowRef } from '../../../src/lib/cli/tools.mjs'
+import { tempDir } from '../../helpers.mjs'
+
+const require = createRequire(import.meta.url)
+const yaml = require('js-yaml')
+
+// 任意 X.Y.Z 版本号，含超大的分量（制造超出 2^53 的场景）。
+const versionArb = fc
+  .tuple(fc.option(fc.nat(5000), { nil: undefined }), fc.nat(5000), fc.nat(200))
+  .map(([major, minor, patch]) => `${major ?? 0}.${minor}.${patch}`)
+
+test('属性（隐患 7/N17）：版本比较与整数语义一致——反对称、非自反、传递、按分量单调', () => {
+  fc.assert(
+    fc.property(versionArb, versionArb, (a, b) => {
+      const ab = compareVersions(a, b)
+      const ba = compareVersions(b, a)
+      assert.equal(ab, -ba)
+      assert.equal(compareVersions(a, a), 0)
+      if (a === b) {
+        assert.equal(ab, 0)
+      } else {
+        assert.notEqual(ab, 0)
+      }
+    }),
+    { numRuns: 300 }
+  )
+  // 传递性 + 排序不变量：排序后的序列两两有序。
+  fc.assert(
+    fc.property(fc.array(versionArb, { minLength: 2, maxLength: 12 }), (versions) => {
+      const sorted = [...versions].sort(compareVersions)
+      for (let i = 1; i < sorted.length; i++) {
+        assert.ok(compareVersions(sorted[i - 1], sorted[i]) <= 0)
+      }
+    }),
+    { numRuns: 100 }
+  )
+  // 分量单调：任一分量增大，版本必然更"新"。
+  fc.assert(
+    fc.property(
+      fc.nat(5000),
+      fc.nat(5000),
+      fc.nat(200),
+      fc.integer({ min: 1, max: 5000 }),
+      (major, minor, patch, bump) => {
+        assert.equal(
+          compareVersions(`${major}.${minor}.${patch}`, `${major + bump}.${minor}.${patch}`),
+          -1
+        )
+        assert.equal(
+          compareVersions(`${major}.${minor}.${patch}`, `${major}.${minor + bump}.${patch}`),
+          -1
+        )
+        assert.equal(
+          compareVersions(`${major}.${minor}.${patch}`, `${major}.${minor}.${patch + bump}`),
+          -1
+        )
+      }
+    ),
+    { numRuns: 100 }
+  )
+  // 超出 2^53 的分量也按整数比较（浮点实现会在这里认错先后）。
+  const big = (n) => `${n}.${n}.0`
+  assert.equal(compareVersions(big('9007199254740992'), big('9007199254740993')), -1)
+  assert.equal(compareVersions(big('9007199254740993'), big('9007199254740992')), 1)
+})
+
+test('属性（隐患 26）：能力声明里认识的名字不拦截，不认识的名字被指出最低版本', () => {
+  const names = [...WORKFLOW_CAPABILITIES, 'unknown-cap', 'another-unknown']
+  fc.assert(
+    fc.property(
+      fc.array(fc.tuple(fc.constantFrom(...names), fc.option(fc.nat(50), { nil: null })), {
+        maxLength: 6
+      }),
+      (pairs) => {
+        const requires = pairs.map(([name, v]) => (v == null ? name : `${name}@1.${v}.0`)).join(',')
+        const unknown = pairs.filter(([name]) => !WORKFLOW_CAPABILITIES.has(name))
+        const dir = tempDir('erk-prop-cap-')
+        const previous = {
+          MAJOR: process.env.ERK_WORKFLOW_MAJOR,
+          REQUIRES: process.env.ERK_WORKFLOW_REQUIRES
+        }
+        process.env.ERK_WORKFLOW_MAJOR = String(kitVersion.split('.')[0])
+        process.env.ERK_WORKFLOW_REQUIRES = requires
+        const lines = []
+        const previousLog = console.log
+        console.log = (...args) => lines.push(args.join(' '))
+        try {
+          if (unknown.length === 0) {
+            workflowCheckCommand()
+            // 确认行只在确实声明了能力时打印；空列表不算声明。
+            assert.equal(
+              lines.join('\n').includes('erk-workflow-capabilities: ok'),
+              pairs.length > 0
+            )
+          } else {
+            // 不认识的名字被点名（畸形声明不带版本时，最低版本一栏如实显示 undefined）。
+            assert.throws(
+              () => workflowCheckCommand(),
+              /需要 electron-release-kit \S+ 起才有的能力/
+            )
+          }
+        } finally {
+          console.log = previousLog
+          if (previous.MAJOR === undefined) delete process.env.ERK_WORKFLOW_MAJOR
+          else process.env.ERK_WORKFLOW_MAJOR = previous.MAJOR
+          if (previous.REQUIRES === undefined) delete process.env.ERK_WORKFLOW_REQUIRES
+          else process.env.ERK_WORKFLOW_REQUIRES = previous.REQUIRES
+        }
+      }
+    ),
+    { numRuns: 60 }
+  )
+})
+
+test('属性（T12a）：工作流引用规则对任意版本号成立', () => {
+  fc.assert(
+    fc.property(
+      fc.tuple(
+        fc.nat(500),
+        fc.nat(500),
+        fc.nat(50),
+        fc.option(fc.string({ minLength: 1, maxLength: 8 }), { nil: null })
+      ),
+      ([major, minor, patch, suffix]) => {
+        const version =
+          suffix == null ? `${major}.${minor}.${patch}` : `${major}.${minor}.${patch}-${suffix}`
+        const resolved = resolveWorkflowRef(version)
+        const isStable = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/.test(version)
+        if (isStable) {
+          assert.deepEqual(resolved, { ref: `v${version}`, fallback: false })
+        } else {
+          assert.deepEqual(resolved, { ref: `v${major}`, fallback: true })
+        }
+      }
+    ),
+    { numRuns: 300 }
+  )
+})
+
+test('属性（隐患 17）：分支名按字符串写进 YAML——对任意分支名，解析回来都是同一个字符串', () => {
+  fc.assert(
+    fc.property(
+      fc.string({ minLength: 1, maxLength: 40 }).filter((s) => !/[\n\r"]/.test(s)),
+      (branch) => {
+        for (const lang of SUPPORTED_LOCALES) {
+          const parsed = yaml.load(
+            renderWorkflow({
+              repository: 'O/r',
+              major: '1',
+              branch,
+              buildCommand: 'npm run build',
+              workingDirectory: '.',
+              headBranch: '',
+              lang
+            })
+          )
+          assert.deepEqual(parsed.on.pull_request.branches, [branch])
+          assert.equal(typeof parsed.on.pull_request.branches[0], 'string')
+          assert.equal(
+            getCliMessages(lang).workflowRefInvalid('a b'),
+            getCliMessages(lang).workflowRefInvalid('a b')
+          )
+        }
+      }
+    ),
+    { numRuns: 200 }
+  )
+})
