@@ -24,7 +24,7 @@ jobs:
 
   release:
     needs: paths
-    if: needs.paths.outputs.heavy == 'true'
+    if: needs.paths.outputs.full == 'true'
     name: 只发 Windows 的发布流程演练（不发布）
     uses: ./.github/workflows/release.yml
     permissions:

@@ -8,19 +8,14 @@
 name: Signing self-test
 
 on:
+  push:
+    branches: [main]
   pull_request:
-    # 只在这份工作流、可复用发布工作流、打包相关源码或签名自测配置变化时跑。
-    paths:
-      - '.github/workflows/selftest-signing.yml'
-      - '.github/workflows/release.yml'
-      - 'src/lib/build/flow-build.mjs'
-      - 'src/lib/build/mac-app.mjs'
-      # 带证书的打包路径依赖配置的合成与合并（src/lib/config/builder-config.mjs），配置代码也要触发这份自测。
-      - 'src/lib/config/**'
-      - 'src/hooks/**'
-      - 'examples/plain/electron-builder.yml'
-      - 'examples/plain/signing-builder.yml'
-      - 'examples/plain/package.json'
+    # 与 Kit self-test 同一 gate：只有 dev→main 的发版 PR 跑；发往 dev 的 PR 不跑。
+    branches: [main]
+  schedule:
+    # 每周一 09:30（UTC+8）跑一次：防 runner 镜像、自签证书链与依赖漂移。
+    - cron: '30 1 * * 1'
   workflow_dispatch:
 
 permissions:
