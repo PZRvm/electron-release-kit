@@ -116,19 +116,28 @@ const { initSparkle } = require('electron-release-kit/main')
 
 安装后提供两个完全等价的 CLI 入口：`npx erk <命令>` 和 `npx electron-release-kit <命令>`。
 
-**多语言支持（`zh-CN` / `zh-TW` / `en`）**：在交互式终端直接运行 `npx erk init` 时，会先提供语言选择提示（`1) English` / `2) 简体中文` / `3) 繁體中文`）；在脚本或非交互模式下，`init`、`keys generate`、`keys check` 与帮助页面均支持通过 `--lang <zh-CN|zh-TW|en>`、环境变量 `ERK_LANG` 指定语言，或自动检测系统 `LC_ALL` / `LC_MESSAGES` / `LANG`（默认回退 `zh-CN`）。
+**多语言支持（`zh-CN` / `zh-TW` / `en`）**：在交互式终端直接运行 `npx erk init` 时，会先提供语言选择提示（`1) English` / `2) 简体中文` / `3) 繁體中文`）；在脚本或非交互模式下，`init`、`prepare-release`、`keys generate`、`keys check` 与帮助页面均支持通过 `--lang <zh-CN|zh-TW|en>`、环境变量 `ERK_LANG` 指定语言，或自动检测系统 `LC_ALL` / `LC_MESSAGES` / `LANG`（默认回退 `zh-CN`）。
 
 ### 日常使用命令
 
-| 命令             | 说明                                                                                                                                  | 示例                                                        |
-| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------- |
-| `init [选项]`    | 在 `.github/workflows/release.yml` 生成发布工作流入口；加 `--print` 只预览不写文件                                                    | `npx erk init --lang zh-CN --branch main --head-branch dev` |
-| `keys generate`  | 生成一对 Sparkle EdDSA 密钥（`--stdout` 打印到终端，`--out <路径>` 保存私钥到**项目目录外**；目标文件已存在时拒绝，`--force` 才替换） | `npx erk keys generate --stdout`                            |
-| `keys check`     | 校验环境变量 `SPARKLE_PUBLIC_ED_KEY` 与 `SPARKLE_PRIVATE_KEY` 格式正确且配对                                                          | `npx erk keys check`                                        |
-| `build [参数]`   | 使用生成的发布配置调用 `electron-builder`，原样透传参数                                                                               | `npx erk build --mac --arm64`                               |
-| `headers <版本>` | 下载指定版本 Electron headers 并打印 SHA-256，供配置 `sparkle.headers.sha256` 参考                                                    | `npx erk headers 33.4.11`                                   |
+| 命令                        | 说明                                                                                                                                  | 示例                                                        |
+| --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------- |
+| `init [选项]`               | 在 `.github/workflows/release.yml` 生成发布工作流入口；加 `--print` 只预览不写文件                                                    | `npx erk init --lang zh-CN --branch main --head-branch dev` |
+| `prepare-release [--print]` | 交互准备应用版本与发布说明                                                                                                            | `npx erk prepare-release`                                   |
+| `keys generate`             | 生成一对 Sparkle EdDSA 密钥（`--stdout` 打印到终端，`--out <路径>` 保存私钥到**项目目录外**；目标文件已存在时拒绝，`--force` 才替换） | `npx erk keys generate --stdout`                            |
+| `keys check`                | 校验环境变量 `SPARKLE_PUBLIC_ED_KEY` 与 `SPARKLE_PRIVATE_KEY` 格式正确且配对                                                          | `npx erk keys check`                                        |
+| `build [参数]`              | 使用生成的发布配置调用 `electron-builder`，原样透传参数                                                                               | `npx erk build --mac --arm64`                               |
+| `headers <版本>`            | 下载指定版本 Electron headers 并打印 SHA-256，供配置 `sparkle.headers.sha256` 参考                                                    | `npx erk headers 33.4.11`                                   |
 
 `init` 支持的可选参数：`--branch`（发布分支，默认 `main`）、`--head-branch`（限制来源 PR 分支）、`--working-directory`（Monorepo 子目录，默认 `.`）、`--build-command`（构建命令，默认 `npm run build`）、`--workflow-ref`（工作流引用，默认不可变的 `v<kit 完整版本号>`；kit 版本号非稳定版时退回 `v<major>` 并打印提醒）、`--lang`（输出语言：`zh-CN` / `zh-TW` / `en`）、`--print`。
+
+#### `prepare-release`
+
+在应用的 `package.json` 所在目录运行 `npx erk prepare-release`。选择 `patch`、`minor`、`major`，也可以输入目标稳定版本号。向导预览版本和文件清单，确认后调用 npm 更新 `package.json` 与已有 npm 锁文件。
+
+如果已有同版 Markdown，向导会校验后复用。选择生成时，每行输入一条改动，最后输入空行。文件路径遵循 `releaseNotes.file`，通配符目录默认建议 `YYYY-MM`。项目配置 `releaseNotes.strict: false` 时，可以跳过说明并使用默认内容。
+
+加 `--print` 可以完成交互并预览而不写文件。写入后核对 `git diff` 和 `git status`，运行 `npx erk version --dry-run`，再按仓库规则提交并合并发布 PR。标签和 Release 由既有 CI 创建。
 
 ### 工作流内部与自测命令
 

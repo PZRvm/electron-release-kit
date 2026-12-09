@@ -148,7 +148,15 @@ CommonJS 專案同樣支援：`const { initSparkle } = require('electron-release
 
 ### 第 5 步：撰寫更新說明並合併 PR 觸發發布
 
-1. 依據 `package.json` 的版本號，建立對應的更新日誌檔案（例如 `1.2.0` 對應 `changelogs/release-notes-v1.2.0.md`）：
+在應用程式的 `package.json` 所在目錄執行發行引導指令。依提示選擇 `patch`、`minor`、`major` 或指定版本，並選擇是否產生同版本的 Markdown。確認後會同步版本號與 npm 鎖定檔。加上 `--print` 可先預覽。
+
+```bash
+npx erk prepare-release
+```
+
+已有說明會直接沿用。若設定 `releaseNotes.strict: false`，可以略過手寫說明，由 kit 提供預設內容。 [發行引導指令](./docs/zh-TW/api.md#prepare-release)
+
+1. 如果手動撰寫發行說明，請按 `package.json` 的版本號命名 Markdown（例如 `1.2.0` 對應 `changelogs/release-notes-v1.2.0.md`）：
 
    ```markdown
    ### 新增功能

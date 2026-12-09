@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 // electron-release-kit 命令行入口。version 等门禁命令只依赖 Node 内置模块，可在 npm ci 之前运行。
+import { parseArgs } from 'node:util'
 import {
   artifactListCommand,
   buildCommand,
@@ -13,6 +14,7 @@ import {
   publishCommand,
   versionCommand
 } from './src/lib/release/flow-release.mjs'
+import { prepareReleaseCommand } from './src/lib/release/prepare-release.mjs'
 import { VALUE_OPTIONS, option, parseCommandLine } from './src/lib/cli/cli-args.mjs'
 import { getCliMessages, promptLocale, resolveLocale } from './src/lib/cli/i18n.mjs'
 import { ARCHS, kitVersion } from './src/lib/sparkle/sparkle-sdk.mjs'
@@ -73,6 +75,22 @@ async function main() {
         print,
         lang: initLang
       })
+    }
+    case 'prepare-release': {
+      const { values } = parseArgs({
+        args,
+        options: {
+          help: { type: 'boolean', short: 'h' },
+          print: { type: 'boolean' },
+          lang: { type: 'string' }
+        }
+      })
+      const messages = cliMessages(values.lang).prepareRelease
+      if (values.help) {
+        process.stdout.write(`${messages.help}\n`)
+        return
+      }
+      return prepareReleaseCommand({ print: values.print, messages })
     }
     case 'version':
       return versionCommand({ dryRun: args.includes('--dry-run') })

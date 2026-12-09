@@ -101,6 +101,8 @@ kit 在 `erk build` 开始时检查依赖的大版本，超出已验证范围时
 | `strict`    | `true`                                      | `true` 时缺失文件会在版本门禁直接阻断；`false` 时退回为带 Release 页面链接的默认说明 |
 | `maxLength` | `12000`                                     | 发布说明最大字符数（正数），防止过长正文截断或超限                                   |
 
+可以用 `npx erk prepare-release` 按同一模板复用或生成说明。若想省略手写说明，将应用的 `releaseNotes.strict` 设置为 `false`，向导中选择跳过即可。
+
 ### `releaseInputs` · 触发版本更新的输入范围
 
 | 字段     | 默认值                                            | 说明                                                                                                                                                                                                      |
