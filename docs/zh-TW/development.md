@@ -56,7 +56,7 @@ electron-release-kit/
 | `npm run format:check`   | 檢查程式碼與文件格式是否符合 `.prettierrc`                                                    |
 | `npm run lint:workflows` | 使用 `actionlint` 靜態檢查 `.github/workflows/*.yml`                                          |
 
-測試依模組放在 `test/suites/`。可以用 `node --test test/suites/build` 單獨執行建置模組的測試。
+測試依模組放在 `test/suites/`。例如，可以用 `node --test test/suites/build/builder-schema.test.mjs` 單獨驗證產生的建置設定。
 
 ### 效能基準
 

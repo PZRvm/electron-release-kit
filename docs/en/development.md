@@ -56,7 +56,7 @@ Requires Node.js >= 20 and uses Node's built-in test runner:
 | `npm run format:check`   | Verifies formatting matches `.prettierrc`                                                                                       |
 | `npm run lint:workflows` | Runs `actionlint` on `.github/workflows/*.yml`                                                                                  |
 
-Tests are grouped by module under `test/suites/`. Run `node --test test/suites/build` to test the build module on its own.
+Tests are grouped by module under `test/suites/`. For example, run `node --test test/suites/build/builder-schema.test.mjs` to check the generated build configuration on its own.
 
 ### Performance benchmark
 
