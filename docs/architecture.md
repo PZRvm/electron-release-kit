@@ -141,7 +141,7 @@ src/lib/
 | `test/docs-sync.test.mjs`    | 三语文档与实现同步                                                  |
 | `test/bench/speed.mjs`       | 性能基准，不在 `npm test` 里                                        |
 
-CI 里还有真实演练：`.github/workflows/selftest.yml` 用 `examples/plain` 跑完整的发布演练和五个平台的真实升级测试，`selftest-signing.yml` 跑带证书的打包，`selftest-single-platform.yml` 跑只发一个平台。
+CI 里还有真实演练：`.github/workflows/selftest.yml` 用 `examples/plain` 跑完整的发布演练和五个平台的真实升级测试，`selftest-signing.yml` 跑带证书的打包，`selftest-single-platform.yml` 跑只发一个平台。触发时机分层：发往 `dev` 的 PR 只跑单元测试与静态检查，全流程只在 `dev`→`main` 发版 PR、推送 `main`、手动时走，细节见[参与开发](./development.md)。
 
 测试里不要往 stdout 打印纯文本：`node --test` 的结果走 stdout，文本会打乱结果帧。需要输出时写到 stderr。
 
