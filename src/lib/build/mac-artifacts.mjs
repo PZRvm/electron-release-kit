@@ -1,5 +1,6 @@
 import { readdirSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
+import { validateSigningKeys } from '../macos/keys.mjs'
 import { loadBridgeSmoke, runAsNodeEnabled } from '../macos/native-bridge.mjs'
 import { loadBuiltPlan, loadPlan } from '../plan/plan.mjs'
 import { appcastExpectation, generateAppcast, validateArchive } from '../update/appcast.mjs'
@@ -82,6 +83,9 @@ export async function macArtifactsCommand(
     'darwin',
     arch
   )
+  // 两把密钥的格式与配对在动工前就核对。以前要到签发 appcast 时才查：本地试用少传一把钥匙，
+  // 得先等归档核对、原生桥冒烟和 DMG 校验全部跑完，才看到“缺少有效的 SPARKLE_PUBLIC_ED_KEY”。
+  validateSigningKeys({ privateKey })
   const app = join(manifest.appOutDir, manifest.appName)
   // 发布说明与 afterPack 钩子同源：都按应用实际写入的版本号取，文件名与正文才是同一个版本的。
   const { body } = readReleaseNotes(built.version, kitConfig.releaseNotes, {
