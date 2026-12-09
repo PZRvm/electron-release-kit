@@ -46,7 +46,7 @@ jobs:
   # 用示例应用锁定的 electron-builder 版本校验；不跑安装脚本，所以不会下载 Electron。
   schema:
     needs: paths
-    if: needs.paths.outputs.heavy == 'true'
+    if: needs.paths.outputs.full == 'true'
     name: 发布配置符合 electron-builder 的配置 schema
     runs-on: ubuntu-24.04
     timeout-minutes: 10
@@ -60,11 +60,11 @@ jobs:
           package-manager-cache: false
       - run: npm ci --prefix examples/plain --ignore-scripts --no-audit --no-fund
       - run: npm ci --no-audit --no-fund
-      - run: node --test test/builder-schema.test.mjs
+      - run: node --test test/suites/build/builder-schema.test.mjs
 
   native:
     needs: paths
-    if: needs.paths.outputs.heavy == 'true'
+    if: needs.paths.outputs.full == 'true'
     name: 原生桥冒烟（${{ matrix.arch }} / Electron ${{ matrix.electron }}）
     runs-on: ${{ matrix.os }}
     timeout-minutes: 15
@@ -122,7 +122,7 @@ jobs:
   # 演练不发布任何东西，密钥每次现场生成、用完即弃，仓库里不需要预先配置。
   keys:
     needs: paths
-    if: needs.paths.outputs.heavy == 'true'
+    if: needs.paths.outputs.full == 'true'
     name: 生成演练用的一次性密钥
     runs-on: ubuntu-24.04
     timeout-minutes: 5
@@ -198,8 +198,7 @@ jobs:
       SPARKLE_PRIVATE_KEY: ${{ needs.keys.outputs.private }}
 
   # 只发 Windows 的演练：不传任何 Sparkle 密钥，证明“没配密钥也能走完发布链路”。
-  # 之前是单独的 Single-platform self-test 运行；release.yml 的产物名前缀把两份演练放进同一个运行，
-  # 产物不再重名，也不必为它单独排队一整条流水线。
+  # 两份演练共用一次运行，通过产物前缀分开上传和汇总。
   release-win-only:
     name: 只发 Windows 的发布流程演练（不发布）
     needs: [keys]
@@ -228,7 +227,10 @@ jobs:
   # 私钥只在最后一个阶段交给脚本，不进打包环境。
   upgrade-macos:
     name: macOS 真实升级（1.0.0 → 1.0.1）
-    needs: [keys]
+    needs: [paths, keys]
+    # macOS 升级演练贵（macos-15 全套打包与真实升级）：只在全流程 gate 走——
+    # dev→main 的发版 PR、推送 main、手动触发；发往 dev 的 PR 不跑。
+    if: needs.paths.outputs.full == 'true'
     runs-on: macos-15
     timeout-minutes: 60
     env:
@@ -276,7 +278,7 @@ jobs:
   upgrade-windows-build:
     name: Windows ${{ matrix.arch }} 升级测试安装包（${{ matrix.version }}）
     needs: paths
-    if: needs.paths.outputs.heavy == 'true'
+    if: needs.paths.outputs.full == 'true'
     runs-on: ${{ matrix.os }}
     timeout-minutes: 25
     strategy:
@@ -365,7 +367,7 @@ jobs:
   upgrade-linux:
     name: linux-${{ matrix.arch }} 真实升级（electron-updater）
     needs: paths
-    if: needs.paths.outputs.heavy == 'true'
+    if: needs.paths.outputs.full == 'true'
     runs-on: ${{ matrix.os }}
     timeout-minutes: 35
     strategy:

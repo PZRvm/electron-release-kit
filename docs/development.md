@@ -31,12 +31,13 @@ electron-release-kit/
 │       ├── cli/             # 命令行参数解析、多语言文案、辅助命令（init、keys、headers、native-smoke）
 │       ├── config/          # release-kit.config 与 electron-builder 配置的读取和校验
 │       ├── plan/            # 产物约定：文件名、构建清单、版本号
-│       ├── sparkle/         # Sparkle SDK 与原生桥、签名密钥、plist 读取
+│       ├── shared/          # kit 信息、版本号、文件哈希与下载
+│       ├── macos/           # Sparkle SDK、Electron headers、原生桥、签名密钥与 plist 读取
 │       ├── update/          # appcast、附件校验、更新源、发布说明
 │       ├── build/           # 打包阶段：erk build / mac-artifacts / artifact-list，afterPack 嵌入 Sparkle
 │       └── release/         # 发布阶段：版本门禁、汇总校验、原子发布
 ├── examples/plain/          # 无打包器最小 Electron 示例（同时用于 CI 全流程演练）
-├── test/                    # Node 原生 test runner 单元测试与回归测试；test/bench/ 是性能基准，不在 npm test 里
+├── test/                    # test/suites/ 按模块组织的单元测试与回归测试，test/bench/ 性能基准
 └── .github/workflows/       # release.yml（可复用发布流）、selftest.yml、selftest-signing.yml、selftest-paths.yml、publish-npm.yml
 ```
 
@@ -55,6 +56,8 @@ electron-release-kit/
 | `npm run format:check`   | 检查代码与文档格式是否符合 `.prettierrc`                                                      |
 | `npm run lint:workflows` | 使用 `actionlint` 静态检查 `.github/workflows/*.yml`                                          |
 
+测试按模块放在 `test/suites/`。例如，可用 `node --test test/suites/build/builder-schema.test.mjs` 单独校验生成的构建配置。
+
 ### 性能基准
 
 `node test/bench/speed.mjs` 给 `erk` 的启动、汇总 / 演练 / 发布的各个阶段、macOS 收尾和原生桥编译计时（每个阶段先预热一次，再重复若干次取中位数），用来在改动前后对比：
@@ -70,23 +73,23 @@ node test/bench/speed.mjs 整条 7     # 只跑名称里含“整条”的阶段
 
 ## CI 自测体系
 
-仓库的 [Kit self-test](../.github/workflows/selftest.yml) 工作流在推送到 `main`、发起 PR 或手动运行时触发，无需预先配置 Secrets。仅改文档、许可证或 Prettier 配置时，保留单元测试和静态检查，跳过构建、发布演练和真实升级；按改动文件判断的逻辑在 [selftest-paths.yml](../.github/workflows/selftest-paths.yml)。手动运行始终执行全量自测。
+仓库的 [Kit self-test](../.github/workflows/selftest.yml) 工作流的分界线在 `dev` 与 `main` 之间：发往 `dev` 的 PR 只跑单元测试与静态检查（约 1 分钟）；全流程（打包演练、安装包冒烟、真实升级）只在推送到 `main`、目标为 `main` 的 PR（即 `dev`→`main` 发版 PR）或手动运行时触发，无需预先配置 Secrets。仅改文档、许可证或 Prettier 配置时，即使全流程也只跑单元测试和静态检查；按改动文件判断的逻辑在 [selftest-paths.yml](../.github/workflows/selftest-paths.yml)。手动运行始终执行全量自测。
 
 ![Kit self-test CI 流水线实景](./assets/github-actions-pipeline.png)
 
 1. **单元测试与静态检查**：运行 `npm test`、`npm run format:check` 与 `actionlint`。
-2. **发布配置的 schema 校验**：用示例应用锁定的 electron-builder 校验 kit 生成的发布配置，未知或放错位置的键会在这里被发现。
+2. **发布配置的 schema 校验**：用示例应用锁定的 electron-builder 校验 kit 生成的发布配置，这一步会查出未知或放错位置的键。
 3. **原生桥跨版本冒烟（4 矩阵）**：用 `sdk/sparkle.json` 钉死的同一份 headers 编译内置桥与自定义测试桥（`test/fixtures/custom-bridge.m`），分别在 **Electron 33 与 Electron 45（macOS arm64 + x64）** 上执行真实加载验证。arm64 + Electron 45 那一组同时再跑一遍全量 `npm test`，所以单元测试在 Linux 和 macOS 上各跑一次。
-4. **一次性密钥 + 全流程 `dry-run` 演练**：现场生成一次性 Sparkle EdDSA 密钥对，以 `examples/plain`（声明了全部六个目标）为目标跑通 `release.yml` 的版本门禁与各目标构建（演练模式不创建 tag 与 GitHub Release）。演练只等密钥就绪，与上面几项并行：最慢的是 Intel Mac 的打包，越早开工越好。同一次运行里还有第二份演练：只发 Windows、不提供任何 Sparkle 密钥，验证「没配密钥也能走完发布链路」，产物用 `artifact-name-prefix: win-only-` 与全量演练区分。
+4. **一次性密钥 + 全流程 `dry-run` 演练**：现场生成一次性 Sparkle EdDSA 密钥对，以 `examples/plain`（声明了全部六个目标）为目标跑通 `release.yml` 的版本门禁与各目标构建（演练模式不创建 tag 与 GitHub Release）。演练只等密钥就绪，与上面几项并行：最慢的是 Intel Mac 的打包，越早开工越好。同一次运行还会演练只发 Windows 且不提供 Sparkle 密钥的发布，两份演练通过产物名前缀区分。
 5. **安装包启动冒烟**：Windows 和 Linux 构建完成后即可开始冒烟，无需等待 macOS。将 Windows（x64 / arm64）或 Linux AppImage（x64 / arm64）安装包下载到对应架构的 runner 上，静默安装或直接启动（`examples/plain/scripts/smoke.mjs`）。应用核对 `process.arch`，页面加载成功后才按 `ERK_EXAMPLE_QUIT_AFTER_MS` 自动正常退出，以 0 退出才算通过；页面加载失败或架构不符都以非零码退出。冒烟与下一步并行。
 6. **汇总校验**：全部构建完成后 `erk collect` 合并并交叉校验附件、与上一个公开版本比较（默认拒绝停发架构或提高最低系统版本，可用配置显式放行），再写出发布计划（含每个附件的大小与 SHA-256）；演练模式再由 `erk checksums` 回读计划并核对附件。它不等冒烟，也不被冒烟等。正式发布由单独的任务执行：只检出 kit、只认发布计划与核对过的附件，不运行项目代码。
-7. **真实升级**：macOS 用已签名的旧版应用和新版 Sparkle 更新包。Windows 和 Linux 用原生安装包，Windows 并行构建两个架构的新旧安装包，两台 Runner 共用新版。macOS 的示例应用演练和真实升级使用 `electron-builder.ci.yml` 的归档设置。测试检查篡改包被拒绝，以及完整包能升级并重启。
+7. **真实升级**：macOS 用已签名的旧版应用和新版 Sparkle 更新包（macOS 这一环随全流程 gate 走：`dev`→`main` 发版 PR、推送 `main`、手动；发往 `dev` 的 PR 跳过）。Windows 和 Linux 用原生安装包，Windows 并行构建两个架构的新旧安装包，两台 Runner 共用新版。macOS 的示例应用演练和真实升级使用 `electron-builder.ci.yml` 的归档设置。测试会确认篡改包被拒绝，以及完整包能升级并重启。
 
 演练复用 Electron、打包工具以及 Sparkle SDK 和 headers 的下载缓存；Sparkle SDK 和 headers 命中后仍校验 SHA-256。
 
 仓库里还有两个工作流：
 
-- [Signing self-test](../.github/workflows/selftest-signing.yml)：用任务里现场生成的自签证书走一遍带证书的打包，核对 macOS 与 Windows 的签名身份。只在打包相关源码、发布工作流或签名配置有改动的 PR 上触发，也可以手动运行；自签证书能做什么、不能做什么见[常见问题](./faq.md)第 7 条。
+- [Signing self-test](../.github/workflows/selftest-signing.yml)：用任务里现场生成的自签证书走一遍带证书的打包，核对 macOS 与 Windows 的签名身份。在推送 `main`、目标为 `main` 的 PR、每周一 09:30（UTC+8）定时与手动运行时触发；发往 `dev` 的 PR 不跑。自签证书能做什么、不能做什么见[常见问题](./faq.md)第 7 条。
 - [Publish to npm](../.github/workflows/publish-npm.yml)：推送版本标签时发版，见下一节。
 
 ## 发布新版本（维护者指南）
@@ -129,4 +132,4 @@ node test/bench/speed.mjs 整条 7     # 只跑名称里含“整条”的阶段
 
 ## 示例应用
 
-[`examples/plain`](../examples/plain) 是一个不依赖前端打包器的纯 HTML 最小 Electron 应用，既用于展示主进程 `initSparkle()` 的接入方式，也作为 `selftest.yml` 中 `release.yml` 全链路演练的真实构建对象。`src/ci-smoke.js` 与 `scripts/smoke.mjs` 只为 CI 冒烟服务：前者在应用里核对进程架构、等页面加载成功后才自动退出，后者在构建机上静默安装并启动安装包（Windows 上的安装与启动交给同目录的 `smoke-windows.ps1`，用 `Start-Process -Wait` 等整个安装过程结束）。
+[`examples/plain`](../examples/plain) 是一个不依赖前端打包器的纯 HTML 最小 Electron 应用，既用于展示主进程 `initSparkle()` 的接入方式，也作为 `selftest.yml` 中 `release.yml` 全链路演练的真实构建对象。`src/ci-smoke.js` 与 `scripts/smoke.mjs` 只用于 CI 冒烟：前者在应用里核对进程架构、等页面加载成功后才自动退出，后者在构建机上静默安装并启动安装包（Windows 上的安装与启动交给同目录的 `smoke-windows.ps1`，用 `Start-Process -Wait` 等整个安装过程结束）。

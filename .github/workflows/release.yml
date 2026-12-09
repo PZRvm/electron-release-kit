@@ -105,10 +105,9 @@ defaults:
     shell: bash
 
 # 正式发布按 PR 号串行：同一个 PR 的多次触发不会并发上传，也不取消进行中的发布。
-# 演练不发布任何东西，按运行号分组：同一个运行里可能有多份演练（例如本仓库的全量演练与只发 Windows 的演练），
-# 共用一个组会让它们互相排队——门禁任务要等另一个演练整个跑完才能开始。
+# 演练按运行号和产物前缀分组，同一个运行里的多份演练可以并行。
 concurrency:
-  group: ${{ inputs.dry-run && format('release-dry-run-{0}', github.run_id) || format('release-pr-{0}', github.event.pull_request.number || github.run_id) }}
+  group: ${{ inputs.dry-run && format('release-dry-run-{0}-{1}', github.run_id, inputs.artifact-name-prefix) || format('release-pr-{0}', github.event.pull_request.number || github.run_id) }}
   cancel-in-progress: false
 
 jobs:
@@ -322,7 +321,7 @@ jobs:
           cache-dependency-path: ${{ steps.locks.outputs.paths }}
           package-manager-cache: false
       # 可执行工具缓存只在演练中恢复，正式签名和发布沿用原本的下载路径。
-      # 脚本体与 .github/scripts/electron-cache-dirs.mjs 逐字一致（test/invariants-workflow.test.mjs 守护）：
+      # 脚本体与 .github/scripts/electron-cache-dirs.mjs 逐字一致（test/suites/repo/invariants-workflow.test.mjs 守护）：
       # 这一步在 npm ci 之前运行，消费方仓库的磁盘上只有 node_modules 里已发布的 kit（包里没有 .github/），
       # 引用不到本仓库的共享脚本，只能内联一份；selftest-cache 复合动作则直接调用共享脚本。
       - name: 设置演练的工具下载缓存目录
@@ -365,7 +364,7 @@ jobs:
             erk-tools-v2-${{ runner.os }}-${{ runner.arch }}-${{ matrix.arch }}-
       - run: ${{ inputs.install-command }}
         working-directory: ${{ inputs.working-directory }}
-      # 缓存路径与 selftest-cache 复合动作的 SDK 缓存块保持一致（test/invariants-workflow.test.mjs 守护）；
+      # 缓存路径与 selftest-cache 复合动作的 SDK 缓存块保持一致（test/suites/repo/invariants-workflow.test.mjs 守护）；
       # key 不能照搬动作里的 hashFiles：这里读的是消费方 node_modules 里已安装 kit 的 sdk/sparkle.json。
       - name: 缓存 Sparkle 和 Electron headers 的官方压缩包
         if: inputs.dry-run && runner.os == 'macOS' && matrix.platform == 'mac'
@@ -549,6 +548,7 @@ jobs:
         run: |
           cd "$GITHUB_WORKSPACE/$ERK_UPDATE_ARTIFACTS_DIR"
           for dir in "${ERK_ARTIFACT_PREFIX}"installer-*; do
+            [ -d "$dir" ] || continue
             mv -- "$dir" "${dir#"${ERK_ARTIFACT_PREFIX}"}"
           done
       - run: ${{ inputs.install-command }}

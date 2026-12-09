@@ -13,7 +13,7 @@ runs:
     - id: download-cache
       shell: bash
       # 目录计算的实现只有一份：.github/scripts/electron-cache-dirs.mjs。release.yml 在消费方仓库上
-      # 引用不到它，只能内联逐字一致的副本，由 test/invariants-workflow.test.mjs 守护两处同步。
+      # 引用不到它，只能内联逐字一致的副本，由 test/suites/repo/invariants-workflow.test.mjs 守护两处同步。
       # 复合动作只在本仓库的自测里用，run 步骤以调用方（本仓库检出）的工作区根为默认工作目录。
       run: node "${{ github.workspace }}/.github/scripts/electron-cache-dirs.mjs"
     - uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5
@@ -25,7 +25,7 @@ runs:
         restore-keys: |
           erk-selftest-tools-v2-${{ runner.os }}-${{ runner.arch }}-
     - if: inputs.sdk == 'true'
-      # 缓存路径与 release.yml 的 SDK 缓存块保持一致（test/invariants-workflow.test.mjs 守护）；
+      # 缓存路径与 release.yml 的 SDK 缓存块保持一致（test/suites/repo/invariants-workflow.test.mjs 守护）；
       # key 不能照搬工作流里的 hashFiles：那里读的是消费方 node_modules 里 kit 的 sdk/sparkle.json。
       uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5
       with:

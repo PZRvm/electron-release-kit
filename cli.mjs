@@ -1,21 +1,22 @@
 #!/usr/bin/env node
 // electron-release-kit 命令行入口。version 等门禁命令只依赖 Node 内置模块，可在 npm ci 之前运行。
-import {
-  artifactListCommand,
-  buildCommand,
-  buildIdOption,
-  macArtifactsCommand,
-  workflowCheckCommand
-} from './src/lib/build/flow-build.mjs'
+import { parseArgs } from 'node:util'
+import { artifactListCommand } from './src/lib/build/artifact-list.mjs'
+import { buildCommand } from './src/lib/build/build-command.mjs'
+import { buildIdOption } from './src/lib/build/build-options.mjs'
+import { macArtifactsCommand } from './src/lib/build/mac-artifacts.mjs'
+import { workflowCheckCommand } from './src/lib/cli/workflow-check.mjs'
 import {
   checksumsCommand,
   collectCommand,
   publishCommand,
   versionCommand
-} from './src/lib/release/flow-release.mjs'
+} from './src/lib/release/release-commands.mjs'
+import { prepareReleaseCommand } from './src/lib/release/prepare-release.mjs'
 import { VALUE_OPTIONS, option, parseCommandLine } from './src/lib/cli/cli-args.mjs'
 import { getCliMessages, promptLocale, resolveLocale } from './src/lib/cli/i18n.mjs'
-import { ARCHS, kitVersion } from './src/lib/sparkle/sparkle-sdk.mjs'
+import { ARCHS } from './src/lib/macos/sparkle-pin.mjs'
+import { kitVersion } from './src/lib/shared/kit.mjs'
 import {
   headersCommand,
   initCommand,
@@ -73,6 +74,22 @@ async function main() {
         print,
         lang: initLang
       })
+    }
+    case 'prepare-release': {
+      const { values } = parseArgs({
+        args,
+        options: {
+          help: { type: 'boolean', short: 'h' },
+          print: { type: 'boolean' },
+          lang: { type: 'string' }
+        }
+      })
+      const messages = cliMessages(values.lang).prepareRelease
+      if (values.help) {
+        process.stdout.write(`${messages.help}\n`)
+        return
+      }
+      return prepareReleaseCommand({ print: values.print, messages })
     }
     case 'version':
       return versionCommand({ dryRun: args.includes('--dry-run') })

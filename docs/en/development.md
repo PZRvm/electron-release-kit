@@ -31,12 +31,13 @@ electron-release-kit/
 │       ├── cli/             # CLI argument parsing, localized messages, helper commands (init, keys, headers, native-smoke)
 │       ├── config/          # Loading and validating release-kit.config and the electron-builder config
 │       ├── plan/            # Artifact conventions: file names, build manifest, versions
-│       ├── sparkle/         # Sparkle SDK & native bridge, signing keys, plist reader
+│       ├── shared/          # Kit metadata, versions, file hashing, and downloads
+│       ├── macos/           # Sparkle SDK, Electron headers, native bridge, signing keys, and plist reader
 │       ├── update/          # appcast, asset validation, update source, release notes
 │       ├── build/           # Build stage: erk build / mac-artifacts / artifact-list, plus afterPack Sparkle embedding
 │       └── release/         # Release stage: version gate, collect, atomic publish
 ├── examples/plain/          # Bundler-free minimal Electron app (also used for CI dry-run tests)
-├── test/                    # Node built-in test runner unit & regression tests; test/bench/ holds the performance benchmark and is not part of npm test
+├── test/                    # test/suites/ Unit and regression tests grouped by module. test/bench/ holds the benchmark
 └── .github/workflows/       # release.yml (reusable workflow), selftest.yml, selftest-signing.yml, selftest-paths.yml, publish-npm.yml
 ```
 
@@ -55,6 +56,8 @@ Requires Node.js >= 20 and uses Node's built-in test runner:
 | `npm run format:check`   | Verifies formatting matches `.prettierrc`                                                                                       |
 | `npm run lint:workflows` | Runs `actionlint` on `.github/workflows/*.yml`                                                                                  |
 
+Tests are grouped by module under `test/suites/`. For example, run `node --test test/suites/build/builder-schema.test.mjs` to check the generated build configuration on its own.
+
 ### Performance benchmark
 
 `node test/bench/speed.mjs` times `erk` startup, each stage of collect / dry-run / publish, macOS finalization, and native bridge compilation (one warm-up per stage, then the median of several runs), so you can compare before and after a change:
@@ -70,23 +73,23 @@ It never contacts GitHub: it only measures local reads, validation, copies, and 
 
 ## CI Self-Test Suite
 
-[Kit self-test](../../.github/workflows/selftest.yml) runs on pushes to `main`, pull requests, and manual dispatch without pre-configured secrets. Changes limited to docs, the license, or Prettier configuration run unit tests and static checks; the decision is made by [selftest-paths.yml](../../.github/workflows/selftest-paths.yml). Manual runs always run the full suite.
+[Kit self-test](../../.github/workflows/selftest.yml) draws the line at the `dev`/`main` boundary: pull requests into `dev` run only unit tests and static checks (about a minute); the full flow (packaging drills, installer smoke tests, real upgrades) runs on pushes to `main`, on pull requests targeting `main` (the `dev`→`main` release PR), and on manual dispatch, without pre-configured secrets. Changes limited to docs, the license, or Prettier configuration run only unit tests and static checks even in the full flow; [selftest-paths.yml](../../.github/workflows/selftest-paths.yml) makes that call based on the changed files. Manual runs always run the full suite.
 
 ![Kit self-test CI pipeline](../assets/en/github-actions-pipeline.png)
 
 1. **Unit tests & static checks**: Runs `npm test`, `npm run format:check`, and `actionlint`.
 2. **Release config schema check**: Validates the config the kit generates against the electron-builder version pinned by the example app, so an unknown or misplaced key is caught here.
 3. **4-matrix native bridge smoke tests**: Compiles both the built-in bridge and `test/fixtures/custom-bridge.m` using the pinned headers in `sdk/sparkle.json`, then load-tests them in **Electron 33 and Electron 45 (macOS arm64 + x64)**. The arm64 + Electron 45 leg also runs the full `npm test`, so the unit tests run once on Linux and once on macOS.
-4. **Ephemeral keys + `dry-run` release drills**: Generates throwaway Sparkle EdDSA keys on the fly and runs `release.yml`'s version gate and per-target builds against `examples/plain` with all six targets declared (without creating tags or GitHub Releases). The drill only waits for the keys and runs in parallel with the items above: the Intel Mac build is the slowest, so the earlier it starts the better. The same run also contains a second drill that ships Windows only and provides no Sparkle keys, proving the no-keys path works; its artifacts use `artifact-name-prefix: win-only-` to stay distinct from the full drill.
+4. **Ephemeral keys + `dry-run` release drill**: Generates throwaway Sparkle EdDSA keys on the fly and runs `release.yml`'s version gate and per-target builds against `examples/plain` with all six targets declared (without creating tags or GitHub Releases). The drill only waits for the keys and runs in parallel with the items above: the Intel Mac build is the slowest, so the earlier it starts the better. The same run also exercises a Windows-only release without Sparkle keys. Each drill uses a distinct artifact name prefix.
 5. **Installer launch smoke**: Once the Windows and Linux builds finish, each Windows (x64 / arm64) or Linux AppImage (x64 / arm64) installer is downloaded onto a runner of the matching architecture, installed silently or launched directly (`examples/plain/scripts/smoke.mjs`). The app checks `process.arch`, and only after its page finishes loading does it quit cleanly on its own via `ERK_EXAMPLE_QUIT_AFTER_MS` — exit code 0 means pass; a failed page load or a mismatched architecture exits non-zero.
-6. **Collection**: Once every build has finished, `erk collect` merges and cross-validates the assets, compares against the previous public release (dropping an architecture or raising the minimum macOS version requires an explicit opt-in), and writes a release plan (with every asset's size and SHA-256); in dry-run mode `erk checksums` re-reads the plan and verifies the assets. It neither waits for the smoke tests nor is waited on by them. The production release runs in its own job: it checks out only the kit, trusts only the plan and the verified assets, and never runs project code.
-7. **Real upgrades**: macOS uses a signed old app and a new Sparkle update ZIP. Windows and Linux use native installers. Windows builds both versions for both architectures in parallel, and the two upgrade runners share the new installers. The macOS example drill and upgrade test use the archive settings in `electron-builder.ci.yml`. The tests confirm that a tampered installer is rejected and the intact one upgrades and restarts the app.
+6. **Collection**: Once every build has finished, `erk collect` merges and cross-validates the assets, compares against the previous public release (dropping an architecture or raising the minimum macOS version requires an explicit opt-in), and writes a release plan (with every asset's size and SHA-256); in dry-run mode `erk checksums` re-reads the plan and verifies the assets. It does not wait for the smoke tests, and they do not wait for it. The production release runs in its own job: it checks out only the kit, trusts only the plan and the verified assets, and never runs project code.
+7. **Real upgrades**: macOS uses a signed old app and a new Sparkle update ZIP (the macOS leg follows the full-flow gate: the `dev`→`main` release PR, pushes to `main`, and manual dispatch; pull requests into `dev` skip it). Windows and Linux use native installers. Windows builds both versions for both architectures in parallel, and the two upgrade runners share the new installers. The macOS example drill and upgrade test use the archive settings in `electron-builder.ci.yml`. The tests confirm that a tampered installer is rejected and the intact one upgrades and restarts the app.
 
 The drills cache Electron, packaging tools, and the Sparkle SDK and Electron headers archives. The kit verifies the SDK and headers against their pinned SHA-256 even on a cache hit.
 
 Two more workflows live in the repository:
 
-- [Signing self-test](../../.github/workflows/selftest-signing.yml): packages with self-signed certificates generated inside the job and checks the signing identity on macOS and Windows. It runs on pull requests that change packaging code, the release workflow, or the signing config, and on manual dispatch; for what a self-signed certificate can and cannot do see [FAQ](./faq.md) item 7.
+- [Signing self-test](../../.github/workflows/selftest-signing.yml): packages with self-signed certificates generated inside the job and checks the signing identity on macOS and Windows. It runs on pushes to `main`, on pull requests targeting `main`, on a weekly schedule (Mondays 09:30 UTC+8), and on manual dispatch; pull requests into `dev` skip it. See [FAQ](./faq.md) item 7 for what a self-signed certificate can and cannot do.
 - [Publish to npm](../../.github/workflows/publish-npm.yml): publishes when a version tag is pushed; see the next section.
 
 ## Publishing a New Release (Maintainers)

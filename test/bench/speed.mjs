@@ -36,34 +36,32 @@ import {
   validateArchive
 } from '../../src/lib/update/appcast.mjs'
 import { loadKitConfig, resolveTargets } from '../../src/lib/config/config.mjs'
+import { appcastTarget, macArtifactsCommand } from '../../src/lib/build/mac-artifacts.mjs'
 import {
-  appcastTarget,
-  macArtifactsCommand,
   verifyArchivedApp,
   verifyDmgApp,
   verifySignature
-} from '../../src/lib/build/flow-build.mjs'
+} from '../../src/lib/build/mac-artifact-validation.mjs'
 import {
   checksumsCommand,
   collectCommand,
   publishCommand
-} from '../../src/lib/release/flow-release.mjs'
+} from '../../src/lib/release/release-commands.mjs'
 import { collectAssets } from '../../src/lib/release/github-release.mjs'
-import { generateSparkleKeys } from '../../src/lib/sparkle/keys.mjs'
+import { generateSparkleKeys } from '../../src/lib/macos/keys.mjs'
 import {
   readReleasePlan,
   verifyPlannedAssets,
   writeReleasePlan
 } from '../../src/lib/release/release-plan.mjs'
+import { buildBridge, loadBridgeSmoke } from '../../src/lib/macos/native-bridge.mjs'
+import { hashFile } from '../../src/lib/shared/file-hash.mjs'
+import { kitRoot } from '../../src/lib/shared/kit.mjs'
 import {
-  buildBridge,
-  hashFile,
-  kitRoot,
-  loadBridgeSmoke,
   prepareElectronHeaders,
-  prepareSparkleSdk,
   resolveElectronHeaders
-} from '../../src/lib/sparkle/sparkle-sdk.mjs'
+} from '../../src/lib/macos/electron-headers.mjs'
+import { prepareSparkleSdk } from '../../src/lib/macos/sparkle-sdk.mjs'
 import {
   prepareUpdateAssets,
   validateChannelYml,

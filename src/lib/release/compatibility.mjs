@@ -1,8 +1,8 @@
 // 发布前与上一个公开版本比较：停发某个架构、提高 macOS 的最低系统版本，都会让老客户端收不到更新。
 // 只使用 Node 内置模块；GitHub 的访问通过调用方传入的 api 完成，便于测试。
 import { compareBuildVersions, isBuildVersion } from '../plan/build-version.mjs'
-import { STABLE_VERSION } from '../sparkle/sparkle-sdk.mjs'
-import { compareVersions } from '../plan/version-compare.mjs'
+import { STABLE_VERSION } from '../shared/versions.mjs'
+import { compareVersions } from '../shared/versions.mjs'
 
 /** 从一个 Release 的附件名推断它发布过哪些目标。 */
 export function publishedTargets(assetNames) {
