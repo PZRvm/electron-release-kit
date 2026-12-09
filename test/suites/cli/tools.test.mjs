@@ -372,7 +372,6 @@ test('仓库里的工作流都能解析，action 全部钉到提交', () => {
     'release.yml',
     'selftest-paths.yml',
     'selftest-signing.yml',
-    'selftest-single-platform.yml',
     'selftest.yml'
   ])
   for (const file of sources) {
@@ -392,6 +391,8 @@ test('可复用工作流声明了必需输入与机密，权限只降不升', ()
   // Sparkle 密钥只在声明了 macOS 目标时才需要：只发 Windows / Linux 的项目不必配置。
   assert.equal(inputs['sparkle-public-ed-key'].required, false)
   assert.equal(secrets.SPARKLE_PRIVATE_KEY.required, false)
+  // 产物名前缀默认为空：消费方不传它时，产物名与不写这个输入时逐字一致。
+  assert.equal(inputs['artifact-name-prefix'].default, '')
   assert.deepEqual(parsed.permissions, { contents: 'read' })
   assert.deepEqual(Object.keys(parsed.jobs), [
     'prepare',
@@ -672,7 +673,10 @@ test('可复用工作流的阶段依赖：冒烟只等构建，汇总与冒烟�
   const group = yaml.load(
     readFileSync(join('.github', 'workflows', 'release.yml'), 'utf8')
   ).concurrency
-  assert.match(group.group, /inputs\.dry-run && format\('release-dry-run-\{0\}', github\.run_id\)/)
+  assert.match(
+    group.group,
+    /inputs\.dry-run && format\('release-dry-run-\{0\}-\{1\}', github\.run_id, inputs\.artifact-name-prefix\)/
+  )
   assert.match(
     group.group,
     /format\('release-pr-\{0\}', github\.event\.pull_request\.number \|\| github\.run_id\)/
@@ -686,12 +690,13 @@ test('可复用工作流的阶段依赖：冒烟只等构建，汇总与冒烟�
     String(step.uses).startsWith('actions/upload-artifact@')
   )
   assert.equal(uploads.length, 1)
-  assert.equal(uploads[0].with.name, 'release-assets')
+  // 产物名带可选前缀：默认为空时与以前的裸名字逐字一致。
+  assert.equal(uploads[0].with.name, '${{ inputs.artifact-name-prefix }}release-assets')
   assert.match(uploads[0].with.path, /release-assets\n.*release-plan\.json/)
   const downloads = jobs.publish.steps.filter((step) =>
     String(step.uses).startsWith('actions/download-artifact@')
   )
-  assert.equal(downloads[0].with.name, 'release-assets')
+  assert.equal(downloads[0].with.name, '${{ inputs.artifact-name-prefix }}release-assets')
 })
 
 test('冒烟任务定位安装包的脚本：目录名经环境变量传入，找到的是真实存在的绝对路径', () => {
@@ -776,10 +781,14 @@ test('自测工作流用演练模式调用发布流程', () => {
   assert.deepEqual(parsed.jobs.release.needs, ['keys'])
   assert.equal(parsed.jobs.release.with['smoke-command'], 'node scripts/smoke.mjs')
   assert.equal('smoke' in parsed.jobs, false)
-  // 重跑会换密钥，旧尝试留下的两类产物都要先删掉，否则同名产物上传会冲突。
+  // 重跑会换密钥，两份演练各自的产物都要先删掉，否则同名产物上传会冲突。
   assert.match(
     parsed.jobs.keys.steps.find((step) => step.id !== 'keys' && step.run?.includes('gh api')).run,
-    /startswith\("installer-"\)\) or \.name == "release-assets"/
+    /startswith\("installer-"\) or startswith\("win-only-installer-"\)/
+  )
+  assert.match(
+    parsed.jobs.keys.steps.find((step) => step.id !== 'keys' && step.run?.includes('gh api')).run,
+    /"release-assets" or \.name == "win-only-release-assets"/
   )
   // 生成的发布配置要按 electron-builder 自己的 schema 校验：这个任务真的装了 app-builder-lib 并运行该测试。
   const schema = parsed.jobs.schema
@@ -937,13 +946,14 @@ test('构建矩阵：只发 Windows / Linux 时不需要任何 Sparkle 密钥', 
 })
 
 test('单平台演练：只发 Windows 的调用不传 Sparkle 密钥，走的是正式的可复用工作流', () => {
-  const parsed = yaml.load(
-    readFileSync(join('.github', 'workflows', 'selftest-single-platform.yml'), 'utf8')
-  )
-  const call = parsed.jobs.release
+  const parsed = yaml.load(readFileSync(join('.github', 'workflows', 'selftest.yml'), 'utf8'))
+  const call = parsed.jobs['release-win-only']
   assert.equal(call.uses, './.github/workflows/release.yml')
   assert.equal(call.with['dry-run'], true)
   assert.equal(call.with['working-directory'], 'examples/plain')
+  // 与全量演练共用一次运行，产物名必须带前缀区分，否则 upload-artifact 会因重名直接失败。
+  assert.equal(call.with['artifact-name-prefix'], 'win-only-')
+  assert.deepEqual(call.needs, parsed.jobs.release.needs)
   // 不传公钥输入，也不传任何机密。
   assert.equal(call.with['sparkle-public-ed-key'], undefined)
   assert.equal(call.secrets, undefined)

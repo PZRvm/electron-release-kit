@@ -149,7 +149,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           list="repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/artifacts?per_page=100"
-          for id in $(gh api "$list" --paginate --jq '.artifacts[] | select((.name | startswith("installer-")) or .name == "release-assets") | .id'); do
+          for id in $(gh api "$list" --paginate --jq '.artifacts[] | select((.name | startswith("installer-") or startswith("win-only-installer-")) or (.name == "release-assets" or .name == "win-only-release-assets")) | .id'); do
             gh api -X DELETE "repos/$GITHUB_REPOSITORY/actions/artifacts/$id" \
               || echo "::warning::无法删除旧产物 $id（令牌可能没有写权限）"
           done
@@ -196,6 +196,26 @@ jobs:
       dry-run: true
     secrets:
       SPARKLE_PRIVATE_KEY: ${{ needs.keys.outputs.private }}
+
+  # 只发 Windows 的演练：不传任何 Sparkle 密钥，证明“没配密钥也能走完发布链路”。
+  # 两份演练共用一次运行，通过产物前缀分开上传和汇总。
+  release-win-only:
+    name: 只发 Windows 的发布流程演练（不发布）
+    needs: [keys]
+    uses: ./.github/workflows/release.yml
+    permissions:
+      contents: write
+    with:
+      working-directory: examples/plain
+      # 示例用 file:../.. 链接本仓库，npm 不会替被链接的包安装它自己的依赖，需要单独装一次。
+      install-command: npm ci && npm ci --prefix ../.. --omit=dev
+      build-command: npm run build
+      # 两个 Windows 安装包也各做一次启动冒烟：没有 macOS 目标时这条路径同样要能装、能启动。
+      smoke-command: node scripts/smoke.mjs
+      # 这份配置只声明 Windows 目标；不传公钥输入，也不传私钥机密。
+      kit-config: release-kit.win-only.json
+      artifact-name-prefix: win-only-
+      dry-run: true
 
   # macOS 真实升级测试：装旧版 1.0.0，本地 HTTP 服务提供 1.0.1（试用配置 + 一次性密钥），
   # 演练“发现 → 下载 → EdDSA 验签 → 替换重启”，断言重启后是新版本；

@@ -38,7 +38,7 @@ electron-release-kit/
 │       └── release/         # Release stage: version gate, collect, atomic publish
 ├── examples/plain/          # Bundler-free minimal Electron app (also used for CI dry-run tests)
 ├── test/                    # test/suites/ Unit and regression tests grouped by module. test/bench/ holds the benchmark
-└── .github/workflows/       # release.yml (reusable workflow), selftest.yml, selftest-single-platform.yml, selftest-signing.yml, selftest-paths.yml, publish-npm.yml
+└── .github/workflows/       # release.yml (reusable workflow), selftest.yml, selftest-signing.yml, selftest-paths.yml, publish-npm.yml
 ```
 
 Where the code lives, how the directories may depend on each other, and which constraints must hold: [Code architecture](../architecture.md) (in Simplified Chinese).
@@ -80,16 +80,15 @@ It never contacts GitHub: it only measures local reads, validation, copies, and 
 1. **Unit tests & static checks**: Runs `npm test`, `npm run format:check`, and `actionlint`.
 2. **Release config schema check**: Validates the config the kit generates against the electron-builder version pinned by the example app, so an unknown or misplaced key is caught here.
 3. **4-matrix native bridge smoke tests**: Compiles both the built-in bridge and `test/fixtures/custom-bridge.m` using the pinned headers in `sdk/sparkle.json`, then load-tests them in **Electron 33 and Electron 45 (macOS arm64 + x64)**. The arm64 + Electron 45 leg also runs the full `npm test`, so the unit tests run once on Linux and once on macOS.
-4. **Ephemeral keys + `dry-run` release drill**: Generates throwaway Sparkle EdDSA keys on the fly and runs `release.yml`'s version gate and per-target builds against `examples/plain` with all six targets declared (without creating tags or GitHub Releases). The drill only waits for the keys and runs in parallel with the items above: the Intel Mac build is the slowest, so the earlier it starts the better.
+4. **Ephemeral keys + `dry-run` release drill**: Generates throwaway Sparkle EdDSA keys on the fly and runs `release.yml`'s version gate and per-target builds against `examples/plain` with all six targets declared (without creating tags or GitHub Releases). The drill only waits for the keys and runs in parallel with the items above: the Intel Mac build is the slowest, so the earlier it starts the better. The same run also exercises a Windows-only release without Sparkle keys. Each drill uses a distinct artifact name prefix.
 5. **Installer launch smoke**: Once the Windows and Linux builds finish, each Windows (x64 / arm64) or Linux AppImage (x64 / arm64) installer is downloaded onto a runner of the matching architecture, installed silently or launched directly (`examples/plain/scripts/smoke.mjs`). The app checks `process.arch`, and only after its page finishes loading does it quit cleanly on its own via `ERK_EXAMPLE_QUIT_AFTER_MS` — exit code 0 means pass; a failed page load or a mismatched architecture exits non-zero.
 6. **Collection**: Once every build has finished, `erk collect` merges and cross-validates the assets, compares against the previous public release (dropping an architecture or raising the minimum macOS version requires an explicit opt-in), and writes a release plan (with every asset's size and SHA-256); in dry-run mode `erk checksums` re-reads the plan and verifies the assets. It does not wait for the smoke tests, and they do not wait for it. The production release runs in its own job: it checks out only the kit, trusts only the plan and the verified assets, and never runs project code.
 7. **Real upgrades**: macOS uses a signed old app and a new Sparkle update ZIP (the macOS leg follows the full-flow gate: the `dev`→`main` release PR, pushes to `main`, and manual dispatch; pull requests into `dev` skip it). Windows and Linux use native installers. Windows builds both versions for both architectures in parallel, and the two upgrade runners share the new installers. The macOS example drill and upgrade test use the archive settings in `electron-builder.ci.yml`. The tests confirm that a tampered installer is rejected and the intact one upgrades and restarts the app.
 
 The drills cache Electron, packaging tools, and the Sparkle SDK and Electron headers archives. The kit verifies the SDK and headers against their pinned SHA-256 even on a cache hit.
 
-Three more workflows live in the repository:
+Two more workflows live in the repository:
 
-- [Single-platform self-test](../../.github/workflows/selftest-single-platform.yml): a release drill that ships Windows only and provides no Sparkle keys, proving the single-platform path works. It triggers like Kit self-test and likewise uses the changed files to decide whether to build.
 - [Signing self-test](../../.github/workflows/selftest-signing.yml): packages with self-signed certificates generated inside the job and checks the signing identity on macOS and Windows. It runs on pushes to `main`, on pull requests targeting `main`, on a weekly schedule (Mondays 09:30 UTC+8), and on manual dispatch; pull requests into `dev` skip it. See [FAQ](./faq.md) item 7 for what a self-signed certificate can and cannot do.
 - [Publish to npm](../../.github/workflows/publish-npm.yml): publishes when a version tag is pushed; see the next section.
 
