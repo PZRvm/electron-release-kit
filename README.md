@@ -69,7 +69,7 @@ jobs:
     if: >-
       github.event.pull_request.merged == true &&
       github.event.pull_request.head.repo.full_name == github.repository
-    uses: PZRvm/electron-release-kit/.github/workflows/release.yml@v1.4.0
+    uses: PZRvm/electron-release-kit/.github/workflows/release.yml@v1.5.0
     permissions:
       contents: write
     with:
@@ -79,7 +79,7 @@ jobs:
       SPARKLE_PRIVATE_KEY: ${{ secrets.SPARKLE_PRIVATE_KEY }}
 ```
 
-> **Workflow ref**: `erk init` pins the ref to the **immutable version tag** matching your installed kit (e.g. `@v1.4.0`): after upgrading the kit, manually update the `uses:` line to the new version tag (`npm ls electron-release-kit` shows the installed version). To keep the previous behavior (auto-follow the moving `v<major>` tag), pass `--workflow-ref v1`. When the kit version is not a stable release (e.g. `1.4.0-beta.2`) there is no matching release tag, so `init` falls back to `@v<major>` and prints a notice. An existing `@v1` in your workflow can stay as-is: the `v<major>` tag still moves with each release.
+> **Workflow ref**: `erk init` pins the ref to the **immutable version tag** matching your installed kit (e.g. `@v1.5.0`): after upgrading the kit, manually update the `uses:` line to the new version tag (`npm ls electron-release-kit` shows the installed version). To keep the previous behavior (auto-follow the moving `v<major>` tag), pass `--workflow-ref v1`. When the kit version is not a stable release (e.g. `1.4.0-beta.2`) there is no matching release tag, so `init` falls back to `@v<major>` and prints a notice. An existing `@v1` in your workflow can stay as-is: the `v<major>` tag still moves with each release.
 
 Useful options (add `--print` to preview without writing a file):
 
@@ -147,7 +147,15 @@ Sparkle handles the update UI, download, EdDSA verification, and relaunch automa
 
 ### Step 5: Add release notes and merge a PR
 
-1. Create `changelogs/release-notes-v<version>.md` matching `package.json` (for example, `changelogs/release-notes-v1.2.0.md`):
+Run the release wizard from the directory containing the app's `package.json`. Choose `patch`, `minor`, `major`, or a specific version, then decide whether to generate a Markdown file for the release. Confirm to update the version and npm lockfiles. Use `--print` to preview.
+
+```bash
+npx erk prepare-release
+```
+
+The wizard reuses existing notes for the target version. With `releaseNotes.strict: false`, you can skip writing notes and use the default text. [Release wizard](./docs/en/api.md#prepare-release)
+
+1. If you write the notes by hand, name the file to match `package.json` (for example, `changelogs/release-notes-v1.2.0.md`):
 
    ```markdown
    ### What's New
@@ -190,7 +198,7 @@ Each app decides this in its own `release-kit.config.json` (app root); nothing c
 }
 ```
 
-The workflow then starts only the listed targets, and `collect` / `publish` validate only those. A build for a target that is not listed fails the run instead of being published silently.
+The workflow then starts only the listed targets, and `collect` / `publish` validate only those. A build for an unlisted target fails the run instead of being published silently.
 
 A single platform works too. When `targets` has no macOS target, no Sparkle key is needed (`sparkle-public-ed-key` and `SPARKLE_PRIVATE_KEY` can both be left empty) — for example, a Windows-only app:
 

@@ -16,7 +16,7 @@
 
 ## Main-Process Integration (`electron-release-kit/main`)
 
-The main-process wrapper has **zero runtime dependencies** and works with both ESM and CommonJS. Windows continues to use `electron-updater` as usual.
+The main-process wrapper has **zero runtime dependencies** and works with both ESM and CommonJS. Windows continues to use your existing `electron-updater` logic.
 
 > **Where to install**: If your main process is **not** bundled (Webpack / Vite / esbuild), install `electron-release-kit` in `dependencies`; if your main process is bundled, `devDependencies` is sufficient.
 
@@ -92,7 +92,7 @@ Full TypeScript declarations live in [`src/main/index.d.ts`](../../src/main/inde
 ### `SparkleOptions`
 
 - `onEvent?: (event: SparkleEvent) => void` — Listener invoked for every update event (you can also subscribe later via `sparkle.on()`).
-- `interactive?: boolean` — Headless mode (default `true`). When `false`, every Sparkle prompt is answered with “Install” automatically and no UI is shown; for the CI upgrade test and scripted rehearsals. Events are still emitted. Headless mode cannot answer OS authorization dialogs (they do not go through the user driver); when the app delays termination the driver retries the quit request immediately, and an app that keeps blocking termination stalls the flow — upgrade rehearsals require apps that do not block quitting.
+- `interactive?: boolean` — Headless mode (default `true`). When `false`, every Sparkle prompt is answered with “Install” automatically and no UI is shown; it is intended for the CI upgrade test and scripted rehearsals. Events are still emitted. Headless mode cannot answer OS authorization dialogs (they do not go through the user driver); when the app delays termination, the driver retries the quit request immediately, and an app that keeps blocking termination stalls the flow — upgrade rehearsals require apps that do not block quitting.
 - `bridgePath?: () => string` — Override path to `bridge.node` (defaults to `process.resourcesPath/sparkle/bridge.node`).
 - `load?: (bridgePath: string) => unknown` / `platform?: string` — Primarily for test injection.
 
@@ -116,23 +116,32 @@ Full TypeScript declarations live in [`src/main/index.d.ts`](../../src/main/inde
 
 Installing the package exposes two identical CLI commands: `npx erk <command>` and `npx electron-release-kit <command>`.
 
-**Trilingual CLI (`zh-CN` / `zh-TW` / `en`)**: Running `npx erk init` in an interactive terminal prompts you to pick `1) English`, `2) 简体中文`, or `3) 繁體中文`. In non-interactive mode (or to skip the prompt), `init`, `keys generate`, `keys check`, and help output accept `--lang <zh-CN|zh-TW|en>`, the `ERK_LANG` environment variable, or fall back to `LC_ALL` / `LC_MESSAGES` / `LANG` (defaulting to `zh-CN`).
+**Trilingual CLI (`zh-CN` / `zh-TW` / `en`)**: Running `npx erk init` in an interactive terminal prompts you to pick `1) English`, `2) 简体中文`, or `3) 繁體中文`. In non-interactive mode (or to skip the prompt), `init`, `prepare-release`, `keys generate`, `keys check`, and help output accept `--lang <zh-CN|zh-TW|en>` or the `ERK_LANG` environment variable; otherwise they fall back to `LC_ALL` / `LC_MESSAGES` / `LANG` (defaulting to `zh-CN`).
 
 ### Everyday Commands
 
-| Command             | Description                                                                                                                                                                     | Example                                                  |
-| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------- |
-| `init [options]`    | Writes `.github/workflows/release.yml`; pass `--print` to preview without writing                                                                                               | `npx erk init --lang en --branch main --head-branch dev` |
-| `keys generate`     | Generates a Sparkle EdDSA key pair (`--stdout` prints both, `--out <path>` writes private key outside project; refuses to overwrite an existing file unless `--force` is given) | `npx erk keys generate --stdout --lang en`               |
-| `keys check`        | Verifies that `SPARKLE_PUBLIC_ED_KEY` and `SPARKLE_PRIVATE_KEY` are valid and match                                                                                             | `npx erk keys check --lang en`                           |
-| `build [args]`      | Invokes `electron-builder` with the generated release config, forwarding all flags                                                                                              | `npx erk build --mac --arm64`                            |
-| `headers <version>` | Downloads Electron headers and prints SHA-256 for `sparkle.headers.sha256`                                                                                                      | `npx erk headers 33.4.11`                                |
+| Command                     | Description                                                                                                                                                                     | Example                                                  |
+| --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------- |
+| `init [options]`            | Writes `.github/workflows/release.yml`; pass `--print` to preview without writing                                                                                               | `npx erk init --lang en --branch main --head-branch dev` |
+| `prepare-release [--print]` | Prepare the app version and release notes interactively                                                                                                                         | `npx erk prepare-release`                                |
+| `keys generate`             | Generates a Sparkle EdDSA key pair (`--stdout` prints both, `--out <path>` writes private key outside project; refuses to overwrite an existing file unless `--force` is given) | `npx erk keys generate --stdout --lang en`               |
+| `keys check`                | Verifies that `SPARKLE_PUBLIC_ED_KEY` and `SPARKLE_PRIVATE_KEY` are valid and match                                                                                             | `npx erk keys check --lang en`                           |
+| `build [args]`              | Invokes `electron-builder` with the generated release config, forwarding all flags                                                                                              | `npx erk build --mac --arm64`                            |
+| `headers <version>`         | Downloads Electron headers and prints SHA-256 for `sparkle.headers.sha256`                                                                                                      | `npx erk headers 33.4.11`                                |
 
 Options for `init`: `--branch` (default `main`), `--head-branch` (restrict source PR branch), `--working-directory` (default `.`), `--build-command` (default `npm run build`), `--workflow-ref` (workflow ref; defaults to the immutable `v<full kit version>` tag, falling back to `v<major>` with a notice when the kit version is not a stable release), `--lang <zh-CN|zh-TW|en>`, `--print`.
 
+#### `prepare-release`
+
+Run `npx erk prepare-release` from the directory containing the app's `package.json`. Choose `patch`, `minor`, `major`, or enter a stable version. The wizard previews the version and files, then invokes npm to update `package.json` and existing npm lockfiles after confirmation.
+
+The wizard validates and reuses existing Markdown for the selected version. To generate notes, enter one change per line and end with a blank line. The path follows `releaseNotes.file`. The suggested directory for a wildcard is `YYYY-MM`. With `releaseNotes.strict: false`, you can skip writing notes and use the default text.
+
+Use `--print` to go through the prompts and preview the result. After writing the files, review `git diff` and `git status`, run `npx erk version --dry-run`, and follow your repository's release PR workflow. CI creates the tag and Release after the PR merges.
+
 ### Workflow-Internal & Self-Test Commands
 
-These commands are invoked inside the reusable GitHub Actions workflow and CI self-tests:
+These commands are invoked inside the reusable GitHub Actions workflow and CI self-tests; you normally do not need to run them by hand:
 
 | Command                                                          | Purpose                                                                                                                                                                                                                                                                                                                                                                                                    |
 | ---------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

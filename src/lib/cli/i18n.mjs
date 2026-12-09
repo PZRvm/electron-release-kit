@@ -86,6 +86,8 @@ const MESSAGES = {
       写入调用发布工作流的 .github/workflows/release.yml
       --branch main  --build-command "npm run build"  --working-directory .
       --head-branch dev  --workflow-ref <ref>  --lang <zh-CN|zh-TW|en>  --print（只打印不写入）
+  prepare-release [--print]
+      交互准备应用版本与发布说明，--print 只预览
   version [--dry-run]
       版本门禁，输出 version / publish（不需要 node_modules）
   build [electron-builder 参数]
@@ -113,6 +115,39 @@ const MESSAGES = {
 
 全局选项：--lang <zh-CN|zh-TW|en>（也支持环境变量 ERK_LANG 或系统 LANG）
 `,
+    prepareRelease: {
+      help: '用法：erk prepare-release [--print] [--lang <zh-CN|zh-TW|en>]',
+      packageMissing: '请在应用的 package.json 所在目录运行 erk prepare-release。',
+      versionSelect: '请选择 1–3、输入 patch/minor/major，或直接输入版本号 ',
+      versionExplicit: '当前是开发版本。请输入目标稳定版本号（X.Y.Z） ',
+      generateNotes: '生成发布说明？',
+      notesRequired:
+        '当前配置要求发布说明。请生成说明、提前准备同版 Markdown，或将 releaseNotes.strict 设为 false 后重试。',
+      notesInput: '输入用户可见的改动，每行一条。输入完后按空行结束。',
+      notesEmpty: '请先输入至少一条改动。',
+      notesHeading: '本次更新',
+      notesFallback: '本版将使用带 Release 链接的默认说明。',
+      invalidConfirmation: '请输入 y 或 n。',
+      apply: '写入以上文件？',
+      cancelled: '已取消发版准备。',
+      currentInvalid: (version) => `应用当前版本无效（${version}），请检查 package.json。`,
+      currentVersion: (version) => `当前应用版本 ${version}`,
+      versionChoices: (patch, minor, major) =>
+        `  1) patch ${patch}（修复）\n  2) minor ${minor}（兼容的新功能）\n  3) major ${major}（不兼容变更）`,
+      versionInvalid: (current) => `请输入比 ${current} 更新的稳定版本（X.Y.Z）。`,
+      notesExisting: (file) => `将使用现有发布说明 ${file}。`,
+      notesPath: (suggested, template) =>
+        `发布说明路径（${suggested ? `回车使用 ${suggested}` : `须匹配 ${template}`}） `,
+      notePathInvalid: (file, template) => `路径 ${file} 必须位于应用目录内，并匹配 ${template}。`,
+      notDirectory: (path) => `说明路径的父级必须是实际目录（${path}）。`,
+      noteExists: (file) => `文件 ${file} 已存在，请选择其他路径或使用现有说明。`,
+      notRegularFile: (file) => `${file} 必须是普通文件。`,
+      versionWriteFailed: (file) => `npm 无法同步 ${file} 的版本。请检查该文件后重试。`,
+      changedSincePreview: (file) => `预览后 ${file} 已变化，请重新运行向导。`,
+      preview: (current, version, files) => `\n准备 ${current} → ${version}\n将写入 ${files}`,
+      done: (version) =>
+        `\n已准备应用版本 ${version}。\n请检查 git diff 和 git status，然后运行 npx erk version --dry-run。\n确认后按仓库流程提交版本文件和本版说明。合并发布 PR 后由 CI 正式发布。`
+    },
     workflowHeader: (kitVersion, repository) =>
       `# 由 electron-release-kit ${kitVersion} 生成。完整发布流程在 https://github.com/${repository}，本文件只是调用入口。`,
     initExists: (file) => `${file} 已存在，未覆盖；要查看将写入的内容请加 --print`,
@@ -173,6 +208,8 @@ const MESSAGES = {
       寫入呼叫發布工作流程的 .github/workflows/release.yml
       --branch main  --build-command "npm run build"  --working-directory .
       --head-branch dev  --workflow-ref <ref>  --lang <zh-CN|zh-TW|en>  --print（僅列印不寫入）
+  prepare-release [--print]
+      互動準備應用程式版本與發行說明，--print 只預覽
   version [--dry-run]
       版本門禁，輸出 version / publish（不需要 node_modules）
   build [electron-builder 參數]
@@ -200,6 +237,40 @@ const MESSAGES = {
 
 全域選項：--lang <zh-CN|zh-TW|en>（亦支援環境變數 ERK_LANG 或系統 LANG）
 `,
+    prepareRelease: {
+      help: '用法：erk prepare-release [--print] [--lang <zh-CN|zh-TW|en>]',
+      packageMissing: '請在應用程式的 package.json 所在目錄執行 erk prepare-release。',
+      versionSelect: '請選擇 1–3、輸入 patch/minor/major，或直接輸入版本號 ',
+      versionExplicit: '目前是開發版本。請輸入目標穩定版本號（X.Y.Z） ',
+      generateNotes: '產生發行說明？',
+      notesRequired:
+        '目前的設定要求發行說明。請產生說明、預先準備同版本的 Markdown，或將 releaseNotes.strict 設為 false 後重試。',
+      notesInput: '輸入使用者可見的變更，每行一項。輸入完成後按空白行結束。',
+      notesEmpty: '請先輸入至少一項變更。',
+      notesHeading: '本次更新',
+      notesFallback: '本版會使用附有 Release 連結的預設說明。',
+      invalidConfirmation: '請輸入 y 或 n。',
+      apply: '寫入以上檔案？',
+      cancelled: '已取消發行準備。',
+      currentInvalid: (version) => `應用程式目前的版本無效（${version}），請檢查 package.json。`,
+      currentVersion: (version) => `目前的應用程式版本 ${version}`,
+      versionChoices: (patch, minor, major) =>
+        `  1) patch ${patch}（修正）\n  2) minor ${minor}（相容的新功能）\n  3) major ${major}（不相容變更）`,
+      versionInvalid: (current) => `請輸入比 ${current} 更新的穩定版本（X.Y.Z）。`,
+      notesExisting: (file) => `將使用現有發行說明 ${file}。`,
+      notesPath: (suggested, template) =>
+        `發行說明路徑（${suggested ? `按 Enter 使用 ${suggested}` : `須符合 ${template}`}） `,
+      notePathInvalid: (file, template) =>
+        `路徑 ${file} 必須位於應用程式目錄內，且符合 ${template}。`,
+      notDirectory: (path) => `說明路徑的上層必須是實際目錄（${path}）。`,
+      noteExists: (file) => `檔案 ${file} 已存在，請選擇其他路徑或使用現有說明。`,
+      notRegularFile: (file) => `${file} 必須是一般檔案。`,
+      versionWriteFailed: (file) => `npm 無法同步 ${file} 的版本。請檢查該檔案後重試。`,
+      changedSincePreview: (file) => `預覽後 ${file} 已變更，請重新執行引導指令。`,
+      preview: (current, version, files) => `\n準備 ${current} → ${version}\n將寫入 ${files}`,
+      done: (version) =>
+        `\n已準備應用程式版本 ${version}。\n請檢查 git diff 和 git status，然後執行 npx erk version --dry-run。\n確認後依儲存庫流程提交版本檔案和本版說明。合併發行 PR 後由 CI 正式發行。`
+    },
     workflowHeader: (kitVersion, repository) =>
       `# 由 electron-release-kit ${kitVersion} 產生。完整發布流程在 https://github.com/${repository}，本檔案僅為呼叫入口。`,
     initExists: (file) => `${file} 已存在，未覆蓋；若要預覽將寫入的內容請加上 --print`,
@@ -260,6 +331,8 @@ Usage: erk <command> [options]
       Write .github/workflows/release.yml to invoke the reusable release workflow
       --branch main  --build-command "npm run build"  --working-directory .
       --head-branch dev  --workflow-ref <ref>  --lang <zh-CN|zh-TW|en>  --print (preview only)
+  prepare-release [--print]
+      Prepare the app version and release notes interactively. Use --print to preview.
   version [--dry-run]
       Version gate; outputs version / publish (no node_modules required)
   build [electron-builder args]
@@ -287,6 +360,45 @@ Usage: erk <command> [options]
 
 Global options: --lang <zh-CN|zh-TW|en> (also honors ERK_LANG or system LANG)
 `,
+    prepareRelease: {
+      help: 'Usage: erk prepare-release [--print] [--lang <zh-CN|zh-TW|en>]',
+      packageMissing:
+        "Run erk prepare-release from the directory containing the app's package.json.",
+      versionSelect: 'Choose 1–3, enter patch/minor/major, or enter a version ',
+      versionExplicit:
+        'The app is on a development version. Enter the target stable version (X.Y.Z) ',
+      generateNotes: 'Generate release notes?',
+      notesRequired:
+        'This project requires release notes. Generate them, add the Markdown for this version, or set releaseNotes.strict to false and try again.',
+      notesInput: 'Enter one user-visible change per line. Submit a blank line when done.',
+      notesEmpty: 'Enter at least one change first.',
+      notesHeading: "What's new",
+      notesFallback: 'This version will use the default notes with a link to the Release.',
+      invalidConfirmation: 'Enter y or n.',
+      apply: 'Write these files?',
+      cancelled: 'Release preparation cancelled.',
+      currentInvalid: (version) => `The app version is invalid (${version}). Check package.json.`,
+      currentVersion: (version) => `Current app version ${version}`,
+      versionChoices: (patch, minor, major) =>
+        `  1) patch ${patch} (fixes)\n  2) minor ${minor} (compatible features)\n  3) major ${major} (breaking changes)`,
+      versionInvalid: (current) => `Enter a stable version (X.Y.Z) newer than ${current}.`,
+      notesExisting: (file) => `Using existing release notes at ${file}.`,
+      notesPath: (suggested, template) =>
+        `Release notes path (${suggested ? `Enter for ${suggested}` : `must match ${template}`}) `,
+      notePathInvalid: (file, template) =>
+        `The path ${file} must be inside the app directory and match ${template}.`,
+      notDirectory: (path) => `The release notes require a regular parent directory (${path}).`,
+      noteExists: (file) =>
+        `${file} already exists. Choose another path or use the existing notes.`,
+      notRegularFile: (file) => `${file} must be a regular file.`,
+      versionWriteFailed: (file) =>
+        `npm could not update the version in ${file}. Check the file and try again.`,
+      changedSincePreview: (file) => `${file} changed after the preview. Run the wizard again.`,
+      preview: (current, version, files) =>
+        `\nPreparing ${current} → ${version}\nFiles to write: ${files}`,
+      done: (version) =>
+        `\nPrepared app version ${version}.\nReview git diff and git status, then run npx erk version --dry-run.\nCommit the version files and any new notes through your usual PR workflow. CI publishes after the release PR is merged.`
+    },
     workflowHeader: (kitVersion, repository) =>
       `# Generated by electron-release-kit ${kitVersion}. Full release workflow: https://github.com/${repository} (this file is only the caller).`,
     initExists: (file) =>

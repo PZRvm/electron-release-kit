@@ -226,6 +226,7 @@
 - [x] 单平台自测（`selftest-single-platform.yml`）：只发 Windows、不配任何 Sparkle 密钥的发布演练（1.4.0 起）
 - [x] 按改动路径取舍（`selftest-paths.yml`）：只改文档、许可证或 Prettier 配置时，跳过构建、发布演练和真实升级（1.4.0 起）
 - [x] 自测提速：缓存 Electron 下载目录、演练与单元测试并行、Windows 升级包并行构建（1.4.0 起）
+- [x] CI 分层：发往 `dev` 的 PR 只跑单元测试与静态检查（约 1 分钟）；全流程（六目标演练、安装包冒烟、真实升级、签名自测）只在 `dev`→`main` 发版 PR、推送 `main`、手动时走；签名自测每周一定时兜底（未发版）
 - [x] 性能基准脚本 `test/bench/speed.mjs`：给 `erk` 启动、汇总 / 演练 / 发布各阶段、macOS 收尾计时（1.4.0 起）
 
 ---

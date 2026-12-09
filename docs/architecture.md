@@ -33,6 +33,8 @@
 | 4 校验和       | `erk checksums`                                           | `release/flow-release.mjs`                                                                                      | 回读发布计划、核对附件，写出 `SHA256SUMS.txt`                                                                                    |
 | 5 发布         | `erk publish --plan`                                      | `release/flow-release.mjs`、`release/github-release.mjs`                                                        | 只认发布计划和核对过的附件：建标签、建草稿、上传、远端逐个核对大小与 SHA-256，最后公开                                           |
 
+`erk prepare-release` 由应用维护者在本地运行，交互预览并写入应用版本和发布说明，入口在 `release/prepare-release.mjs`。
+
 `erk keys check`、`erk headers <版本>`、`erk native-smoke` 是辅助命令，都在 `cli/tools.mjs`，底层用 `sparkle/`。
 
 应用运行时用到的代码不在发布流程里：`src/main/index.cjs` 是应用主进程里的 Sparkle 包装层，`native/sparkle/bridge.m` 是它加载的原生桥的源码，`src/sparkle/index.mjs` 是给本地试用工具用的底层接口。
@@ -141,7 +143,7 @@ src/lib/
 | `test/docs-sync.test.mjs`    | 三语文档与实现同步                                                  |
 | `test/bench/speed.mjs`       | 性能基准，不在 `npm test` 里                                        |
 
-CI 里还有真实演练：`.github/workflows/selftest.yml` 用 `examples/plain` 跑完整的发布演练和五个平台的真实升级测试，`selftest-signing.yml` 跑带证书的打包，`selftest-single-platform.yml` 跑只发一个平台。
+CI 里还有真实演练：`.github/workflows/selftest.yml` 用 `examples/plain` 跑完整的发布演练和五个平台的真实升级测试，`selftest-signing.yml` 跑带证书的打包，`selftest-single-platform.yml` 跑只发一个平台。触发时机分层：发往 `dev` 的 PR 只跑单元测试与静态检查，全流程只在 `dev`→`main` 发版 PR、推送 `main`、手动时走，细节见[参与开发](./development.md)。
 
 测试里不要往 stdout 打印纯文本：`node --test` 的结果走 stdout，文本会打乱结果帧。需要输出时写到 stderr。
 

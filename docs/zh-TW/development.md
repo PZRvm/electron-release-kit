@@ -46,7 +46,7 @@ electron-release-kit/
 
 ## 本地開發與自測
 
-本儲存庫基於 Node.js >= 20，直接使用 Node 內建測試框架，無需額外安裝測試執行期：
+本儲存庫基於 Node.js >= 20，直接使用 Node 內建測試框架，無需額外安裝測試執行環境：
 
 | 指令                     | 說明                                                                                          |
 | ------------------------ | --------------------------------------------------------------------------------------------- |
@@ -70,12 +70,12 @@ node test/bench/speed.mjs 整條 7     # 只跑名稱裡含「整條」的階段
 
 ## CI 自測體系
 
-儲存庫的 [Kit self-test](../../.github/workflows/selftest.yml) 工作流程以 `dev`/`main` 為分界：發往 `dev` 的 PR 只跑單元測試和靜態檢查（約 1 分鐘）；完整流程（打包演練、安裝包冒煙、真實升級）只在推送到 `main`、目標為 `main` 的 PR（即 `dev`→`main` 發版 PR）或手動執行時觸發，無需預先設定 Secrets。只改文件、授權條款或 Prettier 設定時，即使在完整流程中也只保留單元測試和靜態檢查；按改動檔案判斷的邏輯在 [selftest-paths.yml](../../.github/workflows/selftest-paths.yml)。手動執行一律跑完整自測。
+儲存庫的 [Kit self-test](../../.github/workflows/selftest.yml) 工作流程以 `dev`/`main` 為分界：發往 `dev` 的 PR 只跑單元測試和靜態檢查（約 1 分鐘）；完整流程（打包演練、安裝包冒煙、真實升級）只在推送到 `main`、目標為 `main` 的 PR（即 `dev`→`main` 發版 PR）或手動執行時觸發，無需預先設定 Secrets。只改文件、授權條款或 Prettier 設定時，即使在完整流程中也只跑單元測試和靜態檢查；按改動檔案判斷的邏輯在 [selftest-paths.yml](../../.github/workflows/selftest-paths.yml)。手動執行一律跑完整自測。
 
 ![Kit self-test CI 流水線實景](../assets/zh-TW/github-actions-pipeline.png)
 
 1. **單元測試與靜態檢查**：執行 `npm test`、`npm run format:check` 與 `actionlint`。
-2. **發布設定的 schema 驗證**：用範例應用程式鎖定的 electron-builder 驗證 kit 產生的發布設定，未知或放錯位置的鍵會在這裡被發現。
+2. **發布設定的 schema 驗證**：用範例應用程式鎖定的 electron-builder 驗證 kit 產生的發布設定，這一步會查出未知或放錯位置的鍵。
 3. **原生橋跨版本冒煙（4 矩陣）**：用 `sdk/sparkle.json` 釘死的同一份 headers 編譯內建橋與自訂測試橋（`test/fixtures/custom-bridge.m`），分別在 **Electron 33 與 Electron 45（macOS arm64 + x64）** 上執行真實載入驗證。arm64 + Electron 45 那一組同時再跑一遍完整 `npm test`，所以單元測試在 Linux 和 macOS 上各跑一次。
 4. **一次性金鑰 + 全流程 `dry-run` 演練**：現場產生一次性 Sparkle EdDSA 金鑰對，以 `examples/plain`（宣告全部六個目標）為目標跑通 `release.yml` 的版本門禁與各目標建置（演練模式不建立 tag 與 GitHub Release）。演練只等金鑰就緒，與上面幾項平行：最慢的是 Intel Mac 的建置，越早開工越好。
 5. **安裝包啟動冒煙**：Windows 和 Linux 建置完成後即可開始冒煙，無需等待 macOS。將 Windows（x64 / arm64）或 Linux AppImage（x64 / arm64）安裝包下載到對應架構的 runner 上，靜默安裝或直接啟動（`examples/plain/scripts/smoke.mjs`）。應用程式核對 `process.arch`，頁面載入成功後才依 `ERK_EXAMPLE_QUIT_AFTER_MS` 自動正常退出，以 0 退出才算通過；頁面載入失敗或架構不符都以非零碼退出。冒煙與下一步平行。
@@ -130,4 +130,4 @@ node test/bench/speed.mjs 整條 7     # 只跑名稱裡含「整條」的階段
 
 ## 範例應用程式
 
-[`examples/plain`](../../examples/plain) 是一個不依賴前端打包工具的純 HTML 最小 Electron 應用程式，既用於展示主程序 `initSparkle()` 的接入方式，也作為 `selftest.yml` 中 `release.yml` 全鏈路演練的真實建置對象。`src/ci-smoke.js` 與 `scripts/smoke.mjs` 只為 CI 冒煙服務：前者在應用程式裡核對程序架構、等頁面載入成功後才自動退出，後者在 runner 上靜默安裝並啟動安裝包（Windows 上將安裝與啟動交給同目錄的 `smoke-windows.ps1`，用 `Start-Process -Wait` 等整個安裝過程結束）。
+[`examples/plain`](../../examples/plain) 是一個不依賴前端打包工具的純 HTML 最小 Electron 應用程式，既用於展示主程序 `initSparkle()` 的接入方式，也作為 `selftest.yml` 中 `release.yml` 全鏈路演練的真實建置對象。`src/ci-smoke.js` 與 `scripts/smoke.mjs` 只用於 CI 冒煙：前者在應用程式裡核對程序架構、等頁面載入成功後才自動退出，後者在 runner 上靜默安裝並啟動安裝包（Windows 上將安裝與啟動交給同目錄的 `smoke-windows.ps1`，用 `Start-Process -Wait` 等整個安裝過程結束）。
