@@ -237,7 +237,7 @@
 - [x] 架构图、配置截图、流水线实景图与 CLI 演示动图，三种语言各一套（1.1.2 起）
 - [x] `docs/architecture.md`：代码放哪里、目录之间怎么依赖、哪些约束不能破（1.4.0 起）
 - [x] `docs/workflow/git-workflow.md` 与 `AGENTS.md`：分支与合并的工作流，给自动化代理的说明（1.4.0 起）
-- [x] `src/lib` 按功能分成 7 个目录，目录之间只能往下依赖（1.4.0 起）
+- [x] `src/lib` 按功能分目录，目录之间只能往下依赖（1.4.0 起）
 - [x] 发布到 npm（`publish-npm.yml`）：推送 tag 后校验 tag 与版本号一致、跑测试、经 OIDC Trusted Publisher 发布；发完把 `v<major>` 标签指向新版本（移动标签是 1.0.1 起）
 - [x] 发布到 npm：查询 npm 失败时直接报错，不当作「还没发布」；移动 `v<major>` 标签不以 npm 上有没有这个版本为条件（1.4.0 起）
 
@@ -254,12 +254,12 @@
 - [ ] Linux 更新包的来源验证：现在只有更新清单里的校验和这一层（2026-12-08 决定不做：现成的更新器不验签，要做得自己写一套校验）
 - [ ] Linux 的其它包格式（deb、rpm、snap、Flatpak）：现在只发 AppImage
 
-### 留着以后重构的
+### 已完成的重构（1.6.0）
 
-[代码架构](./architecture.md#已知的不整齐之处)里记下的几条。动它们之前先读那一节，改完更新它。
+这里记录内部改动，功能版本以各功能条目的标注为准。重构后的目录和依赖关系见[代码架构](./architecture.md)。
 
-- [ ] 拆开 `sparkle/sparkle-sdk.mjs`：它混着 kit 自身的信息、哈希、下载、SDK 与 headers 的准备、原生桥的编译与加载，很多模块只是为了 `sha256`、`kitRoot` 才引用它
-- [ ] 拆开 `build/flow-build.mjs`：最大的一个模块，命令入口和构建逻辑混在一起
-- [ ] 给 `flow-build.mjs`、`flow-release.mjs` 改成看得出内容的文件名
-- [ ] 测试按模块分目录，不再靠文件名对应模块
-- [ ] 解决 `src/lib/sparkle/` 与对外入口目录 `src/sparkle/` 同名
+- [x] 拆分原 `sparkle-sdk.mjs`：kit 信息、哈希、下载、SDK、Electron headers 与原生桥分别有独立模块
+- [x] 拆分原 `flow-build.mjs`：打包、产物列表、macOS 收尾与工作流检查有各自的命令入口，生成配置和归档校验由独立模块负责
+- [x] 移除 `flow-build.mjs`，将 `flow-release.mjs` 更名为 `release-commands.mjs`
+- [x] 测试在 `test/suites/` 按模块分目录
+- [x] 内部 macOS 模块移到 `src/lib/macos/`，`src/sparkle/` 对应公开的 Sparkle API

@@ -4,12 +4,14 @@ import { verify } from 'node:crypto'
 import { readFileSync, statSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { isBuildVersion } from '../plan/build-version.mjs'
-import { compareVersions } from '../plan/version-compare.mjs'
+import { compareVersions } from '../shared/versions.mjs'
 import { readZipEntries } from './zip-entries.mjs'
-import { publicKey, validateSigningKeys } from '../sparkle/keys.mjs'
-import { readPlistDict, sameScalar } from '../sparkle/plist.mjs'
+import { publicKey, validateSigningKeys } from '../macos/keys.mjs'
+import { readPlistDict, sameScalar } from '../macos/plist.mjs'
 import { artifactNames } from '../plan/plan.mjs'
-import { ARCHS, prepareSparkleSdk, STABLE_VERSION } from '../sparkle/sparkle-sdk.mjs'
+import { ARCHS } from '../macos/sparkle-pin.mjs'
+import { prepareSparkleSdk } from '../macos/sparkle-sdk.mjs'
+import { STABLE_VERSION } from '../shared/versions.mjs'
 
 /**
  * 更新源里的各个地址。downloadBase 是更新包与发布说明的下载基址：

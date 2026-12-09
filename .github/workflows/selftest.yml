@@ -60,7 +60,7 @@ jobs:
           package-manager-cache: false
       - run: npm ci --prefix examples/plain --ignore-scripts --no-audit --no-fund
       - run: npm ci --no-audit --no-fund
-      - run: node --test test/builder-schema.test.mjs
+      - run: node --test test/suites/build/builder-schema.test.mjs
 
   native:
     needs: paths

@@ -4,7 +4,7 @@ import { createPrivateKey, randomBytes, sign } from 'node:crypto'
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
-import { generateSparkleKeys } from '../src/lib/sparkle/keys.mjs'
+import { generateSparkleKeys } from '../src/lib/macos/keys.mjs'
 
 const PKCS8_PREFIX = Buffer.from('302e020100300506032b657004220420', 'hex')
 
