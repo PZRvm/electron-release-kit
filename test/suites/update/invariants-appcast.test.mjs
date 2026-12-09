@@ -2,7 +2,6 @@
 // 且对 length / pubDate / 签名 / XML 转义有独立于逐字重建的硬校验。
 import assert from 'node:assert/strict'
 import { randomBytes } from 'node:crypto'
-import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { test } from 'node:test'
 import { renderAppcast, validateAppcast } from '../../../src/lib/update/appcast.mjs'

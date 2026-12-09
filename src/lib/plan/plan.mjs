@@ -8,6 +8,9 @@ import { resolveElectronHeaders } from '../macos/electron-headers.mjs'
 import { STABLE_VERSION } from '../shared/versions.mjs'
 import { readManifest } from './manifest.mjs'
 
+export const CHECKSUMS_FILE = 'SHA256SUMS.txt'
+export const ARTIFACT_PLATFORM = { darwin: 'mac', win32: 'win', linux: 'linux' }
+
 export function readPackage(projectDir = process.cwd()) {
   const pkg = JSON.parse(readFileSync(resolve(projectDir, 'package.json'), 'utf8'))
   if (typeof pkg.version !== 'string' || !STABLE_VERSION.test(pkg.version)) {
@@ -88,8 +91,6 @@ export function artifactTemplates(baseName) {
   }
 }
 
-const ARTIFACT_PLATFORM = { darwin: 'mac', win32: 'win', linux: 'linux' }
-
 /** 某个目标在 artifactNames 里对应的那一组文件：mac 是 zip / dmg / appcast，其余平台是安装包与更新清单。 */
 export function targetArtifacts(names, target) {
   return names[ARTIFACT_PLATFORM[target.platform]](target.arch)
@@ -98,6 +99,16 @@ export function targetArtifacts(names, target) {
 /** Windows 与 Linux 的安装包：更新清单指向的文件。macOS 没有这一项。 */
 export function installerOf(artifacts) {
   return artifacts.exe ?? artifacts.appImage
+}
+
+export function buildArtifactFiles(names, target) {
+  const artifacts = targetArtifacts(names, target)
+  return {
+    required: artifacts.zip
+      ? [artifacts.zip, artifacts.dmg, artifacts.appcast]
+      : [installerOf(artifacts), artifacts.latest],
+    optional: artifacts.blockmap ? [artifacts.blockmap] : []
+  }
 }
 
 export function resolvePlan({

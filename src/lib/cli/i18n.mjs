@@ -4,14 +4,14 @@ import { createInterface } from 'node:readline'
 
 export const SUPPORTED_LOCALES = ['zh-CN', 'zh-TW', 'en']
 
-export const LOCALE_CHOICES = [
+const LOCALE_CHOICES = [
   { index: '1', locale: 'en', label: 'English (en)' },
   { index: '2', locale: 'zh-CN', label: '简体中文 (zh-CN)' },
   { index: '3', locale: 'zh-TW', label: '繁體中文 (zh-TW)' }
 ]
 
 /** 将用户输入或系统 locale 规范化为支持的语言代码；无法识别时返回 null。 */
-export function normalizeLocale(value) {
+function normalizeLocale(value) {
   if (typeof value !== 'string') return null
   const cleaned = value.trim().split('.')[0].split('@')[0].replace(/_/g, '-').toLowerCase()
   if (!cleaned) return null

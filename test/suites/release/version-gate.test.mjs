@@ -3,11 +3,11 @@ import { execFileSync, spawnSync } from 'node:child_process'
 import { chmodSync, cpSync, readFileSync, rmSync } from 'node:fs'
 import { delimiter, join } from 'node:path'
 import { test } from 'node:test'
+import fc from 'fast-check'
 import { defaultConfig } from '../../../src/lib/config/config.mjs'
-import { versionCommand } from '../../../src/lib/release/release-commands.mjs'
 import { kitRoot } from '../../../src/lib/shared/kit.mjs'
 import * as versionGate from '../../../src/lib/release/version-gate.mjs'
-import { checkVersion } from '../../../src/lib/release/version-gate.mjs'
+import { checkVersion, versionCommand } from '../../../src/lib/release/version-gate.mjs'
 import { commitAll, gitIn, initRepo, json, tempDir, write } from '../../helpers.mjs'
 
 function project(version = '1.0.0') {
@@ -194,22 +194,30 @@ test('标签在别的提交、Release 已公开且只有文档变化时跳过发
   assert.deepEqual(api.calls, ['repos/octo/app/releases?per_page=100&page=1'])
 })
 
-test('只有标签、没有 Release：发布输入没变化时从标签所在的提交补发，不静默跳过', () => {
-  const { dir, tagCommit } = taggedProject()
-  const api = fakeApi([])
-  const result = checkVersion({ config: defaultConfig(), cwd: dir, api, repository: OCTO })
-  assert.equal(result.publish, true)
-  assert.equal(result.ref, tagCommit)
-  assert.match(result.reason, /只有标签.*补发/)
-})
-
-test('Release 还是草稿：同样从标签所在的提交补发', () => {
-  const { dir, tagCommit } = taggedProject()
-  const api = fakeApi([releaseOf({ draft: true })])
-  const result = checkVersion({ config: defaultConfig(), cwd: dir, api, repository: OCTO })
-  assert.equal(result.publish, true)
-  assert.equal(result.ref, tagCommit)
-  assert.match(result.reason, /草稿.*补发/)
+test('属性：只有非发布输入变更时，缺失或草稿 Release 按标签提交补发', () => {
+  fc.assert(
+    fc.property(fc.nat(9999), fc.nat(9999), fc.boolean(), (minor, patch, draft) => {
+      const version = `1.${minor}.${patch}`
+      const dir = project(version)
+      const tag = `v${version}`
+      const tagCommit = gitIn(dir, 'rev-parse', 'HEAD')
+      gitIn(dir, 'tag', '-a', tag, '-m', 'release')
+      write(join(dir, 'docs', 'guide.md'), '文档')
+      commitAll(dir, 'docs only')
+      const api = fakeApi(draft ? [{ ...releaseOf({ draft: true }), tag_name: tag }] : [])
+      const result = checkVersion({ config: defaultConfig(), cwd: dir, api, repository: OCTO })
+      assert.equal(result.publish, true)
+      assert.equal(result.ref, tagCommit)
+      assert.match(result.reason, draft ? /草稿.*补发/ : /只有标签.*补发/)
+    }),
+    {
+      numRuns: 12,
+      examples: [
+        [0, 0, false],
+        [0, 0, true]
+      ]
+    }
+  )
 })
 
 test('门禁只在需要时读 Release：没有标签、标签指向当前提交、演练模式都不访问 GitHub', () => {

@@ -4,7 +4,6 @@
 // 对逐字相同的文本必须接受。全称命题由 fast-check 收敛：失败时给出位置与字符，可用种子复现。
 import assert from 'node:assert/strict'
 import { randomBytes } from 'node:crypto'
-import { writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { test } from 'node:test'
 import fc from 'fast-check'

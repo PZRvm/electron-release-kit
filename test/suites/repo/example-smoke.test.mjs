@@ -4,11 +4,13 @@
 //   examples/plain/src/electron-updater-check.js  应用内的开关：让 electron-updater 指向本地服务做升级演练
 import assert from 'node:assert/strict'
 import { EventEmitter } from 'node:events'
-import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
+import { readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
+import { Script } from 'node:vm'
+import fc from 'fast-check'
 import { checkLaunch, installLinuxPackages, smoke } from '../../../examples/plain/scripts/smoke.mjs'
 
 const require = createRequire(import.meta.url)
@@ -62,39 +64,58 @@ test('没有 CI 开关时什么都不做：应用照常运行，不会自己退�
   assert.equal(state.quits, 0)
 })
 
-test('自动退出从页面加载成功那一刻开始计时；页面加载失败时以 1 退出', async () => {
-  // 加载成功：到点才退出，加载之前不会退出。
-  const loaded = fakeApp()
-  applySmokeChecks({
-    app: loaded.app,
-    window: loaded.window,
-    env: { ERK_EXAMPLE_QUIT_AFTER_MS: '50' }
-  })
-  await new Promise((resolve) => setTimeout(resolve, 300))
-  assert.equal(loaded.state.quits, 0)
-  loaded.window.webContents.emit('did-finish-load')
-  await new Promise((resolve) => setTimeout(resolve, 500))
-  assert.equal(loaded.state.quits, 1)
-
-  // 加载失败：空白窗口不算启动成功。
-  const failed = fakeApp()
-  const logs = []
-  applySmokeChecks({
-    app: failed.app,
-    window: failed.window,
-    env: { ERK_EXAMPLE_QUIT_AFTER_MS: '50' },
-    log: (line) => logs.push(line)
-  })
-  failed.window.webContents.emit(
-    'did-fail-load',
-    {},
-    -6,
-    'ERR_FILE_NOT_FOUND',
-    'file:///nowhere/index.html'
+test('属性：冒烟对任意页面加载耗时与超时设置只在成功后正常退出', () => {
+  const script = new Script(
+    readFileSync(new URL('../../../examples/plain/src/ci-smoke.js', import.meta.url), 'utf8')
   )
-  assert.deepEqual(failed.state.exits, [1])
-  assert.match(logs[0], /-6 ERR_FILE_NOT_FOUND/)
-  assert.equal(failed.state.quits, 0)
+  fc.assert(
+    fc.property(
+      fc.nat(60000),
+      fc.integer({ min: 1, max: 30000 }),
+      fc.boolean(),
+      (loadTime, delay, success) => {
+        const module = { exports: {} }
+        const timers = new Set()
+        let now = 1
+        script.runInNewContext({
+          module,
+          Date: { now: () => now },
+          setInterval(fn) {
+            timers.add(fn)
+            return fn
+          },
+          clearInterval(fn) {
+            timers.delete(fn)
+          }
+        })
+        const { app, window, state } = fakeApp()
+        const advance = (ms) => {
+          now += ms
+          for (const tick of timers) tick()
+        }
+        module.exports.applySmokeChecks({
+          app,
+          window,
+          arch: 'x64',
+          log: () => {},
+          env: { ERK_EXAMPLE_QUIT_AFTER_MS: String(delay) }
+        })
+        advance(loadTime)
+        assert.equal(state.quits, 0)
+        window.webContents.emit(
+          success ? 'did-finish-load' : 'did-fail-load',
+          {},
+          -6,
+          'ERR_FILE_NOT_FOUND'
+        )
+        advance(delay - 1)
+        assert.equal(state.quits, 0)
+        advance(1)
+        assert.equal(state.quits, Number(success))
+        assert.deepEqual(state.exits, success ? [] : [1])
+      }
+    )
+  )
 })
 
 test('smoke.mjs：启动结果被翻译成通过，或者说明原因的错误', () => {

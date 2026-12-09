@@ -5,29 +5,30 @@ import { checkCompatibility } from '../../../src/lib/release/compatibility.mjs'
 import { makeLatestFor } from '../../../src/lib/release/github-release.mjs'
 import { workflowCheckCommand } from '../../../src/lib/cli/workflow-check.mjs'
 import { kitVersion } from '../../../src/lib/shared/kit.mjs'
-import { compareVersions } from '../../../src/lib/shared/versions.mjs'
 
 // 2^53 + 1 是 Number 存不下的第一个整数：它与 2^53 在按浮点数比较时是相等的。
 const HUGE = '9007199254740993'
 const FLOOR = '9007199254740992'
 
-test('compareVersions 按整数比较，很大的段也不丢精度', () => {
-  assert.equal(compareVersions('1.2.3', '1.2.3'), 0)
-  assert.equal(compareVersions('1.10.0', '1.9.0'), 1)
-  assert.equal(compareVersions('1.2', '1.2.0'), 0)
-  assert.equal(compareVersions('0.0.10', '0.0.9'), 1)
-  assert.equal(compareVersions(`${FLOOR}.0.0`, `${HUGE}.0.0`), -1)
-  assert.equal(compareVersions(`${HUGE}.0.1`, `${HUGE}.0.0`), 1)
-})
-
-test('Latest 只前进：远端是更大的版本时，晚完成的旧版本不占据 Latest', () => {
-  assert.equal(makeLatestFor('1.4.1', 'v1.4.0'), 'true')
-  assert.equal(makeLatestFor('1.4.0', 'v1.4.1'), 'false')
-  assert.equal(makeLatestFor('1.4.0', 'v1.4.0'), 'true')
-  assert.equal(makeLatestFor('1.4.0', 'v2.0.0-beta.1'), 'true')
-  // 版本门禁按整数比较，能分辨这两个版本；发布这边以前按浮点数比较，会把它们当成相等，让更旧的版本占据 Latest。
-  assert.equal(makeLatestFor(`${FLOOR}.0.0`, `v${HUGE}.0.0`), 'false')
-  assert.equal(makeLatestFor(`${HUGE}.0.0`, `v${FLOOR}.0.0`), 'true')
+test('Latest 模型：串行的读写不回退，读写交错有反例', () => {
+  // 两次发布各有一次读和一次提交。枚举保持各自先读后提交的六种交错。
+  const schedules = ['aAbB', 'abAB', 'abBA', 'bBaA', 'baAB', 'baBA']
+  const versions = { a: '1.0.1', b: '1.0.2' }
+  const counterexamples = []
+  for (const schedule of schedules) {
+    const choices = {}
+    let latest = 'v1.0.0'
+    for (const step of schedule) {
+      const job = step.toLowerCase()
+      if (step === job) {
+        choices[job] = makeLatestFor(versions[job], latest)
+      } else if (choices[job] === 'true') {
+        latest = `v${versions[job]}`
+      }
+    }
+    if (latest !== 'v1.0.2') counterexamples.push(schedule)
+  }
+  assert.deepEqual(counterexamples, ['abBA', 'baBA'])
 })
 
 test('工作流能力声明的报错里，取的是真正最高的那个最低版本', (t) => {

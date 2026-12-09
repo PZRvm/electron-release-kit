@@ -11,7 +11,7 @@ import { test } from 'node:test'
 import fc from 'fast-check'
 import { makeLatestFor, publishRelease } from '../../../src/lib/release/github-release.mjs'
 import { resolveRepository } from '../../../src/lib/config/config.mjs'
-import { randomFile, tempDir } from '../../helpers.mjs'
+import { tempDir } from '../../helpers.mjs'
 
 const COMMIT = 'a'.repeat(40)
 const sha256 = (bytes) => createHash('sha256').update(bytes).digest('hex')
@@ -30,6 +30,7 @@ test('属性（隐患 7）：Latest 规则对任意版本对成立——只有�
     ),
     { numRuns: 500 }
   )
+  assert.equal(makeLatestFor('1.4.0', 'v2.0.0-beta.1'), 'true')
   // 超出 2^53 的分量同样成立（曾经按浮点数比较会认错）。
   assert.equal(makeLatestFor('9007199254740992.0.0', 'v9007199254740993.0.0'), 'false')
   assert.equal(makeLatestFor('9007199254740993.0.0', 'v9007199254740992.0.0'), 'true')

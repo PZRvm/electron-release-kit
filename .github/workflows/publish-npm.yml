@@ -75,9 +75,11 @@ jobs:
           version="${TAG#v}"
           # 比较两个 X.Y.Z 版本：第一个不低于第二个时退出 0。
           not_lower() {
-            node -e '
-              const [a, b] = process.argv.slice(1).map((value) => value.split(".").map(Number))
-              for (let i = 0; i < 3; i++) if (a[i] !== b[i]) process.exit(a[i] > b[i] ? 0 : 1)
+            node --input-type=module -e '
+              import { compareVersions } from "./src/lib/shared/versions.mjs"
+              const [a, b] = process.argv.slice(1)
+              try { process.exit(compareVersions(a, b) < 0 ? 1 : 0) }
+              catch { process.exit(1) }
             ' "$1" "$2"
           }
           # 主版本标签已经指向不低于本版本的提交时保持不变：

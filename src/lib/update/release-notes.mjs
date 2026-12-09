@@ -1,6 +1,6 @@
 // 每个正式版本的发布说明的唯一来源。路径可配置，缺失时是否阻断由 releaseNotes.strict 决定。
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
-import { join, posix, relative, sep } from 'node:path'
+import { join, posix } from 'node:path'
 import { fill } from '../config/config.mjs'
 
 const SKIPPED_DIRS = new Set(['node_modules', '.git'])
@@ -24,15 +24,27 @@ function globToRegExp(glob) {
   return new RegExp(`^${pattern}$`)
 }
 
-function walk(dir, root, found) {
-  for (const entry of readdirSync(dir, { withFileTypes: true })) {
-    const path = join(dir, entry.name)
-    if (entry.isDirectory()) {
-      if (!SKIPPED_DIRS.has(entry.name)) walk(path, root, found)
-    } else if (entry.isFile()) {
-      found.push(relative(root, path).split(sep).join('/'))
+function matchingFiles(baseDir, segments) {
+  const pattern = globToRegExp(segments.join('/'))
+  const globstar = segments.indexOf('**')
+  const prefixes = segments.slice(0, globstar === -1 ? -1 : globstar).map(globToRegExp)
+  const matches = []
+  function walk(dir, prefix = '', depth = 0) {
+    for (const entry of readdirSync(dir, { withFileTypes: true })) {
+      const relative = prefix + entry.name
+      if (entry.isDirectory()) {
+        // ** 之前的目录必须逐段匹配；没有 ** 时，搜索深度由模板决定。
+        const possible = prefixes[depth]?.test(entry.name) ?? globstar !== -1
+        if (possible && !SKIPPED_DIRS.has(entry.name)) {
+          walk(join(dir, entry.name), `${relative}/`, depth + 1)
+        }
+      } else if (entry.isFile() && pattern.test(relative)) {
+        matches.push(relative)
+      }
     }
   }
+  walk(baseDir)
+  return matches.sort().map((file) => join(baseDir, file))
 }
 
 /**
@@ -51,13 +63,7 @@ export function findReleaseNotesFile(template, version, root = process.cwd()) {
   }
   const baseDir = join(root, ...base)
   if (!existsSync(baseDir) || !statSync(baseDir).isDirectory()) return null
-  const pattern = globToRegExp(segments.slice(index).join('/'))
-  const files = []
-  walk(baseDir, baseDir, files)
-  const matches = files
-    .filter((file) => pattern.test(file))
-    .sort()
-    .map((file) => join(baseDir, file))
+  const matches = matchingFiles(baseDir, segments.slice(index))
   if (matches.length > 1) {
     throw new Error(
       `版本 ${version} 需要唯一的发布说明，当前找到 ${matches.length} 份：${matches.join('、')}`

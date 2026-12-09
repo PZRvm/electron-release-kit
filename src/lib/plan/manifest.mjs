@@ -5,18 +5,12 @@ import { randomBytes } from 'node:crypto'
 import { existsSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
-const MANIFEST_FILE = /^erk-manifest-[a-z0-9]+-[a-z0-9]+\.json$/
-
 export function manifestName(platform, arch) {
   return `erk-manifest-${platform}-${arch}.json`
 }
 
 export function manifestPath(outDir, platform, arch) {
   return join(outDir, manifestName(platform, arch))
-}
-
-export function isManifest(file) {
-  return MANIFEST_FILE.test(file)
 }
 
 export function writeManifest(outDir, platform, arch, data) {

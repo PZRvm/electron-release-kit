@@ -4,6 +4,7 @@ import { createHash, randomBytes } from 'node:crypto'
 import { readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { test } from 'node:test'
+import fc from 'fast-check'
 import { carryoverForValidation, prepareCarryover } from '../../../src/lib/release/carryover.mjs'
 import { parseReleasePlan, writeReleasePlan } from '../../../src/lib/release/release-plan.mjs'
 import { parseAppcast, renderAppcast, validateAppcast } from '../../../src/lib/update/appcast.mjs'
@@ -106,6 +107,58 @@ function fakeRun() {
 const fixture = previousFixture(PREVIOUS)
 const itemOf = (text) => text.match(/^ {4}<item>\n[\s\S]*?^ {4}<\/item>$/m)[0]
 
+test('属性：停发的安装包保留其原始版本，上一版清单按附件 ID 获取', async () => {
+  await fc.assert(
+    fc.asyncProperty(
+      fc.nat(9999),
+      fc.integer({ min: 1, max: Number.MAX_SAFE_INTEGER }),
+      async (patch, id) => {
+        const original = previousFixture(`0.1.${patch}`)
+        const previousRelease = release([original.names.exe, original.names.latest])
+        previousRelease.assets[1].id = id
+        const requests = []
+        const options = {
+          repository,
+          plan,
+          compatibility: { ...compatibility, dropped: ['win-x64'], previousRelease },
+          targets: [LINUX],
+          api: {
+            asset(path) {
+              requests.push(path)
+              return original.latest
+            }
+          }
+        }
+        const validated = await carryoverForValidation(options)
+        const staging = tempDir('erk-carry-property-')
+        const prepared = await prepareCarryover({
+          ...options,
+          staging,
+          run(command, args) {
+            assert.equal(args[2], `v${PREVIOUS}`)
+            assert.equal(args[args.indexOf('--pattern') + 1], original.names.exe)
+            write(join(staging, original.names.exe), original.exe)
+            return { status: 0 }
+          }
+        })
+        const expected = [
+          { name: original.names.exe, from: original.version },
+          { name: original.names.latest, from: original.version }
+        ]
+        assert.deepEqual(prepared.carried, expected)
+        assert.deepEqual(
+          validated.carried.map(({ name, from }) => ({ name, from })),
+          expected
+        )
+        assert.deepEqual(readFileSync(join(staging, original.names.exe)), original.exe)
+        const endpoint = `repos/octo/app/releases/assets/${id}`
+        assert.deepEqual(requests, [endpoint, endpoint])
+      }
+    ),
+    { numRuns: 15 }
+  )
+})
+
 test('带进来：mac 架构停发放行后，上一版 appcast 与更新 ZIP 原样进暂存目录，公钥验签通过', async () => {
   process.env.SPARKLE_PUBLIC_ED_KEY = keys.publicKey
   const staging = tempDir('erk-carry-')
@@ -204,46 +257,51 @@ test('校验路径用的最小信息不下载二进制：名单、条目，以�
   })
 })
 
-test('提高最低系统版本：上一版的全部条目原样带进 appcast', async () => {
-  const older = previousFixture('0.9.0')
-  const twoItems = renderAppcast({
-    baseName: NAME,
-    productName: 'Demo App',
-    version: PREVIOUS,
-    arch: 'arm64',
-    length: fixture.zip.length,
-    signature: fixture.signature,
-    date: DATE,
-    repository,
-    minimumSystemVersion: '12.0',
-    carriedItem: itemOf(older.appcast)
-  })
-  const raised = {
-    previous: PREVIOUS,
-    dropped: [],
-    raised: [{ target: 'mac-arm64', from: '12.0', to: '13.0' }],
-    previousRelease: release(['appcast-arm64.xml'])
-  }
-  const texts = { 'appcast-arm64.xml': twoItems }
-  const result = await prepareCarryover({
-    api: fakeApi(texts),
-    repository,
-    compatibility: raised,
-    targets: [{ id: 'mac-arm64', platform: 'darwin', arch: 'arm64' }],
-    plan,
-    staging: tempDir('erk-carry-raised-')
-  })
-  const first = twoItems.match(/^ {4}<item>[\s\S]*?^ {4}<\/item>$/m)[0]
-  assert.equal(result.items.arm64, `${first}\n${itemOf(older.appcast)}`)
-  // 只有一条时不带换行。
-  const single = await carryoverForValidation({
-    api: fakeApi({ 'appcast-arm64.xml': fixture.appcast }),
-    repository,
-    compatibility: raised,
-    plan,
-    targets: [{ id: 'mac-arm64', platform: 'darwin', arch: 'arm64' }]
-  })
-  assert.equal(single.items.arm64, itemOf(fixture.appcast))
+test('属性：连续提高最低系统版本时，保留之前各版的更新条目及原有顺序', async () => {
+  await fc.assert(
+    fc.asyncProperty(fc.integer({ min: 1, max: 5 }), fc.nat(9999), async (count, patch) => {
+      const items = []
+      let appcast
+      for (let index = 0; index < count; index++) {
+        const version = index === count - 1 ? PREVIOUS : `0.${index}.${patch}`
+        const input = {
+          baseName: NAME,
+          productName: 'Demo App',
+          version,
+          arch: 'arm64',
+          length: fixture.zip.length,
+          signature: fixture.signature,
+          date: DATE,
+          repository,
+          minimumSystemVersion: `13.${index}`
+        }
+        appcast = renderAppcast({ ...input, carriedItem: items.join('\n') })
+        items.unshift(itemOf(renderAppcast(input)))
+      }
+      const options = {
+        api: fakeApi({ 'appcast-arm64.xml': appcast }),
+        repository,
+        compatibility: {
+          ...compatibility,
+          dropped: [],
+          raised: [{ target: 'mac-arm64', from: `13.${count - 1}`, to: `13.${count}` }]
+        },
+        targets: [{ id: 'mac-arm64', platform: 'darwin', arch: 'arm64' }],
+        plan
+      }
+      const staged = await prepareCarryover({ ...options, staging: tempDir('erk-carry-raised-') })
+      const validated = await carryoverForValidation(options)
+      assert.equal(staged.items.arm64, items.join('\n'))
+      assert.equal(validated.items.arm64, staged.items.arm64)
+    }),
+    {
+      numRuns: 20,
+      examples: [
+        [1, 0],
+        [5, 0]
+      ]
+    }
+  )
 })
 
 test('parseAppcast：规范格式的单条目与多条目都读得出来；改过的、夹带的、顺序颠倒的都拒绝', () => {
@@ -332,7 +390,6 @@ test('提高最低系统版本：上一版 appcast 不是规范格式时拒绝�
 
 test('停发 win-arm64：条目并进这次的 latest.yml；整个 Windows 停发时清单原样带进来', async () => {
   const x64 = { id: 'win-x64', platform: 'win32', arch: 'x64' }
-  const arm64 = { id: 'win-arm64', platform: 'win32', arch: 'arm64' }
   const names = { x64: fixture.names.exe, arm64: `${NAME}-${PREVIOUS}-win-arm64-setup.exe` }
   const exe = randomBytes(1024)
   const entry = (url, bytes) => ({

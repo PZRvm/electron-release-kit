@@ -15,7 +15,7 @@
 
 這份指南裡說的 electron-builder 設定（`electron-builder.yml`、`package.json` 的 `build` 欄位等）同理：`erk build --config <檔案>` 指定的設定，後續的 `erk mac-artifacts` / `erk artifact-list` 可以用同樣的 `--config` 參數或環境變數 `ERK_BUILDER_CONFIG` 沿用；不指定時按 electron-builder 自己的順序尋找（先看 `package.json` 的 `build` 欄位，再找 `electron-builder.yml` 等檔案）。
 
-**同一個檢出裡並行建置（需要 1.4.0 或更高版本）**：`erk build --build-id <識別碼>` 讓這次建置的產物進入輸出目錄下的獨佔子目錄（例如 `dist/build-1/`），並行的兩次建置（比如一個打 macOS、一個打 Windows）互不覆蓋；後續的 `erk mac-artifacts` / `erk artifact-list` 用同樣的 `--build-id` 找到這一次的產物。識別碼只能用字母、數字、`-`、`_`、`.`（字母或數字開頭，64 字元以內），不能是 Windows 保留裝置名稱（con、prn、aux、nul、com1–9、lpt1–9），也不能以句點結尾。不給 `--build-id` 時行為與以前完全一樣。
+**同一個檢出裡並行建置（需要 1.4.0 或更高版本）**：`erk build --build-id <識別碼>` 讓這次建置的產物進入輸出目錄下的獨佔子目錄（例如 `dist/build-1/`），並行的兩次建置（比如一個打 macOS、一個打 Windows）互不覆蓋；後續的 `erk mac-artifacts` / `erk artifact-list` 用同樣的 `--build-id` 找到這一次的產物。識別碼只能用字母、數字、`-`、`_`、`.`（字母或數字開頭，64 字元以內），不能是 Windows 保留裝置名稱（con、prn、aux、nul、com1–9、lpt1–9），也不能以句點結尾。不給 `--build-id` 時行為與以前完全一樣。 在不區分大小寫的檔案系統上，只有大小寫不同的建置識別碼會指向同一目錄。
 
 **支援的設定格式（需要 1.4.0 或更高版本）**：kit 直接複用專案裡 electron-builder 自己的設定載入器，`extends` 繼承、JSON5、TOML、TypeScript 設定與工廠函式都支援，kit 讀到的有效設定與實際打包用的完全相同。注意兩點：`.toml` 需要 `toml` 套件，electron-builder 26.x 沒有自帶（裝到自己的專案裡）；合併後的設定包含函式值（比如 `extends` 的 JS 父設定裡的鉤子函式）且設定檔不是 JS 模組時，kit 產生的發布設定無法保留它，會明確報錯——把鉤子寫成模組路徑字串即可。專案沒裝 electron-builder 時（比如還沒有 `npm install`），kit 退回內建載入器，只支援 yml/yaml/json/js/cjs/mjs，遇到 `extends` 與新格式會明確報錯。
 
@@ -297,7 +297,7 @@ buildNumber: '7' # CFBundleVersion 是「版本號.建置號」：1.2.3.7
 
 ## 工作流程輸入與機密
 
-呼叫 `PZRvm/electron-release-kit/.github/workflows/release.yml@<引用>` 時支援以下參數。引用可以是移動的 `v<major>` 標籤（如 `@v1`），也可以是發版時打出的不可變版本標籤（如 `@v1.6.0`）：`erk init` 預設產生後者（kit 版本號非穩定版時退回 `@v<major>` 並列印提醒），`--workflow-ref` 可顯式指定。移動標籤會隨每次發版指到最新小版本，不可變標籤需要升級 kit 後手動更新（遷移辦法見 README 第 2 步）。`workflow-check` 只核對 major 版本，兩種引用都滿足。
+呼叫 `PZRvm/electron-release-kit/.github/workflows/release.yml@<引用>` 時支援以下參數。引用可以是移動的 `v<major>` 標籤（如 `@v1`），也可以是發版時打出的不可變版本標籤（如 `@v1.6.1`）：`erk init` 預設產生後者（kit 版本號非穩定版時退回 `@v<major>` 並列印提醒），`--workflow-ref` 可顯式指定。移動標籤會隨每次發版指到最新小版本，不可變標籤需要升級 kit 後手動更新（遷移辦法見 README 第 2 步）。`workflow-check` 只核對 major 版本，兩種引用都滿足。
 
 ### 必填參數與機密
 

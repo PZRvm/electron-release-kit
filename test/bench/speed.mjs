@@ -56,7 +56,7 @@ import {
 } from '../../src/lib/release/release-plan.mjs'
 import { buildBridge, loadBridgeSmoke } from '../../src/lib/macos/native-bridge.mjs'
 import { hashFile } from '../../src/lib/shared/file-hash.mjs'
-import { kitRoot } from '../../src/lib/shared/kit.mjs'
+import { kitRoot, kitVersion } from '../../src/lib/shared/kit.mjs'
 import {
   prepareElectronHeaders,
   resolveElectronHeaders
@@ -114,22 +114,21 @@ async function silenced(fn) {
 }
 // 整条命令的耗时：另起一个进程跑，连同进程启动一起计。
 const timedProcess = (args, options) => () => {
-  const started = performance.now()
-  const result = spawnSync(process.execPath, [join(kitRoot, 'cli.mjs'), ...args], {
+  const result = spawnSync(process.execPath, args, {
     stdio: 'ignore',
     ...options
   })
-  if (result.status !== 0) throw new Error(`erk ${args.join(' ')} 以 ${result.status} 退出`)
-  return performance.now() - started
+  if (result.status !== 0) throw new Error(`node ${args.join(' ')} 以 ${result.status} 退出`)
 }
 
 // ---- 启动 ----
 const example = join(kitRoot, 'examples', 'plain')
-await bench('启动：node 空进程（参照）', timedProcess(['--version'], {}), 20)
-await bench('启动：erk --help', timedProcess(['--help'], { cwd: example }), 20)
+const cli = join(kitRoot, 'cli.mjs')
+await bench('启动：node 空进程（参照）', timedProcess(['-e', ''], {}), 20)
+await bench('启动：erk --help', timedProcess([cli, '--help'], { cwd: example }), 20)
 await bench(
   '启动：erk version --dry-run',
-  timedProcess(['version', '--dry-run'], { cwd: example }),
+  timedProcess([cli, 'version', '--dry-run'], { cwd: example }),
   20
 )
 if (process.platform !== 'darwin') process.exit(0)
@@ -233,7 +232,7 @@ await bench('收尾：verifyDmgApp（挂载 + 主程序哈希 + 卸载）', () =
 await bench('收尾：prepareSparkleSdk（命中缓存，校验压缩包）', () =>
   prepareSparkleSdk({ projectDir: kitRoot, ...quiet })
 )
-await bench('收尾：validateArchive（adm-zip 整读 ZIP、核对 Info.plist 与主程序）', () =>
+await bench('收尾：validateArchive（核对 ZIP 里的 Info.plist 与主程序）', () =>
   validateArchive(distZip, target)
 )
 await bench('整条：erk mac-artifacts（不含 electron-builder 打包）', () =>
@@ -367,7 +366,10 @@ const appcasts = { [ARCH]: manifest }
 const output = join(WORK, `release-assets-${VERSION}`)
 const planFile = join(WORK, `release-plan-${VERSION}.json`)
 const fakeApi = () => ({ get: () => [], asset: () => null, removeAsset: () => '' })
-const fakePublish = async () => ({ published: true, url: 'https://example.invalid' })
+const fakePublish = async ({ directory, files, verifiedAssets }) => {
+  await collectAssets(directory, files, verifiedAssets)
+  return { published: true, url: 'https://example.invalid' }
+}
 const collect = () =>
   silenced(() => {
     rmSync(output, { recursive: true, force: true })
@@ -378,17 +380,20 @@ note(
   `夹具：ZIP ${size(zip)}、DMG ${size(dmg)}、4 个安装包各 ${size(installer)}，共 ${targets.length} 个目标\n`
 )
 await bench('整条：erk collect（含写发布计划）', collect)
-await bench('整条：erk checksums（演练发布前的核对，回读计划）', () =>
+await bench('整条：erk checksums（产物目录与已有计划）', () =>
   silenced(() => checksumsCommand(output, input, { planFile, api: fakeApi() }))
 )
-await bench('整条：erk publish --plan（核对计划与附件；不上传）', () =>
+await bench('整条：erk checksums（CI 演练，只用已有计划）', () =>
+  silenced(() => checksumsCommand(output, undefined, { planFile, api: fakeApi() }))
+)
+await bench('整条：erk publish --plan（核对计划与附件并写校验和；不上传）', () =>
   silenced(() =>
     publishCommand(output, undefined, { planFile, publish: fakePublish, api: fakeApi() })
   )
 )
 if (!existsSync(planFile)) await collect()
 const staged = join(WORK, `staging-${VERSION}`)
-await bench('阶段：prepareUpdateAssets（逐份校验、复制、再校验一遍）', async () => {
+await bench('阶段：prepareUpdateAssets（复制并校验待发附件）', async () => {
   rmSync(staged, { recursive: true, force: true })
   await prepareUpdateAssets(input, staged, plan, NOTES, targets)
 })
@@ -407,7 +412,7 @@ await bench('阶段：validateChannelYml（读一个安装包并算 SHA-512）',
 await bench('阶段：validateAppcast（整读 ZIP 并做 EdDSA 验签）', () =>
   validateAppcast(macDir, appcastExpectation(plan, ARCH, manifest))
 )
-await bench('阶段：assertManifestMatchesArchive（adm-zip 整读 ZIP、解出两个条目）', () =>
+await bench('阶段：assertManifestMatchesArchive（从 ZIP 读取所需条目）', () =>
   assertManifestMatchesArchive(zip, manifest)
 )
 await bench('阶段：hashFile（流式读 ZIP 算 SHA-256）', () => hashFile(zip))
@@ -439,5 +444,5 @@ const total = assets.reduce((sum, file) => sum + statSync(join(output, file)).si
 note(`汇总目录共 ${assets.length} 个附件、${(total / 1048576).toFixed(0)} MB`)
 writeFileSync(
   join(WORK, `results-${filter ? filter.replace(/[^\w一-龥]/g, '_') : 'all'}.json`),
-  `${JSON.stringify({ kitVersion: manifest.kitVersion, rows }, null, 2)}\n`
+  `${JSON.stringify({ kitVersion, rows }, null, 2)}\n`
 )

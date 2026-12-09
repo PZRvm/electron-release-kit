@@ -2,8 +2,7 @@
 // 所以分两层：各平台都跑的手写期望与拒绝清单；macOS 上与 Apple 自己的 plutil 逐键对照的差分测试。
 // 下面的期望值都来自对 plutil 的实测（三批边界实验），不是凭 XML 规范猜的。
 import assert from 'node:assert/strict'
-import { execFileSync, spawnSync } from 'node:child_process'
-import { randomBytes } from 'node:crypto'
+import { execFileSync } from 'node:child_process'
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'

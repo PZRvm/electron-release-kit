@@ -4,7 +4,7 @@ import { dirname, join } from 'node:path'
 import { kitRoot } from '../shared/kit.mjs'
 import { ARCHS, sparklePin } from './sparkle-pin.mjs'
 
-export const BRIDGE_SOURCE = join(kitRoot, 'native', 'sparkle', 'bridge.m')
+const BRIDGE_SOURCE = join(kitRoot, 'native', 'sparkle', 'bridge.m')
 
 /** 用 clang 把 native/sparkle/bridge.m 编译成桥。extraRpath 只供独立的加载冒烟使用。 */
 export function buildBridge({
@@ -70,7 +70,7 @@ export function runAsNodeEnabled(executable) {
 }
 
 // kit 自带桥对 JavaScript 暴露的接口；自定义桥的接口由项目自己定义，不按这套检查。
-export const KIT_BRIDGE_EXPORTS = ['init', 'checkForUpdates', 'canCheckForUpdates']
+const KIT_BRIDGE_EXPORTS = ['init', 'checkForUpdates', 'canCheckForUpdates']
 
 /**
  * 让 Electron 加载 bridge.node，证明用钉死 headers 编译出的桥能在目标的 Electron 上加载。

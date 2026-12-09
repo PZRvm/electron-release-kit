@@ -2,15 +2,7 @@
 // 以前这一段只有读源码的断言；这里用一个最小的应用包实际跑一遍，清单里的每个字段、plist 里的每个键都有出处。
 import assert from 'node:assert/strict'
 import { execFileSync, spawnSync } from 'node:child_process'
-import {
-  copyFileSync,
-  existsSync,
-  mkdirSync,
-  readdirSync,
-  readFileSync,
-  rmSync,
-  writeFileSync
-} from 'node:fs'
+import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 import { test } from 'node:test'
 import { defaultConfig } from '../../../src/lib/config/config.mjs'
@@ -134,7 +126,8 @@ mac('embedSparkle 实际跑一遍：清单与 plist 逐项有出处，私钥不�
     sparkle: {
       ...defaults.sparkle,
       allowInsecureFeed: true,
-      localizedDisplayNames: { en: 'Demo', 'zh-Hans': '演示' }
+      localizedDisplayNames: { en: 'Demo', 'zh-Hans': '演示' },
+      infoPlist: { CustomLongText: '资料'.repeat(2048), CustomMultiline: 'first\nsecond' }
     }
   }
   const logs = []
@@ -177,7 +170,7 @@ mac('embedSparkle 实际跑一遍：清单与 plist 逐项有出处，私钥不�
   assert.equal(manifest.sparkle.feedUrl, FEED)
   assert.equal(manifest.sparkle.publicKey, keys.publicKey)
   assert.equal(manifest.sparkle.downloadBase, DOWNLOAD)
-  assert.deepEqual(manifest.sparkle.policy, POLICY)
+  assert.deepEqual(manifest.sparkle.policy, { ...POLICY, ...kitConfig.sparkle.infoPlist })
   assert.equal(manifest.headers.source, 'kit')
   assert.equal(manifest.headers.version, sparklePin.electronHeaders.version)
   const manifestFile = join(outDir, `erk-manifest-darwin-${ARCH}.json`)
@@ -199,6 +192,8 @@ mac('embedSparkle 实际跑一遍：清单与 plist 逐项有出处，私钥不�
   // 非 HTTPS 的更新源：放开本地网络访问。
   assert.equal(plist.get('NSAppTransportSecurity'), COMPOSITE)
   assert.equal(plist.get('CFBundleLocalizations'), COMPOSITE)
+  assert.deepEqual(plist.get('CustomLongText'), { type: 'string', value: '资料'.repeat(2048) })
+  assert.deepEqual(plist.get('CustomMultiline'), { type: 'string', value: 'first\nsecond' })
   // PlistBuddy 写出来的，Apple 自己的解析器读到的也是这些值。
   for (const key of [
     'SUPublicEDKey',

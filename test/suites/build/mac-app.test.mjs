@@ -5,6 +5,7 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { createRequire } from 'node:module'
 import { test } from 'node:test'
+import fc from 'fast-check'
 import { defaultConfig } from '../../../src/lib/config/config.mjs'
 import {
   infoPlistPolicy,
@@ -69,16 +70,32 @@ mac('buildBridge 把部署目标原样交给编译器；embedSparkle 传的就�
   )
   assert.match(call, /buildBridge\(\{[\s\S]*deploymentTarget,[\s\S]*\}\)/)
   // 写进 Info.plist、记进清单的也是同一个值。
-  assert.match(source, /setPlist\(info, 'LSMinimumSystemVersion', 'string', minimumSystemVersion\)/)
+  assert.match(source, /LSMinimumSystemVersion: minimumSystemVersion/)
   assert.match(source, /const minimumSystemVersion = deploymentTarget/)
 })
 
-test('infoPlistPolicy：signedFeed 打开时写 SURequireSignedFeed 与 SUVerifyUpdateBeforeExtraction 成对键', () => {
+test('属性：任意附加 plist 值都不影响 signedFeed 的两个必要开关', () => {
   const base = defaultConfig()
-  const policy = infoPlistPolicy({ ...base, sparkle: { ...base.sparkle, signedFeed: true } })
-  assert.equal(policy.SURequireSignedFeed, true)
-  // Sparkle 2.10 的启动校验要求两者成对（SPUUpdater.m）：缺了后者更新器起不来。
-  assert.equal(policy.SUVerifyUpdateBeforeExtraction, true)
+  fc.assert(
+    fc.property(
+      fc.boolean(),
+      fc.oneof(fc.integer(), fc.string(), fc.boolean()),
+      (explicit, value) => {
+        const infoPlist = {
+          CustomKey: value,
+          ...(explicit && { SUVerifyUpdateBeforeExtraction: true })
+        }
+        const policy = infoPlistPolicy({
+          ...base,
+          sparkle: { ...base.sparkle, infoPlist, signedFeed: true }
+        })
+        assert.equal(policy.CustomKey, value)
+        assert.equal(policy.SURequireSignedFeed, true)
+        assert.equal(policy.SUVerifyUpdateBeforeExtraction, true)
+      }
+    ),
+    { examples: [[false, 'extra']] }
+  )
 })
 
 test('infoPlistPolicy：默认不写这两个键，infoPlist 里的其它键原样生效', () => {

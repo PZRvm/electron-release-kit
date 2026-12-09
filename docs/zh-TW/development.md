@@ -69,6 +69,8 @@ node test/bench/speed.mjs 整條 7     # 只跑名稱裡含「整條」的階段
 
 它不存取 GitHub，只測本地的讀取、驗證、複製與簽章。彙總與收尾用一份真實產物：沒有可複用的時候，指令碼用一對一次性金鑰現場打包 `examples/plain`（約一分鐘，會覆蓋它的 `dist`）。數字只在同一台機器、同樣的快取狀態下才可比：快取冷（第一次執行，要下載 Sparkle SDK 與 headers、重新解包、重新打包）和快取熱（之後的執行）要分開記。非 macOS 只跑啟動部分。
 
+`node test/bench/release-notes.mjs` 測量大型目錄中的發布說明搜尋時間。可傳入基準的 `src/lib/update/release-notes.mjs` 路徑，在同一份測試資料上比較。
+
 ---
 
 ## CI 自測體系
@@ -82,8 +84,8 @@ node test/bench/speed.mjs 整條 7     # 只跑名稱裡含「整條」的階段
 3. **原生橋跨版本冒煙（4 矩陣）**：用 `sdk/sparkle.json` 釘死的同一份 headers 編譯內建橋與自訂測試橋（`test/fixtures/custom-bridge.m`），分別在 **Electron 33 與 Electron 45（macOS arm64 + x64）** 上執行真實載入驗證。arm64 + Electron 45 那一組同時再跑一遍完整 `npm test`，所以單元測試在 Linux 和 macOS 上各跑一次。
 4. **一次性金鑰 + 全流程 `dry-run` 演練**：現場產生一次性 Sparkle EdDSA 金鑰對，以 `examples/plain`（宣告全部六個目標）為目標跑通 `release.yml` 的版本門禁與各目標建置（演練模式不建立 tag 與 GitHub Release）。演練只等金鑰就緒，與上面幾項平行：最慢的是 Intel Mac 的建置，越早開工越好。同一次執行還會演練只發 Windows 且不提供 Sparkle 金鑰的發布，兩份演練透過成品名稱前綴區分。
 5. **安裝包啟動冒煙**：Windows 和 Linux 建置完成後即可開始冒煙，無需等待 macOS。將 Windows（x64 / arm64）或 Linux AppImage（x64 / arm64）安裝包下載到對應架構的 runner 上，靜默安裝或直接啟動（`examples/plain/scripts/smoke.mjs`）。應用程式核對 `process.arch`，頁面載入成功後才依 `ERK_EXAMPLE_QUIT_AFTER_MS` 自動正常退出，以 0 退出才算通過；頁面載入失敗或架構不符都以非零碼退出。冒煙與下一步平行。
-6. **彙總驗證**：全部建置完成後 `erk collect` 合併並交叉驗證附件、與上一個公開版本比較（預設拒絕停發架構或提高最低系統版本，可用設定明確放行），再寫出發布計劃（含每個附件的大小與 SHA-256）；演練模式再由 `erk checksums` 回讀計劃並核對附件。它不等冒煙，也不被冒煙等。正式發布由單獨的任務執行：只檢出 kit、只認發布計劃與核對過的附件，不執行專案程式碼。
-7. **真實升級**：macOS 使用已簽章的舊版應用程式與新版 Sparkle 更新包（macOS 這一環隨完整流程 gate 走：`dev`→`main` 發版 PR、推送 `main`、手動；發往 `dev` 的 PR 跳過）。Windows 和 Linux 使用原生安裝包，Windows 平行建置兩個架構的新舊安裝包，兩台 Runner 共用新版。macOS 的範例應用程式演練和真實升級使用 `electron-builder.ci.yml` 的歸檔設定。測試確認遭竄改的更新包會被拒絕，完整的更新包能完成升級並重新啟動。
+6. **彙總驗證**：全部建置完成後 `erk collect` 合併並交叉驗證附件、與上一個公開版本比較（預設拒絕停發架構或提高最低系統版本，可用設定明確放行），再寫出發布計劃（含每個附件的大小與 SHA-256）；演練模式再由 `erk checksums` 回讀計劃並核對附件。它不等冒煙，也不被冒煙等。正式發布由單獨的任務執行：只檢出 kit、只認發布計劃與核對過的附件，不執行專案程式碼。 演練模式由 `erk checksums` 使用與正式發布相同的規則驗證計劃、正文與附件。
+7. **真實升級**：macOS 使用已簽章的舊版應用程式與新版 Sparkle 更新包（macOS 這一環隨完整流程 gate 走：`dev`→`main` 發版 PR、推送 `main`、手動；發往 `dev` 的 PR 跳過）。Windows 和 Linux 使用原生安裝包，Windows 平行建置兩個架構的新舊安裝包，兩台 Runner 共用新版。macOS 的範例應用程式演練和真實升級使用 `electron-builder.ci.yml` 的歸檔設定。測試確認遭竄改的更新包會被拒絕，完整的更新包能完成升級並重新啟動。 Windows 執行器一次下載所需安裝包。Linux 在各架構的執行器上並行建置新舊 AppImage。
 
 演練重複使用 Electron、打包工具及 Sparkle SDK 和 headers 的下載快取。SDK 與 headers 命中快取時仍會驗證 SHA-256。
 

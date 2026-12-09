@@ -1,5 +1,5 @@
 // 在 electron-builder 的 afterPack 阶段把官方 Sparkle 和原生桥嵌入 .app，并写出构建清单。
-import { execFileSync } from 'node:child_process'
+import { execFileSync, spawnSync } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
 import { copyFileSync, cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
@@ -74,42 +74,43 @@ function escapePlist(value) {
   return String(value).replace(/[\\"]/g, (character) => `\\${character}`)
 }
 
-function runPlist(command, info, options = {}) {
-  return execFileSync('/usr/libexec/PlistBuddy', ['-c', command, info], {
-    stdio: 'pipe',
-    encoding: 'utf8',
-    ...options
-  })
-}
-
 function getPlist(info, name) {
   try {
-    return runPlist(`Print :${name}`, info).trim()
+    return execFileSync('/usr/libexec/PlistBuddy', ['-c', `Print :${name}`, info], {
+      stdio: 'pipe',
+      encoding: 'utf8'
+    }).trim()
   } catch {
     return null
   }
 }
 
-// 删除一个键；本来就没有时不算错误。
-function deletePlist(info, name) {
-  try {
-    runPlist(`Delete :${name}`, info)
-  } catch (error) {
-    if (!String(error.stderr).includes('Does Not Exist')) throw error
+/** 用标准输入批量执行短命令。过长或含控制字符的命令仍作为独立参数传入。 */
+function updatePlist(info, commands) {
+  // 交互读取可能静默截断长行；对正常的策略键、签名公钥与地址留出余量。
+  const needsArgs = commands.some(
+    (command) => Buffer.byteLength(command) > 256 || /\p{Cc}/u.test(command)
+  )
+  const calls = needsArgs
+    ? commands.map((command) => ({ args: ['-c', command, info] }))
+    : [{ args: [info], input: [...commands, 'Save', 'Exit', ''].join('\n') }]
+  for (const { args, input } of calls) {
+    const { error, status, signal, stderr } = spawnSync('/usr/libexec/PlistBuddy', args, {
+      input,
+      stdio: ['pipe', 'ignore', 'pipe'],
+      encoding: 'utf8'
+    })
+    if (error) throw error
+    if (status === 0) continue
+    const lines = stderr.trim().split(/\r?\n/)
+    if (signal || lines.some((line) => !/^Delete: Entry, ":[\w:]+", Does Not Exist$/.test(line))) {
+      throw new Error(`写入 Info.plist 失败：${stderr.trim() || signal || status}`)
+    }
   }
 }
 
-function setPlist(info, name, type, value) {
-  deletePlist(info, name)
-  runPlist(`Add :${name} ${type} ${escapePlist(value)}`, info)
-}
-
-function setPlistArray(info, name, values) {
-  deletePlist(info, name)
-  runPlist(`Add :${name} array`, info)
-  values.forEach((value, index) =>
-    runPlist(`Add :${name}:${index} string ${escapePlist(value)}`, info)
-  )
+function replacePlistValue(name, value) {
+  return [`Delete :${name}`, `Add :${name} ${plistType(value)} ${escapePlist(value)}`]
 }
 
 /**
@@ -235,14 +236,21 @@ export function embedSparkle(context, { kitConfig, arch, log = console.log }) {
   // 桥的最低系统版本高于 Electron 默认值时抬高 LSMinimumSystemVersion，否则旧系统上无法加载桥。
   const minimumSystemVersion = deploymentTarget
   const policy = infoPlistPolicy(kitConfig)
-  setPlist(info, 'LSMinimumSystemVersion', 'string', minimumSystemVersion)
-  setPlist(info, 'SUPublicEDKey', 'string', key)
-  setPlist(info, 'SUFeedURL', 'string', feed.url)
-  for (const [name, value] of Object.entries(policy)) setPlist(info, name, plistType(value), value)
+  updatePlist(
+    info,
+    Object.entries({
+      LSMinimumSystemVersion: minimumSystemVersion,
+      SUPublicEDKey: key,
+      SUFeedURL: feed.url,
+      ...policy
+    }).flatMap(([name, value]) => replacePlistValue(name, value))
+  )
   if (feed.insecure) {
-    if (!getPlist(info, 'NSAppTransportSecurity'))
-      runPlist('Add :NSAppTransportSecurity dict', info)
-    setPlist(info, 'NSAppTransportSecurity:NSAllowsLocalNetworking', 'bool', 'true')
+    const parent = getPlist(info, 'NSAppTransportSecurity')
+    updatePlist(info, [
+      ...(!parent ? ['Add :NSAppTransportSecurity dict'] : []),
+      ...replacePlistValue('NSAppTransportSecurity:NSAllowsLocalNetworking', true)
+    ])
   }
 
   if (kitConfig.sparkle.patchExecutableUUID) {
@@ -259,7 +267,13 @@ export function embedSparkle(context, { kitConfig, arch, log = console.log }) {
     writeFileSync(join(dir, 'InfoPlist.strings'), `"CFBundleDisplayName" = "${name}";\n`)
   }
   if (languages.length) {
-    setPlistArray(info, 'CFBundleLocalizations', languages)
+    updatePlist(info, [
+      'Delete :CFBundleLocalizations',
+      'Add :CFBundleLocalizations array',
+      ...languages.map(
+        (language, index) => `Add :CFBundleLocalizations:${index} string ${language}`
+      )
+    ])
     log(`[erk] 已注入 ${languages.length} 组本地化展示名`)
   }
 

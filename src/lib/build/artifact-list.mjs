@@ -1,7 +1,7 @@
 import { appendFileSync, existsSync, realpathSync, statSync } from 'node:fs'
 import { join, relative, resolve } from 'node:path'
 import { manifestPath } from '../plan/manifest.mjs'
-import { installerOf, loadBuiltPlan, loadPlan, targetArtifacts } from '../plan/plan.mjs'
+import { buildArtifactFiles, loadBuiltPlan, loadPlan } from '../plan/plan.mjs'
 import { assertUpdateSource } from '../update/update-source.mjs'
 import { DEFAULT_BUILD_MESSAGES, withBuildId } from './build-options.mjs'
 
@@ -27,20 +27,14 @@ export async function artifactListCommand(
     })
   }
   const { plan: built } = loadBuiltPlan(scoped, platform, arch)
-  const artifacts = targetArtifacts(built.artifacts, { platform, arch })
-  const installer = installerOf(artifacts)
+  const { required, optional } = buildArtifactFiles(built.artifacts, { platform, arch })
   // 发布说明由 afterPack 钩子在每个平台的输出目录里写出，每个目标都要上传。
   const files = [
-    ...(platform === 'darwin'
-      ? [artifacts.zip, artifacts.dmg, artifacts.appcast]
-      : [
-          installer,
-          artifacts.latest,
-          ...(existsSync(join(built.outDir, artifacts.blockmap)) ? [artifacts.blockmap] : [])
-        ]),
-    built.artifacts.notes
+    ...required,
+    ...optional.filter((file) => existsSync(join(built.outDir, file))),
+    built.artifacts.notes,
+    relative(built.outDir, manifestPath(built.outDir, platform, arch))
   ]
-  files.push(relative(built.outDir, manifestPath(built.outDir, platform, arch)))
   for (const file of files) {
     if (!statSync(join(built.outDir, file)).isFile()) throw new Error(`缺少构建产物：${file}`)
   }

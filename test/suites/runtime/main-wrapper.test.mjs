@@ -4,6 +4,7 @@ import assert from 'node:assert/strict'
 import { createRequire } from 'node:module'
 import { join } from 'node:path'
 import { test } from 'node:test'
+import fc from 'fast-check'
 import { tempDir } from '../../helpers.mjs'
 
 const require = createRequire(import.meta.url)
@@ -20,19 +21,30 @@ function fakeNative(state = {}) {
   }
 }
 
-test('initSparkle 立即初始化：onEvent 生效，checkForUpdates 直接可用', () => {
-  const state = {}
-  const events = []
-  const sparkle = initSparkle({
-    platform: 'darwin',
-    bridgePath: () => '/app/Resources/sparkle/bridge.node',
-    load: () => fakeNative(state),
-    onEvent: (event) => events.push(event.type)
+test('属性：initSparkle 立即委托更新检查，按顺序转发原生桥事件', () => {
+  const event = fc.record({
+    type: fc.constantFrom('found', 'no-update', 'downloaded', 'error'),
+    version: fc.string()
   })
-  assert.equal(sparkle.available, true)
-  assert.equal(sparkle.checkForUpdates(), true)
-  state.emit('{"type":"found","version":"1.1.0"}')
-  assert.deepEqual(events, ['found'])
+  fc.assert(
+    fc.property(fc.boolean(), fc.array(event, { minLength: 1 }), (check, emitted) => {
+      const state = { check }
+      const received = []
+      const sparkle = initSparkle({
+        platform: 'darwin',
+        bridgePath: () => '/app/Resources/sparkle/bridge.node',
+        load: () => fakeNative(state),
+        onEvent: (event) => received.push(event)
+      })
+      assert.equal(sparkle.available, true)
+      assert.equal(sparkle.checkForUpdates(), check)
+      for (const event of emitted) state.emit(JSON.stringify(event))
+      assert.deepEqual(
+        received,
+        emitted.map((event) => ({ ...event }))
+      )
+    })
+  )
 })
 
 test('initSparkle 不可用时返回 false，而不是抛错', () => {
