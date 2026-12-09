@@ -316,7 +316,7 @@ jobs:
           cache-dependency-path: ${{ steps.locks.outputs.paths }}
           package-manager-cache: false
       # 可执行工具缓存只在演练中恢复，正式签名和发布沿用原本的下载路径。
-      # 脚本体与 .github/scripts/electron-cache-dirs.mjs 逐字一致（test/invariants-workflow.test.mjs 守护）：
+      # 脚本体与 .github/scripts/electron-cache-dirs.mjs 逐字一致（test/suites/repo/invariants-workflow.test.mjs 守护）：
       # 这一步在 npm ci 之前运行，消费方仓库的磁盘上只有 node_modules 里已发布的 kit（包里没有 .github/），
       # 引用不到本仓库的共享脚本，只能内联一份；selftest-cache 复合动作则直接调用共享脚本。
       - name: 设置演练的工具下载缓存目录
@@ -359,7 +359,7 @@ jobs:
             erk-tools-v2-${{ runner.os }}-${{ runner.arch }}-${{ matrix.arch }}-
       - run: ${{ inputs.install-command }}
         working-directory: ${{ inputs.working-directory }}
-      # 缓存路径与 selftest-cache 复合动作的 SDK 缓存块保持一致（test/invariants-workflow.test.mjs 守护）；
+      # 缓存路径与 selftest-cache 复合动作的 SDK 缓存块保持一致（test/suites/repo/invariants-workflow.test.mjs 守护）；
       # key 不能照搬动作里的 hashFiles：这里读的是消费方 node_modules 里已安装 kit 的 sdk/sparkle.json。
       - name: 缓存 Sparkle 和 Electron headers 的官方压缩包
         if: inputs.dry-run && runner.os == 'macOS' && matrix.platform == 'mac'

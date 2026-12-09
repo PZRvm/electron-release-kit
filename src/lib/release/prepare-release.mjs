@@ -17,8 +17,8 @@ import { tmpdir } from 'node:os'
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path'
 import { createInterface } from 'node:readline'
 import { fill, loadKitConfig, resolveBaseName } from '../config/config.mjs'
-import { compareVersions } from '../plan/version-compare.mjs'
-import { STABLE_VERSION } from '../sparkle/sparkle-sdk.mjs'
+import { compareVersions } from '../shared/versions.mjs'
+import { STABLE_VERSION } from '../shared/versions.mjs'
 import {
   findReleaseNotesFile,
   matchesReleaseNotesPath,
