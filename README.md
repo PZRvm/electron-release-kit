@@ -190,7 +190,7 @@ Each app decides this in its own `release-kit.config.json` (app root); nothing c
 }
 ```
 
-The workflow then starts only the listed targets, and `collect` / `publish` validate only those. A build for a target that is not listed fails the run instead of being published silently.
+The workflow then starts only the listed targets, and `collect` / `publish` validate only those. A build for an unlisted target fails the run instead of being published silently.
 
 A single platform works too. When `targets` has no macOS target, no Sparkle key is needed (`sparkle-public-ed-key` and `SPARKLE_PRIVATE_KEY` can both be left empty) — for example, a Windows-only app:
 

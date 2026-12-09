@@ -5,7 +5,7 @@
 [返回 README](../README.zh-CN.md) · [API 与命令行](./api.md) · [工作原理](./how-it-works.md) · [常见问题](./faq.md)
 
 **零配置即可起步**：在绝大多数项目中，你完全不需要创建任何配置文件，直接按默认约定即可发版。  
-需要自定义行为时，在**应用根目录**（即工作流输入 `working-directory` 指向的目录）放置配置文件即可，支持按以下顺序自动查找：
+需要自定义行为时，在**应用根目录**（即工作流输入 `working-directory` 指向的目录）放置配置文件即可，会按以下顺序自动查找：
 
 1. `release-kit.config.mjs`
 2. `release-kit.config.cjs`
@@ -15,9 +15,9 @@
 
 这份指南里说的 electron-builder 配置（`electron-builder.yml`、`package.json` 的 `build` 字段等）同理：`erk build --config <文件>` 指定的配置，后续的 `erk mac-artifacts` / `erk artifact-list` 可以用同样的 `--config` 参数或环境变量 `ERK_BUILDER_CONFIG` 沿用；不指定时按 electron-builder 自己的顺序查找（先看 `package.json` 的 `build` 字段，再找 `electron-builder.yml` 等文件）。
 
-**同一个检出里并发构建（需要 1.4.0 或更高版本）**：`erk build --build-id <标识>` 让这次构建的产物进输出目录下的独占子目录（例如 `dist/build-1/`），并行的两次构建（比如一个打 macOS、一个打 Windows）互不覆盖；后续的 `erk mac-artifacts` / `erk artifact-list` 用同样的 `--build-id` 找到这一次的产物。标识只能用字母、数字、`-`、`_`、`.`（字母或数字开头，64 字符以内），不能是 Windows 保留设备名（con、prn、aux、nul、com1–9、lpt1–9），也不能以点号结尾。不给 `--build-id` 时行为与以前完全一样。
+**同一个检出里并发构建（需要 1.4.0 或更高版本）**：`erk build --build-id <标识>` 让这次构建的产物进入输出目录下的独占子目录（例如 `dist/build-1/`），并行的两次构建（比如一个打 macOS、一个打 Windows）互不覆盖；后续的 `erk mac-artifacts` / `erk artifact-list` 用同样的 `--build-id` 找到这一次的产物。标识只能用字母、数字、`-`、`_`、`.`（字母或数字开头，64 字符以内），不能是 Windows 保留设备名（con、prn、aux、nul、com1–9、lpt1–9），也不能以点号结尾。不给 `--build-id` 时行为与以前完全一样。
 
-**支持的配置格式（需要 1.4.0 或更高版本）**：kit 直接复用项目里 electron-builder 自己的配置加载器，`extends` 继承、JSON5、TOML、TypeScript 配置与工厂函数都支持，kit 读到的有效配置与实际打包用的完全相同。注意两点：`.toml` 需要 electron-builder 26.x 没有自带的 `toml` 包（装到自己项目里）；合并后的配置包含函数值（比如 `extends` 的 JS 父配置里的钩子函数）且配置文件不是 JS 模块时，kit 生成的发布配置无法保留它，会明确报错——把钩子写成模块路径字符串即可。项目没装 electron-builder 时（比如还没有 `npm install`），kit 退回内置加载器，只支持 yml/yaml/json/js/cjs/mjs，遇到 `extends` 与新格式会明确报错。
+**支持的配置格式（需要 1.4.0 或更高版本）**：kit 直接复用项目里 electron-builder 自己的配置加载器，`extends` 继承、JSON5、TOML、TypeScript 配置与工厂函数都支持，kit 读到的有效配置与实际打包用的完全相同。注意两点：`.toml` 需要 `toml` 包，electron-builder 26.x 没有自带（装到自己项目里）；合并后的配置包含函数值（比如 `extends` 的 JS 父配置里的钩子函数）且配置文件不是 JS 模块时，kit 生成的发布配置无法保留它，会明确报错——把钩子写成模块路径字符串即可。项目没装 electron-builder 时（比如还没有 `npm install`），kit 退回内置加载器，只支持 yml/yaml/json/js/cjs/mjs，遇到 `extends` 与新格式会明确报错。
 
 ## 目录
 
@@ -168,7 +168,7 @@ with:
 ### 3. 直接运行 `electron-builder` 时串接原有 `afterPack`
 
 平时推荐用 `npx erk build` 打包，它会自动串联你原有配置里的 `afterPack` 钩子。  
-如果本地因故仍需直接执行 `electron-builder`，请按如下方式配置：
+如果本地仍需直接执行 `electron-builder`，按如下方式配置：
 
 1. 在 `electron-builder` 配置中设置 `afterPack: electron-release-kit/after-pack`
 2. 在 `release-kit.config.json` 中填写你原本的钩子路径：
@@ -327,24 +327,24 @@ Windows 的更新校验还取决于发布者：把证书的发布者写进 `publ
 
 ### 可选参数
 
-| 输入                   | 默认值               | 说明                                                                                                                                                                                                                                                                |
-| ---------------------- | -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `lint-command`         | `""`                 | 构建前运行的检查命令（如 `npm run lint`），留空则跳过                                                                                                                                                                                                               |
-| `install-command`      | `"npm ci"`           | 安装依赖的命令（支持替换为 `pnpm install --frozen-lockfile` 等）                                                                                                                                                                                                    |
-| `node-version`         | `"22"`               | 传给 `actions/setup-node` 的 Node.js 版本                                                                                                                                                                                                                           |
-| `node-cache`           | `"npm"`              | 传给 `actions/setup-node` 的依赖缓存类型。从应用目录向上查找匹配的锁文件，留空或找不到锁文件时跳过依赖缓存                                                                                                                                                          |
-| `working-directory`    | `"."`                | 应用所在目录，Monorepo 项目使用                                                                                                                                                                                                                                     |
-| `output-directory`     | `"dist"`             | `electron-builder` 的输出目录                                                                                                                                                                                                                                       |
-| `head-branch`          | `""`                 | 只允许来自该分支的已合并 PR 触发发布，留空则不限制来源分支                                                                                                                                                                                                          |
-| `kit-config`           | `""`                 | 另一份 release-kit 配置文件的路径（相对 `working-directory`），对应环境变量 `ERK_KIT_CONFIG`；留空用项目自己的配置                                                                                                                                                  |
-| `smoke-command`        | `""`                 | 可选的安装包冒烟命令：工作流把每个 Windows / Linux 安装包下载到对应架构的机器上，带着环境变量 `ERK_INSTALLER_PATH`（安装包路径）与 `ERK_EXPECT_ARCH`（期望的进程架构）执行它，例如 `node scripts/smoke.mjs`。留空则跳过；设置了时正式发布会等冒烟通过才公开 Release |
-| `macos-arm64-runner`   | `"macos-15"`         | macOS arm64 构建 runner                                                                                                                                                                                                                                             |
-| `macos-x64-runner`     | `"macos-15-intel"`   | macOS x64 构建 runner；`targets` 未包含 `mac-x64` 时不构建；声明了而此处留空，版本门禁会报错                                                                                                                                                                        |
-| `windows-runner`       | `"windows-2025"`     | Windows x64 构建 runner                                                                                                                                                                                                                                             |
-| `windows-arm64-runner` | `"windows-11-arm"`   | Windows arm64 构建 runner；`targets` 未包含 `win-arm64` 时不构建；声明了而此处留空，版本门禁会报错                                                                                                                                                                  |
-| `linux-x64-runner`     | `"ubuntu-24.04"`     | Linux x64 构建 runner；`targets` 未包含 `linux-x64` 时不构建；声明了而此处留空，版本门禁会报错                                                                                                                                                                      |
-| `linux-arm64-runner`   | `"ubuntu-24.04-arm"` | Linux arm64 构建 runner；`targets` 未包含 `linux-arm64` 时不构建；声明了而此处留空，版本门禁会报错                                                                                                                                                                  |
-| `dry-run`              | `false`              | 只执行版本门禁、各目标构建与产物校验，不创建 tag 和 GitHub Release                                                                                                                                                                                                  |
+| 输入                   | 默认值               | 说明                                                                                                                                                                                                                                                              |
+| ---------------------- | -------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `lint-command`         | `""`                 | 构建前运行的检查命令（如 `npm run lint`），留空则跳过                                                                                                                                                                                                             |
+| `install-command`      | `"npm ci"`           | 安装依赖的命令（支持替换为 `pnpm install --frozen-lockfile` 等）                                                                                                                                                                                                  |
+| `node-version`         | `"22"`               | 传给 `actions/setup-node` 的 Node.js 版本                                                                                                                                                                                                                         |
+| `node-cache`           | `"npm"`              | 传给 `actions/setup-node` 的依赖缓存类型。从应用目录向上查找匹配的锁文件，留空或找不到锁文件时跳过依赖缓存                                                                                                                                                        |
+| `working-directory`    | `"."`                | 应用所在目录，Monorepo 项目使用                                                                                                                                                                                                                                   |
+| `output-directory`     | `"dist"`             | `electron-builder` 的输出目录                                                                                                                                                                                                                                     |
+| `head-branch`          | `""`                 | 只允许来自该分支的已合并 PR 触发发布，留空则不限制来源分支                                                                                                                                                                                                        |
+| `kit-config`           | `""`                 | 另一份 release-kit 配置文件的路径（相对 `working-directory`），对应环境变量 `ERK_KIT_CONFIG`；留空用项目自己的配置                                                                                                                                                |
+| `smoke-command`        | `""`                 | 可选的安装包冒烟命令：工作流把每个 Windows / Linux 安装包下载到对应架构的机器上，带着环境变量 `ERK_INSTALLER_PATH`（安装包路径）与 `ERK_EXPECT_ARCH`（期望的进程架构）执行它，例如 `node scripts/smoke.mjs`。留空则跳过；设置后正式发布会等冒烟通过才公开 Release |
+| `macos-arm64-runner`   | `"macos-15"`         | macOS arm64 构建 runner                                                                                                                                                                                                                                           |
+| `macos-x64-runner`     | `"macos-15-intel"`   | macOS x64 构建 runner；`targets` 未包含 `mac-x64` 时不构建；声明了而此处留空，版本门禁会报错                                                                                                                                                                      |
+| `windows-runner`       | `"windows-2025"`     | Windows x64 构建 runner                                                                                                                                                                                                                                           |
+| `windows-arm64-runner` | `"windows-11-arm"`   | Windows arm64 构建 runner；`targets` 未包含 `win-arm64` 时不构建；声明了而此处留空，版本门禁会报错                                                                                                                                                                |
+| `linux-x64-runner`     | `"ubuntu-24.04"`     | Linux x64 构建 runner；`targets` 未包含 `linux-x64` 时不构建；声明了而此处留空，版本门禁会报错                                                                                                                                                                    |
+| `linux-arm64-runner`   | `"ubuntu-24.04-arm"` | Linux arm64 构建 runner；`targets` 未包含 `linux-arm64` 时不构建；声明了而此处留空，版本门禁会报错                                                                                                                                                                |
+| `dry-run`              | `false`              | 只执行版本门禁、各目标构建与产物校验，不创建 tag 和 GitHub Release                                                                                                                                                                                                |
 
 > **命令的执行环境**：`install-command`、`lint-command`、`build-command` 都在 `bash` 中执行（Windows runner 上是 Git Bash），跨平台只需写一种语法，也可以用 `VAR=value command` 给单条命令传环境变量。
 
