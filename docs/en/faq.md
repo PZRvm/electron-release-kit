@@ -89,6 +89,7 @@ publish:
   - **Published**: packaging and release are skipped and the workflow goes green.
   - **Tag only, or the Release is still a draft**: the previous release was interrupted after the tag was created. The gate does not skip: the following jobs check out the tagged commit, rebuild, and resume the release. An existing draft only gets its missing assets uploaded before it is published.
 - Reading the Release state requires read access to GitHub: the workflow hands a read-only token to the version gate step only. Running `erk version` by hand needs `GH_TOKEN` or a logged-in `gh`; to check the version number only, use `erk version --dry-run`. If the state cannot be read, the gate fails instead of treating it as "skip".
+- The same applies when you call `erk version` in your own workflow: give that step a read-only `GH_TOKEN` (`${{ github.token }}` in GitHub Actions). When a docs-only PR is merged after the version has shipped, the gate needs it to read the Release state and skip. A dry run (`--dry-run`) never reaches this step, so the gap is easy to miss.
 - If the tagged commit is not in the current branch's history, or its version number does not match the tag, the gate refuses to resume and asks you to delete the tag and run again.
 
 ### 10. Version gate error: `package.json` and `package-lock.json` versions mismatch
