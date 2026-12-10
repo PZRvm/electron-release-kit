@@ -287,6 +287,46 @@ test('Linux 的其它目标被忽略并提示；appImage 的命名与平台级 r
   assert.equal(config.win.releaseInfo.releaseName, 'v1')
 })
 
+test('告警只针对这次要打包的平台，发布配置仍各平台一律按约定补全', (t) => {
+  const warnings = []
+  const original = console.warn
+  console.warn = (message) => warnings.push(message)
+  t.after(() => {
+    console.warn = original
+  })
+  const config = {
+    mac: { artifactName: 'custom-mac.${ext}' },
+    linux: { target: ['deb', 'snap'] },
+    appImage: { artifactName: 'custom.${ext}' }
+  }
+  // 只打 macOS：Linux 的目标与 appImage 的命名跟这次构建无关，不提示；macOS 自己的命名照常提示。
+  const mac = applyReleaseDefaults(config, plan(), '日志', { platforms: ['darwin'] }).config
+  assert.equal(warnings.length, 1)
+  assert.match(warnings[0], /文件名约定不一致.*-mac-\$\{arch\}/)
+  // 补全后的配置不变：没在打的平台也按约定补全。
+  assert.deepEqual(mac.linux.target, ['AppImage'])
+  assert.equal(mac.appImage.artifactName, 'demo-app-${version}-linux-${arch}.${ext}')
+  // 只打 Linux：轮到 macOS 的命名不提示，Linux 的两条照常提示。
+  warnings.length = 0
+  const linux = applyReleaseDefaults(config, plan(), '日志', { platforms: ['linux'] }).config
+  assert.equal(warnings.length, 2)
+  assert.match(warnings.join('\n'), /已忽略.*deb、snap/)
+  assert.match(warnings.join('\n'), /文件名约定不一致.*-linux-\$\{arch\}/)
+  assert.equal(linux.mac.artifactName, 'demo-app-${version}-mac-${arch}.${ext}')
+  // 只打 Windows：三段都与它无关。
+  warnings.length = 0
+  applyReleaseDefaults(config, plan(), '日志', { platforms: ['win32'] })
+  assert.deepEqual(warnings, [])
+  // 两个平台都打：三段都提示。
+  warnings.length = 0
+  applyReleaseDefaults(config, plan(), '日志', { platforms: ['darwin', 'linux'] })
+  assert.equal(warnings.length, 3)
+  // 不告诉它要打哪些平台时，每一段都提示。
+  warnings.length = 0
+  applyReleaseDefaults(config, plan(), '日志')
+  assert.equal(warnings.length, 3)
+})
+
 test('Windows arm64 构建要求 electron-updater 6.6.4 及以上，且包名里不能有 arm64', () => {
   const dir = tempDir()
   write(join(dir, 'package.json'), '{"name":"demo-app","version":"1.2.3"}\n')
@@ -457,6 +497,53 @@ test('erk build：格式不受支持的构建号在打包一开始就拒绝，�
   await buildCommand(['--win', '--x64', '--publish', 'never'], { run })
   assert.equal(calls.length, 2)
   assert.equal(warnings.filter((line) => line.includes('构建号')).length, 1)
+})
+
+// 配置里留着 Linux 目标很常见（平时用 electron-builder 本地打 Linux 包，只用 erk 发 macOS 与 Windows）。
+// 以前每次 erk build 都为它们告警，三个平台的构建任务都打印两条与本次构建无关的 Linux 提示。
+test('erk build：只打 macOS 或 Windows 时，不为配置里的 Linux 目标和命名告警', async (t) => {
+  const dir = buildableProject()
+  const saved = { ...process.env }
+  t.after(() => {
+    for (const key of Object.keys(process.env)) if (!(key in saved)) delete process.env[key]
+    Object.assign(process.env, saved)
+  })
+  const original = console.warn
+  const warnings = []
+  console.warn = (message) => warnings.push(message)
+  t.after(() => {
+    console.warn = original
+  })
+  const cwd = process.cwd()
+  process.chdir(dir)
+  t.after(() => process.chdir(cwd))
+  process.env.ERK_CACHE_DIR = join(dir, 'cache')
+  process.env.GITHUB_REPOSITORY = 'octo/app'
+  process.env.SPARKLE_PUBLIC_ED_KEY = 'A'.repeat(43) + '='
+  write(join(dir, 'node_modules', 'electron-builder', 'cli.js'), '')
+  write(
+    join(dir, 'electron-builder.yml'),
+    'appId: com.octo.app\npublish:\n  provider: github\n  owner: octo\n  repo: app\n' +
+      'linux:\n  target: [AppImage, snap, deb]\nappImage:\n  artifactName: ${name}-${version}.${ext}\n'
+  )
+  const generated = []
+  // 调用 electron-builder 的那一刻读出生成的发布配置（构建结束后它会被清理）。
+  const run = (...args) => generated.push(require(args[1][2]))
+  const linuxWarnings = () =>
+    warnings.filter((line) => /Linux 只发布 AppImage|文件名约定不一致/.test(line))
+
+  await buildCommand(['--mac', '--arm64', '--publish', 'never'], { run })
+  await buildCommand(['--win', '--x64', '--publish', 'never'], { run })
+  assert.deepEqual(linuxWarnings(), [])
+  // 发布配置本身不随之变化：Linux 段照样按约定补全。
+  for (const config of generated) {
+    assert.deepEqual(config.linux.target, ['AppImage'])
+    assert.equal(config.appImage.artifactName, 'demo-app-${version}-linux-${arch}.${ext}')
+  }
+
+  await buildCommand(['--linux', '--x64', '--publish', 'never'], { run })
+  assert.equal(linuxWarnings().length, 2)
+  assert.match(linuxWarnings().join('\n'), /已忽略.*snap、deb/)
 })
 
 test('依赖版本超出已验证范围时提醒，但不阻断', (t) => {

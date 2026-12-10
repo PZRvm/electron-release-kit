@@ -89,6 +89,7 @@ publish:
   - **Published**: packaging and release are skipped and the workflow goes green.
   - **Tag only, or the Release is still a draft**: the previous release was interrupted after the tag was created. The gate does not skip: the following jobs check out the tagged commit, rebuild, and resume the release. An existing draft only gets its missing assets uploaded before it is published.
 - Reading the Release state requires read access to GitHub: the workflow hands a read-only token to the version gate step only. Running `erk version` by hand needs `GH_TOKEN` or a logged-in `gh`; to check the version number only, use `erk version --dry-run`. If the state cannot be read, the gate fails instead of treating it as "skip".
+- The same applies when you call `erk version` in your own workflow: give that step a read-only `GH_TOKEN` (`${{ github.token }}` in GitHub Actions). When a docs-only PR is merged after the version has shipped, the gate needs it to read the Release state and skip. A dry run (`--dry-run`) never reaches this step, so the gap is easy to miss.
 - If the tagged commit is not in the current branch's history, or its version number does not match the tag, the gate refuses to resume and asks you to delete the tag and run again.
 
 ### 10. Version gate error: `package.json` and `package-lock.json` versions mismatch
@@ -103,6 +104,12 @@ publish:
 ### 12. Release rejected: the macOS build version (`CFBundleVersion`) is not higher than the previous release
 
 This release's `CFBundleVersion` is not greater than the previous public release's. Sparkle only offers an update when the appcast's `sparkle:version` is greater than the installed app's, so this release would never reach users on the previous one — the kit therefore rejects it outright, with no override. **Fix**: raise the build number above the previous release (see [recipe 10 of the configuration guide](./configuration.md#10-build-numbers-for-macos-packages)). Common causes: a bare-counter `buildVersion` that is lower than or equal to the previous one (e.g. a value written once and forgotten), a reset counter on the build machine, or dropping the build number after a release that had one. The version-suffix form (`buildNumber`, e.g. `1.2.3.7`) cannot run into this.
+
+### 13. How do I upgrade electron-release-kit? Why does the build job stop and say the installed kit is not paired with this workflow?
+
+- **The dependency and the workflow ref are two separate things; change both**: the reusable workflow runs at the version named in `uses:`, while `erk build` and the other commands use the copy installed in the project. After upgrading the dependency (e.g. `npm install -D electron-release-kit@^1.6.2`), change `uses:` in `.github/workflows/release.yml` to the same version's tag (`npm ls electron-release-kit` shows the installed version).
+- **The build job stops before packaging because the workflow is newer than the installed CLI**: this bites projects that reference `@v<major>`. The tag moves with every kit release, so the workflow is already on the new version while the dependency is still on the old one. The stop is deliberate — the kit will not keep packaging with an old CLI. **Fix**: upgrade the kit in the project's dependencies, or change `uses:` back to the tag matching the installed version. Projects that reference an immutable version tag (e.g. `@v1.6.2`) upgrade the workflow and the dependency together and do not run into this.
+- **An upgrade needs a new release**: upgrading the dependency changes `package.json` and the lockfile, which are packaging inputs. With the version unchanged, the version gate refuses and asks you to bump the version first. Prepare the new version and its release notes with `npx erk prepare-release`, then release as usual.
 
 ---
 

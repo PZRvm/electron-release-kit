@@ -136,6 +136,7 @@
 - [x] electron-builder 配置里 `publish` 的第一项必须是这次发布的 GitHub 仓库，写在里面的 token / password 被拒绝（1.4.0 起）
 - [x] 用 electron-builder 的 schema 校验生成的发布配置，放错位置的键会被发现（1.4.0 起）
 - [x] `erk build` 指定的 electron-builder 配置（`--config` 或 `ERK_BUILDER_CONFIG`），后面的 `erk mac-artifacts`、`erk artifact-list` 沿用（1.4.0 起）
+- [x] 配置告警只针对本次构建的平台：只打 macOS 或 Windows 时，不为 electron-builder 配置里的 Linux 目标和文件名提示（1.6.2 起）
 - [x] `erk artifact-list`：列出本平台要上传的产物
 - [x] `erk artifact-list` 读出成品里实际写进应用的更新源（`app-update.yml`），与发布计划不一致或缺失时构建失败（1.4.0 起）
 
@@ -148,6 +149,7 @@
 - [x] 用成品 `.app` 加载原生桥做冒烟
 - [x] 调用官方 `sign_update` 给更新包签名（EdDSA），生成 `appcast-<架构>.xml`；私钥只经标准输入传入
 - [x] 收尾命令先把私钥从自己的环境里取走再交给 `sign_update`；验签、冒烟、`hdiutil` 这些子进程的环境里都没有它（1.4.0 起）
+- [x] 公钥、私钥的格式与配对在校验开始前核对，缺了或不配对时不先跑归档核对、原生桥冒烟和 DMG 校验（1.6.2 起）
 - [x] `hdiutil verify` 校验 DMG，挂载后核对里面是同一份应用
 - [x] 更新 ZIP 与 DMG 两路校验并行，耗时由较慢的一路决定（1.4.0 起）
 - [x] appcast 的发布时间取自构建清单，汇总时逐字核对（1.4.0 起）

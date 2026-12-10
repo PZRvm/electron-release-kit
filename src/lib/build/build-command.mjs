@@ -79,7 +79,8 @@ export async function buildCommand(
   if (forward.includes('--arm64') && forward.some((arg) => /^--(win|windows)(=|$)/.test(arg))) {
     assertWindowsArm64Updater(plan, projectDir)
   }
-  const release = applyReleaseDefaults(loaded.config, plan, body)
+  // 告警只针对这次要打包的平台：只打 macOS / Windows 时，不为配置里的 Linux 目标与文件名提示。
+  const release = applyReleaseDefaults(loaded.config, plan, body, { platforms })
   // 生成的配置放进这一次构建独占的临时目录：同一个项目里并行的两次构建不会互相覆盖。
   // 构建结束后整个目录删掉。
   const cache = cacheDir(projectDir)
