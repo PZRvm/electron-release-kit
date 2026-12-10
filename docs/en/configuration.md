@@ -248,7 +248,7 @@ List the targets to build in `targets` (the following targets require 1.3.0 or l
 }
 ```
 
-- **Linux ships AppImage only**: it is the format `electron-updater` can auto-update on Linux and the one that works across distributions. Other Linux targets in your `electron-builder` config are ignored, with a warning at build time.
+- **Linux ships AppImage only**: it is the format `electron-updater` can auto-update on Linux and the one that works across distributions. Other Linux targets in your `electron-builder` config are ignored, with a warning when a Linux target is built; builds that only target macOS or Windows do not warn about them.
 - **Update manifests**: both Windows installers share one `latest.yml` (x64 listed first), and `electron-updater` picks the entry for the device architecture. Your app needs `electron-updater` 6.6.4 or later: older versions install the x64 package on ARM devices, so `erk build --win --arm64` fails with a clear error. Each Linux architecture has its own manifest (`latest-linux.yml`, `latest-linux-arm64.yml`).
 - **Prefer the static runtime for Linux**: add `toolsets: { appimage: "1.0.3" }` to your `electron-builder` config. The resulting AppImage does not depend on FUSE2 and starts directly on Ubuntu 24.04+, Fedora, and Arch.
 - **Auto-update**: both Windows and Linux rely on `electron-updater` inside your app; the kit only produces the installers and manifests, and `initSparkle()` keeps reporting unavailable on these platforms.

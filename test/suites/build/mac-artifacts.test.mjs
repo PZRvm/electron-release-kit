@@ -293,3 +293,33 @@ mac(
     assert.deepEqual(hdiutilEvents(events(log)), ['verify-start', 'verify-end', 'attach', 'detach'])
   }
 )
+
+// 密钥不全或不配对时，以前要到签发 appcast 时才报错：归档核对、原生桥冒烟和 DMG 校验都白跑一遍。
+mac('erk mac-artifacts：密钥缺失或不配对时一开始就拒绝，不去做后面的校验', async (t) => {
+  if (!clangAvailable()) return skipWithoutClang(t)
+  const { outDir, log, keys, run } = setup(t)
+  // 每次运行都会把环境里的私钥取走，所以每种情况都重新给出这两把钥匙。
+  const attempt = async (env, expected) => {
+    delete process.env.SPARKLE_PUBLIC_ED_KEY
+    delete process.env.SPARKLE_PRIVATE_KEY
+    Object.assign(process.env, env)
+    await assert.rejects(run(), expected)
+    // hdiutil 与 ditto 一次都没被调用：日志文件根本没被创建。
+    assert.equal(
+      existsSync(log),
+      false,
+      `${JSON.stringify(Object.keys(env))}：不应启动任何校验子进程`
+    )
+    assert.equal(existsSync(join(outDir, `appcast-${ARCH}.xml`)), false)
+  }
+  await attempt({ SPARKLE_PRIVATE_KEY: keys.privateKey }, /缺少有效的 SPARKLE_PUBLIC_ED_KEY/)
+  await attempt(
+    { SPARKLE_PUBLIC_ED_KEY: keys.publicKey },
+    /SPARKLE_PRIVATE_KEY 必须为 Sparkle 的 32 字节 Ed25519 seed/
+  )
+  // 两把钥匙都在但不配对：签出来的更新包应用不认，同样在开始前拒绝。
+  await attempt(
+    { SPARKLE_PUBLIC_ED_KEY: keys.publicKey, SPARKLE_PRIVATE_KEY: makeKeys().privateKey },
+    /Sparkle 私钥与构建公钥不匹配/
+  )
+})
