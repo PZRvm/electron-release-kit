@@ -297,7 +297,7 @@ buildNumber: '7' # CFBundleVersion becomes "<version>.<buildNumber>": 1.2.3.7
 
 ## Workflow Inputs & Secrets
 
-The reusable workflow `PZRvm/electron-release-kit/.github/workflows/release.yml@<ref>` supports the following inputs. The ref may be the moving `v<major>` tag (e.g. `@v1`) or the immutable version tag created at release time (e.g. `@v1.6.1`). `erk init` defaults to the latter (falling back to `@v<major>` with a notice when the kit version is not a stable release); pass `--workflow-ref` to choose explicitly. The moving tag follows the latest minor on each release; the immutable tag must be updated manually after upgrading the kit (migration notes in the README, step 2). `workflow-check` only checks the major version, so both refs pass.
+The reusable workflow `PZRvm/electron-release-kit/.github/workflows/release.yml@<ref>` supports the following inputs. The ref may be the moving `v<major>` tag (e.g. `@v1`) or the immutable version tag created at release time (e.g. `@v1.6.2`). `erk init` defaults to the latter (falling back to `@v<major>` with a notice when the kit version is not a stable release); pass `--workflow-ref` to choose explicitly. The moving tag follows the latest minor on each release; the immutable tag must be updated manually after upgrading the kit (migration notes in the README, step 2). `workflow-check` only checks the major version, so both refs pass.
 
 ### Required Inputs & Secrets
 
