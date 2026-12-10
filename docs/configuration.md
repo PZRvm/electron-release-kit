@@ -297,7 +297,7 @@ buildNumber: '7' # CFBundleVersion 是「版本号.构建号」：1.2.3.7
 
 ## 工作流输入与机密
 
-调用 `PZRvm/electron-release-kit/.github/workflows/release.yml@<引用>` 时支持以下参数。引用可以是移动的 `v<major>` 标签（如 `@v1`），也可以是发版时打出的不可变版本标签（如 `@v1.6.2`）：`erk init` 默认生成后者（kit 版本号非稳定版时退回 `@v<major>` 并打印提醒），`--workflow-ref` 可显式指定。移动标签会随每次发版指到最新小版本，不可变标签需要升级 kit 后手动更新（迁移办法见 README 第 2 步）。`workflow-check` 只核对 major 版本，两种引用都满足。
+调用 `PZRvm/electron-release-kit/.github/workflows/release.yml@<引用>` 时支持以下参数。引用可以是移动的 `v<major>` 标签（如 `@v1`），也可以是发版时打出的不可变版本标签（如 `@v1.6.2`）：`erk init` 默认生成后者（kit 版本号非稳定版时退回 `@v<major>` 并打印提醒），`--workflow-ref` 可显式指定。移动标签会随每次发版指到最新小版本，不可变标签需要升级 kit 后手动更新（迁移办法见 README 第 2 步）。两种引用都支持。打包前，`workflow-check` 确认已安装的 kit 与工作流主版本一致，并确认 CLI 具备工作流声明的能力。
 
 ### 必填参数与机密
 
