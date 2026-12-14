@@ -46,7 +46,7 @@ const locales = [
 ]
 const urls = []
 const index = [
-  '# Electron Release Kit',
+  '# Electron Release Kit (electron-release-kit)',
   '> Release automation for electron-builder apps using GitHub Actions. Sparkle on macOS, NSIS on Windows and AppImage on Linux.',
   `- [Source](${repo})\n- [npm](https://www.npmjs.com/package/electron-release-kit)\n- [Demo](${demo}/releases)`
 ]
@@ -120,10 +120,15 @@ for (const { lang, dir, docs, name, heading, source, related, example, run, home
       inLanguage: lang,
       url,
       image,
-      about: { '@type': 'SoftwareSourceCode', name: 'Electron Release Kit', codeRepository: repo },
+      about: {
+        '@type': 'SoftwareSourceCode',
+        name: 'Electron Release Kit',
+        alternateName: 'electron-release-kit',
+        codeRepository: repo
+      },
       citation: refs.map(([, href]) => href)
     }
-    const fullTitle = escape(title) + ' | Electron Release Kit'
+    const fullTitle = escape(title) + ' | electron-release-kit'
     mkdirSync(root + path, { recursive: true })
     await write(
       root + path + 'index.html',
@@ -169,6 +174,7 @@ for (const { lang, dir, docs, name, heading, source, related, example, run, home
   }
 }
 writeFileSync('docs/llms.txt', index.join('\n\n') + '\n')
+writeFileSync('docs/sitemap.txt', urls.join('\n') + '\n')
 writeFileSync(
   'docs/sitemap.xml',
   '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' +

@@ -1,4 +1,4 @@
-# Electron Release Kit
+# Electron Release Kit (electron-release-kit)
 
 > Release automation for electron-builder apps using GitHub Actions. Sparkle on macOS, NSIS on Windows and AppImage on Linux.
 
