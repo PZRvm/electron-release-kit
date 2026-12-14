@@ -105,7 +105,7 @@ Use `npx erk prepare-release` to reuse or generate notes under the same path tem
 
 #### Localized release notes
 
-Write the default file in English. GitHub shows the translations in collapsed sections above it, in configuration order, with an English footer. Set release.bodyFooter to customize the footer. `release.displayName` overrides the product name only in the GitHub title and body. Omit `releaseNotes.translations` to keep single-language behavior.
+Write the default file in English. GitHub shows a row of language links above the default notes in configuration order, with an English footer. Each link opens the translation as Markdown at the release tag. Use the native language name as the label. Commit all translations before running collect. Missing or modified translations block collection. Set release.bodyFooter to customize the footer. `release.displayName` overrides the product name only in the GitHub title and body. Omit `releaseNotes.translations` to keep single-language behavior.
 
 Use unique locale codes and non-overlapping templates. prepare-release generates only the default file. Supply translations separately. Each language must match one file per version and meet the length limit. This requires strict mode and is incompatible with sparkle.signedFeed because collect has no signing key. Keep existing signing requirements in place.
 

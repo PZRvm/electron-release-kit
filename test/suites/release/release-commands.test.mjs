@@ -1163,7 +1163,7 @@ const translations = ['zh-CN', 'zh-TW'].map((locale, i) => ({
   file: 'notes/' + locale + '/*/v<version>.md'
 }))
 
-test('翻译按版本校验，汇总后从计划或项目均可发布，客户端日志不含折叠标记', async (t) => {
+test('译文链接绑定版本标签，计划和直接发布一致，客户端仍获得完整正文', async (t) => {
   const { dir, assets, artifacts } = await releaseProject(t, BASE_TARGETS, {
     collect: false,
     config: {
@@ -1182,6 +1182,11 @@ test('翻译按版本校验，汇总后从计划或项目均可发布，客户�
   write(source('zh-TW', '11'), '重复')
   await assert.rejects(collect, /唯一/)
   rmSync(source('zh-TW', '11'))
+  await assert.rejects(collect, /发布提交/)
+  commitAll(dir, '提交译文')
+  write(source('zh-TW'), '未提交修改')
+  await assert.rejects(collect, /发布提交/)
+  write(source('zh-TW'), '繁體')
   await collect()
   const read = (name) => readFileSync(join(assets, name), 'utf8')
   const win = yaml.load(read('latest.yml'))
@@ -1205,8 +1210,13 @@ test('翻译按版本校验，汇总后从计划或项目均可发布，客户�
     })
   assert.equal(calls[0].body, calls[1].body)
   assert.equal(calls[0].productName, 'English App')
-  assert.ok(calls[0].body.startsWith('<details>\n<summary>简体中文</summary>\n\n简体'))
-  assert.ok(calls[0].body.includes('</details>\n\n' + NOTES))
+  const base = 'https://github.com/octo/app/blob/v1.2.3/notes'
+  assert.equal(
+    calls[0].body.split('\n')[0],
+    `[简体中文](${base}/zh-CN/12/v1.2.3.md) · [繁體中文](${base}/zh-TW/12/v1.2.3.md)`
+  )
+  assert.ok(calls[0].body.includes('\n\n' + NOTES))
+  assert.doesNotMatch(calls[0].body, /<details>|简体\n|繁體\n/)
   assert.match(calls[0].body, /Source commit/)
   write(join(assets, 'release-notes-v1.2.3.zh-CN.md'), 'changed')
   for (const path of [planFile, undefined])
@@ -1236,4 +1246,35 @@ test('语言标识不能越界或重复，缺少严格校验和签名条件时�
       /translations|signedFeed/
     )
   }
+})
+
+test('子项目保留仓库前缀，其他语言和特殊路径可用，计划中的越界链接被拒绝', async (t) => {
+  const { dir, artifacts, assets } = await releaseProject(t, WIN_ONLY, { collect: false })
+  const sub = join(dir, 'apps', 'desktop')
+  for (const name of ['package.json', 'electron-builder.yml', 'changelogs'])
+    cpSync(join(dir, name), join(sub, name), { recursive: true })
+  json(join(sub, 'release-kit.config.json'), {
+    targets: WIN_ONLY.map((t) => t.id),
+    releaseNotes: {
+      translations: [{ locale: 'fr', label: 'Français', file: 'notes/*/v<version>.md' }]
+    }
+  })
+  write(join(sub, 'notes', 'été #1 (fr)', 'v1.2.3.md'), 'Bonjour')
+  commitAll(dir, '新增法文')
+  process.chdir(sub)
+  const planFile = join(dir, 'plan.json')
+  await collectCommand(artifacts, assets, { planFile, api: fakeApi() })
+  const saved = JSON.parse(readFileSync(planFile, 'utf8'))
+  assert.ok(
+    saved.body.startsWith(
+      '[Français](https://github.com/octo/app/blob/v1.2.3/apps/desktop/notes/%C3%A9t%C3%A9%20%231%20%28fr%29/v1.2.3.md)'
+    )
+  )
+  assert.ok(!saved.body.includes('Bonjour'))
+  saved.translations[0].path = '../outside.md'
+  json(planFile, saved)
+  await assert.rejects(
+    checksumsCommand(assets, undefined, { planFile, api: fakeApi() }),
+    /译文路径/
+  )
 })

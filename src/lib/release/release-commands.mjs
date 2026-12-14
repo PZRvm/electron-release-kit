@@ -1,7 +1,7 @@
 // erk collect / checksums / publish：发布阶段使用的命令。
 import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
-import { dirname, join, resolve } from 'node:path'
-import { resolveTargets } from '../config/config.mjs'
+import { dirname, join, resolve, relative, sep } from 'node:path'
+import { resolveTargets, validateTranslationPath } from '../config/config.mjs'
 import { checkCompatibility } from './compatibility.mjs'
 import { carryoverForValidation, prepareCarryover } from './carryover.mjs'
 import {
@@ -33,10 +33,44 @@ const PLATFORM_LABELS = {
   'linux-arm64': 'Linux arm64（AppImage）'
 }
 
+// Release 的 blob 链接从仓库根目录开始。汇总时就确认标签将指向的提交包含相同译文。
+function translationLinks(context, translations) {
+  if (!translations.length) return []
+  const cwd = context.projectDir
+  const prefix = git(['rev-parse', '--show-prefix'], { cwd })
+  return translations.map((entry) => {
+    const path = prefix + relative(cwd, entry.file).split(sep).join('/')
+    validateTranslationPath(path)
+    const record = git(
+      [
+        '--literal-pathspecs',
+        'ls-tree',
+        '-z',
+        '--full-name',
+        'HEAD',
+        '--',
+        path.slice(prefix.length)
+      ],
+      { cwd }
+    )
+    const match = /^100(?:644|755) blob ([a-f0-9]+)\t/.exec(record)
+    if (
+      !match ||
+      record.slice(match[0].length) !== path + '\0' ||
+      git(['cat-file', 'blob', match[1]], { cwd }).replace(/\r\n?/g, '\n') !==
+        readFileSync(entry.file, 'utf8').trim().replace(/\r\n?/g, '\n')
+    ) {
+      throw new Error('发布提交缺少译文或与本地文件不一致：' + path)
+    }
+    return { ...entry, path }
+  })
+}
+
 async function loadReleaseContext(artifactsDir, api) {
   const context = await loadPlan()
   const targets = resolveTargets(context.kitConfig)
-  const { body, translations = [] } = readPlanReleaseNotes(context)
+  const { body, translations: sources = [] } = readPlanReleaseNotes(context)
+  const translations = translationLinks(context, sources)
   // 私有仓库发不出自动更新；汇总在访问历史发布、写输出之前就拒绝。
   assertPublicRepository(api, context.plan.repository)
   const macTargets = targets.filter((target) => target.platform === 'darwin')
@@ -92,11 +126,11 @@ function assertPlannedBody(directory, plan) {
   }
   const notesName = `release-notes-v${plan.version}.md`
   const body = renderReleaseBody({
-    translations: plan.translations?.map(({ locale, label }) => {
+    translations: plan.translations?.map(({ locale, label, path }) => {
       const name = translatedNotesName(plan.version, locale)
       if (!plan.files.some((entry) => entry.name === name))
         throw new Error('计划缺少译文附件：' + name)
-      return { locale, label, body: readFileSync(join(directory, name), 'utf8') }
+      return { locale, label, path }
     }),
     notes: readFileSync(join(directory, notesName), 'utf8'),
     productName: plan.productName,
@@ -170,7 +204,7 @@ async function writePlan(planFile, context, { directory, files, carried }) {
     commit,
     body: releaseBodyOf(context, commit),
     ...(context.translations.length && {
-      translations: context.translations.map(({ locale, label }) => ({ locale, label }))
+      translations: context.translations.map(({ locale, label, path }) => ({ locale, label, path }))
     }),
     targets: targets.map((target) => target.id),
     compatibility: recorded,

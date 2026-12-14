@@ -105,7 +105,7 @@ kit 在 `erk build` 开始时检查依赖的大版本，超出已验证范围时
 
 #### 多语言发布说明
 
-把英文放在默认文件里，另备简繁中文。GitHub 在英文正文上方按配置顺序显示折叠的译文，页脚用英文。可用 release.bodyFooter 自定义页脚。`release.displayName` 只改 GitHub 标题和正文里的产品名。省略 `releaseNotes.translations` 时沿用单语行为。
+把英文放在默认文件里，另备简繁中文。GitHub 在英文正文上方按配置顺序列出语言链接，页脚用英文。每个链接打开该版本标签下的 Markdown 文件（例如 `/blob/v1.2.3/changelogs/2026-12/zh-CN/release-notes-v1.2.3.md`）。用语言自名作 label。汇总前须将译文提交到发布提交，文件缺失或内容不同会阻止汇总。可用 release.bodyFooter 自定义页脚。`release.displayName` 只改 GitHub 标题和正文里的产品名。省略 `releaseNotes.translations` 时沿用单语行为。
 
 每个语言代码必须唯一。prepare-release 只生成默认文件，译文需自行准备。每种语言按版本独立校验唯一性和长度，模板不要重叠。需要 strict 为 true。汇总时没有签名私钥，因此不支持与 sparkle.signedFeed 同时启用，不能为了翻译关闭已有的签名要求。
 

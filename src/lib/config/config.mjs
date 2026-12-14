@@ -108,6 +108,17 @@ function merge(base, extra, path) {
   return extra
 }
 
+export function validateTranslationPath(path) {
+  if (
+    typeof path !== 'string' ||
+    !/\.md$/i.test(path) ||
+    /[\\\r\n]/.test(path) ||
+    path.split('/').some((part) => !part || part === '.' || part === '..')
+  ) {
+    throw new Error('译文路径必须是仓库内的 Markdown 文件')
+  }
+}
+
 // 计划由另一台机器读取，语言代码会进入附件路径，必须在两端校验。
 export function validateTranslations(entries, templates = false) {
   if (!Array.isArray(entries)) throw new Error('translations 应为数组')
@@ -120,11 +131,12 @@ export function validateTranslations(entries, templates = false) {
       seen.has(item.locale.toLowerCase()) ||
       typeof item.label !== 'string' ||
       !item.label.trim() ||
-      /[<>&\r\n]/.test(item.label) ||
+      /[<>&\[\]\\\r\n]/.test(item.label) ||
       (templates && (typeof item.file !== 'string' || !item.file.includes('<version>')))
     ) {
       throw new Error('translations 需要唯一的 locale、纯文本 label 和带 <version> 的 file 模板')
     }
+    if (!templates) validateTranslationPath(item.path)
     seen.add(item.locale.toLowerCase())
   }
 }

@@ -105,7 +105,7 @@ kit 在 `erk build` 開始時檢查相依的大版本，超出已驗證範圍時
 
 #### 多語言發行說明
 
-預設檔案使用英文，另備簡繁中文。GitHub 在英文正文上方依設定順序顯示摺疊的譯文，頁尾使用英文。可用 release.bodyFooter 自訂頁尾。`release.displayName` 只更改 GitHub 標題與內文的產品名稱。省略 `releaseNotes.translations` 時沿用單語行為。
+預設檔案使用英文，另備簡繁中文。GitHub 在英文正文上方依設定順序列出語言連結，頁尾使用英文。每個連結開啟該版本標籤下的 Markdown 檔案。請用語言自稱作為 label。彙整前須將譯文納入發行提交，檔案缺少或內容不同會阻止彙整。可用 release.bodyFooter 自訂頁尾。`release.displayName` 只更改 GitHub 標題與內文的產品名稱。省略 `releaseNotes.translations` 時沿用單語行為。
 
 每個語言代碼須唯一。prepare-release 只產生預設檔案，請自行準備譯文。每種語言依版本獨立檢查唯一性與長度，範本不可重疊。需要 strict 為 true。彙整時沒有簽署私鑰，無法與 sparkle.signedFeed 同時啟用，請勿為翻譯停用既有簽署要求。
 
