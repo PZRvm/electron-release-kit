@@ -12,6 +12,14 @@ macOS 不需要 Apple 開發者憑證即可使用官方 Sparkle + EdDSA 自動�
 
 ![electron-release-kit 全鏈路架構](https://raw.githubusercontent.com/PZRvm/electron-release-kit/main/docs/assets/zh-TW/architecture-overview.png)
 
+## 30 秒演示
+
+[electron-release-kit-demo](https://github.com/PZRvm/electron-release-kit-demo) 是一個約 80 行的最小 Electron 應用程式，示範無簽章 macOS 應用程式（ad-hoc 簽章，無須 Apple 開發者憑證）如何透過官方 Sparkle + EdDSA 簽章驗證完成自動更新，使用的也是 `electron-release-kit` 自身發布的同一套工作流程。
+
+- **30 秒體驗**：下載 [v1.0.0 DMG](https://github.com/PZRvm/electron-release-kit-demo/releases/download/v1.0.0/erk-demo-1.0.0-mac-arm64.dmg) → 首次開啟需經 Gatekeeper 放行（右鍵 → 打開，或系統設定 → 隱私權與安全性 → 仍要打開）→ 點擊 "Check for Updates" → 顯示 Sparkle 原生更新視窗 → 自動重新啟動並升級到 `v1.0.1`。
+- **真實發布紀錄**：可檢視發布 `v1.0.0` 的 [GitHub Actions 執行紀錄](https://github.com/PZRvm/electron-release-kit-demo/actions/runs/48626829485) 與對應的 [v1.0.0 Release 頁面](https://github.com/PZRvm/electron-release-kit-demo/releases/tag/v1.0.0)。
+- **直接以此為起點**：此示範儲存庫已設為 GitHub Template，點擊 **Use this template** 即可作為專案起點。
+
 ## 為什麼使用 electron-release-kit？
 
 | 常見痛點                                            | `electron-release-kit` 的做法                                                                                                                  |
