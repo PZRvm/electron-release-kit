@@ -18,6 +18,7 @@ import { readReleasePlan, verifyPlannedAssets, writeReleasePlan } from './releas
 import { kitVersion } from '../shared/kit.mjs'
 import { assertPublicRepository } from '../update/update-source.mjs'
 import {
+  translatedNotesName,
   installerDirectory,
   prepareUpdateAssets,
   validateUpdateAssets
@@ -35,7 +36,7 @@ const PLATFORM_LABELS = {
 async function loadReleaseContext(artifactsDir, api) {
   const context = await loadPlan()
   const targets = resolveTargets(context.kitConfig)
-  const body = readPlanReleaseNotes(context).body
+  const { body, translations = [] } = readPlanReleaseNotes(context)
   // 私有仓库发不出自动更新；汇总在访问历史发布、写输出之前就拒绝。
   assertPublicRepository(api, context.plan.repository)
   const macTargets = targets.filter((target) => target.platform === 'darwin')
@@ -58,7 +59,7 @@ async function loadReleaseContext(artifactsDir, api) {
       if (existsSync(file)) appcasts[target.arch] = JSON.parse(readFileSync(file, 'utf8'))
     }
   }
-  const release = { ...context, body, targets, appcasts }
+  const release = { ...context, body, translations, targets, appcasts }
   return { ...release, compatibility: checkClientCompatibility(release, api) }
 }
 
@@ -67,7 +68,8 @@ function releaseBodyOf(context, commit) {
   const { plan, targets, kitConfig } = context
   return renderReleaseBody({
     notes: context.body,
-    productName: plan.productName,
+    translations: context.translations,
+    productName: kitConfig.release.displayName || plan.productName,
     version: plan.version,
     repository: plan.repository,
     commit,
@@ -90,6 +92,12 @@ function assertPlannedBody(directory, plan) {
   }
   const notesName = `release-notes-v${plan.version}.md`
   const body = renderReleaseBody({
+    translations: plan.translations?.map(({ locale, label }) => {
+      const name = translatedNotesName(plan.version, locale)
+      if (!plan.files.some((entry) => entry.name === name))
+        throw new Error('计划缺少译文附件：' + name)
+      return { locale, label, body: readFileSync(join(directory, name), 'utf8') }
+    }),
     notes: readFileSync(join(directory, notesName), 'utf8'),
     productName: plan.productName,
     version: plan.version,
@@ -158,9 +166,12 @@ async function writePlan(planFile, context, { directory, files, carried }) {
     repository: { owner: plan.repository.owner, repo: plan.repository.repo },
     version: plan.version,
     baseName: plan.baseName,
-    productName: plan.productName,
+    productName: context.kitConfig.release.displayName || plan.productName,
     commit,
     body: releaseBodyOf(context, commit),
+    ...(context.translations.length && {
+      translations: context.translations.map(({ locale, label }) => ({ locale, label }))
+    }),
     targets: targets.map((target) => target.id),
     compatibility: recorded,
     carried: carried?.carried,
@@ -199,8 +210,17 @@ export async function collectCommand(input, output, { planFile, api = createApi(
       staging: carriedDir,
       run
     })
-    assets = (await prepareUpdateAssets(resolve(input), outputDir, plan, body, targets, carried))
-      .assets
+    assets = (
+      await prepareUpdateAssets(
+        resolve(input),
+        outputDir,
+        plan,
+        body,
+        targets,
+        carried,
+        context.translations
+      )
+    ).assets
     if (planFile) {
       await writePlan(planFile, context, { directory: outputDir, files: assets, carried })
     }
@@ -230,6 +250,7 @@ async function preparePublish(directory, artifactsDir, api) {
   const files = await validateUpdateAssets(directory, {
     plan,
     notes: body,
+    translations: context.translations,
     targets,
     appcasts,
     carried
@@ -319,7 +340,7 @@ export async function publishCommand(
     repository: plan.repository,
     commit,
     version: plan.version,
-    productName: plan.productName,
+    productName: context.kitConfig.release.displayName || plan.productName,
     body: releaseBodyOf(context, commit),
     api
   })

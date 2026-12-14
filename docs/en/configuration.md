@@ -103,6 +103,35 @@ At the start of `erk build` the kit checks the major versions of your dependenci
 
 Use `npx erk prepare-release` to reuse or generate notes under the same path template. To make handwritten notes optional, set `releaseNotes.strict` to `false` in the app's configuration and skip the notes when prompted.
 
+#### Localized release notes
+
+Write the default file in English. GitHub shows the translations in collapsed sections above it, in configuration order, with an English footer. Set release.bodyFooter to customize the footer. `release.displayName` overrides the product name only in the GitHub title and body. Omit `releaseNotes.translations` to keep single-language behavior.
+
+Use unique locale codes and non-overlapping templates. prepare-release generates only the default file. Supply translations separately. Each language must match one file per version and meet the length limit. This requires strict mode and is incompatible with sparkle.signedFeed because collect has no signing key. Keep existing signing requirements in place.
+
+collect preserves the default feeds and notes and adds assets such as release-notes-v1.2.3.zh-CN.md and appcast-arm64.zh-CN.xml. Windows latest.yml includes localizedReleaseNotes keyed by locale. Clients must select the translation or architecture-specific feed and fall back to the default when unavailable.
+
+```json
+{
+  "releaseNotes": {
+    "file": "changelogs/*/release-notes-v<version>.md",
+    "translations": [
+      {
+        "locale": "zh-CN",
+        "label": "简体中文",
+        "file": "changelogs/*/zh-CN/release-notes-v<version>.md"
+      },
+      {
+        "locale": "zh-TW",
+        "label": "繁體中文",
+        "file": "changelogs/*/zh-TW/release-notes-v<version>.md"
+      }
+    ]
+  },
+  "release": { "displayName": "Demo App" }
+}
+```
+
 ### `releaseInputs` · Version Bump Input Scope
 
 | Field    | Default                                           | Description                                                                                                                                                                                                                                                                                                              |

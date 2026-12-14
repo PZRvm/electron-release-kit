@@ -103,6 +103,35 @@ kit 在 `erk build` 開始時檢查相依的大版本，超出已驗證範圍時
 
 可使用 `npx erk prepare-release` 依照相同的範本沿用或產生說明。若想省略手寫說明，將應用程式的 `releaseNotes.strict` 設為 `false`，並在引導指令中選擇略過。
 
+#### 多語言發行說明
+
+預設檔案使用英文，另備簡繁中文。GitHub 在英文正文上方依設定順序顯示摺疊的譯文，頁尾使用英文。可用 release.bodyFooter 自訂頁尾。`release.displayName` 只更改 GitHub 標題與內文的產品名稱。省略 `releaseNotes.translations` 時沿用單語行為。
+
+每個語言代碼須唯一。prepare-release 只產生預設檔案，請自行準備譯文。每種語言依版本獨立檢查唯一性與長度，範本不可重疊。需要 strict 為 true。彙整時沒有簽署私鑰，無法與 sparkle.signedFeed 同時啟用，請勿為翻譯停用既有簽署要求。
+
+collect 保留原有清單和預設說明，另產生 release-notes-v1.2.3.zh-CN.md 和 appcast-arm64.zh-CN.xml 等附件。Windows latest.yml 新增 localizedReleaseNotes，以語言代碼為鍵。用戶端自行選擇譯文或對應架構的清單，缺少時使用預設語言。
+
+```json
+{
+  "releaseNotes": {
+    "file": "changelogs/*/release-notes-v<version>.md",
+    "translations": [
+      {
+        "locale": "zh-CN",
+        "label": "简体中文",
+        "file": "changelogs/*/zh-CN/release-notes-v<version>.md"
+      },
+      {
+        "locale": "zh-TW",
+        "label": "繁體中文",
+        "file": "changelogs/*/zh-TW/release-notes-v<version>.md"
+      }
+    ]
+  },
+  "release": { "displayName": "Demo App" }
+}
+```
+
 ### `releaseInputs` · 觸發版本更新的輸入範圍
 
 | 欄位     | 預設值                                            | 說明                                                                                                                                                                                                            |

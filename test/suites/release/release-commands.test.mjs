@@ -1156,3 +1156,84 @@ test('不带计划文件发布：目录里带进来的上一版产物被改动�
     /带进来的上一版产物与上一版 Release 里的那一份不一致：demo-app-1\.2\.2-mac-x64\.zip/
   )
 })
+
+const translations = ['zh-CN', 'zh-TW'].map((locale, i) => ({
+  locale,
+  label: i ? '繁體中文' : '简体中文',
+  file: 'notes/' + locale + '/*/v<version>.md'
+}))
+
+test('翻译按版本校验，汇总后从计划或项目均可发布，客户端日志不含折叠标记', async (t) => {
+  const { dir, assets, artifacts } = await releaseProject(t, BASE_TARGETS, {
+    collect: false,
+    config: {
+      releaseNotes: { translations },
+      release: { displayName: 'English App', bodyFooter: 'Downloads' }
+    }
+  })
+  const planFile = join(dir, 'plan.json')
+  const collect = () => collectCommand(artifacts, assets, { planFile, api: fakeApi() })
+  await assert.rejects(collect, /缺少发布说明/)
+  const source = (locale, month = '12') => join(dir, 'notes', locale, month, 'v1.2.3.md')
+  write(source('zh-CN'), '---\ndescription: 示例\n---\n简体')
+  write(source('zh-TW'), ' ')
+  await assert.rejects(collect, /字符/)
+  write(source('zh-TW'), '繁體')
+  write(source('zh-TW', '11'), '重复')
+  await assert.rejects(collect, /唯一/)
+  rmSync(source('zh-TW', '11'))
+  await collect()
+  const read = (name) => readFileSync(join(assets, name), 'utf8')
+  const win = yaml.load(read('latest.yml'))
+  assert.equal(win.releaseNotes, NOTES)
+  assert.deepEqual(win.localizedReleaseNotes, { 'zh-CN': '简体', 'zh-TW': '繁體' })
+  for (const arch of ['arm64', 'x64'])
+    for (const { locale } of translations) {
+      const file = 'release-notes-v1.2.3.' + locale + '.md'
+      assert.equal(read(file), win.localizedReleaseNotes[locale])
+      assert.equal(
+        read('appcast-' + arch + '.' + locale + '.xml'),
+        read('appcast-' + arch + '.xml').replace('release-notes-v1.2.3.md', file)
+      )
+    }
+  const calls = []
+  for (const path of [planFile, undefined])
+    await publishCommand(assets, artifacts, {
+      planFile: path,
+      api: fakeApi(),
+      publish: fakePublish(calls)
+    })
+  assert.equal(calls[0].body, calls[1].body)
+  assert.equal(calls[0].productName, 'English App')
+  assert.ok(calls[0].body.startsWith('<details>\n<summary>简体中文</summary>\n\n简体'))
+  assert.ok(calls[0].body.includes('</details>\n\n' + NOTES))
+  assert.match(calls[0].body, /Source commit/)
+  write(join(assets, 'release-notes-v1.2.3.zh-CN.md'), 'changed')
+  for (const path of [planFile, undefined])
+    await assert.rejects(
+      publishCommand(assets, artifacts, {
+        planFile: path,
+        api: fakeApi(),
+        publish: fakePublish(calls)
+      }),
+      /不一致/
+    )
+  assert.equal(calls.length, 2)
+})
+
+test('语言标识不能越界或重复，缺少严格校验和签名条件时禁止汇总', async (t) => {
+  const { dir, assets, artifacts } = await releaseProject(t, BASE_TARGETS, { collect: false })
+  for (const config of [
+    { releaseNotes: { translations: [{ ...translations[0], locale: '../zh' }] } },
+    { releaseNotes: { translations: [translations[0], translations[0]] } },
+    { releaseNotes: { translations: [{ ...translations[0], label: '</summary>' }] } },
+    { releaseNotes: { translations, strict: false } },
+    { releaseNotes: { translations }, sparkle: { signedFeed: true } }
+  ]) {
+    json(join(dir, 'release-kit.config.json'), config)
+    await assert.rejects(
+      collectCommand(artifacts, assets, { api: fakeApi() }),
+      /translations|signedFeed/
+    )
+  }
+})

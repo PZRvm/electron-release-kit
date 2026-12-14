@@ -53,13 +53,15 @@ export function defaultConfig() {
     releaseNotes: {
       file: 'changelogs/**/release-notes-v<version>.md',
       strict: true,
-      maxLength: 12000
+      maxLength: 12000,
+      translations: []
     },
     releaseInputs: { paths: [], ignore: [...DEFAULT_RELEASE_INPUTS_IGNORE] },
     hooks: { afterPack: '' },
     artifacts: { baseName: '', allowVersionOverride: false },
     release: {
       bodyFooter: '',
+      displayName: '',
       allowDroppedTargets: false,
       allowRaisedMinimumSystemVersion: false
     },
@@ -106,12 +108,39 @@ function merge(base, extra, path) {
   return extra
 }
 
+// 计划由另一台机器读取，语言代码会进入附件路径，必须在两端校验。
+export function validateTranslations(entries, templates = false) {
+  if (!Array.isArray(entries)) throw new Error('translations 应为数组')
+  const seen = new Set()
+  for (const item of entries) {
+    if (
+      !isPlainObject(item) ||
+      typeof item.locale !== 'string' ||
+      !/^[a-z]{2,3}(?:-[a-zA-Z0-9]{1,8})*$/.test(item.locale) ||
+      seen.has(item.locale.toLowerCase()) ||
+      typeof item.label !== 'string' ||
+      !item.label.trim() ||
+      /[<>&\r\n]/.test(item.label) ||
+      (templates && (typeof item.file !== 'string' || !item.file.includes('<version>')))
+    ) {
+      throw new Error('translations 需要唯一的 locale、纯文本 label 和带 <version> 的 file 模板')
+    }
+    seen.add(item.locale.toLowerCase())
+  }
+}
+
 function validate(config, projectDir) {
   const { releaseNotes, releaseInputs, hooks, artifacts, release, sparkle } = config
   if (!releaseNotes.file.includes('<version>')) {
     throw new Error('releaseNotes.file 必须包含 <version> 占位符')
   }
   if (!(releaseNotes.maxLength > 0)) throw new Error('releaseNotes.maxLength 应为正数')
+  validateTranslations(releaseNotes.translations, true)
+  if (releaseNotes.translations.length && (!releaseNotes.strict || sparkle.signedFeed)) {
+    throw new Error('多语言发布说明需要 strict 校验，且汇总阶段无法为 signedFeed 重签清单')
+  }
+  if (release.displayName && (!release.displayName.trim() || /[\r\n]/.test(release.displayName)))
+    throw new Error('release.displayName 需要单行名称')
   const known = TARGETS.map((target) => target.id)
   if (!Array.isArray(config.targets) || !config.targets.every((id) => known.includes(id))) {
     throw new Error(`targets 只能是 ${known.join(' / ')} 的组合`)
