@@ -1,0 +1,166 @@
+<!doctype html>
+<html lang="zh-TW">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>如何把 Electron 安裝套件發布到 GitHub Release | Electron Release Kit</title>
+    <meta
+      name="description"
+      content="Electron Release Kit 把同一版本的各平台產物彙總到一個 GitHub Release 草稿中。工作流程按發布計劃核對每個遠端檔案，全部通過後再公開。"
+    />
+    <link
+      rel="canonical"
+      href="https://pzrvm.github.io/electron-release-kit/zh-TW/electron-release/"
+    />
+    <link
+      rel="alternate"
+      hreflang="en"
+      href="https://pzrvm.github.io/electron-release-kit/electron-release/"
+    />
+    <link
+      rel="alternate"
+      hreflang="zh-CN"
+      href="https://pzrvm.github.io/electron-release-kit/zh-CN/electron-release/"
+    />
+    <link
+      rel="alternate"
+      hreflang="zh-TW"
+      href="https://pzrvm.github.io/electron-release-kit/zh-TW/electron-release/"
+    />
+    <link
+      rel="alternate"
+      hreflang="x-default"
+      href="https://pzrvm.github.io/electron-release-kit/electron-release/"
+    />
+    <link
+      rel="alternate"
+      type="text/markdown"
+      href="https://pzrvm.github.io/electron-release-kit/zh-TW/electron-release/guide.md"
+    />
+    <meta property="og:type" content="article" />
+    <meta
+      property="og:title"
+      content="如何把 Electron 安裝套件發布到 GitHub Release | Electron Release Kit"
+    />
+    <meta
+      property="og:description"
+      content="Electron Release Kit 把同一版本的各平台產物彙總到一個 GitHub Release 草稿中。工作流程按發布計劃核對每個遠端檔案，全部通過後再公開。"
+    />
+    <meta
+      property="og:url"
+      content="https://pzrvm.github.io/electron-release-kit/zh-TW/electron-release/"
+    />
+    <meta
+      property="og:image"
+      content="https://pzrvm.github.io/electron-release-kit/site/share-zh-TW.png"
+    />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="icon" href="../../site/stack.svg" />
+    <link rel="stylesheet" href="../../site/style.css" />
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "TechArticle",
+        "headline": "如何把 Electron 安裝套件發布到 GitHub Release",
+        "description": "Electron Release Kit 把同一版本的各平台產物彙總到一個 GitHub Release 草稿中。工作流程按發布計劃核對每個遠端檔案，全部通過後再公開。",
+        "inLanguage": "zh-TW",
+        "url": "https://pzrvm.github.io/electron-release-kit/zh-TW/electron-release/",
+        "image": "https://pzrvm.github.io/electron-release-kit/site/share-zh-TW.png",
+        "about": {
+          "@type": "SoftwareSourceCode",
+          "name": "Electron Release Kit",
+          "codeRepository": "https://github.com/PZRvm/electron-release-kit"
+        },
+        "citation": [
+          "https://github.com/PZRvm/electron-release-kit/blob/main/docs/zh-TW/how-it-works.md",
+          "https://pzrvm.github.io/electron-release-kit/zh-TW/#start",
+          "https://github.com/PZRvm/electron-release-kit-demo/releases/tag/v1.0.0",
+          "https://github.com/PZRvm/electron-release-kit-demo/releases/tag/v1.0.1",
+          "https://github.com/PZRvm/electron-release-kit-demo/actions/runs/48626829485"
+        ]
+      }
+    </script>
+  </head>
+  <body>
+    <header>
+      <a class="brand" href="../"
+        ><img src="../../site/stack.svg" width="45" height="42" alt="" />Electron Release Kit</a
+      >
+      <nav>
+        <a
+          hreflang="en"
+          lang="en"
+          href="https://pzrvm.github.io/electron-release-kit/electron-release/"
+          >English</a
+        ><a
+          hreflang="zh-CN"
+          lang="zh-CN"
+          href="https://pzrvm.github.io/electron-release-kit/zh-CN/electron-release/"
+          >简体中文</a
+        ><a
+          hreflang="zh-TW"
+          lang="zh-TW"
+          href="https://pzrvm.github.io/electron-release-kit/zh-TW/electron-release/"
+          aria-current="page"
+          >繁體中文</a
+        ><a class="git" href="https://github.com/PZRvm/electron-release-kit">GitHub ↗</a>
+      </nav>
+    </header>
+    <main class="guide">
+      <a href="../#guides">← 發布指南</a>
+      <h1>如何把 Electron 安裝套件發布到 GitHub Release</h1>
+      <p>
+        Electron Release Kit 把同一版本的各平台產物彙總到一個 GitHub Release
+        草稿中。工作流程按發布計劃核對每個遠端檔案，全部通過後再公開。
+      </p>
+      <h2>先預覽版本變更</h2>
+      <p>
+        在應用程式目錄執行下面的指令，選擇高於目前版本的穩定版本號。確認預覽後，去掉 --print
+        再執行一次，儲存版本號、鎖定檔和發布說明，並在發版 PR 中審核這些改動。
+      </p>
+      <pre><code class="language-bash">npx erk prepare-release --print</code></pre>
+      <h2>合併後怎麼驗收？</h2>
+      <p>
+        對照 package.json 核對標籤，按目標架構檢查安裝套件和更新源。下載 SHA256SUMS.txt
+        和相應檔案，逐項核對摘要。只看到 Windows 安裝套件還不夠，已安裝的用戶端還需要 latest.yml。
+      </p>
+      <h2>為什麼工作流程跳過了發布？</h2>
+      <p>
+        先檢查 PR
+        是否已合併、來源分支是否符合設定、版本檢查是否通過。標籤已有公開版本時可能跳過。先查看草稿和記錄，再決定是否需要改版本。
+      </p>
+      <ul>
+        <li>
+          <a
+            href="https://github.com/PZRvm/electron-release-kit/blob/main/docs/zh-TW/how-it-works.md"
+            >專案文件</a
+          >
+        </li>
+        <li><a href="https://pzrvm.github.io/electron-release-kit/zh-TW/#start">快速接入</a></li>
+        <li>
+          <a href="https://github.com/PZRvm/electron-release-kit-demo/releases/tag/v1.0.0"
+            >範例應用程式版本 v1.0.0</a
+          >
+        </li>
+        <li>
+          <a href="https://github.com/PZRvm/electron-release-kit-demo/releases/tag/v1.0.1"
+            >範例應用程式版本 v1.0.1</a
+          >
+        </li>
+        <li>
+          <a href="https://github.com/PZRvm/electron-release-kit-demo/actions/runs/48626829485"
+            >發布紀錄</a
+          >
+        </li>
+      </ul>
+      <h2>相關指南</h2>
+      <a href="https://pzrvm.github.io/electron-release-kit/zh-TW/electron-github-actions/"
+        >用 GitHub Actions 自動發布 Electron 應用程式</a
+      >
+    </main>
+    <footer>
+      <strong>Electron Release Kit · MIT</strong>
+      <nav><a href="guide.md">Markdown</a><a href="../#start">快速接入</a></nav>
+    </footer>
+  </body>
+</html>

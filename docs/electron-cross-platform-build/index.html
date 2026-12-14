@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>
+      Build Electron for macOS, Windows and Linux by architecture | Electron Release Kit
+    </title>
+    <meta
+      name="description"
+      content="The default targets are macOS arm64, macOS x64 and Windows x64. A targets array replaces those defaults. Select exactly the installer combinations your app supports."
+    />
+    <link
+      rel="canonical"
+      href="https://pzrvm.github.io/electron-release-kit/electron-cross-platform-build/"
+    />
+    <link
+      rel="alternate"
+      hreflang="en"
+      href="https://pzrvm.github.io/electron-release-kit/electron-cross-platform-build/"
+    />
+    <link
+      rel="alternate"
+      hreflang="zh-CN"
+      href="https://pzrvm.github.io/electron-release-kit/zh-CN/electron-cross-platform-build/"
+    />
+    <link
+      rel="alternate"
+      hreflang="zh-TW"
+      href="https://pzrvm.github.io/electron-release-kit/zh-TW/electron-cross-platform-build/"
+    />
+    <link
+      rel="alternate"
+      hreflang="x-default"
+      href="https://pzrvm.github.io/electron-release-kit/electron-cross-platform-build/"
+    />
+    <link
+      rel="alternate"
+      type="text/markdown"
+      href="https://pzrvm.github.io/electron-release-kit/electron-cross-platform-build/guide.md"
+    />
+    <meta property="og:type" content="article" />
+    <meta
+      property="og:title"
+      content="Build Electron for macOS, Windows and Linux by architecture | Electron Release Kit"
+    />
+    <meta
+      property="og:description"
+      content="The default targets are macOS arm64, macOS x64 and Windows x64. A targets array replaces those defaults. Select exactly the installer combinations your app supports."
+    />
+    <meta
+      property="og:url"
+      content="https://pzrvm.github.io/electron-release-kit/electron-cross-platform-build/"
+    />
+    <meta
+      property="og:image"
+      content="https://pzrvm.github.io/electron-release-kit/site/share-en.png"
+    />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="icon" href="../site/stack.svg" />
+    <link rel="stylesheet" href="../site/style.css" />
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "TechArticle",
+        "headline": "Build Electron for macOS, Windows and Linux by architecture",
+        "description": "The default targets are macOS arm64, macOS x64 and Windows x64. A targets array replaces those defaults. Select exactly the installer combinations your app supports.",
+        "inLanguage": "en",
+        "url": "https://pzrvm.github.io/electron-release-kit/electron-cross-platform-build/",
+        "image": "https://pzrvm.github.io/electron-release-kit/site/share-en.png",
+        "about": {
+          "@type": "SoftwareSourceCode",
+          "name": "Electron Release Kit",
+          "codeRepository": "https://github.com/PZRvm/electron-release-kit"
+        },
+        "citation": [
+          "https://github.com/PZRvm/electron-release-kit/blob/main/docs/en/configuration.md",
+          "https://pzrvm.github.io/electron-release-kit/#start"
+        ]
+      }
+    </script>
+  </head>
+  <body>
+    <header>
+      <a class="brand" href="../"
+        ><img src="../site/stack.svg" width="45" height="42" alt="" />Electron Release Kit</a
+      >
+      <nav>
+        <a
+          hreflang="en"
+          lang="en"
+          href="https://pzrvm.github.io/electron-release-kit/electron-cross-platform-build/"
+          aria-current="page"
+          >English</a
+        ><a
+          hreflang="zh-CN"
+          lang="zh-CN"
+          href="https://pzrvm.github.io/electron-release-kit/zh-CN/electron-cross-platform-build/"
+          >简体中文</a
+        ><a
+          hreflang="zh-TW"
+          lang="zh-TW"
+          href="https://pzrvm.github.io/electron-release-kit/zh-TW/electron-cross-platform-build/"
+          >繁體中文</a
+        ><a class="git" href="https://github.com/PZRvm/electron-release-kit">GitHub ↗</a>
+      </nav>
+    </header>
+    <main class="guide">
+      <a href="../#guides">← Release guides</a>
+      <h1>Build Electron for macOS, Windows and Linux by architecture</h1>
+      <p>
+        The default targets are macOS arm64, macOS x64 and Windows x64. A targets array replaces
+        those defaults. Select exactly the installer combinations your app supports.
+      </p>
+      <h2>Choose a build matrix</h2>
+      <p>
+        For a new app, place this JSON in release-kit.config.json. It selects Apple silicon, two
+        Windows architectures and Linux x64. Add mac-x64 if you also ship an Intel Mac build.
+      </p>
+      <pre><code class="language-json">{ &quot;targets&quot;: [&quot;mac-arm64&quot;, &quot;win-x64&quot;, &quot;win-arm64&quot;, &quot;linux-x64&quot;] }</code></pre>
+      <h2>Why does Windows ARM need a newer updater?</h2>
+      <p>
+        Use electron-updater 6.6.4 or later with win-arm64. Older versions can select the x64
+        installer on ARM devices. Verify both installers and their entries in the shared latest.yml.
+      </p>
+      <h2>Can I drop an architecture later?</h2>
+      <p>
+        The kit checks the previous public version and blocks an accidental removal. Review existing
+        users and the update feed before enabling allowDroppedTargets. Test an upgrade from the last
+        supported version.
+      </p>
+      <ul>
+        <li>
+          <a href="https://github.com/PZRvm/electron-release-kit/blob/main/docs/en/configuration.md"
+            >Project documentation</a
+          >
+        </li>
+        <li><a href="https://pzrvm.github.io/electron-release-kit/#start">Quickstart</a></li>
+      </ul>
+      <h2>Related guide</h2>
+      <a href="https://pzrvm.github.io/electron-release-kit/electron-builder-release/"
+        >Publish a scoped electron-builder app</a
+      >
+    </main>
+    <footer>
+      <strong>Electron Release Kit · MIT</strong>
+      <nav><a href="guide.md">Markdown</a><a href="../#start">Quickstart</a></nav>
+    </footer>
+  </body>
+</html>

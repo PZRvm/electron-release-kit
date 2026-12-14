@@ -1,0 +1,442 @@
+[
+  {
+    "slug": "electron-release",
+    "doc": "how-it-works",
+    "next": "electron-github-actions",
+    "syntax": "bash",
+    "code": "npx erk prepare-release --print",
+    "en": {
+      "title": "How to publish an Electron release on GitHub",
+      "summary": "Electron Release Kit collects the packages for a version into one draft GitHub Release. It checks each uploaded file against the release plan before making the release public.",
+      "step": "Preview a version change",
+      "instructions": "From the app directory, preview the release wizard below. Pick a stable version above the current one. Run again without --print to save the version, lockfile and release notes. Review those changes in the release PR.",
+      "questions": [
+        {
+          "q": "What should I check after the merge?",
+          "a": "Compare the tag with package.json. Look for the installer and update feed for each selected architecture. Download SHA256SUMS.txt alongside the files and verify the downloads. A Windows installer alone does not provide the latest.yml used by existing clients."
+        },
+        {
+          "q": "Why did the job skip publication?",
+          "a": "Check the merged PR, the configured source branch and the version gate first. An already published tag can cause a skip. Inspect any existing draft and the workflow log before changing the version again."
+        }
+      ]
+    },
+    "zh-CN": {
+      "title": "如何把 Electron 安装包发布到 GitHub Release",
+      "summary": "Electron Release Kit 把同一版本的各平台产物汇总到一个 GitHub Release 草稿中。工作流按发布计划核对每个远端文件，全部通过后再公开。",
+      "step": "先预览版本变更",
+      "instructions": "在应用目录运行下面的命令，选择高于当前版本的稳定版本号。确认预览后，去掉 --print 再运行一次，保存版本号、锁文件和发布说明，并在发版 PR 中审核这些改动。",
+      "questions": [
+        {
+          "q": "合并后怎么验收？",
+          "a": "对照 package.json 核对标签，按目标架构检查安装包和更新源。下载 SHA256SUMS.txt 和相应文件，逐项核对摘要。只看到 Windows 安装包还不够，已安装的客户端还需要 latest.yml。"
+        },
+        {
+          "q": "为什么工作流跳过了发布？",
+          "a": "先检查 PR 是否已合并、来源分支是否符合配置、版本检查是否通过。标签已有公开版本时可能跳过。先查看草稿和日志，再决定是否需要改版本。"
+        }
+      ]
+    },
+    "zh-TW": {
+      "title": "如何把 Electron 安裝套件發布到 GitHub Release",
+      "summary": "Electron Release Kit 把同一版本的各平台產物彙總到一個 GitHub Release 草稿中。工作流程按發布計劃核對每個遠端檔案，全部通過後再公開。",
+      "step": "先預覽版本變更",
+      "instructions": "在應用程式目錄執行下面的指令，選擇高於目前版本的穩定版本號。確認預覽後，去掉 --print 再執行一次，儲存版本號、鎖定檔和發布說明，並在發版 PR 中審核這些改動。",
+      "questions": [
+        {
+          "q": "合併後怎麼驗收？",
+          "a": "對照 package.json 核對標籤，按目標架構檢查安裝套件和更新源。下載 SHA256SUMS.txt 和相應檔案，逐項核對摘要。只看到 Windows 安裝套件還不夠，已安裝的用戶端還需要 latest.yml。"
+        },
+        {
+          "q": "為什麼工作流程跳過了發布？",
+          "a": "先檢查 PR 是否已合併、來源分支是否符合設定、版本檢查是否通過。標籤已有公開版本時可能跳過。先查看草稿和記錄，再決定是否需要改版本。"
+        }
+      ]
+    }
+  },
+  {
+    "slug": "electron-auto-update",
+    "doc": "how-it-works",
+    "next": "electron-updater-alternatives",
+    "syntax": "bash",
+    "code": "gh release view v1.0.1 --repo PZRvm/electron-release-kit-demo --json assets --jq '.assets[].name'",
+    "en": {
+      "title": "How Electron apps find updates on three platforms",
+      "summary": "The running app needs a matching update feed and a downloadable package. Electron Release Kit generates Sparkle appcasts on macOS and electron-updater manifests on Windows and Linux.",
+      "step": "Inspect real update assets",
+      "instructions": "List the public demo files with GitHub CLI. This example ships macOS only. Match appcast-arm64.xml to the ARM ZIP and appcast-x64.xml to the Intel ZIP. The DMG is for installation.",
+      "questions": [
+        {
+          "q": "Which manifest belongs to my app?",
+          "a": "Windows uses latest.yml for NSIS. Linux x64 reads latest-linux.yml and Linux arm64 reads latest-linux-arm64.yml. Check the repository in resources/app-update.yml inside the packaged Windows or Linux app."
+        },
+        {
+          "q": "How do I test an upgrade?",
+          "a": "Install the previous public build on a test machine. Trigger the update, relaunch and confirm the new version. If no update appears, compare the installed version, feed URL and architecture before rebuilding."
+        }
+      ]
+    },
+    "zh-CN": {
+      "title": "Electron 自动更新怎样找到正确的安装包？",
+      "summary": "已安装的应用需要匹配的更新清单和可下载的更新包。Electron Release Kit 在 macOS 生成 Sparkle 的 appcast，在 Windows 和 Linux 生成 electron-updater 所需的清单。",
+      "step": "检查真实更新附件",
+      "instructions": "用 GitHub CLI 列出示例项目的公开附件。这个示例只发 macOS。将 appcast-arm64.xml 对应到 ARM 更新 ZIP，将 appcast-x64.xml 对应到 Intel 更新 ZIP。DMG 用于安装。",
+      "questions": [
+        {
+          "q": "其他平台读取哪一份清单？",
+          "a": "Windows 的 NSIS 安装包使用 latest.yml。Linux x64 读取 latest-linux.yml，Linux arm64 读取 latest-linux-arm64.yml。在 Windows 或 Linux 成品中检查 resources/app-update.yml 指向的仓库。"
+        },
+        {
+          "q": "怎样确认升级成功？",
+          "a": "在测试机安装上一个公开版本，触发更新，重启后核对应用版本。若没有发现更新，先比对已安装版本、更新源地址和架构，再决定是否重新打包。"
+        }
+      ]
+    },
+    "zh-TW": {
+      "title": "Electron 自動更新怎樣找到正確的安裝套件？",
+      "summary": "已安裝的應用程式需要相符的更新清單和可下載的更新套件。Electron Release Kit 在 macOS 產生 Sparkle 的 appcast，在 Windows 和 Linux 產生 electron-updater 所需的清單。",
+      "step": "檢查真實更新附件",
+      "instructions": "用 GitHub CLI 列出範例專案的公開附件。這個範例只發 macOS。將 appcast-arm64.xml 對應到 ARM 更新 ZIP，將 appcast-x64.xml 對應到 Intel 更新 ZIP。DMG 用於安裝。",
+      "questions": [
+        {
+          "q": "其他平台讀取哪一份清單？",
+          "a": "Windows 的 NSIS 安裝套件使用 latest.yml。Linux x64 讀取 latest-linux.yml，Linux arm64 讀取 latest-linux-arm64.yml。在 Windows 或 Linux 成品中檢查 resources/app-update.yml 指向的儲存庫。"
+        },
+        {
+          "q": "怎樣確認升級成功？",
+          "a": "在測試機安裝上一個公開版本，觸發更新，重新啟動後核對應用程式版本。若沒有發現更新，先比對已安裝版本、更新來源網址和架構，再決定是否重新打包。"
+        }
+      ]
+    }
+  },
+  {
+    "slug": "electron-sparkle",
+    "doc": "api",
+    "next": "macos-auto-update-without-certificate",
+    "syntax": "js",
+    "code": "import { app } from 'electron'\nimport { initSparkle } from 'electron-release-kit/main'\n\napp.whenReady().then(() => {\n  const sparkle = initSparkle()\n  if (sparkle.available) sparkle.checkForUpdates()\n})",
+    "en": {
+      "title": "Connect Sparkle to the Electron main process",
+      "summary": "Electron Release Kit embeds the native Sparkle bridge while packaging a macOS app. Initialize it in the main process after Electron is ready.",
+      "step": "Check once at startup",
+      "instructions": "This small example triggers a manual check on startup. For a menu command, keep the returned object and call checkForUpdates from the click handler. An unbundled main process needs the kit in production dependencies.",
+      "questions": [
+        {
+          "q": "Why is available false?",
+          "a": "In development with electron . or on a different OS, the bridge is unavailable by design. Test the installed macOS build and confirm that the packaging hook ran."
+        },
+        {
+          "q": "Why does the app stay open during installation?",
+          "a": "Inspect before-quit handlers that cancel every exit. Allow the installer to quit the app and keep cleanup synchronous when the bridge emits will-install."
+        }
+      ]
+    },
+    "zh-CN": {
+      "title": "在 Electron 主进程接入 Sparkle 原生更新",
+      "summary": "Electron Release Kit 在打包 macOS 应用时嵌入 Sparkle 原生桥。在 Electron 就绪后，从主进程初始化更新功能。",
+      "step": "启动时检查一次",
+      "instructions": "下面的示例在启动时发起一次检查。若希望用户从菜单触发，请保留返回的对象，在菜单点击事件中调用 checkForUpdates。主进程没有经过打包器处理时，把工具包安装到生产依赖。",
+      "questions": [
+        {
+          "q": "为什么 available 是 false？",
+          "a": "在 electron . 开发模式或其他操作系统中，原生桥默认不可用。请用安装后的 macOS 版本测试，确认构建时确实执行了打包钩子。"
+        },
+        {
+          "q": "安装更新时应用为什么不退出？",
+          "a": "检查 before-quit 监听器是否取消了所有退出请求。允许安装器退出应用，在收到 will-install 事件时只做同步清理。"
+        }
+      ]
+    },
+    "zh-TW": {
+      "title": "在 Electron 主程序接入 Sparkle 原生更新",
+      "summary": "Electron Release Kit 在打包 macOS 應用程式時嵌入 Sparkle 原生橋。在 Electron 就緒後，從主程序初始化更新功能。",
+      "step": "啟動時檢查一次",
+      "instructions": "下面的範例在啟動時發起一次檢查。若希望使用者從選單觸發，請保留回傳的物件，在選單點選事件中呼叫 checkForUpdates。主程序沒有經過打包工具處理時，把工具包安裝到正式環境相依套件。",
+      "questions": [
+        {
+          "q": "為什麼 available 是 false？",
+          "a": "在 electron . 開發模式或其他作業系統中，原生橋預設不可用。請用安裝後的 macOS 版本測試，確認建置時確實執行了打包鉤子。"
+        },
+        {
+          "q": "安裝更新時應用程式為什麼不退出？",
+          "a": "檢查 before-quit 監聽器是否取消了所有退出請求。允許安裝器退出應用程式，在收到 will-install 事件時只做同步清理。"
+        }
+      ]
+    }
+  },
+  {
+    "slug": "electron-github-actions",
+    "doc": "configuration",
+    "next": "electron-release",
+    "syntax": "bash",
+    "code": "npx erk init --print --branch main --head-branch dev \\\n  --working-directory apps/desktop --build-command \"npm run build\"",
+    "en": {
+      "title": "Automate Electron releases with GitHub Actions",
+      "summary": "Use a small caller workflow in the app repository. It delegates builds and publication to the reusable Electron Release Kit workflow after a qualifying pull request merges.",
+      "step": "Preview a monorepo workflow",
+      "instructions": "Install the kit first. This preview targets apps/desktop and accepts merges from dev into main. For a root-level app omit --working-directory. Remove --print to create .github/workflows/release.yml.",
+      "questions": [
+        {
+          "q": "Can I test without publishing?",
+          "a": "Set dry-run to true in the caller job’s with block. The job builds and verifies assets without creating a tag or GitHub Release. Keep the merged-PR and same-repository guards intact."
+        },
+        {
+          "q": "What changes after an npm upgrade?",
+          "a": "Compare npm ls electron-release-kit with the version in uses. The generated workflow pins a release tag. Update the reference alongside the app dependency and check the build log for a capability mismatch."
+        }
+      ]
+    },
+    "zh-CN": {
+      "title": "用 GitHub Actions 自动发布 Electron 应用",
+      "summary": "在应用仓库中保留一份简短的入口工作流。符合条件的 PR 合并后，它调用 Electron Release Kit 的可复用工作流，完成打包与发布。",
+      "step": "预览多项目仓库的工作流",
+      "instructions": "先安装工具包。示例指定应用目录 apps/desktop，只接受从 dev 合并到 main 的 PR。应用在根目录时省略 --working-directory。去掉 --print 可生成 .github/workflows/release.yml。",
+      "questions": [
+        {
+          "q": "可以只演练不发布吗？",
+          "a": "在调用任务的 with 中设置 dry-run 为 true。它会构建并校验附件，不创建标签或 GitHub Release。保留检查 PR 已合并、来源仓库相同的条件。"
+        },
+        {
+          "q": "更新 npm 包后要改哪里？",
+          "a": "用 npm ls electron-release-kit 查看安装版本，与 uses 中的标签比对。生成的工作流默认固定版本，升级依赖时同步调整标签，若失败则检查日志中的能力不匹配提示。"
+        }
+      ]
+    },
+    "zh-TW": {
+      "title": "用 GitHub Actions 自動發布 Electron 應用程式",
+      "summary": "在應用程式儲存庫中保留一份簡短的入口工作流程。符合條件的 PR 合併後，它呼叫 Electron Release Kit 的可重複使用工作流程，完成打包與發布。",
+      "step": "預覽多專案儲存庫的工作流程",
+      "instructions": "先安裝工具包。範例指定應用程式目錄 apps/desktop，只接受從 dev 合併到 main 的 PR。應用程式在根目錄時省略 --working-directory。去掉 --print 可產生 .github/workflows/release.yml。",
+      "questions": [
+        {
+          "q": "可以只演練不發布嗎？",
+          "a": "在呼叫任務的 with 中設定 dry-run 為 true。它會建置並驗證附件，不建立標籤或 GitHub Release。保留檢查 PR 已合併、來源儲存庫相同的條件。"
+        },
+        {
+          "q": "更新 npm 套件後要改哪裡？",
+          "a": "用 npm ls electron-release-kit 查看安裝版本，與 uses 中的標籤比對。產生的工作流程預設固定版本，升級相依套件時同步調整標籤，若失敗則檢查記錄中的能力不相符提示。"
+        }
+      ]
+    }
+  },
+  {
+    "slug": "macos-auto-update-without-certificate",
+    "doc": "faq",
+    "next": "electron-sparkle",
+    "syntax": "bash",
+    "code": "npx erk keys check",
+    "en": {
+      "title": "Can Electron update on macOS without an Apple Developer certificate?",
+      "summary": "Yes, for an app that already embeds Sparkle and trusts your EdDSA public key. This verifies subsequent update archives. It does not provide Apple notarization or remove Gatekeeper checks.",
+      "step": "Check your signing setup",
+      "instructions": "On a trusted local Mac with SPARKLE_PUBLIC_ED_KEY and SPARKLE_PRIVATE_KEY already set, run the key check. In GitHub Actions store the public value as a variable and the private value as a secret. Keep an offline backup.",
+      "questions": [
+        {
+          "q": "What happens to existing installations?",
+          "a": "An older build with no Sparkle bridge cannot use this path on its own. Users must first install a compatible build manually. Keep the key pair stable so installed apps can verify future archives."
+        },
+        {
+          "q": "How can I verify the demo?",
+          "a": "Inspect the ZIP signature recorded in the appcast and the ZIP in v1.0.1. On a test Mac with the v1.0.0 demo installed, choose Check for Updates. Confirm the version after restart. Follow your organization’s first-install policy."
+        }
+      ]
+    },
+    "zh-CN": {
+      "title": "Electron 在 macOS 上自动更新需要 Apple 开发者证书吗？",
+      "summary": "使用 Sparkle 验证更新包时，无需 Apple 开发者证书。已安装的应用必须包含 Sparkle 并信任你的 EdDSA 公钥。更新签名不能代替 Apple 公证，也不会取消 Gatekeeper 检查。",
+      "step": "检查签名配置",
+      "instructions": "在可信的本地 Mac 上设置好 SPARKLE_PUBLIC_ED_KEY 和 SPARKLE_PRIVATE_KEY 后，运行以下命令核对密钥。GitHub Actions 中将公钥存为变量、私钥存为机密，并离线备份。",
+      "questions": [
+        {
+          "q": "已经安装旧版本的用户怎么办？",
+          "a": "没有集成 Sparkle 的旧版无法自行使用此更新方式。用户需要先手动安装一个兼容版本。后续沿用同一对密钥，已安装的客户端才能验证更新包。"
+        },
+        {
+          "q": "怎样验证示例？",
+          "a": "查看 v1.0.1 的 appcast 中的签名和对应 ZIP。在已安装示例 v1.0.0 的测试 Mac 上点击检查更新，重启后确认版本。首次安装请遵守所在组织的安全要求。"
+        }
+      ]
+    },
+    "zh-TW": {
+      "title": "Electron 在 macOS 上自動更新需要 Apple 開發者憑證嗎？",
+      "summary": "使用 Sparkle 驗證更新套件時，無需 Apple 開發者憑證。已安裝的應用程式必須包含 Sparkle 並信任你的 EdDSA 公鑰。更新簽章不能代替 Apple 公證，也不會取消 Gatekeeper 檢查。",
+      "step": "檢查簽章設定",
+      "instructions": "在可信的本地 Mac 上設定好 SPARKLE_PUBLIC_ED_KEY 和 SPARKLE_PRIVATE_KEY 後，執行以下指令核對金鑰。GitHub Actions 中將公鑰存為變數、私鑰存為機密，並離線備份。",
+      "questions": [
+        {
+          "q": "已經安裝舊版本的使用者怎麼辦？",
+          "a": "沒有整合 Sparkle 的舊版無法自行使用此更新方式。使用者需要先手動安裝一個兼容版本。後續沿用同一對金鑰，已安裝的用戶端才能驗證更新套件。"
+        },
+        {
+          "q": "怎樣驗證範例？",
+          "a": "查看 v1.0.1 的 appcast 中的簽章和對應 ZIP。在已安裝範例 v1.0.0 的測試 Mac 上點選檢查更新，重新啟動後確認版本。首次安裝請遵守所在組織的安全要求。"
+        }
+      ]
+    }
+  },
+  {
+    "slug": "electron-builder-release",
+    "doc": "configuration",
+    "next": "electron-github-actions",
+    "syntax": "json",
+    "code": "{ \"artifacts\": { \"baseName\": \"acme-desktop\" } }",
+    "en": {
+      "title": "Publish a scoped electron-builder app",
+      "summary": "Keep the npm package name and choose a filename prefix for installers. Electron Release Kit reads artifacts.baseName from release-kit.config.json in the app directory.",
+      "step": "Map a scoped name to files",
+      "instructions": "For a package named @acme/desktop, save the JSON below beside package.json. The slash belongs in the package name but cannot be part of a single filename.",
+      "questions": [
+        {
+          "q": "Where should the publisher be configured?",
+          "a": "Check the publish section of electron-builder or the repository field of package.json. The shipped updater must point at the same public repository that receives the release."
+        },
+        {
+          "q": "What if my app already uses afterPack?",
+          "a": "When you run erk build, it chains the original hook. For direct electron-builder calls, use the kit hook and set hooks.afterPack for your existing script. Avoid registering the same hook twice."
+        }
+      ]
+    },
+    "zh-CN": {
+      "title": "electron-builder 如何发布带作用域的 npm 包？",
+      "summary": "保留 npm 包名，另给安装包指定文件名前缀。Electron Release Kit 从应用目录的 release-kit.config.json 读取 artifacts.baseName。",
+      "step": "给带作用域的包名指定文件名",
+      "instructions": "假设包名为 @acme/desktop，将下面的 JSON 保存到 package.json 旁边的 release-kit.config.json。包名中的斜杠不能直接用于单个文件名。",
+      "questions": [
+        {
+          "q": "发布仓库应该在哪里配置？",
+          "a": "检查 electron-builder 的 publish 配置或 package.json 的 repository 字段。应用内更新器必须指向接收发布产物的同一个公开仓库。"
+        },
+        {
+          "q": "项目已有 afterPack 怎么办？",
+          "a": "运行 erk build 时会自动串接原有钩子。直接调用 electron-builder 时，使用工具包的钩子，并在 hooks.afterPack 指向原脚本。避免重复注册同一钩子。"
+        }
+      ]
+    },
+    "zh-TW": {
+      "title": "electron-builder 如何發布帶作用域的 npm 套件？",
+      "summary": "保留 npm 套件名，另給安裝套件指定檔名前綴。Electron Release Kit 從應用程式目錄的 release-kit.config.json 讀取 artifacts.baseName。",
+      "step": "給帶作用域的包名指定檔名",
+      "instructions": "假設包名為 @acme/desktop，將下面的 JSON 儲存到 package.json 旁邊的 release-kit.config.json。包名中的斜線不能直接用於單個檔名。",
+      "questions": [
+        {
+          "q": "發布儲存庫應該在哪裡設定？",
+          "a": "檢查 electron-builder 的 publish 設定或 package.json 的 repository 欄位。應用程式內更新器必須指向接收發布產物的同一個公開儲存庫。"
+        },
+        {
+          "q": "專案已有 afterPack 怎麼辦？",
+          "a": "執行 erk build 時會自動串接原有鉤子。直接呼叫 electron-builder 時，使用工具包的鉤子，並在 hooks.afterPack 指向原指令碼。避免重複註冊同一鉤子。"
+        }
+      ]
+    }
+  },
+  {
+    "slug": "electron-updater-alternatives",
+    "doc": "how-it-works",
+    "next": "electron-auto-update",
+    "syntax": "js",
+    "code": "if (process.platform === 'darwin') {\n  const { initSparkle } = require('electron-release-kit/main')\n  const updater = initSparkle()\n  if (updater.available) updater.checkForUpdates()\n} else {\n  require('electron-updater').autoUpdater.checkForUpdatesAndNotify()\n}",
+    "en": {
+      "title": "Sparkle or electron-updater for Electron?",
+      "summary": "Sparkle is a macOS updater. electron-updater supports multiple platforms. Electron Release Kit combines Sparkle on macOS with electron-updater on Windows and Linux and coordinates their release assets.",
+      "step": "Route checks by platform",
+      "instructions": "Run this CommonJS example in the packaged main process after app.whenReady(), with both dependencies installed. If your existing updater already schedules checks, remove the duplicate trigger.",
+      "questions": [
+        {
+          "q": "When should I keep electron-updater?",
+          "a": "If your signed macOS workflow and update feed already work, staying on one API can simplify maintenance. Choose Sparkle when you need its native macOS experience and EdDSA update verification."
+        },
+        {
+          "q": "Can I switch by changing the server feed?",
+          "a": "No. A Sparkle appcast and an electron-updater manifest are different formats. Plan a transition build that delivers the new client to existing users, or document a manual installation."
+        }
+      ]
+    },
+    "zh-CN": {
+      "title": "Electron 自动更新选 Sparkle 还是 electron-updater？",
+      "summary": "Sparkle 面向 macOS，electron-updater 支持多个平台。Electron Release Kit 在 macOS 集成 Sparkle，在 Windows 和 Linux 沿用 electron-updater，并统一发布各平台的更新文件。",
+      "step": "按操作系统分配更新检查",
+      "instructions": "在打包后的主进程等待 app.whenReady() 完成，再运行下面的 CommonJS 代码。需要安装两个依赖。已有定时检查时避免重复触发。",
+      "questions": [
+        {
+          "q": "什么时候保留 electron-updater？",
+          "a": "如果现有的 macOS 签名和更新源运行稳定，保留统一的 API 可以降低维护成本。需要原生 macOS 更新体验及 EdDSA 更新包验证时，可以选择 Sparkle。"
+        },
+        {
+          "q": "只改服务端更新源就能切换吗？",
+          "a": "不能。Sparkle 的 appcast 与 electron-updater 的清单格式不同。需要规划过渡版本，将新更新模块交付给旧用户，或提供手动安装说明。"
+        }
+      ]
+    },
+    "zh-TW": {
+      "title": "Electron 自動更新選 Sparkle 還是 electron-updater？",
+      "summary": "Sparkle 面向 macOS，electron-updater 支援多個平台。Electron Release Kit 在 macOS 整合 Sparkle，在 Windows 和 Linux 沿用 electron-updater，並統一發布各平台的更新檔案。",
+      "step": "按作業系統分配更新檢查",
+      "instructions": "在打包後的主程序等待 app.whenReady() 完成，再執行下面的 CommonJS 程式碼。需要安裝兩個依賴。已有定時檢查時避免重複觸發。",
+      "questions": [
+        {
+          "q": "什麼時候保留 electron-updater？",
+          "a": "如果現有的 macOS 簽章和更新源執行穩定，保留統一的 API 可以降低維護成本。需要原生 macOS 更新體驗及 EdDSA 更新套件驗證時，可以選擇 Sparkle。"
+        },
+        {
+          "q": "只改服務端更新源就能切換嗎？",
+          "a": "不能。Sparkle 的 appcast 與 electron-updater 的清單格式不同。需要規劃過渡版本，將新更新模塊交付給舊使用者，或提供手動安裝說明。"
+        }
+      ]
+    }
+  },
+  {
+    "slug": "electron-cross-platform-build",
+    "doc": "configuration",
+    "next": "electron-builder-release",
+    "syntax": "json",
+    "code": "{ \"targets\": [\"mac-arm64\", \"win-x64\", \"win-arm64\", \"linux-x64\"] }",
+    "en": {
+      "title": "Build Electron for macOS, Windows and Linux by architecture",
+      "summary": "The default targets are macOS arm64, macOS x64 and Windows x64. A targets array replaces those defaults. Select exactly the installer combinations your app supports.",
+      "step": "Choose a build matrix",
+      "instructions": "For a new app, place this JSON in release-kit.config.json. It selects Apple silicon, two Windows architectures and Linux x64. Add mac-x64 if you also ship an Intel Mac build.",
+      "questions": [
+        {
+          "q": "Why does Windows ARM need a newer updater?",
+          "a": "Use electron-updater 6.6.4 or later with win-arm64. Older versions can select the x64 installer on ARM devices. Verify both installers and their entries in the shared latest.yml."
+        },
+        {
+          "q": "Can I drop an architecture later?",
+          "a": "The kit checks the previous public version and blocks an accidental removal. Review existing users and the update feed before enabling allowDroppedTargets. Test an upgrade from the last supported version."
+        }
+      ]
+    },
+    "zh-CN": {
+      "title": "按架构打包 Electron 的 macOS、Windows 和 Linux 版本",
+      "summary": "默认目标包括 macOS arm64、macOS x64 和 Windows x64。指定 targets 会替换默认列表，请列出应用实际支持的全部平台与架构。",
+      "step": "选择构建矩阵",
+      "instructions": "新应用可将以下 JSON 写入 release-kit.config.json。它选择 Apple 芯片、两种 Windows 架构以及 Linux x64。需要 Intel Mac 时再加入 mac-x64。",
+      "questions": [
+        {
+          "q": "为什么 Windows ARM 需要新版更新器？",
+          "a": "发布 win-arm64 时使用 electron-updater 6.6.4 或以上版本。较早的版本可能在 ARM 设备上选错 x64 安装包。请核对两个安装包和共用的 latest.yml 条目。"
+        },
+        {
+          "q": "以后能停发某个架构吗？",
+          "a": "工具包会比较上一公开版本，默认阻止意外停发。启用 allowDroppedTargets 前先确认旧用户和更新源的安排，并从最后一个支持该架构的版本测试升级。"
+        }
+      ]
+    },
+    "zh-TW": {
+      "title": "按架構打包 Electron 的 macOS、Windows 和 Linux 版本",
+      "summary": "預設目標包括 macOS arm64、macOS x64 和 Windows x64。指定 targets 會替換預設清單，請列出應用程式實際支援的全部平台與架構。",
+      "step": "選擇建置矩陣",
+      "instructions": "新應用程式可將以下 JSON 寫入 release-kit.config.json。它選擇 Apple 晶片、兩種 Windows 架構以及 Linux x64。需要 Intel Mac 時再加入 mac-x64。",
+      "questions": [
+        {
+          "q": "為什麼 Windows ARM 需要新版更新器？",
+          "a": "發布 win-arm64 時使用 electron-updater 6.6.4 或以上版本。較早的版本可能在 ARM 裝置上選錯 x64 安裝套件。請核對兩個安裝套件和共用的 latest.yml 條目。"
+        },
+        {
+          "q": "以後能停發某個架構嗎？",
+          "a": "工具包會比較上一公開版本，預設阻止意外停發。啟用 allowDroppedTargets 前先確認舊使用者和更新源的安排，並從最後一個支援該架構的版本測試升級。"
+        }
+      ]
+    }
+  }
+]

@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="zh-TW">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Electron 在 macOS 上自動更新需要 Apple 開發者憑證嗎？ | Electron Release Kit</title>
+    <meta
+      name="description"
+      content="使用 Sparkle 驗證更新套件時，無需 Apple 開發者憑證。已安裝的應用程式必須包含 Sparkle 並信任你的 EdDSA 公鑰。更新簽章不能代替 Apple 公證，也不會取消 Gatekeeper 檢查。"
+    />
+    <link
+      rel="canonical"
+      href="https://pzrvm.github.io/electron-release-kit/zh-TW/macos-auto-update-without-certificate/"
+    />
+    <link
+      rel="alternate"
+      hreflang="en"
+      href="https://pzrvm.github.io/electron-release-kit/macos-auto-update-without-certificate/"
+    />
+    <link
+      rel="alternate"
+      hreflang="zh-CN"
+      href="https://pzrvm.github.io/electron-release-kit/zh-CN/macos-auto-update-without-certificate/"
+    />
+    <link
+      rel="alternate"
+      hreflang="zh-TW"
+      href="https://pzrvm.github.io/electron-release-kit/zh-TW/macos-auto-update-without-certificate/"
+    />
+    <link
+      rel="alternate"
+      hreflang="x-default"
+      href="https://pzrvm.github.io/electron-release-kit/macos-auto-update-without-certificate/"
+    />
+    <link
+      rel="alternate"
+      type="text/markdown"
+      href="https://pzrvm.github.io/electron-release-kit/zh-TW/macos-auto-update-without-certificate/guide.md"
+    />
+    <meta property="og:type" content="article" />
+    <meta
+      property="og:title"
+      content="Electron 在 macOS 上自動更新需要 Apple 開發者憑證嗎？ | Electron Release Kit"
+    />
+    <meta
+      property="og:description"
+      content="使用 Sparkle 驗證更新套件時，無需 Apple 開發者憑證。已安裝的應用程式必須包含 Sparkle 並信任你的 EdDSA 公鑰。更新簽章不能代替 Apple 公證，也不會取消 Gatekeeper 檢查。"
+    />
+    <meta
+      property="og:url"
+      content="https://pzrvm.github.io/electron-release-kit/zh-TW/macos-auto-update-without-certificate/"
+    />
+    <meta
+      property="og:image"
+      content="https://pzrvm.github.io/electron-release-kit/site/share-zh-TW.png"
+    />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="icon" href="../../site/stack.svg" />
+    <link rel="stylesheet" href="../../site/style.css" />
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "TechArticle",
+        "headline": "Electron 在 macOS 上自動更新需要 Apple 開發者憑證嗎？",
+        "description": "使用 Sparkle 驗證更新套件時，無需 Apple 開發者憑證。已安裝的應用程式必須包含 Sparkle 並信任你的 EdDSA 公鑰。更新簽章不能代替 Apple 公證，也不會取消 Gatekeeper 檢查。",
+        "inLanguage": "zh-TW",
+        "url": "https://pzrvm.github.io/electron-release-kit/zh-TW/macos-auto-update-without-certificate/",
+        "image": "https://pzrvm.github.io/electron-release-kit/site/share-zh-TW.png",
+        "about": {
+          "@type": "SoftwareSourceCode",
+          "name": "Electron Release Kit",
+          "codeRepository": "https://github.com/PZRvm/electron-release-kit"
+        },
+        "citation": [
+          "https://github.com/PZRvm/electron-release-kit/blob/main/docs/zh-TW/faq.md",
+          "https://pzrvm.github.io/electron-release-kit/zh-TW/#start",
+          "https://github.com/PZRvm/electron-release-kit-demo/releases/tag/v1.0.0",
+          "https://github.com/PZRvm/electron-release-kit-demo/releases/tag/v1.0.1",
+          "https://github.com/PZRvm/electron-release-kit-demo/actions/runs/48626829485"
+        ]
+      }
+    </script>
+  </head>
+  <body>
+    <header>
+      <a class="brand" href="../"
+        ><img src="../../site/stack.svg" width="45" height="42" alt="" />Electron Release Kit</a
+      >
+      <nav>
+        <a
+          hreflang="en"
+          lang="en"
+          href="https://pzrvm.github.io/electron-release-kit/macos-auto-update-without-certificate/"
+          >English</a
+        ><a
+          hreflang="zh-CN"
+          lang="zh-CN"
+          href="https://pzrvm.github.io/electron-release-kit/zh-CN/macos-auto-update-without-certificate/"
+          >简体中文</a
+        ><a
+          hreflang="zh-TW"
+          lang="zh-TW"
+          href="https://pzrvm.github.io/electron-release-kit/zh-TW/macos-auto-update-without-certificate/"
+          aria-current="page"
+          >繁體中文</a
+        ><a class="git" href="https://github.com/PZRvm/electron-release-kit">GitHub ↗</a>
+      </nav>
+    </header>
+    <main class="guide">
+      <a href="../#guides">← 發布指南</a>
+      <h1>Electron 在 macOS 上自動更新需要 Apple 開發者憑證嗎？</h1>
+      <p>
+        使用 Sparkle 驗證更新套件時，無需 Apple 開發者憑證。已安裝的應用程式必須包含 Sparkle
+        並信任你的 EdDSA 公鑰。更新簽章不能代替 Apple 公證，也不會取消 Gatekeeper 檢查。
+      </p>
+      <h2>檢查簽章設定</h2>
+      <p>
+        在可信的本地 Mac 上設定好 SPARKLE_PUBLIC_ED_KEY 和 SPARKLE_PRIVATE_KEY
+        後，執行以下指令核對金鑰。GitHub Actions 中將公鑰存為變數、私鑰存為機密，並離線備份。
+      </p>
+      <pre><code class="language-bash">npx erk keys check</code></pre>
+      <h2>已經安裝舊版本的使用者怎麼辦？</h2>
+      <p>
+        沒有整合 Sparkle
+        的舊版無法自行使用此更新方式。使用者需要先手動安裝一個兼容版本。後續沿用同一對金鑰，已安裝的用戶端才能驗證更新套件。
+      </p>
+      <h2>怎樣驗證範例？</h2>
+      <p>
+        查看 v1.0.1 的 appcast 中的簽章和對應 ZIP。在已安裝範例 v1.0.0 的測試 Mac
+        上點選檢查更新，重新啟動後確認版本。首次安裝請遵守所在組織的安全要求。
+      </p>
+      <ul>
+        <li>
+          <a href="https://github.com/PZRvm/electron-release-kit/blob/main/docs/zh-TW/faq.md"
+            >專案文件</a
+          >
+        </li>
+        <li><a href="https://pzrvm.github.io/electron-release-kit/zh-TW/#start">快速接入</a></li>
+        <li>
+          <a href="https://github.com/PZRvm/electron-release-kit-demo/releases/tag/v1.0.0"
+            >範例應用程式版本 v1.0.0</a
+          >
+        </li>
+        <li>
+          <a href="https://github.com/PZRvm/electron-release-kit-demo/releases/tag/v1.0.1"
+            >範例應用程式版本 v1.0.1</a
+          >
+        </li>
+        <li>
+          <a href="https://github.com/PZRvm/electron-release-kit-demo/actions/runs/48626829485"
+            >發布紀錄</a
+          >
+        </li>
+      </ul>
+      <h2>相關指南</h2>
+      <a href="https://pzrvm.github.io/electron-release-kit/zh-TW/electron-sparkle/"
+        >在 Electron 主程序接入 Sparkle 原生更新</a
+      >
+    </main>
+    <footer>
+      <strong>Electron Release Kit · MIT</strong>
+      <nav><a href="guide.md">Markdown</a><a href="../#start">快速接入</a></nav>
+    </footer>
+  </body>
+</html>

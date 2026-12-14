@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>How to publish an Electron release on GitHub | Electron Release Kit</title>
+    <meta
+      name="description"
+      content="Electron Release Kit collects the packages for a version into one draft GitHub Release. It checks each uploaded file against the release plan before making the release public."
+    />
+    <link rel="canonical" href="https://pzrvm.github.io/electron-release-kit/electron-release/" />
+    <link
+      rel="alternate"
+      hreflang="en"
+      href="https://pzrvm.github.io/electron-release-kit/electron-release/"
+    />
+    <link
+      rel="alternate"
+      hreflang="zh-CN"
+      href="https://pzrvm.github.io/electron-release-kit/zh-CN/electron-release/"
+    />
+    <link
+      rel="alternate"
+      hreflang="zh-TW"
+      href="https://pzrvm.github.io/electron-release-kit/zh-TW/electron-release/"
+    />
+    <link
+      rel="alternate"
+      hreflang="x-default"
+      href="https://pzrvm.github.io/electron-release-kit/electron-release/"
+    />
+    <link
+      rel="alternate"
+      type="text/markdown"
+      href="https://pzrvm.github.io/electron-release-kit/electron-release/guide.md"
+    />
+    <meta property="og:type" content="article" />
+    <meta
+      property="og:title"
+      content="How to publish an Electron release on GitHub | Electron Release Kit"
+    />
+    <meta
+      property="og:description"
+      content="Electron Release Kit collects the packages for a version into one draft GitHub Release. It checks each uploaded file against the release plan before making the release public."
+    />
+    <meta
+      property="og:url"
+      content="https://pzrvm.github.io/electron-release-kit/electron-release/"
+    />
+    <meta
+      property="og:image"
+      content="https://pzrvm.github.io/electron-release-kit/site/share-en.png"
+    />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="icon" href="../site/stack.svg" />
+    <link rel="stylesheet" href="../site/style.css" />
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "TechArticle",
+        "headline": "How to publish an Electron release on GitHub",
+        "description": "Electron Release Kit collects the packages for a version into one draft GitHub Release. It checks each uploaded file against the release plan before making the release public.",
+        "inLanguage": "en",
+        "url": "https://pzrvm.github.io/electron-release-kit/electron-release/",
+        "image": "https://pzrvm.github.io/electron-release-kit/site/share-en.png",
+        "about": {
+          "@type": "SoftwareSourceCode",
+          "name": "Electron Release Kit",
+          "codeRepository": "https://github.com/PZRvm/electron-release-kit"
+        },
+        "citation": [
+          "https://github.com/PZRvm/electron-release-kit/blob/main/docs/en/how-it-works.md",
+          "https://pzrvm.github.io/electron-release-kit/#start",
+          "https://github.com/PZRvm/electron-release-kit-demo/releases/tag/v1.0.0",
+          "https://github.com/PZRvm/electron-release-kit-demo/releases/tag/v1.0.1",
+          "https://github.com/PZRvm/electron-release-kit-demo/actions/runs/48626829485"
+        ]
+      }
+    </script>
+  </head>
+  <body>
+    <header>
+      <a class="brand" href="../"
+        ><img src="../site/stack.svg" width="45" height="42" alt="" />Electron Release Kit</a
+      >
+      <nav>
+        <a
+          hreflang="en"
+          lang="en"
+          href="https://pzrvm.github.io/electron-release-kit/electron-release/"
+          aria-current="page"
+          >English</a
+        ><a
+          hreflang="zh-CN"
+          lang="zh-CN"
+          href="https://pzrvm.github.io/electron-release-kit/zh-CN/electron-release/"
+          >简体中文</a
+        ><a
+          hreflang="zh-TW"
+          lang="zh-TW"
+          href="https://pzrvm.github.io/electron-release-kit/zh-TW/electron-release/"
+          >繁體中文</a
+        ><a class="git" href="https://github.com/PZRvm/electron-release-kit">GitHub ↗</a>
+      </nav>
+    </header>
+    <main class="guide">
+      <a href="../#guides">← Release guides</a>
+      <h1>How to publish an Electron release on GitHub</h1>
+      <p>
+        Electron Release Kit collects the packages for a version into one draft GitHub Release. It
+        checks each uploaded file against the release plan before making the release public.
+      </p>
+      <h2>Preview a version change</h2>
+      <p>
+        From the app directory, preview the release wizard below. Pick a stable version above the
+        current one. Run again without --print to save the version, lockfile and release notes.
+        Review those changes in the release PR.
+      </p>
+      <pre><code class="language-bash">npx erk prepare-release --print</code></pre>
+      <h2>What should I check after the merge?</h2>
+      <p>
+        Compare the tag with package.json. Look for the installer and update feed for each selected
+        architecture. Download SHA256SUMS.txt alongside the files and verify the downloads. A
+        Windows installer alone does not provide the latest.yml used by existing clients.
+      </p>
+      <h2>Why did the job skip publication?</h2>
+      <p>
+        Check the merged PR, the configured source branch and the version gate first. An already
+        published tag can cause a skip. Inspect any existing draft and the workflow log before
+        changing the version again.
+      </p>
+      <ul>
+        <li>
+          <a href="https://github.com/PZRvm/electron-release-kit/blob/main/docs/en/how-it-works.md"
+            >Project documentation</a
+          >
+        </li>
+        <li><a href="https://pzrvm.github.io/electron-release-kit/#start">Quickstart</a></li>
+        <li>
+          <a href="https://github.com/PZRvm/electron-release-kit-demo/releases/tag/v1.0.0"
+            >Demo releases v1.0.0</a
+          >
+        </li>
+        <li>
+          <a href="https://github.com/PZRvm/electron-release-kit-demo/releases/tag/v1.0.1"
+            >Demo releases v1.0.1</a
+          >
+        </li>
+        <li>
+          <a href="https://github.com/PZRvm/electron-release-kit-demo/actions/runs/48626829485"
+            >Successful build</a
+          >
+        </li>
+      </ul>
+      <h2>Related guide</h2>
+      <a href="https://pzrvm.github.io/electron-release-kit/electron-github-actions/"
+        >Automate Electron releases with GitHub Actions</a
+      >
+    </main>
+    <footer>
+      <strong>Electron Release Kit · MIT</strong>
+      <nav><a href="guide.md">Markdown</a><a href="../#start">Quickstart</a></nav>
+    </footer>
+  </body>
+</html>

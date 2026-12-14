@@ -1,0 +1,172 @@
+<!doctype html>
+<html lang="zh-TW">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>在 Electron 主程序接入 Sparkle 原生更新 | Electron Release Kit</title>
+    <meta
+      name="description"
+      content="Electron Release Kit 在打包 macOS 應用程式時嵌入 Sparkle 原生橋。在 Electron 就緒後，從主程序初始化更新功能。"
+    />
+    <link
+      rel="canonical"
+      href="https://pzrvm.github.io/electron-release-kit/zh-TW/electron-sparkle/"
+    />
+    <link
+      rel="alternate"
+      hreflang="en"
+      href="https://pzrvm.github.io/electron-release-kit/electron-sparkle/"
+    />
+    <link
+      rel="alternate"
+      hreflang="zh-CN"
+      href="https://pzrvm.github.io/electron-release-kit/zh-CN/electron-sparkle/"
+    />
+    <link
+      rel="alternate"
+      hreflang="zh-TW"
+      href="https://pzrvm.github.io/electron-release-kit/zh-TW/electron-sparkle/"
+    />
+    <link
+      rel="alternate"
+      hreflang="x-default"
+      href="https://pzrvm.github.io/electron-release-kit/electron-sparkle/"
+    />
+    <link
+      rel="alternate"
+      type="text/markdown"
+      href="https://pzrvm.github.io/electron-release-kit/zh-TW/electron-sparkle/guide.md"
+    />
+    <meta property="og:type" content="article" />
+    <meta
+      property="og:title"
+      content="在 Electron 主程序接入 Sparkle 原生更新 | Electron Release Kit"
+    />
+    <meta
+      property="og:description"
+      content="Electron Release Kit 在打包 macOS 應用程式時嵌入 Sparkle 原生橋。在 Electron 就緒後，從主程序初始化更新功能。"
+    />
+    <meta
+      property="og:url"
+      content="https://pzrvm.github.io/electron-release-kit/zh-TW/electron-sparkle/"
+    />
+    <meta
+      property="og:image"
+      content="https://pzrvm.github.io/electron-release-kit/site/share-zh-TW.png"
+    />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="icon" href="../../site/stack.svg" />
+    <link rel="stylesheet" href="../../site/style.css" />
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "TechArticle",
+        "headline": "在 Electron 主程序接入 Sparkle 原生更新",
+        "description": "Electron Release Kit 在打包 macOS 應用程式時嵌入 Sparkle 原生橋。在 Electron 就緒後，從主程序初始化更新功能。",
+        "inLanguage": "zh-TW",
+        "url": "https://pzrvm.github.io/electron-release-kit/zh-TW/electron-sparkle/",
+        "image": "https://pzrvm.github.io/electron-release-kit/site/share-zh-TW.png",
+        "about": {
+          "@type": "SoftwareSourceCode",
+          "name": "Electron Release Kit",
+          "codeRepository": "https://github.com/PZRvm/electron-release-kit"
+        },
+        "citation": [
+          "https://github.com/PZRvm/electron-release-kit/blob/main/docs/zh-TW/api.md",
+          "https://pzrvm.github.io/electron-release-kit/zh-TW/#start",
+          "https://github.com/PZRvm/electron-release-kit-demo/releases/tag/v1.0.0",
+          "https://github.com/PZRvm/electron-release-kit-demo/releases/tag/v1.0.1",
+          "https://github.com/PZRvm/electron-release-kit-demo/actions/runs/48626829485"
+        ]
+      }
+    </script>
+  </head>
+  <body>
+    <header>
+      <a class="brand" href="../"
+        ><img src="../../site/stack.svg" width="45" height="42" alt="" />Electron Release Kit</a
+      >
+      <nav>
+        <a
+          hreflang="en"
+          lang="en"
+          href="https://pzrvm.github.io/electron-release-kit/electron-sparkle/"
+          >English</a
+        ><a
+          hreflang="zh-CN"
+          lang="zh-CN"
+          href="https://pzrvm.github.io/electron-release-kit/zh-CN/electron-sparkle/"
+          >简体中文</a
+        ><a
+          hreflang="zh-TW"
+          lang="zh-TW"
+          href="https://pzrvm.github.io/electron-release-kit/zh-TW/electron-sparkle/"
+          aria-current="page"
+          >繁體中文</a
+        ><a class="git" href="https://github.com/PZRvm/electron-release-kit">GitHub ↗</a>
+      </nav>
+    </header>
+    <main class="guide">
+      <a href="../#guides">← 發布指南</a>
+      <h1>在 Electron 主程序接入 Sparkle 原生更新</h1>
+      <p>
+        Electron Release Kit 在打包 macOS 應用程式時嵌入 Sparkle 原生橋。在 Electron
+        就緒後，從主程序初始化更新功能。
+      </p>
+      <h2>啟動時檢查一次</h2>
+      <p>
+        下面的範例在啟動時發起一次檢查。若希望使用者從選單觸發，請保留回傳的物件，在選單點選事件中呼叫
+        checkForUpdates。主程序沒有經過打包工具處理時，把工具包安裝到正式環境相依套件。
+      </p>
+      <pre><code class="language-js">import { app } from 'electron'
+import { initSparkle } from 'electron-release-kit/main'
+
+app.whenReady().then(() =&gt; {
+  const sparkle = initSparkle()
+  if (sparkle.available) sparkle.checkForUpdates()
+})</code></pre>
+      <h2>為什麼 available 是 false？</h2>
+      <p>
+        在 electron . 開發模式或其他作業系統中，原生橋預設不可用。請用安裝後的 macOS
+        版本測試，確認建置時確實執行了打包鉤子。
+      </p>
+      <h2>安裝更新時應用程式為什麼不退出？</h2>
+      <p>
+        檢查 before-quit 監聽器是否取消了所有退出請求。允許安裝器退出應用程式，在收到 will-install
+        事件時只做同步清理。
+      </p>
+      <ul>
+        <li>
+          <a href="https://github.com/PZRvm/electron-release-kit/blob/main/docs/zh-TW/api.md"
+            >專案文件</a
+          >
+        </li>
+        <li><a href="https://pzrvm.github.io/electron-release-kit/zh-TW/#start">快速接入</a></li>
+        <li>
+          <a href="https://github.com/PZRvm/electron-release-kit-demo/releases/tag/v1.0.0"
+            >範例應用程式版本 v1.0.0</a
+          >
+        </li>
+        <li>
+          <a href="https://github.com/PZRvm/electron-release-kit-demo/releases/tag/v1.0.1"
+            >範例應用程式版本 v1.0.1</a
+          >
+        </li>
+        <li>
+          <a href="https://github.com/PZRvm/electron-release-kit-demo/actions/runs/48626829485"
+            >發布紀錄</a
+          >
+        </li>
+      </ul>
+      <h2>相關指南</h2>
+      <a
+        href="https://pzrvm.github.io/electron-release-kit/zh-TW/macos-auto-update-without-certificate/"
+        >Electron 在 macOS 上自動更新需要 Apple 開發者憑證嗎？</a
+      >
+    </main>
+    <footer>
+      <strong>Electron Release Kit · MIT</strong>
+      <nav><a href="guide.md">Markdown</a><a href="../#start">快速接入</a></nav>
+    </footer>
+  </body>
+</html>

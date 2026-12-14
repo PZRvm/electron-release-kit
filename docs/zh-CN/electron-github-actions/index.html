@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>用 GitHub Actions 自动发布 Electron 应用 | Electron Release Kit</title>
+    <meta
+      name="description"
+      content="在应用仓库中保留一份简短的入口工作流。符合条件的 PR 合并后，它调用 Electron Release Kit 的可复用工作流，完成打包与发布。"
+    />
+    <link
+      rel="canonical"
+      href="https://pzrvm.github.io/electron-release-kit/zh-CN/electron-github-actions/"
+    />
+    <link
+      rel="alternate"
+      hreflang="en"
+      href="https://pzrvm.github.io/electron-release-kit/electron-github-actions/"
+    />
+    <link
+      rel="alternate"
+      hreflang="zh-CN"
+      href="https://pzrvm.github.io/electron-release-kit/zh-CN/electron-github-actions/"
+    />
+    <link
+      rel="alternate"
+      hreflang="zh-TW"
+      href="https://pzrvm.github.io/electron-release-kit/zh-TW/electron-github-actions/"
+    />
+    <link
+      rel="alternate"
+      hreflang="x-default"
+      href="https://pzrvm.github.io/electron-release-kit/electron-github-actions/"
+    />
+    <link
+      rel="alternate"
+      type="text/markdown"
+      href="https://pzrvm.github.io/electron-release-kit/zh-CN/electron-github-actions/guide.md"
+    />
+    <meta property="og:type" content="article" />
+    <meta
+      property="og:title"
+      content="用 GitHub Actions 自动发布 Electron 应用 | Electron Release Kit"
+    />
+    <meta
+      property="og:description"
+      content="在应用仓库中保留一份简短的入口工作流。符合条件的 PR 合并后，它调用 Electron Release Kit 的可复用工作流，完成打包与发布。"
+    />
+    <meta
+      property="og:url"
+      content="https://pzrvm.github.io/electron-release-kit/zh-CN/electron-github-actions/"
+    />
+    <meta
+      property="og:image"
+      content="https://pzrvm.github.io/electron-release-kit/site/share-zh-CN.png"
+    />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="icon" href="../../site/stack.svg" />
+    <link rel="stylesheet" href="../../site/style.css" />
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "TechArticle",
+        "headline": "用 GitHub Actions 自动发布 Electron 应用",
+        "description": "在应用仓库中保留一份简短的入口工作流。符合条件的 PR 合并后，它调用 Electron Release Kit 的可复用工作流，完成打包与发布。",
+        "inLanguage": "zh-CN",
+        "url": "https://pzrvm.github.io/electron-release-kit/zh-CN/electron-github-actions/",
+        "image": "https://pzrvm.github.io/electron-release-kit/site/share-zh-CN.png",
+        "about": {
+          "@type": "SoftwareSourceCode",
+          "name": "Electron Release Kit",
+          "codeRepository": "https://github.com/PZRvm/electron-release-kit"
+        },
+        "citation": [
+          "https://github.com/PZRvm/electron-release-kit/blob/main/docs/configuration.md",
+          "https://pzrvm.github.io/electron-release-kit/zh-CN/#start"
+        ]
+      }
+    </script>
+  </head>
+  <body>
+    <header>
+      <a class="brand" href="../"
+        ><img src="../../site/stack.svg" width="45" height="42" alt="" />Electron Release Kit</a
+      >
+      <nav>
+        <a
+          hreflang="en"
+          lang="en"
+          href="https://pzrvm.github.io/electron-release-kit/electron-github-actions/"
+          >English</a
+        ><a
+          hreflang="zh-CN"
+          lang="zh-CN"
+          href="https://pzrvm.github.io/electron-release-kit/zh-CN/electron-github-actions/"
+          aria-current="page"
+          >简体中文</a
+        ><a
+          hreflang="zh-TW"
+          lang="zh-TW"
+          href="https://pzrvm.github.io/electron-release-kit/zh-TW/electron-github-actions/"
+          >繁體中文</a
+        ><a class="git" href="https://github.com/PZRvm/electron-release-kit">GitHub ↗</a>
+      </nav>
+    </header>
+    <main class="guide">
+      <a href="../#guides">← 发版指南</a>
+      <h1>用 GitHub Actions 自动发布 Electron 应用</h1>
+      <p>
+        在应用仓库中保留一份简短的入口工作流。符合条件的 PR 合并后，它调用 Electron Release Kit
+        的可复用工作流，完成打包与发布。
+      </p>
+      <h2>预览多项目仓库的工作流</h2>
+      <p>
+        先安装工具包。示例指定应用目录 apps/desktop，只接受从 dev 合并到 main 的
+        PR。应用在根目录时省略 --working-directory。去掉 --print 可生成
+        .github/workflows/release.yml。
+      </p>
+      <pre><code class="language-bash">npx erk init --print --branch main --head-branch dev \
+  --working-directory apps/desktop --build-command &quot;npm run build&quot;</code></pre>
+      <h2>可以只演练不发布吗？</h2>
+      <p>
+        在调用任务的 with 中设置 dry-run 为 true。它会构建并校验附件，不创建标签或 GitHub
+        Release。保留检查 PR 已合并、来源仓库相同的条件。
+      </p>
+      <h2>更新 npm 包后要改哪里？</h2>
+      <p>
+        用 npm ls electron-release-kit 查看安装版本，与 uses
+        中的标签比对。生成的工作流默认固定版本，升级依赖时同步调整标签，若失败则检查日志中的能力不匹配提示。
+      </p>
+      <ul>
+        <li>
+          <a href="https://github.com/PZRvm/electron-release-kit/blob/main/docs/configuration.md"
+            >项目文档</a
+          >
+        </li>
+        <li><a href="https://pzrvm.github.io/electron-release-kit/zh-CN/#start">快速接入</a></li>
+      </ul>
+      <h2>相关指南</h2>
+      <a href="https://pzrvm.github.io/electron-release-kit/zh-CN/electron-release/"
+        >如何把 Electron 安装包发布到 GitHub Release</a
+      >
+    </main>
+    <footer>
+      <strong>Electron Release Kit · MIT</strong>
+      <nav><a href="guide.md">Markdown</a><a href="../#start">快速接入</a></nav>
+    </footer>
+  </body>
+</html>

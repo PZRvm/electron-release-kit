@@ -1,0 +1,163 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Sparkle or electron-updater for Electron? | Electron Release Kit</title>
+    <meta
+      name="description"
+      content="Sparkle is a macOS updater. electron-updater supports multiple platforms. Electron Release Kit combines Sparkle on macOS with electron-updater on Windows and Linux and coordinates their release assets."
+    />
+    <link
+      rel="canonical"
+      href="https://pzrvm.github.io/electron-release-kit/electron-updater-alternatives/"
+    />
+    <link
+      rel="alternate"
+      hreflang="en"
+      href="https://pzrvm.github.io/electron-release-kit/electron-updater-alternatives/"
+    />
+    <link
+      rel="alternate"
+      hreflang="zh-CN"
+      href="https://pzrvm.github.io/electron-release-kit/zh-CN/electron-updater-alternatives/"
+    />
+    <link
+      rel="alternate"
+      hreflang="zh-TW"
+      href="https://pzrvm.github.io/electron-release-kit/zh-TW/electron-updater-alternatives/"
+    />
+    <link
+      rel="alternate"
+      hreflang="x-default"
+      href="https://pzrvm.github.io/electron-release-kit/electron-updater-alternatives/"
+    />
+    <link
+      rel="alternate"
+      type="text/markdown"
+      href="https://pzrvm.github.io/electron-release-kit/electron-updater-alternatives/guide.md"
+    />
+    <meta property="og:type" content="article" />
+    <meta
+      property="og:title"
+      content="Sparkle or electron-updater for Electron? | Electron Release Kit"
+    />
+    <meta
+      property="og:description"
+      content="Sparkle is a macOS updater. electron-updater supports multiple platforms. Electron Release Kit combines Sparkle on macOS with electron-updater on Windows and Linux and coordinates their release assets."
+    />
+    <meta
+      property="og:url"
+      content="https://pzrvm.github.io/electron-release-kit/electron-updater-alternatives/"
+    />
+    <meta
+      property="og:image"
+      content="https://pzrvm.github.io/electron-release-kit/site/share-en.png"
+    />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="icon" href="../site/stack.svg" />
+    <link rel="stylesheet" href="../site/style.css" />
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "TechArticle",
+        "headline": "Sparkle or electron-updater for Electron?",
+        "description": "Sparkle is a macOS updater. electron-updater supports multiple platforms. Electron Release Kit combines Sparkle on macOS with electron-updater on Windows and Linux and coordinates their release assets.",
+        "inLanguage": "en",
+        "url": "https://pzrvm.github.io/electron-release-kit/electron-updater-alternatives/",
+        "image": "https://pzrvm.github.io/electron-release-kit/site/share-en.png",
+        "about": {
+          "@type": "SoftwareSourceCode",
+          "name": "Electron Release Kit",
+          "codeRepository": "https://github.com/PZRvm/electron-release-kit"
+        },
+        "citation": [
+          "https://github.com/PZRvm/electron-release-kit/blob/main/docs/en/how-it-works.md",
+          "https://pzrvm.github.io/electron-release-kit/#start",
+          "https://www.electron.build/docs/features/auto-update/",
+          "https://sparkle-project.org/documentation/"
+        ]
+      }
+    </script>
+  </head>
+  <body>
+    <header>
+      <a class="brand" href="../"
+        ><img src="../site/stack.svg" width="45" height="42" alt="" />Electron Release Kit</a
+      >
+      <nav>
+        <a
+          hreflang="en"
+          lang="en"
+          href="https://pzrvm.github.io/electron-release-kit/electron-updater-alternatives/"
+          aria-current="page"
+          >English</a
+        ><a
+          hreflang="zh-CN"
+          lang="zh-CN"
+          href="https://pzrvm.github.io/electron-release-kit/zh-CN/electron-updater-alternatives/"
+          >简体中文</a
+        ><a
+          hreflang="zh-TW"
+          lang="zh-TW"
+          href="https://pzrvm.github.io/electron-release-kit/zh-TW/electron-updater-alternatives/"
+          >繁體中文</a
+        ><a class="git" href="https://github.com/PZRvm/electron-release-kit">GitHub ↗</a>
+      </nav>
+    </header>
+    <main class="guide">
+      <a href="../#guides">← Release guides</a>
+      <h1>Sparkle or electron-updater for Electron?</h1>
+      <p>
+        Sparkle is a macOS updater. electron-updater supports multiple platforms. Electron Release
+        Kit combines Sparkle on macOS with electron-updater on Windows and Linux and coordinates
+        their release assets.
+      </p>
+      <h2>Route checks by platform</h2>
+      <p>
+        Run this CommonJS example in the packaged main process after app.whenReady(), with both
+        dependencies installed. If your existing updater already schedules checks, remove the
+        duplicate trigger.
+      </p>
+      <pre><code class="language-js">if (process.platform === 'darwin') {
+  const { initSparkle } = require('electron-release-kit/main')
+  const updater = initSparkle()
+  if (updater.available) updater.checkForUpdates()
+} else {
+  require('electron-updater').autoUpdater.checkForUpdatesAndNotify()
+}</code></pre>
+      <h2>When should I keep electron-updater?</h2>
+      <p>
+        If your signed macOS workflow and update feed already work, staying on one API can simplify
+        maintenance. Choose Sparkle when you need its native macOS experience and EdDSA update
+        verification.
+      </p>
+      <h2>Can I switch by changing the server feed?</h2>
+      <p>
+        No. A Sparkle appcast and an electron-updater manifest are different formats. Plan a
+        transition build that delivers the new client to existing users, or document a manual
+        installation.
+      </p>
+      <ul>
+        <li>
+          <a href="https://github.com/PZRvm/electron-release-kit/blob/main/docs/en/how-it-works.md"
+            >Project documentation</a
+          >
+        </li>
+        <li><a href="https://pzrvm.github.io/electron-release-kit/#start">Quickstart</a></li>
+        <li>
+          <a href="https://www.electron.build/docs/features/auto-update/">electron-updater</a>
+        </li>
+        <li><a href="https://sparkle-project.org/documentation/">Sparkle</a></li>
+      </ul>
+      <h2>Related guide</h2>
+      <a href="https://pzrvm.github.io/electron-release-kit/electron-auto-update/"
+        >How Electron apps find updates on three platforms</a
+      >
+    </main>
+    <footer>
+      <strong>Electron Release Kit · MIT</strong>
+      <nav><a href="guide.md">Markdown</a><a href="../#start">Quickstart</a></nav>
+    </footer>
+  </body>
+</html>

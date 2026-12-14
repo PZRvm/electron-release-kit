@@ -1,0 +1,164 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Electron 自动更新怎样找到正确的安装包？ | Electron Release Kit</title>
+    <meta
+      name="description"
+      content="已安装的应用需要匹配的更新清单和可下载的更新包。Electron Release Kit 在 macOS 生成 Sparkle 的 appcast，在 Windows 和 Linux 生成 electron-updater 所需的清单。"
+    />
+    <link
+      rel="canonical"
+      href="https://pzrvm.github.io/electron-release-kit/zh-CN/electron-auto-update/"
+    />
+    <link
+      rel="alternate"
+      hreflang="en"
+      href="https://pzrvm.github.io/electron-release-kit/electron-auto-update/"
+    />
+    <link
+      rel="alternate"
+      hreflang="zh-CN"
+      href="https://pzrvm.github.io/electron-release-kit/zh-CN/electron-auto-update/"
+    />
+    <link
+      rel="alternate"
+      hreflang="zh-TW"
+      href="https://pzrvm.github.io/electron-release-kit/zh-TW/electron-auto-update/"
+    />
+    <link
+      rel="alternate"
+      hreflang="x-default"
+      href="https://pzrvm.github.io/electron-release-kit/electron-auto-update/"
+    />
+    <link
+      rel="alternate"
+      type="text/markdown"
+      href="https://pzrvm.github.io/electron-release-kit/zh-CN/electron-auto-update/guide.md"
+    />
+    <meta property="og:type" content="article" />
+    <meta
+      property="og:title"
+      content="Electron 自动更新怎样找到正确的安装包？ | Electron Release Kit"
+    />
+    <meta
+      property="og:description"
+      content="已安装的应用需要匹配的更新清单和可下载的更新包。Electron Release Kit 在 macOS 生成 Sparkle 的 appcast，在 Windows 和 Linux 生成 electron-updater 所需的清单。"
+    />
+    <meta
+      property="og:url"
+      content="https://pzrvm.github.io/electron-release-kit/zh-CN/electron-auto-update/"
+    />
+    <meta
+      property="og:image"
+      content="https://pzrvm.github.io/electron-release-kit/site/share-zh-CN.png"
+    />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="icon" href="../../site/stack.svg" />
+    <link rel="stylesheet" href="../../site/style.css" />
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "TechArticle",
+        "headline": "Electron 自动更新怎样找到正确的安装包？",
+        "description": "已安装的应用需要匹配的更新清单和可下载的更新包。Electron Release Kit 在 macOS 生成 Sparkle 的 appcast，在 Windows 和 Linux 生成 electron-updater 所需的清单。",
+        "inLanguage": "zh-CN",
+        "url": "https://pzrvm.github.io/electron-release-kit/zh-CN/electron-auto-update/",
+        "image": "https://pzrvm.github.io/electron-release-kit/site/share-zh-CN.png",
+        "about": {
+          "@type": "SoftwareSourceCode",
+          "name": "Electron Release Kit",
+          "codeRepository": "https://github.com/PZRvm/electron-release-kit"
+        },
+        "citation": [
+          "https://github.com/PZRvm/electron-release-kit/blob/main/docs/how-it-works.md",
+          "https://pzrvm.github.io/electron-release-kit/zh-CN/#start",
+          "https://github.com/PZRvm/electron-release-kit-demo/releases/tag/v1.0.0",
+          "https://github.com/PZRvm/electron-release-kit-demo/releases/tag/v1.0.1",
+          "https://github.com/PZRvm/electron-release-kit-demo/actions/runs/48626829485"
+        ]
+      }
+    </script>
+  </head>
+  <body>
+    <header>
+      <a class="brand" href="../"
+        ><img src="../../site/stack.svg" width="45" height="42" alt="" />Electron Release Kit</a
+      >
+      <nav>
+        <a
+          hreflang="en"
+          lang="en"
+          href="https://pzrvm.github.io/electron-release-kit/electron-auto-update/"
+          >English</a
+        ><a
+          hreflang="zh-CN"
+          lang="zh-CN"
+          href="https://pzrvm.github.io/electron-release-kit/zh-CN/electron-auto-update/"
+          aria-current="page"
+          >简体中文</a
+        ><a
+          hreflang="zh-TW"
+          lang="zh-TW"
+          href="https://pzrvm.github.io/electron-release-kit/zh-TW/electron-auto-update/"
+          >繁體中文</a
+        ><a class="git" href="https://github.com/PZRvm/electron-release-kit">GitHub ↗</a>
+      </nav>
+    </header>
+    <main class="guide">
+      <a href="../#guides">← 发版指南</a>
+      <h1>Electron 自动更新怎样找到正确的安装包？</h1>
+      <p>
+        已安装的应用需要匹配的更新清单和可下载的更新包。Electron Release Kit 在 macOS 生成 Sparkle
+        的 appcast，在 Windows 和 Linux 生成 electron-updater 所需的清单。
+      </p>
+      <h2>检查真实更新附件</h2>
+      <p>
+        用 GitHub CLI 列出示例项目的公开附件。这个示例只发 macOS。将 appcast-arm64.xml 对应到 ARM
+        更新 ZIP，将 appcast-x64.xml 对应到 Intel 更新 ZIP。DMG 用于安装。
+      </p>
+      <pre><code class="language-bash">gh release view v1.0.1 --repo PZRvm/electron-release-kit-demo --json assets --jq '.assets[].name'</code></pre>
+      <h2>其他平台读取哪一份清单？</h2>
+      <p>
+        Windows 的 NSIS 安装包使用 latest.yml。Linux x64 读取 latest-linux.yml，Linux arm64 读取
+        latest-linux-arm64.yml。在 Windows 或 Linux 成品中检查 resources/app-update.yml 指向的仓库。
+      </p>
+      <h2>怎样确认升级成功？</h2>
+      <p>
+        在测试机安装上一个公开版本，触发更新，重启后核对应用版本。若没有发现更新，先比对已安装版本、更新源地址和架构，再决定是否重新打包。
+      </p>
+      <ul>
+        <li>
+          <a href="https://github.com/PZRvm/electron-release-kit/blob/main/docs/how-it-works.md"
+            >项目文档</a
+          >
+        </li>
+        <li><a href="https://pzrvm.github.io/electron-release-kit/zh-CN/#start">快速接入</a></li>
+        <li>
+          <a href="https://github.com/PZRvm/electron-release-kit-demo/releases/tag/v1.0.0"
+            >示例应用版本 v1.0.0</a
+          >
+        </li>
+        <li>
+          <a href="https://github.com/PZRvm/electron-release-kit-demo/releases/tag/v1.0.1"
+            >示例应用版本 v1.0.1</a
+          >
+        </li>
+        <li>
+          <a href="https://github.com/PZRvm/electron-release-kit-demo/actions/runs/48626829485"
+            >发布记录</a
+          >
+        </li>
+      </ul>
+      <h2>相关指南</h2>
+      <a href="https://pzrvm.github.io/electron-release-kit/zh-CN/electron-updater-alternatives/"
+        >Electron 自动更新选 Sparkle 还是 electron-updater？</a
+      >
+    </main>
+    <footer>
+      <strong>Electron Release Kit · MIT</strong>
+      <nav><a href="guide.md">Markdown</a><a href="../#start">快速接入</a></nav>
+    </footer>
+  </body>
+</html>

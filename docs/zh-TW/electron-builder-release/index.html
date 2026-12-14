@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="zh-TW">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>electron-builder 如何發布帶作用域的 npm 套件？ | Electron Release Kit</title>
+    <meta
+      name="description"
+      content="保留 npm 套件名，另給安裝套件指定檔名前綴。Electron Release Kit 從應用程式目錄的 release-kit.config.json 讀取 artifacts.baseName。"
+    />
+    <link
+      rel="canonical"
+      href="https://pzrvm.github.io/electron-release-kit/zh-TW/electron-builder-release/"
+    />
+    <link
+      rel="alternate"
+      hreflang="en"
+      href="https://pzrvm.github.io/electron-release-kit/electron-builder-release/"
+    />
+    <link
+      rel="alternate"
+      hreflang="zh-CN"
+      href="https://pzrvm.github.io/electron-release-kit/zh-CN/electron-builder-release/"
+    />
+    <link
+      rel="alternate"
+      hreflang="zh-TW"
+      href="https://pzrvm.github.io/electron-release-kit/zh-TW/electron-builder-release/"
+    />
+    <link
+      rel="alternate"
+      hreflang="x-default"
+      href="https://pzrvm.github.io/electron-release-kit/electron-builder-release/"
+    />
+    <link
+      rel="alternate"
+      type="text/markdown"
+      href="https://pzrvm.github.io/electron-release-kit/zh-TW/electron-builder-release/guide.md"
+    />
+    <meta property="og:type" content="article" />
+    <meta
+      property="og:title"
+      content="electron-builder 如何發布帶作用域的 npm 套件？ | Electron Release Kit"
+    />
+    <meta
+      property="og:description"
+      content="保留 npm 套件名，另給安裝套件指定檔名前綴。Electron Release Kit 從應用程式目錄的 release-kit.config.json 讀取 artifacts.baseName。"
+    />
+    <meta
+      property="og:url"
+      content="https://pzrvm.github.io/electron-release-kit/zh-TW/electron-builder-release/"
+    />
+    <meta
+      property="og:image"
+      content="https://pzrvm.github.io/electron-release-kit/site/share-zh-TW.png"
+    />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="icon" href="../../site/stack.svg" />
+    <link rel="stylesheet" href="../../site/style.css" />
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "TechArticle",
+        "headline": "electron-builder 如何發布帶作用域的 npm 套件？",
+        "description": "保留 npm 套件名，另給安裝套件指定檔名前綴。Electron Release Kit 從應用程式目錄的 release-kit.config.json 讀取 artifacts.baseName。",
+        "inLanguage": "zh-TW",
+        "url": "https://pzrvm.github.io/electron-release-kit/zh-TW/electron-builder-release/",
+        "image": "https://pzrvm.github.io/electron-release-kit/site/share-zh-TW.png",
+        "about": {
+          "@type": "SoftwareSourceCode",
+          "name": "Electron Release Kit",
+          "codeRepository": "https://github.com/PZRvm/electron-release-kit"
+        },
+        "citation": [
+          "https://github.com/PZRvm/electron-release-kit/blob/main/docs/zh-TW/configuration.md",
+          "https://pzrvm.github.io/electron-release-kit/zh-TW/#start"
+        ]
+      }
+    </script>
+  </head>
+  <body>
+    <header>
+      <a class="brand" href="../"
+        ><img src="../../site/stack.svg" width="45" height="42" alt="" />Electron Release Kit</a
+      >
+      <nav>
+        <a
+          hreflang="en"
+          lang="en"
+          href="https://pzrvm.github.io/electron-release-kit/electron-builder-release/"
+          >English</a
+        ><a
+          hreflang="zh-CN"
+          lang="zh-CN"
+          href="https://pzrvm.github.io/electron-release-kit/zh-CN/electron-builder-release/"
+          >简体中文</a
+        ><a
+          hreflang="zh-TW"
+          lang="zh-TW"
+          href="https://pzrvm.github.io/electron-release-kit/zh-TW/electron-builder-release/"
+          aria-current="page"
+          >繁體中文</a
+        ><a class="git" href="https://github.com/PZRvm/electron-release-kit">GitHub ↗</a>
+      </nav>
+    </header>
+    <main class="guide">
+      <a href="../#guides">← 發布指南</a>
+      <h1>electron-builder 如何發布帶作用域的 npm 套件？</h1>
+      <p>
+        保留 npm 套件名，另給安裝套件指定檔名前綴。Electron Release Kit 從應用程式目錄的
+        release-kit.config.json 讀取 artifacts.baseName。
+      </p>
+      <h2>給帶作用域的包名指定檔名</h2>
+      <p>
+        假設包名為 @acme/desktop，將下面的 JSON 儲存到 package.json 旁邊的
+        release-kit.config.json。包名中的斜線不能直接用於單個檔名。
+      </p>
+      <pre><code class="language-json">{ &quot;artifacts&quot;: { &quot;baseName&quot;: &quot;acme-desktop&quot; } }</code></pre>
+      <h2>發布儲存庫應該在哪裡設定？</h2>
+      <p>
+        檢查 electron-builder 的 publish 設定或 package.json 的 repository
+        欄位。應用程式內更新器必須指向接收發布產物的同一個公開儲存庫。
+      </p>
+      <h2>專案已有 afterPack 怎麼辦？</h2>
+      <p>
+        執行 erk build 時會自動串接原有鉤子。直接呼叫 electron-builder 時，使用工具包的鉤子，並在
+        hooks.afterPack 指向原指令碼。避免重複註冊同一鉤子。
+      </p>
+      <ul>
+        <li>
+          <a
+            href="https://github.com/PZRvm/electron-release-kit/blob/main/docs/zh-TW/configuration.md"
+            >專案文件</a
+          >
+        </li>
+        <li><a href="https://pzrvm.github.io/electron-release-kit/zh-TW/#start">快速接入</a></li>
+      </ul>
+      <h2>相關指南</h2>
+      <a href="https://pzrvm.github.io/electron-release-kit/zh-TW/electron-github-actions/"
+        >用 GitHub Actions 自動發布 Electron 應用程式</a
+      >
+    </main>
+    <footer>
+      <strong>Electron Release Kit · MIT</strong>
+      <nav><a href="guide.md">Markdown</a><a href="../#start">快速接入</a></nav>
+    </footer>
+  </body>
+</html>

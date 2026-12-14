@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Electron 自动更新选 Sparkle 还是 electron-updater？ | Electron Release Kit</title>
+    <meta
+      name="description"
+      content="Sparkle 面向 macOS，electron-updater 支持多个平台。Electron Release Kit 在 macOS 集成 Sparkle，在 Windows 和 Linux 沿用 electron-updater，并统一发布各平台的更新文件。"
+    />
+    <link
+      rel="canonical"
+      href="https://pzrvm.github.io/electron-release-kit/zh-CN/electron-updater-alternatives/"
+    />
+    <link
+      rel="alternate"
+      hreflang="en"
+      href="https://pzrvm.github.io/electron-release-kit/electron-updater-alternatives/"
+    />
+    <link
+      rel="alternate"
+      hreflang="zh-CN"
+      href="https://pzrvm.github.io/electron-release-kit/zh-CN/electron-updater-alternatives/"
+    />
+    <link
+      rel="alternate"
+      hreflang="zh-TW"
+      href="https://pzrvm.github.io/electron-release-kit/zh-TW/electron-updater-alternatives/"
+    />
+    <link
+      rel="alternate"
+      hreflang="x-default"
+      href="https://pzrvm.github.io/electron-release-kit/electron-updater-alternatives/"
+    />
+    <link
+      rel="alternate"
+      type="text/markdown"
+      href="https://pzrvm.github.io/electron-release-kit/zh-CN/electron-updater-alternatives/guide.md"
+    />
+    <meta property="og:type" content="article" />
+    <meta
+      property="og:title"
+      content="Electron 自动更新选 Sparkle 还是 electron-updater？ | Electron Release Kit"
+    />
+    <meta
+      property="og:description"
+      content="Sparkle 面向 macOS，electron-updater 支持多个平台。Electron Release Kit 在 macOS 集成 Sparkle，在 Windows 和 Linux 沿用 electron-updater，并统一发布各平台的更新文件。"
+    />
+    <meta
+      property="og:url"
+      content="https://pzrvm.github.io/electron-release-kit/zh-CN/electron-updater-alternatives/"
+    />
+    <meta
+      property="og:image"
+      content="https://pzrvm.github.io/electron-release-kit/site/share-zh-CN.png"
+    />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="icon" href="../../site/stack.svg" />
+    <link rel="stylesheet" href="../../site/style.css" />
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "TechArticle",
+        "headline": "Electron 自动更新选 Sparkle 还是 electron-updater？",
+        "description": "Sparkle 面向 macOS，electron-updater 支持多个平台。Electron Release Kit 在 macOS 集成 Sparkle，在 Windows 和 Linux 沿用 electron-updater，并统一发布各平台的更新文件。",
+        "inLanguage": "zh-CN",
+        "url": "https://pzrvm.github.io/electron-release-kit/zh-CN/electron-updater-alternatives/",
+        "image": "https://pzrvm.github.io/electron-release-kit/site/share-zh-CN.png",
+        "about": {
+          "@type": "SoftwareSourceCode",
+          "name": "Electron Release Kit",
+          "codeRepository": "https://github.com/PZRvm/electron-release-kit"
+        },
+        "citation": [
+          "https://github.com/PZRvm/electron-release-kit/blob/main/docs/how-it-works.md",
+          "https://pzrvm.github.io/electron-release-kit/zh-CN/#start",
+          "https://www.electron.build/docs/features/auto-update/",
+          "https://sparkle-project.org/documentation/"
+        ]
+      }
+    </script>
+  </head>
+  <body>
+    <header>
+      <a class="brand" href="../"
+        ><img src="../../site/stack.svg" width="45" height="42" alt="" />Electron Release Kit</a
+      >
+      <nav>
+        <a
+          hreflang="en"
+          lang="en"
+          href="https://pzrvm.github.io/electron-release-kit/electron-updater-alternatives/"
+          >English</a
+        ><a
+          hreflang="zh-CN"
+          lang="zh-CN"
+          href="https://pzrvm.github.io/electron-release-kit/zh-CN/electron-updater-alternatives/"
+          aria-current="page"
+          >简体中文</a
+        ><a
+          hreflang="zh-TW"
+          lang="zh-TW"
+          href="https://pzrvm.github.io/electron-release-kit/zh-TW/electron-updater-alternatives/"
+          >繁體中文</a
+        ><a class="git" href="https://github.com/PZRvm/electron-release-kit">GitHub ↗</a>
+      </nav>
+    </header>
+    <main class="guide">
+      <a href="../#guides">← 发版指南</a>
+      <h1>Electron 自动更新选 Sparkle 还是 electron-updater？</h1>
+      <p>
+        Sparkle 面向 macOS，electron-updater 支持多个平台。Electron Release Kit 在 macOS 集成
+        Sparkle，在 Windows 和 Linux 沿用 electron-updater，并统一发布各平台的更新文件。
+      </p>
+      <h2>按操作系统分配更新检查</h2>
+      <p>
+        在打包后的主进程等待 app.whenReady() 完成，再运行下面的 CommonJS
+        代码。需要安装两个依赖。已有定时检查时避免重复触发。
+      </p>
+      <pre><code class="language-js">if (process.platform === 'darwin') {
+  const { initSparkle } = require('electron-release-kit/main')
+  const updater = initSparkle()
+  if (updater.available) updater.checkForUpdates()
+} else {
+  require('electron-updater').autoUpdater.checkForUpdatesAndNotify()
+}</code></pre>
+      <h2>什么时候保留 electron-updater？</h2>
+      <p>
+        如果现有的 macOS 签名和更新源运行稳定，保留统一的 API 可以降低维护成本。需要原生 macOS
+        更新体验及 EdDSA 更新包验证时，可以选择 Sparkle。
+      </p>
+      <h2>只改服务端更新源就能切换吗？</h2>
+      <p>
+        不能。Sparkle 的 appcast 与 electron-updater
+        的清单格式不同。需要规划过渡版本，将新更新模块交付给旧用户，或提供手动安装说明。
+      </p>
+      <ul>
+        <li>
+          <a href="https://github.com/PZRvm/electron-release-kit/blob/main/docs/how-it-works.md"
+            >项目文档</a
+          >
+        </li>
+        <li><a href="https://pzrvm.github.io/electron-release-kit/zh-CN/#start">快速接入</a></li>
+        <li>
+          <a href="https://www.electron.build/docs/features/auto-update/">electron-updater</a>
+        </li>
+        <li><a href="https://sparkle-project.org/documentation/">Sparkle</a></li>
+      </ul>
+      <h2>相关指南</h2>
+      <a href="https://pzrvm.github.io/electron-release-kit/zh-CN/electron-auto-update/"
+        >Electron 自动更新怎样找到正确的安装包？</a
+      >
+    </main>
+    <footer>
+      <strong>Electron Release Kit · MIT</strong>
+      <nav><a href="guide.md">Markdown</a><a href="../#start">快速接入</a></nav>
+    </footer>
+  </body>
+</html>

@@ -1,0 +1,169 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Connect Sparkle to the Electron main process | Electron Release Kit</title>
+    <meta
+      name="description"
+      content="Electron Release Kit embeds the native Sparkle bridge while packaging a macOS app. Initialize it in the main process after Electron is ready."
+    />
+    <link rel="canonical" href="https://pzrvm.github.io/electron-release-kit/electron-sparkle/" />
+    <link
+      rel="alternate"
+      hreflang="en"
+      href="https://pzrvm.github.io/electron-release-kit/electron-sparkle/"
+    />
+    <link
+      rel="alternate"
+      hreflang="zh-CN"
+      href="https://pzrvm.github.io/electron-release-kit/zh-CN/electron-sparkle/"
+    />
+    <link
+      rel="alternate"
+      hreflang="zh-TW"
+      href="https://pzrvm.github.io/electron-release-kit/zh-TW/electron-sparkle/"
+    />
+    <link
+      rel="alternate"
+      hreflang="x-default"
+      href="https://pzrvm.github.io/electron-release-kit/electron-sparkle/"
+    />
+    <link
+      rel="alternate"
+      type="text/markdown"
+      href="https://pzrvm.github.io/electron-release-kit/electron-sparkle/guide.md"
+    />
+    <meta property="og:type" content="article" />
+    <meta
+      property="og:title"
+      content="Connect Sparkle to the Electron main process | Electron Release Kit"
+    />
+    <meta
+      property="og:description"
+      content="Electron Release Kit embeds the native Sparkle bridge while packaging a macOS app. Initialize it in the main process after Electron is ready."
+    />
+    <meta
+      property="og:url"
+      content="https://pzrvm.github.io/electron-release-kit/electron-sparkle/"
+    />
+    <meta
+      property="og:image"
+      content="https://pzrvm.github.io/electron-release-kit/site/share-en.png"
+    />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="icon" href="../site/stack.svg" />
+    <link rel="stylesheet" href="../site/style.css" />
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "TechArticle",
+        "headline": "Connect Sparkle to the Electron main process",
+        "description": "Electron Release Kit embeds the native Sparkle bridge while packaging a macOS app. Initialize it in the main process after Electron is ready.",
+        "inLanguage": "en",
+        "url": "https://pzrvm.github.io/electron-release-kit/electron-sparkle/",
+        "image": "https://pzrvm.github.io/electron-release-kit/site/share-en.png",
+        "about": {
+          "@type": "SoftwareSourceCode",
+          "name": "Electron Release Kit",
+          "codeRepository": "https://github.com/PZRvm/electron-release-kit"
+        },
+        "citation": [
+          "https://github.com/PZRvm/electron-release-kit/blob/main/docs/en/api.md",
+          "https://pzrvm.github.io/electron-release-kit/#start",
+          "https://github.com/PZRvm/electron-release-kit-demo/releases/tag/v1.0.0",
+          "https://github.com/PZRvm/electron-release-kit-demo/releases/tag/v1.0.1",
+          "https://github.com/PZRvm/electron-release-kit-demo/actions/runs/48626829485"
+        ]
+      }
+    </script>
+  </head>
+  <body>
+    <header>
+      <a class="brand" href="../"
+        ><img src="../site/stack.svg" width="45" height="42" alt="" />Electron Release Kit</a
+      >
+      <nav>
+        <a
+          hreflang="en"
+          lang="en"
+          href="https://pzrvm.github.io/electron-release-kit/electron-sparkle/"
+          aria-current="page"
+          >English</a
+        ><a
+          hreflang="zh-CN"
+          lang="zh-CN"
+          href="https://pzrvm.github.io/electron-release-kit/zh-CN/electron-sparkle/"
+          >简体中文</a
+        ><a
+          hreflang="zh-TW"
+          lang="zh-TW"
+          href="https://pzrvm.github.io/electron-release-kit/zh-TW/electron-sparkle/"
+          >繁體中文</a
+        ><a class="git" href="https://github.com/PZRvm/electron-release-kit">GitHub ↗</a>
+      </nav>
+    </header>
+    <main class="guide">
+      <a href="../#guides">← Release guides</a>
+      <h1>Connect Sparkle to the Electron main process</h1>
+      <p>
+        Electron Release Kit embeds the native Sparkle bridge while packaging a macOS app.
+        Initialize it in the main process after Electron is ready.
+      </p>
+      <h2>Check once at startup</h2>
+      <p>
+        This small example triggers a manual check on startup. For a menu command, keep the returned
+        object and call checkForUpdates from the click handler. An unbundled main process needs the
+        kit in production dependencies.
+      </p>
+      <pre><code class="language-js">import { app } from 'electron'
+import { initSparkle } from 'electron-release-kit/main'
+
+app.whenReady().then(() =&gt; {
+  const sparkle = initSparkle()
+  if (sparkle.available) sparkle.checkForUpdates()
+})</code></pre>
+      <h2>Why is available false?</h2>
+      <p>
+        In development with electron . or on a different OS, the bridge is unavailable by design.
+        Test the installed macOS build and confirm that the packaging hook ran.
+      </p>
+      <h2>Why does the app stay open during installation?</h2>
+      <p>
+        Inspect before-quit handlers that cancel every exit. Allow the installer to quit the app and
+        keep cleanup synchronous when the bridge emits will-install.
+      </p>
+      <ul>
+        <li>
+          <a href="https://github.com/PZRvm/electron-release-kit/blob/main/docs/en/api.md"
+            >Project documentation</a
+          >
+        </li>
+        <li><a href="https://pzrvm.github.io/electron-release-kit/#start">Quickstart</a></li>
+        <li>
+          <a href="https://github.com/PZRvm/electron-release-kit-demo/releases/tag/v1.0.0"
+            >Demo releases v1.0.0</a
+          >
+        </li>
+        <li>
+          <a href="https://github.com/PZRvm/electron-release-kit-demo/releases/tag/v1.0.1"
+            >Demo releases v1.0.1</a
+          >
+        </li>
+        <li>
+          <a href="https://github.com/PZRvm/electron-release-kit-demo/actions/runs/48626829485"
+            >Successful build</a
+          >
+        </li>
+      </ul>
+      <h2>Related guide</h2>
+      <a href="https://pzrvm.github.io/electron-release-kit/macos-auto-update-without-certificate/"
+        >Can Electron update on macOS without an Apple Developer certificate?</a
+      >
+    </main>
+    <footer>
+      <strong>Electron Release Kit · MIT</strong>
+      <nav><a href="guide.md">Markdown</a><a href="../#start">Quickstart</a></nav>
+    </footer>
+  </body>
+</html>

@@ -365,3 +365,70 @@ figcaption {
   color: var(--body);
   font-weight: 500;
 }
+#guides,
+.guide {
+  width: min(760px, 90%);
+  margin: auto;
+  padding: clamp(50px, 6vw, 92px) 0;
+  border-top: 1px solid #e4e4f4;
+}
+#guides h2 {
+  text-align: center;
+  margin-bottom: 36px;
+}
+#guides ul,
+.guide ul {
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+#guides ul {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  column-gap: 36px;
+}
+#guides a {
+  display: block;
+  padding: 16px 0;
+}
+#guides li {
+  border-bottom: 1px solid #e4e4f4;
+}
+.guide h1 {
+  font-size: clamp(32px, 4vw, 54px);
+  line-height: 1.45;
+  letter-spacing: -0.04em;
+  margin: 24px 0;
+}
+.guide h2 {
+  font-size: clamp(22px, 2vw, 29px);
+  line-height: 1.35;
+  letter-spacing: -0.02em;
+  margin: 38px 0 12px;
+}
+.guide {
+  overflow-wrap: anywhere;
+}
+.guide p {
+  line-height: 1.8;
+}
+.guide h1 + p {
+  font-size: 19px;
+  color: var(--ink);
+}
+.guide ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 24px;
+  margin-top: 28px;
+  padding-top: 24px;
+  border-top: 1px solid #e4e4f4;
+}
+.guide pre {
+  margin-top: 22px;
+}
+@media (max-width: 700px) {
+  #guides ul {
+    grid-template-columns: 1fr;
+  }
+}

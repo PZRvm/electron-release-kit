@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Automate Electron releases with GitHub Actions | Electron Release Kit</title>
+    <meta
+      name="description"
+      content="Use a small caller workflow in the app repository. It delegates builds and publication to the reusable Electron Release Kit workflow after a qualifying pull request merges."
+    />
+    <link
+      rel="canonical"
+      href="https://pzrvm.github.io/electron-release-kit/electron-github-actions/"
+    />
+    <link
+      rel="alternate"
+      hreflang="en"
+      href="https://pzrvm.github.io/electron-release-kit/electron-github-actions/"
+    />
+    <link
+      rel="alternate"
+      hreflang="zh-CN"
+      href="https://pzrvm.github.io/electron-release-kit/zh-CN/electron-github-actions/"
+    />
+    <link
+      rel="alternate"
+      hreflang="zh-TW"
+      href="https://pzrvm.github.io/electron-release-kit/zh-TW/electron-github-actions/"
+    />
+    <link
+      rel="alternate"
+      hreflang="x-default"
+      href="https://pzrvm.github.io/electron-release-kit/electron-github-actions/"
+    />
+    <link
+      rel="alternate"
+      type="text/markdown"
+      href="https://pzrvm.github.io/electron-release-kit/electron-github-actions/guide.md"
+    />
+    <meta property="og:type" content="article" />
+    <meta
+      property="og:title"
+      content="Automate Electron releases with GitHub Actions | Electron Release Kit"
+    />
+    <meta
+      property="og:description"
+      content="Use a small caller workflow in the app repository. It delegates builds and publication to the reusable Electron Release Kit workflow after a qualifying pull request merges."
+    />
+    <meta
+      property="og:url"
+      content="https://pzrvm.github.io/electron-release-kit/electron-github-actions/"
+    />
+    <meta
+      property="og:image"
+      content="https://pzrvm.github.io/electron-release-kit/site/share-en.png"
+    />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="icon" href="../site/stack.svg" />
+    <link rel="stylesheet" href="../site/style.css" />
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "TechArticle",
+        "headline": "Automate Electron releases with GitHub Actions",
+        "description": "Use a small caller workflow in the app repository. It delegates builds and publication to the reusable Electron Release Kit workflow after a qualifying pull request merges.",
+        "inLanguage": "en",
+        "url": "https://pzrvm.github.io/electron-release-kit/electron-github-actions/",
+        "image": "https://pzrvm.github.io/electron-release-kit/site/share-en.png",
+        "about": {
+          "@type": "SoftwareSourceCode",
+          "name": "Electron Release Kit",
+          "codeRepository": "https://github.com/PZRvm/electron-release-kit"
+        },
+        "citation": [
+          "https://github.com/PZRvm/electron-release-kit/blob/main/docs/en/configuration.md",
+          "https://pzrvm.github.io/electron-release-kit/#start"
+        ]
+      }
+    </script>
+  </head>
+  <body>
+    <header>
+      <a class="brand" href="../"
+        ><img src="../site/stack.svg" width="45" height="42" alt="" />Electron Release Kit</a
+      >
+      <nav>
+        <a
+          hreflang="en"
+          lang="en"
+          href="https://pzrvm.github.io/electron-release-kit/electron-github-actions/"
+          aria-current="page"
+          >English</a
+        ><a
+          hreflang="zh-CN"
+          lang="zh-CN"
+          href="https://pzrvm.github.io/electron-release-kit/zh-CN/electron-github-actions/"
+          >简体中文</a
+        ><a
+          hreflang="zh-TW"
+          lang="zh-TW"
+          href="https://pzrvm.github.io/electron-release-kit/zh-TW/electron-github-actions/"
+          >繁體中文</a
+        ><a class="git" href="https://github.com/PZRvm/electron-release-kit">GitHub ↗</a>
+      </nav>
+    </header>
+    <main class="guide">
+      <a href="../#guides">← Release guides</a>
+      <h1>Automate Electron releases with GitHub Actions</h1>
+      <p>
+        Use a small caller workflow in the app repository. It delegates builds and publication to
+        the reusable Electron Release Kit workflow after a qualifying pull request merges.
+      </p>
+      <h2>Preview a monorepo workflow</h2>
+      <p>
+        Install the kit first. This preview targets apps/desktop and accepts merges from dev into
+        main. For a root-level app omit --working-directory. Remove --print to create
+        .github/workflows/release.yml.
+      </p>
+      <pre><code class="language-bash">npx erk init --print --branch main --head-branch dev \
+  --working-directory apps/desktop --build-command &quot;npm run build&quot;</code></pre>
+      <h2>Can I test without publishing?</h2>
+      <p>
+        Set dry-run to true in the caller job’s with block. The job builds and verifies assets
+        without creating a tag or GitHub Release. Keep the merged-PR and same-repository guards
+        intact.
+      </p>
+      <h2>What changes after an npm upgrade?</h2>
+      <p>
+        Compare npm ls electron-release-kit with the version in uses. The generated workflow pins a
+        release tag. Update the reference alongside the app dependency and check the build log for a
+        capability mismatch.
+      </p>
+      <ul>
+        <li>
+          <a href="https://github.com/PZRvm/electron-release-kit/blob/main/docs/en/configuration.md"
+            >Project documentation</a
+          >
+        </li>
+        <li><a href="https://pzrvm.github.io/electron-release-kit/#start">Quickstart</a></li>
+      </ul>
+      <h2>Related guide</h2>
+      <a href="https://pzrvm.github.io/electron-release-kit/electron-release/"
+        >How to publish an Electron release on GitHub</a
+      >
+    </main>
+    <footer>
+      <strong>Electron Release Kit · MIT</strong>
+      <nav><a href="guide.md">Markdown</a><a href="../#start">Quickstart</a></nav>
+    </footer>
+  </body>
+</html>
