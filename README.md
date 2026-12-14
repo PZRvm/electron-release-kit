@@ -14,9 +14,9 @@ Ship official Sparkle + EdDSA auto-updates on macOS **without an Apple Developer
 
 ## Live demo
 
-[electron-release-kit-demo](https://github.com/PZRvm/electron-release-kit-demo) is a minimal ~80-line Electron app showing that an unsigned macOS app (ad-hoc signed, no Apple Developer certificate) can auto-update with official Sparkle + EdDSA signature verification, using the same workflow `electron-release-kit` uses for its own releases.
+[electron-release-kit-demo](https://github.com/PZRvm/electron-release-kit-demo) uses the kit’s reusable `release.yml` workflow to publish a small Electron app. The app uses ad-hoc signing on macOS without an Apple Developer certificate. Sparkle verifies each update with EdDSA.
 
-- **Try it in 30 seconds**: download the [v1.0.0 DMG](https://github.com/PZRvm/electron-release-kit-demo/releases/download/v1.0.0/erk-demo-1.0.0-mac-arm64.dmg) → allow it past Gatekeeper on first launch (Right-click → Open, or System Settings → Privacy & Security → Open Anyway) → click "Check for Updates" → Sparkle's native update window → automatic restart and upgrade to `v1.0.1`.
+- **Try it in 30 seconds**: download the v1.0.0 DMG ([Apple silicon](https://github.com/PZRvm/electron-release-kit-demo/releases/download/v1.0.0/erk-demo-1.0.0-mac-arm64.dmg) / [Intel](https://github.com/PZRvm/electron-release-kit-demo/releases/download/v1.0.0/erk-demo-1.0.0-mac-x64.dmg)) → allow it past Gatekeeper on first launch (Right-click → Open, or System Settings → Privacy & Security → Open Anyway) → click "Check for Updates" → Sparkle's native update window → automatic restart and upgrade to `v1.0.1`.
 - **Real release record**: inspect the [GitHub Actions run](https://github.com/PZRvm/electron-release-kit-demo/actions/runs/48626829485) that published `v1.0.0` and the corresponding [v1.0.0 Release](https://github.com/PZRvm/electron-release-kit-demo/releases/tag/v1.0.0).
 - **Start from the template**: the demo repository is set up as a GitHub Template—click **Use this template** to use it as a starting point.
 

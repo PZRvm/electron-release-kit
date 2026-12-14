@@ -14,9 +14,9 @@ macOS 无需 Apple 开发者证书即可使用官方 Sparkle + EdDSA 自动更�
 
 ## 30 秒演示
 
-[electron-release-kit-demo](https://github.com/PZRvm/electron-release-kit-demo) 是一个约 80 行的最小 Electron 应用，演示无签名 macOS 应用（ad-hoc 签名，无需 Apple 开发者证书）如何通过官方 Sparkle + EdDSA 验签完成自动更新，使用的也是 `electron-release-kit` 自身发版的同一套工作流。
+[electron-release-kit-demo](https://github.com/PZRvm/electron-release-kit-demo) 使用 kit 提供的 `release.yml` 工作流发布一个小型 Electron 应用。该应用在 macOS 上采用 ad-hoc 签名，无需 Apple 开发者证书。Sparkle 使用 EdDSA 验证更新包。
 
-- **30 秒体验**：下载 [v1.0.0 DMG](https://github.com/PZRvm/electron-release-kit-demo/releases/download/v1.0.0/erk-demo-1.0.0-mac-arm64.dmg) → 首次打开需经 Gatekeeper 放行（右键 → 打开，或系统设置 → 隐私与安全性 → 仍要打开）→ 点击 "Check for Updates" → 弹出 Sparkle 原生更新窗口 → 自动重启并升级到 `v1.0.1`。
+- **30 秒体验**：下载 v1.0.0 DMG ([Apple silicon](https://github.com/PZRvm/electron-release-kit-demo/releases/download/v1.0.0/erk-demo-1.0.0-mac-arm64.dmg) / [Intel](https://github.com/PZRvm/electron-release-kit-demo/releases/download/v1.0.0/erk-demo-1.0.0-mac-x64.dmg)) → 首次打开需经 Gatekeeper 放行（右键 → 打开，或系统设置 → 隐私与安全性 → 仍要打开）→ 点击 "Check for Updates" → 弹出 Sparkle 原生更新窗口 → 自动重启并升级到 `v1.0.1`。
 - **真实发版记录**：可查看发布 `v1.0.0` 的 [GitHub Actions 运行记录](https://github.com/PZRvm/electron-release-kit-demo/actions/runs/48626829485) 与对应的 [v1.0.0 Release 页面](https://github.com/PZRvm/electron-release-kit-demo/releases/tag/v1.0.0)。
 - **直接以此为起点**：该演示仓库已设为 GitHub Template，点击 **Use this template** 即可作为项目起点。
 
