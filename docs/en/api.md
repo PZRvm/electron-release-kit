@@ -137,6 +137,8 @@ Run `npx erk prepare-release` from the directory containing the app's `package.j
 
 The wizard validates and reuses existing Markdown for the selected version. To generate notes, enter one change per line and end with a blank line. The path follows `releaseNotes.file`. The suggested directory for a wildcard is `YYYY-MM`. With `releaseNotes.strict: false`, you can skip writing notes and use the default text.
 
+With [`releaseNotes.translations`](./configuration.md#localized-release-notes), the wizard only generates the default file. If that file already exists, the wizard also validates every configured translation before reusing it. Commit the version files, default notes and translations together.
+
 Use `--print` to go through the prompts and preview the result. After writing the files, review `git diff` and `git status`, run `npx erk version --dry-run`, and follow your repository's release PR workflow. CI creates the tag and Release after the PR merges.
 
 ### Workflow-Internal & Self-Test Commands

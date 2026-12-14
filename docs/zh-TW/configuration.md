@@ -39,7 +39,8 @@
   "releaseNotes": {
     "file": "changelogs/**/release-notes-v<version>.md",
     "strict": true,
-    "maxLength": 12000
+    "maxLength": 12000,
+    "translations": []
   },
   "releaseInputs": {
     "paths": [],
@@ -53,6 +54,7 @@
     "allowVersionOverride": false
   },
   "release": {
+    "displayName": "",
     "bodyFooter": "",
     "allowDroppedTargets": false,
     "allowRaisedMinimumSystemVersion": false

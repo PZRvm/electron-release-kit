@@ -39,7 +39,8 @@ Every field is optional and falls back to the defaults below. Unknown keys or mi
   "releaseNotes": {
     "file": "changelogs/**/release-notes-v<version>.md",
     "strict": true,
-    "maxLength": 12000
+    "maxLength": 12000,
+    "translations": []
   },
   "releaseInputs": {
     "paths": [],
@@ -53,6 +54,7 @@ Every field is optional and falls back to the defaults below. Unknown keys or mi
     "allowVersionOverride": false
   },
   "release": {
+    "displayName": "",
     "bodyFooter": "",
     "allowDroppedTargets": false,
     "allowRaisedMinimumSystemVersion": false
