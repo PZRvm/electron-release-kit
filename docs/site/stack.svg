@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 520 470" fill="none">
+<defs>
+ <pattern id="grid" width="32" height="16" patternUnits="userSpaceOnUse"><path d="M0 0L32 16M0 16L32 0" stroke="#4338ca" opacity=".15"/></pattern>
+ <radialGradient id="fade"><stop offset=".5" stop-color="white"/><stop offset="1" stop-color="white" stop-opacity="0"/></radialGradient>
+ <mask id="mask"><rect width="520" height="470" fill="url(#fade)"/></mask>
+ <g id="plate" stroke="#191849" stroke-width="2.5" stroke-linejoin="round">
+ <path d="M75 122v20q0 7 12 13l158 79q15 7 30 0l158-79q12-6 12-13v-20" fill="#201f54"/>
+ <path d="M75 122q0 7 12 13l158 79q15 7 30 0l158-79q24-12 0-24L275 32q-15-7-30 0L87 111q-12 6-12 11Z" fill="currentColor"/>
+ <path d="M75 122v20q0 7 12 13l158 79q7 3 15 3v-20q-8 0-15-3L87 135q-12-6-12-13Z" fill="currentColor" fill-opacity=".68"/>
+ <path d="M389 147l38-19" stroke="#88ffd8" stroke-width="4" transform="translate(0 21)"/>
+ </g>
+</defs>
+<rect width="520" height="470" fill="url(#grid)" mask="url(#mask)"/>
+<path d="M80 349l180 92 180-92-180-94Z" fill="#4338ca" opacity=".14"/>
+<use href="#plate" y="181" color="#82edc6"/>
+<use href="#plate" y="90" color="#fafaff"/>
+<use href="#plate" color="#5042e8"/>
+<g transform="translate(260 122) scale(1 .54)" stroke="white" stroke-width="5">
+<ellipse id="orbit" rx="105" ry="40"/>
+<use href="#orbit" transform="rotate(60)"/><use href="#orbit" transform="rotate(-60)"/>
+<circle r="11" fill="white"/>
+</g>
+<g font-family="monospace" font-size="15" font-weight="bold" text-anchor="middle" fill="white" transform="matrix(1 .5 0 1 165 191)">
+<text>macOS</text><text y="90" fill="#191849">Windows</text><text y="181" fill="#191849">Linux</text>
+</g>
+<circle cx="403" cy="340" r="48" fill="#191849"/>
+<circle cx="403" cy="335" r="48" fill="#83f8cb" stroke="#191849" stroke-width="3"/>
+<path d="M382 335l15 15 28-31" stroke="#191849" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

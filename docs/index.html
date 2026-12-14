@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Electron Release Kit · Cross-platform releases and auto-updates</title>
+    <meta
+      name="description"
+      content="Build and publish Electron apps for macOS, Windows and Linux with electron-builder and one reusable GitHub Actions workflow."
+    />
+    <meta property="og:title" content="Electron Release Kit" />
+    <meta
+      property="og:description"
+      content="Automate Electron releases and updates with GitHub Actions."
+    />
+    <meta
+      property="og:image"
+      content="https://pzrvm.github.io/electron-release-kit/site/cover.png"
+    />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="icon" href="site/stack.svg" />
+    <link rel="stylesheet" href="site/style.css" />
+    <script defer src="site/lang.js"></script>
+  </head>
+  <body>
+    <header>
+      <strong>Electron Release Kit</strong>
+      <nav>
+        <a href="https://github.com/PZRvm/electron-release-kit">GitHub ↗</a>
+        <select aria-label="Language / 语言 / 語言">
+          <option value="en">English</option>
+          <option value="zh-CN">简体中文</option>
+          <option value="zh-TW">繁體中文</option>
+        </select>
+      </nav>
+    </header>
+    <main>
+      <section class="hero">
+        <div>
+          <small>GitHub Actions + electron-builder</small>
+          <h1>Electron<br /><span>Release Kit</span></h1>
+          <p id="summary">
+            Build, verify and publish your Electron app for macOS, Windows and Linux in one GitHub
+            Actions workflow.
+          </p>
+          <nav>
+            <a class="button" href="#start" id="quick">Get started ↓</a
+            ><a id="demo" href="https://github.com/PZRvm/electron-release-kit#live-demo"
+              >Try a macOS update ↗</a
+            >
+          </nav>
+        </div>
+        <img src="site/stack.svg" alt="" width="520" height="470" />
+      </section>
+      <section class="targets">
+        <article>
+          <small>01 / macOS</small>
+          <h2>Sparkle</h2>
+          <p id="mac">
+            Verify updates with EdDSA without an Apple Developer certificate. Gatekeeper may still
+            prompt on first launch.
+          </p>
+        </article>
+        <article>
+          <small>02 / Windows</small>
+          <h2>NSIS</h2>
+          <p id="win">
+            Build x64 and arm64 installers and deliver automatic updates with electron-updater.
+          </p>
+        </article>
+        <article>
+          <small>03 / Linux</small>
+          <h2>AppImage</h2>
+          <p id="linux">
+            Publish AppImages and update metadata alongside your other platforms in one GitHub
+            Release.
+          </p>
+        </article>
+      </section>
+      <section id="start">
+        <div>
+          <small>Node.js ≥ 20</small>
+          <h2 id="title">Quickstart</h2>
+          <p id="intro">
+            Watch the CLI demo, then follow the guide to install the kit, generate your workflow and
+            configure signing keys.
+          </p>
+          <a
+            class="button"
+            id="guide"
+            href="https://github.com/PZRvm/electron-release-kit#5-step-quickstart"
+            >Read the 5-step guide ↗</a
+          >
+        </div>
+        <figure>
+          <img id="gif" src="assets/en/quickstart-cli.gif" alt="CLI setup demo" /><button
+            type="button"
+            id="toggle"
+          >
+            Hide animation
+          </button>
+        </figure>
+      </section>
+    </main>
+    <footer>
+      Electron Release Kit · MIT
+      <nav>
+        <a href="https://www.npmjs.com/package/electron-release-kit">npm ↗</a
+        ><a href="https://github.com/PZRvm/electron-release-kit-demo">Demo ↗</a>
+      </nav>
+    </footer>
+  </body>
+</html>
