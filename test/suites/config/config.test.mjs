@@ -261,6 +261,7 @@ test('sparkle.infoPlist 不能设置 SURequireSignedFeed（由 sparkle.signedFee
 test('兼容性开关默认关闭，只接受布尔值', async () => {
   assert.deepEqual(defaultConfig().release, {
     bodyFooter: '',
+    displayName: '',
     allowDroppedTargets: false,
     allowRaisedMinimumSystemVersion: false
   })

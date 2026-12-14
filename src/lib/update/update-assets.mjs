@@ -12,6 +12,7 @@ import {
   rmSync,
   writeFileSync
 } from 'node:fs'
+import { isDeepStrictEqual } from 'node:util'
 import { basename, dirname, join } from 'node:path'
 import { createRequire } from 'node:module'
 import {
@@ -163,6 +164,30 @@ async function assertCarriedFile(directory, entry) {
   }
 }
 
+export const translatedNotesName = (version, locale) => `release-notes-v${version}.${locale}.md`
+
+// 只替换本版日志链接。安装包、签名和带入的历史条目逐字节保留。
+function translationFiles(directory, version, archs, translations) {
+  const files = new Map()
+  for (const { locale, body } of translations) {
+    const name = translatedNotesName(version, locale)
+    files.set(name, body)
+    for (const arch of archs) {
+      const xml = readFileSync(join(directory, `appcast-${arch}.xml`), 'utf8')
+      const suffix = `/release-notes-v${version}.md</sparkle:releaseNotesLink>`
+      if (xml.includes('<!-- sparkle-signatures:') || !xml.includes(suffix))
+        throw new Error('无法生成本地化 appcast')
+      files.set(
+        `appcast-${arch}.${locale}.xml`,
+        xml.replace(suffix, '/' + name + '</sparkle:releaseNotesLink>')
+      )
+    }
+  }
+  return files
+}
+const byLocale = (translations) =>
+  Object.fromEntries(translations.map(({ locale, body }) => [locale, body]))
+
 /**
  * 校验汇总目录恰好是一份完整的发布附件：声明的每个目标都在，没声明的目标不出现。
  * appcasts 按架构给出构建时实际写入的最低系统版本与发布时间（builtAt），缺省取发布计划；
@@ -172,12 +197,20 @@ async function assertCarriedFile(directory, entry) {
  */
 export async function validateUpdateAssets(
   directory,
-  { plan, notes, appcasts = {}, targets = defaultTargets(), carried = null }
+  { plan, notes, translations = [], appcasts = {}, targets = defaultTargets(), carried = null }
 ) {
   const names = artifactNames(plan.baseName, plan.version)
   const channels = channelFiles(names, targets, carried)
   for (const channel of channels) {
-    await validateChannelYml(directory, { ...channel, version: plan.version, notes })
+    const data = await validateChannelYml(directory, { ...channel, version: plan.version, notes })
+    if (
+      channel.file === names.win('x64').latest &&
+      !isDeepStrictEqual(
+        data.localizedReleaseNotes,
+        translations.length ? byLocale(translations) : undefined
+      )
+    )
+      throw new Error('Windows 译文与发布说明不一致')
   }
   const stored = readFileSync(join(directory, names.notes), 'utf8')
   if (stored !== notes) throw new Error('release-notes 附件与发布说明不一致')
@@ -190,7 +223,13 @@ export async function validateUpdateAssets(
       ...(carried?.items?.[arch] && { carriedItem: carried.items[arch] })
     })
   }
+  const translated = translationFiles(directory, plan.version, macArchs, translations)
+  for (const [name, body] of translated) {
+    if (readFileSync(join(directory, name), 'utf8') !== body)
+      throw new Error('译文附件不一致：' + name)
+  }
   const required = [
+    ...translated.keys(),
     ...macArchs.flatMap((arch) => [
       names.mac(arch).dmg,
       names.mac(arch).zip,
@@ -234,7 +273,8 @@ export async function prepareUpdateAssets(
   plan,
   notes,
   targets = defaultTargets(),
-  carried = null
+  carried = null,
+  translations = []
 ) {
   const names = artifactNames(plan.baseName, plan.version)
   const folders = targets.map(installerFolder)
@@ -346,7 +386,14 @@ export async function prepareUpdateAssets(
       merged.sort((a, b) => x64First(a.url, b.url))
       writeFileSync(
         join(staging, file),
-        yaml().dump({ ...windows[0], files: merged }, { lineWidth: -1 })
+        yaml().dump(
+          {
+            ...windows[0],
+            files: merged,
+            ...(translations.length && { localizedReleaseNotes: byLocale(translations) })
+          },
+          { lineWidth: -1 }
+        )
       )
     }
     // 提高最低系统版本的 macOS 架构：appcast 追加上一版兼容的条目，供旧系统上的客户端挑到。
@@ -359,7 +406,22 @@ export async function prepareUpdateAssets(
     for (const { platform, arch } of targets) {
       if (platform === 'darwin') appcasts[arch] = manifests[`darwin-${arch}`]
     }
-    const assets = await validateUpdateAssets(staging, { plan, notes, appcasts, targets, carried })
+    for (const [name, body] of translationFiles(
+      staging,
+      plan.version,
+      Object.keys(appcasts),
+      translations
+    )) {
+      writeFileSync(join(staging, name), body, { flag: 'wx' })
+    }
+    const assets = await validateUpdateAssets(staging, {
+      plan,
+      notes,
+      translations,
+      appcasts,
+      targets,
+      carried
+    })
     // appcast 已核对；再用已验签的归档核对作为 appcast 依据的构建清单。
     for (const [arch, manifest] of Object.entries(appcasts)) {
       assertManifestMatchesArchive(join(staging, names.mac(arch).zip), manifest)

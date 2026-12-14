@@ -103,7 +103,20 @@ export function readReleaseNotes(version, releaseNotes, { root = process.cwd(), 
     }
     return { body: fallbackNotes(version, repository), source: 'fallback', file: null }
   }
+  const translations = (releaseNotes.translations ?? []).map(
+    ({ locale, label, file: template }) => {
+      const result = readReleaseNotes(
+        version,
+        { ...releaseNotes, translations: [], file: template, strict: true },
+        { root, repository }
+      )
+      return { locale, label, body: result.body, file: result.file }
+    }
+  )
+  if (new Set([file, ...translations.map((t) => t.file)]).size !== translations.length + 1)
+    throw new Error('各语言需要独立的发布说明文件')
   return {
+    ...(translations.length && { translations }),
     body: validateReleaseNotesBody(readFileSync(file, 'utf8'), version, releaseNotes, file),
     source: 'file',
     file
