@@ -48,6 +48,8 @@ Every production release publishes the following standardized asset set to GitHu
 | Linux Install & Update (optional) | `<baseName>-<version>-linux-x86_64.AppImage`<br>`<baseName>-<version>-linux-arm64.AppImage`<br>`latest-linux.yml` (x64) / `latest-linux-arm64.yml` (arm64) | Version, filename, and SHA-512 verified; one manifest per architecture                                           |
 | Notes & Checksums                 | `release-notes-v<version>.md`<br>`SHA256SUMS.txt`                                                                                                          | Written by the afterPack hook on every platform and compared byte for byte; remote asset size & SHA-256 verified |
 
+With [localized notes](./configuration.md#localized-release-notes), verify that each GitHub language link opens the correct Markdown file at the release tag. On Windows, select `localizedReleaseNotes[locale]` from `latest.yml`. On macOS, select `appcast-<arch>.<locale>.xml`. The app chooses the language and falls back to the default notes or feed. All languages share the same installers.
+
 ---
 
 ## Security Boundaries & Conventions

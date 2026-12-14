@@ -48,6 +48,8 @@
 | Linux 安裝與更新（選用） | `<baseName>-<version>-linux-x86_64.AppImage`<br>`<baseName>-<version>-linux-arm64.AppImage`<br>`latest-linux.yml`（x64）/ `latest-linux-arm64.yml`（arm64） | 清單內版本號、檔名與 SHA-512 全部核對；每個架構一份清單                        |
 | 發布說明與校驗和         | `release-notes-v<version>.md`<br>`SHA256SUMS.txt`                                                                                                           | 由 afterPack 鉤子在每個平台寫出，內容逐字一致；遠端附件大小與 SHA-256 逐一匹配 |
 
+啟用[多語言說明](./configuration.md#多語言發行說明)後，逐一開啟 GitHub 語言連結，確認連到本次版本標籤下的譯文。Windows 用戶端從 `latest.yml` 讀取 `localizedReleaseNotes[locale]`，macOS 用戶端選用 `appcast-<arch>.<locale>.xml`。應用程式依目前語言選擇，找不到時改用預設說明或預設更新來源。各語言共用同一組安裝檔。
+
 ---
 
 ## 關鍵工程與安全約定

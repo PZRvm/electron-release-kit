@@ -65,6 +65,7 @@
 - [x] `targets`：发布目标可配置，`mac-x64` 可以不发；产物里出现没声明的目标会直接报错（1.2.0 起）
 - [x] `win-arm64`、`linux-x64`、`linux-arm64` 三个目标，默认不构建（1.3.0 起）
 - [x] 只发 macOS、只发 Windows 或只发 Linux：`targets` 不要求一定同时有 macOS 和 Windows，但不能为空（1.4.0 起）
+- [x] [多语言发布说明](configuration.md#多语言发布说明)（1.7.0 起）支持 GitHub 同版本译文链接、Windows 按语言读取正文和 macOS 按语言选择更新源。可用 `release.displayName` 指定 GitHub 上的产品名。
 - [x] `releaseNotes`：发布说明的路径模板（必须带 `<version>`）、缺失时是否阻断（`strict`）、最大长度（`maxLength`）
 - [x] `releaseInputs`：变更检测的范围（`paths`）与哪些路径算纯文档改动（`ignore`）
 - [x] `artifacts.baseName`：包名带 `@scope/` 或有特殊字符时，用它指定安装包文件名前缀
