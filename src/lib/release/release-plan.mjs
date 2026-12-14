@@ -4,7 +4,7 @@
 import { lstatSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { isBuildVersion } from '../plan/build-version.mjs'
-import { TARGETS, isPlainObject } from '../config/config.mjs'
+import { TARGETS, isPlainObject, validateTranslations } from '../config/config.mjs'
 import { STABLE_VERSION } from '../shared/versions.mjs'
 import { hashFile } from '../shared/file-hash.mjs'
 import { kitVersion } from '../shared/kit.mjs'
@@ -46,6 +46,7 @@ export function parseReleasePlan(text) {
   if (plan.bodyFooter !== undefined && typeof plan.bodyFooter !== 'string') {
     throw new Error('发布计划里的正文页脚无效：应为字符串')
   }
+  if (plan.translations !== undefined) validateTranslations(plan.translations)
   if (!Array.isArray(plan.files) || !plan.files.length) throw new Error('发布计划里没有附件')
   const names = new Set()
   for (const entry of plan.files) {
@@ -130,6 +131,7 @@ export async function writeReleasePlan(file, release) {
     compatibility: release.compatibility ?? null,
     // 自定义页脚随计划走：发布任务不读项目配置，核对正文时按同一规则重算（release-commands 的
     // assertPlannedBody）。缺省页脚（空字符串）不写这一项，计划与以前逐字节相同。
+    ...(release.translations && { translations: release.translations }),
     ...(release.bodyFooter && { bodyFooter: release.bodyFooter }),
     ...(release.buildVersions && { buildVersions: release.buildVersions }),
     ...(carried.length && { carried }),

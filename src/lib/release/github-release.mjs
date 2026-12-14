@@ -163,6 +163,7 @@ export async function collectAssets(directory, files, verified) {
 
 export function renderReleaseBody({
   notes,
+  translations = [],
   productName,
   version,
   repository,
@@ -173,6 +174,29 @@ export function renderReleaseBody({
   const url = `https://github.com/${repository.owner}/${repository.repo}`
   // 没有发布 macOS 安装包时不提 Sparkle：这次发布里没有它验证的更新包。
   const macos = platforms.some((label) => label.startsWith('macOS'))
+  if (translations.length) {
+    const links = translations.map(({ label, path }) => {
+      const encoded = path
+        .split('/')
+        .map((part) => encodeURIComponent(part).replaceAll('(', '%28').replaceAll(')', '%29'))
+        .join('/')
+      return `[${label}](${url}/blob/v${version}/${encoded})`
+    })
+    const tail = footer
+      ? fill(footer, { version, commit, repository: `${repository.owner}/${repository.repo}` })
+      : `Downloads: ${platforms.join(', ')}. See SHA256SUMS.txt for checksums.${macos ? ' Sparkle verifies macOS updates with EdDSA.' : ''}`
+    const result =
+      [
+        links.join(' · '),
+        notes,
+        '---',
+        `${productName} v${version}`,
+        `Source commit: [${commit.slice(0, 7)}](${url}/commit/${commit})`,
+        tail
+      ].join('\n\n') + '\n'
+    if (result.length > 125000) throw new Error('多语言发布正文过长')
+    return result
+  }
   const tail = footer
     ? fill(footer, { version, commit, repository: `${repository.owner}/${repository.repo}` })
     : [

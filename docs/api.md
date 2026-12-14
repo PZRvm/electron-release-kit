@@ -137,6 +137,8 @@ const { initSparkle } = require('electron-release-kit/main')
 
 如果已有同版 Markdown，向导会校验后复用。选择生成时，每行输入一条改动，最后输入空行。文件路径遵循 `releaseNotes.file`，通配符目录默认建议 `YYYY-MM`。项目配置 `releaseNotes.strict: false` 时，可以跳过说明并使用默认内容。
 
+配置 [`releaseNotes.translations`](./configuration.md#多语言发布说明) 后，向导只生成默认文件。如果默认文件已存在，向导会在复用前一起校验所有已配置的译文。请将版本文件、默认说明和译文一起提交。
+
 加 `--print` 可以完成交互并预览而不写文件。写入后核对 `git diff` 和 `git status`，运行 `npx erk version --dry-run`，再按仓库规则提交并合并发布 PR。标签和 Release 由既有 CI 创建。
 
 ### 工作流内部与自测命令

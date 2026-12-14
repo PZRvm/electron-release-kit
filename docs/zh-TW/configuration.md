@@ -39,7 +39,8 @@
   "releaseNotes": {
     "file": "changelogs/**/release-notes-v<version>.md",
     "strict": true,
-    "maxLength": 12000
+    "maxLength": 12000,
+    "translations": []
   },
   "releaseInputs": {
     "paths": [],
@@ -53,6 +54,7 @@
     "allowVersionOverride": false
   },
   "release": {
+    "displayName": "",
     "bodyFooter": "",
     "allowDroppedTargets": false,
     "allowRaisedMinimumSystemVersion": false
@@ -102,6 +104,35 @@ kit 在 `erk build` 開始時檢查相依的大版本，超出已驗證範圍時
 | `maxLength` | `12000`                                     | 發布說明最大字元數（正數），避免過長內文截斷或超限                                   |
 
 可使用 `npx erk prepare-release` 依照相同的範本沿用或產生說明。若想省略手寫說明，將應用程式的 `releaseNotes.strict` 設為 `false`，並在引導指令中選擇略過。
+
+#### 多語言發行說明
+
+預設檔案使用英文，另備簡繁中文。GitHub 在英文正文上方依設定順序列出語言連結，頁尾使用英文。每個連結開啟該版本標籤下的 Markdown 檔案。請用語言自稱作為 label。彙整前須將譯文納入發行提交，檔案缺少或內容不同會阻止彙整。可用 release.bodyFooter 自訂頁尾。`release.displayName` 只更改 GitHub 標題與內文的產品名稱。省略 `releaseNotes.translations` 時沿用單語行為。
+
+每個語言代碼須唯一。prepare-release 只產生預設檔案，請自行準備譯文。每種語言依版本獨立檢查唯一性與長度，範本不可重疊。需要 strict 為 true。彙整時沒有簽署私鑰，無法與 sparkle.signedFeed 同時啟用，請勿為翻譯停用既有簽署要求。
+
+collect 保留原有清單和預設說明，另產生 release-notes-v1.2.3.zh-CN.md 和 appcast-arm64.zh-CN.xml 等附件。Windows latest.yml 新增 localizedReleaseNotes，以語言代碼為鍵。用戶端自行選擇譯文或對應架構的清單，缺少時使用預設語言。
+
+```json
+{
+  "releaseNotes": {
+    "file": "changelogs/*/release-notes-v<version>.md",
+    "translations": [
+      {
+        "locale": "zh-CN",
+        "label": "简体中文",
+        "file": "changelogs/*/zh-CN/release-notes-v<version>.md"
+      },
+      {
+        "locale": "zh-TW",
+        "label": "繁體中文",
+        "file": "changelogs/*/zh-TW/release-notes-v<version>.md"
+      }
+    ]
+  },
+  "release": { "displayName": "Demo App" }
+}
+```
 
 ### `releaseInputs` · 觸發版本更新的輸入範圍
 
@@ -297,7 +328,7 @@ buildNumber: '7' # CFBundleVersion 是「版本號.建置號」：1.2.3.7
 
 ## 工作流程輸入與機密
 
-呼叫 `PZRvm/electron-release-kit/.github/workflows/release.yml@<引用>` 時支援以下參數。引用可以是移動的 `v<major>` 標籤（如 `@v1`），也可以是發版時打出的不可變版本標籤（如 `@v1.6.2`）：`erk init` 預設產生後者（kit 版本號非穩定版時退回 `@v<major>` 並列印提醒），`--workflow-ref` 可顯式指定。移動標籤會隨每次發版指到最新小版本，不可變標籤需要升級 kit 後手動更新（遷移辦法見 README 第 2 步）。`workflow-check` 只核對 major 版本，兩種引用都滿足。
+呼叫 `PZRvm/electron-release-kit/.github/workflows/release.yml@<引用>` 時支援以下參數。引用可以是移動的 `v<major>` 標籤（如 `@v1`），也可以是發版時打出的不可變版本標籤（如 `@v1.7.0`）：`erk init` 預設產生後者（kit 版本號非穩定版時退回 `@v<major>` 並列印提醒），`--workflow-ref` 可顯式指定。移動標籤會隨每次發版指到最新小版本，不可變標籤需要升級 kit 後手動更新（遷移辦法見 README 第 2 步）。兩種引用都支援。打包前，`workflow-check` 確認已安裝的 kit 與工作流程主版本一致，並確認 CLI 具備工作流程宣告的能力。
 
 ### 必填參數與機密
 

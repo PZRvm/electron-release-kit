@@ -39,7 +39,8 @@ Every field is optional and falls back to the defaults below. Unknown keys or mi
   "releaseNotes": {
     "file": "changelogs/**/release-notes-v<version>.md",
     "strict": true,
-    "maxLength": 12000
+    "maxLength": 12000,
+    "translations": []
   },
   "releaseInputs": {
     "paths": [],
@@ -53,6 +54,7 @@ Every field is optional and falls back to the defaults below. Unknown keys or mi
     "allowVersionOverride": false
   },
   "release": {
+    "displayName": "",
     "bodyFooter": "",
     "allowDroppedTargets": false,
     "allowRaisedMinimumSystemVersion": false
@@ -102,6 +104,35 @@ At the start of `erk build` the kit checks the major versions of your dependenci
 | `maxLength` | `12000`                                     | Maximum allowed length of release notes (positive integer)                                                                        |
 
 Use `npx erk prepare-release` to reuse or generate notes under the same path template. To make handwritten notes optional, set `releaseNotes.strict` to `false` in the app's configuration and skip the notes when prompted.
+
+#### Localized release notes
+
+Write the default file in English. GitHub shows a row of language links above the default notes in configuration order, with an English footer. Each link opens the translation as Markdown at the release tag. Use the native language name as the label. Commit all translations before running collect. Missing or modified translations block collection. Set release.bodyFooter to customize the footer. `release.displayName` overrides the product name only in the GitHub title and body. Omit `releaseNotes.translations` to keep single-language behavior.
+
+Use unique locale codes and non-overlapping templates. prepare-release generates only the default file. Supply translations separately. Each language must match one file per version and meet the length limit. This requires strict mode and is incompatible with sparkle.signedFeed because collect has no signing key. Keep existing signing requirements in place.
+
+collect preserves the default feeds and notes and adds assets such as release-notes-v1.2.3.zh-CN.md and appcast-arm64.zh-CN.xml. Windows latest.yml includes localizedReleaseNotes keyed by locale. Clients must select the translation or architecture-specific feed and fall back to the default when unavailable.
+
+```json
+{
+  "releaseNotes": {
+    "file": "changelogs/*/release-notes-v<version>.md",
+    "translations": [
+      {
+        "locale": "zh-CN",
+        "label": "简体中文",
+        "file": "changelogs/*/zh-CN/release-notes-v<version>.md"
+      },
+      {
+        "locale": "zh-TW",
+        "label": "繁體中文",
+        "file": "changelogs/*/zh-TW/release-notes-v<version>.md"
+      }
+    ]
+  },
+  "release": { "displayName": "Demo App" }
+}
+```
 
 ### `releaseInputs` · Version Bump Input Scope
 
@@ -297,7 +328,7 @@ buildNumber: '7' # CFBundleVersion becomes "<version>.<buildNumber>": 1.2.3.7
 
 ## Workflow Inputs & Secrets
 
-The reusable workflow `PZRvm/electron-release-kit/.github/workflows/release.yml@<ref>` supports the following inputs. The ref may be the moving `v<major>` tag (e.g. `@v1`) or the immutable version tag created at release time (e.g. `@v1.6.2`). `erk init` defaults to the latter (falling back to `@v<major>` with a notice when the kit version is not a stable release); pass `--workflow-ref` to choose explicitly. The moving tag follows the latest minor on each release; the immutable tag must be updated manually after upgrading the kit (migration notes in the README, step 2). `workflow-check` only checks the major version, so both refs pass.
+The reusable workflow `PZRvm/electron-release-kit/.github/workflows/release.yml@<ref>` supports the following inputs. The ref may be the moving `v<major>` tag (e.g. `@v1`) or the immutable version tag created at release time (e.g. `@v1.7.0`). `erk init` defaults to the latter (falling back to `@v<major>` with a notice when the kit version is not a stable release); pass `--workflow-ref` to choose explicitly. The moving tag follows the latest minor on each release; the immutable tag must be updated manually after upgrading the kit (migration notes in the README, step 2). Both ref forms are supported. Before packaging, `workflow-check` confirms that the installed kit shares the workflow’s major version and supports the CLI capabilities the workflow declares.
 
 ### Required Inputs & Secrets
 

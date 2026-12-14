@@ -137,6 +137,8 @@ const { initSparkle } = require('electron-release-kit/main')
 
 若已有同版本的 Markdown，指令會驗證並沿用。選擇產生說明時，每行輸入一項變更，最後輸入空白行。檔案路徑遵循 `releaseNotes.file`，萬用字元目錄預設建議 `YYYY-MM`。當專案設定 `releaseNotes.strict: false` 時，可以略過說明並使用預設內容。
 
+設定 [`releaseNotes.translations`](./configuration.md#多語言發行說明) 後，引導指令只會產生預設檔案。如果預設檔案已存在，指令會先驗證所有已設定的譯文再沿用。請將版本檔案、預設說明和譯文一起提交。
+
 加上 `--print` 可以完成互動並預覽而不寫入檔案。寫入後檢查 `git diff` 和 `git status`，執行 `npx erk version --dry-run`，再依儲存庫規則提交並合併發行 PR。既有 CI 會建立標籤和 Release。
 
 ### 工作流程內部與自測指令

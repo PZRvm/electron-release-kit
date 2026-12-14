@@ -34,6 +34,8 @@
 
 `erk prepare-release` 由应用维护者在本地运行，交互预览并写入应用版本和发布说明，入口在 `release/prepare-release.mjs`。
 
+启用[多语言发布说明](configuration.md#多语言发布说明)时，`update/release-notes.mjs` 按版本读取每种语言的文件。`release/release-commands.mjs` 汇总时核对译文与发布提交，发布计划记录语言代码、链接文案和仓库路径。`release/github-release.mjs` 生成指向版本标签的链接，`update/update-assets.mjs` 生成并校验各语言的更新文件。
+
 `erk keys check`、`erk headers <版本>`、`erk native-smoke` 是辅助命令，都在 `cli/tools.mjs`，底层用 `macos/`。
 
 应用运行时用到的代码不在发布流程里：`src/main/index.cjs` 是应用主进程里的 Sparkle 包装层，`native/sparkle/bridge.m` 是它加载的原生桥的源码，`src/sparkle/index.mjs` 是给本地试用工具用的底层接口。

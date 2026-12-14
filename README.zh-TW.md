@@ -1,6 +1,6 @@
 # electron-release-kit
 
-[English](https://github.com/PZRvm/electron-release-kit/blob/main/README.md) · [简体中文](https://github.com/PZRvm/electron-release-kit/blob/main/README.zh-CN.md) · [繁體中文](https://github.com/PZRvm/electron-release-kit/blob/main/README.zh-TW.md)
+[English](https://github.com/PZRvm/electron-release-kit/blob/main/README.md) · [简体中文](https://github.com/PZRvm/electron-release-kit/blob/main/README.zh-CN.md) · [繁體中文](https://github.com/PZRvm/electron-release-kit/blob/main/README.zh-TW.md) | **[在 npm 查看](https://www.npmjs.com/package/electron-release-kit)**
 
 [![npm version](https://img.shields.io/npm/v/electron-release-kit)](https://www.npmjs.com/package/electron-release-kit)
 [![Node.js >= 20](https://img.shields.io/badge/node-%3E%3D20-339933?logo=node.js&logoColor=white)](https://nodejs.org/)
@@ -11,6 +11,14 @@
 macOS 不需要 Apple 開發者憑證即可使用官方 Sparkle + EdDSA 自動更新；Windows 繼續沿用 `electron-updater`（NSIS）；一個 GitHub Actions 可複用工作流程完成多平台平行打包、交叉驗證與原子發布；發布目標任選：Windows arm64 與 Linux（AppImage）為可選目標，也可以只發 macOS 或只發 Windows。
 
 ![electron-release-kit 全鏈路架構](https://raw.githubusercontent.com/PZRvm/electron-release-kit/main/docs/assets/zh-TW/architecture-overview.png)
+
+## 30 秒演示
+
+[electron-release-kit-demo](https://github.com/PZRvm/electron-release-kit-demo) 使用 kit 提供的 `release.yml` 工作流程發布一個小型 Electron 應用程式。此應用程式在 macOS 上採用 ad-hoc 簽章，無須 Apple 開發者憑證。Sparkle 使用 EdDSA 驗證更新套件。
+
+- **30 秒體驗**：下載 v1.0.0 DMG ([Apple silicon](https://github.com/PZRvm/electron-release-kit-demo/releases/download/v1.0.0/erk-demo-1.0.0-mac-arm64.dmg) / [Intel](https://github.com/PZRvm/electron-release-kit-demo/releases/download/v1.0.0/erk-demo-1.0.0-mac-x64.dmg)) → 首次開啟需經 Gatekeeper 放行（右鍵 → 打開，或系統設定 → 隱私權與安全性 → 仍要打開）→ 點擊 "Check for Updates" → 顯示 Sparkle 原生更新視窗 → 自動重新啟動並升級到 `v1.0.1`。
+- **真實發布紀錄**：可檢視發布 `v1.0.0` 的 [GitHub Actions 執行紀錄](https://github.com/PZRvm/electron-release-kit-demo/actions/runs/48626829485) 與對應的 [v1.0.0 Release 頁面](https://github.com/PZRvm/electron-release-kit-demo/releases/tag/v1.0.0)。
+- **直接以此為起點**：此示範儲存庫已設為 GitHub Template，點擊 **Use this template** 即可作為專案起點。
 
 ## 為什麼使用 electron-release-kit？
 
@@ -71,7 +79,7 @@ jobs:
     if: >-
       github.event.pull_request.merged == true &&
       github.event.pull_request.head.repo.full_name == github.repository
-    uses: PZRvm/electron-release-kit/.github/workflows/release.yml@v1.6.2
+    uses: PZRvm/electron-release-kit/.github/workflows/release.yml@v1.7.0
     permissions:
       contents: write
     with:
@@ -81,7 +89,7 @@ jobs:
       SPARKLE_PRIVATE_KEY: ${{ secrets.SPARKLE_PRIVATE_KEY }}
 ```
 
-> **工作流程引用**：`erk init` 預設產生與安裝版本對應的**不可變版本標籤**（如 `@v1.6.2`）：kit 升級後發布流程不會自動跟著變，把 `uses:` 行手動改成新版本的標籤即可（`npm ls electron-release-kit` 可查目前版本）。想保持以前的行為（自動跟隨 `v<major>` 標籤移動）請加 `--workflow-ref v1`；kit 版本號不是穩定版（如 `1.4.0-beta.2`）時沒有對應的發布標籤，會退回 `@v<major>` 並列印提醒。已有工作流程裡的 `@v1` 可以保持不變，`v<major>` 標籤仍隨每次發版移動；此時工作流程會自行用上新版 kit，專案相依套件裡的 kit 要跟著一起升級，否則建置工作會在打包前停下（見[常見問題與本地聯調](https://github.com/PZRvm/electron-release-kit/blob/main/docs/zh-TW/faq.md)第 13 條）。
+> **工作流程引用**：`erk init` 預設產生與安裝版本對應的**不可變版本標籤**（如 `@v1.7.0`）：kit 升級後發布流程不會自動跟著變，把 `uses:` 行手動改成新版本的標籤即可（`npm ls electron-release-kit` 可查目前版本）。想保持以前的行為（自動跟隨 `v<major>` 標籤移動）請加 `--workflow-ref v1`；kit 版本號不是穩定版（如 `1.4.0-beta.2`）時沒有對應的發布標籤，會退回 `@v<major>` 並列印提醒。已有工作流程裡的 `@v1` 可以保持不變，`v<major>` 標籤仍隨每次發版移動；此時工作流程會自行用上新版 kit，專案相依套件裡的 kit 要跟著一起升級，否則建置工作會在打包前停下（見[常見問題與本地聯調](https://github.com/PZRvm/electron-release-kit/blob/main/docs/zh-TW/faq.md)第 13 條）。
 
 常用產生參數（加 `--print` 可先預覽而不寫入檔案）：
 
@@ -155,6 +163,8 @@ npx erk prepare-release
 ```
 
 已有說明會直接沿用。若設定 `releaseNotes.strict: false`，可以略過手寫說明，由 kit 提供預設內容。 [發行引導指令](./docs/zh-TW/api.md#prepare-release)
+
+需要[多語言發行說明](./docs/zh-TW/configuration.md#多語言發行說明)時，將英文寫在預設檔案中，每種譯文各自提交一個 Markdown 檔案。GitHub 會在英文正文上方顯示語言連結。
 
 1. 如果手動撰寫發行說明，請按 `package.json` 的版本號命名 Markdown（例如 `1.2.0` 對應 `changelogs/release-notes-v1.2.0.md`）：
 
