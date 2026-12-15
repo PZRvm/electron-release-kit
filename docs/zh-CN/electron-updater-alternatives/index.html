@@ -60,23 +60,104 @@
     <script type="application/ld+json">
       {
         "@context": "https://schema.org",
-        "@type": "TechArticle",
-        "headline": "Electron 自动更新选 Sparkle 还是 electron-updater？",
-        "description": "Sparkle 面向 macOS，electron-updater 支持多个平台。Electron Release Kit 在 macOS 集成 Sparkle，在 Windows 和 Linux 沿用 electron-updater，并统一发布各平台的更新文件。",
-        "inLanguage": "zh-CN",
-        "url": "https://pzrvm.github.io/electron-release-kit/zh-CN/electron-updater-alternatives/",
-        "image": "https://pzrvm.github.io/electron-release-kit/site/share-zh-CN.png",
-        "about": {
-          "@type": "SoftwareSourceCode",
-          "name": "Electron Release Kit",
-          "alternateName": "electron-release-kit",
-          "codeRepository": "https://github.com/PZRvm/electron-release-kit"
-        },
-        "citation": [
-          "https://github.com/PZRvm/electron-release-kit/blob/main/docs/how-it-works.md",
-          "https://pzrvm.github.io/electron-release-kit/zh-CN/#start",
-          "https://www.electron.build/docs/features/auto-update/",
-          "https://sparkle-project.org/documentation/"
+        "@graph": [
+          {
+            "@type": "TechArticle",
+            "@id": "https://pzrvm.github.io/electron-release-kit/zh-CN/electron-updater-alternatives/#article",
+            "headline": "Electron 自动更新选 Sparkle 还是 electron-updater？",
+            "description": "Sparkle 面向 macOS，electron-updater 支持多个平台。Electron Release Kit 在 macOS 集成 Sparkle，在 Windows 和 Linux 沿用 electron-updater，并统一发布各平台的更新文件。",
+            "inLanguage": "zh-CN",
+            "url": "https://pzrvm.github.io/electron-release-kit/zh-CN/electron-updater-alternatives/",
+            "image": "https://pzrvm.github.io/electron-release-kit/site/share-zh-CN.png",
+            "datePublished": "2026-12-15",
+            "dateModified": "2026-12-15",
+            "author": {
+              "@type": "Person",
+              "name": "Zerui Pang",
+              "url": "https://github.com/PZRvm"
+            },
+            "publisher": {
+              "@type": "Organization",
+              "name": "Electron Release Kit",
+              "url": "https://pzrvm.github.io/electron-release-kit/"
+            },
+            "about": {
+              "@type": "SoftwareSourceCode",
+              "@id": "https://pzrvm.github.io/electron-release-kit/#kit",
+              "name": "Electron Release Kit",
+              "alternateName": "electron-release-kit",
+              "codeRepository": "https://github.com/PZRvm/electron-release-kit",
+              "sameAs": ["https://www.npmjs.com/package/electron-release-kit"]
+            },
+            "citation": [
+              "https://github.com/PZRvm/electron-release-kit/blob/main/docs/how-it-works.md",
+              "https://pzrvm.github.io/electron-release-kit/zh-CN/#start",
+              "https://www.electron.build/docs/features/auto-update/",
+              "https://sparkle-project.org/documentation/"
+            ]
+          },
+          {
+            "@type": "FAQPage",
+            "@id": "https://pzrvm.github.io/electron-release-kit/zh-CN/electron-updater-alternatives/#faq",
+            "inLanguage": "zh-CN",
+            "mainEntity": [
+              {
+                "@type": "Question",
+                "name": "什么时候保留 electron-updater？",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "如果现有的 macOS 签名和更新源运行稳定，保留统一的 API 可以降低维护成本。需要原生 macOS 更新体验及 EdDSA 更新包验证时，可以选择 Sparkle。"
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "只改服务端更新源就能切换吗？",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "不能。Sparkle 的 appcast 与 electron-updater 的清单格式不同。需要规划过渡版本，将新更新模块交付给旧用户，或提供手动安装说明。"
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "只做 Windows 和 Linux 应用可以用 Electron Release Kit 吗？",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "可以。在 release-kit.config.json 的 targets 中不填 macOS 目标即可，工作流会跳过 Sparkle，同时继续提供原子发布与 latest*.yml 校验。"
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "不同平台更新包的信任边界有什么区别？",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "macOS 更新包由 Sparkle 使用 EdDSA 验签；Windows 和 Linux 依赖 latest*.yml 中的 SHA-512 摘要与公开 GitHub Release 来源（Windows 可选配代码签名证书）。"
+                }
+              }
+            ]
+          },
+          {
+            "@type": "BreadcrumbList",
+            "itemListElement": [
+              {
+                "@type": "ListItem",
+                "position": 1,
+                "name": "快速接入",
+                "item": "https://pzrvm.github.io/electron-release-kit/zh-CN/"
+              },
+              {
+                "@type": "ListItem",
+                "position": 2,
+                "name": "发版指南",
+                "item": "https://pzrvm.github.io/electron-release-kit/zh-CN/#guides"
+              },
+              {
+                "@type": "ListItem",
+                "position": 3,
+                "name": "Electron 自动更新选 Sparkle 还是 electron-updater？",
+                "item": "https://pzrvm.github.io/electron-release-kit/zh-CN/electron-updater-alternatives/"
+              }
+            ]
+          }
         ]
       }
     </script>
@@ -113,6 +194,58 @@
         Sparkle 面向 macOS，electron-updater 支持多个平台。Electron Release Kit 在 macOS 集成
         Sparkle，在 Windows 和 Linux 沿用 electron-updater，并统一发布各平台的更新文件。
       </p>
+      <p>
+        选择 Sparkle 还是 electron-updater 不必非此即彼。electron-updater 在 macOS 底层使用
+        Squirrel.Mac，无法在无 Apple 开发者证书时自动更新；而 Sparkle 既提供原生 macOS
+        弹窗体验，又支持基于 EdDSA 的更新验签。Electron Release Kit
+        将两者组合在同一个工作流中，macOS 走 Sparkle，Windows 和 Linux 继续走
+        electron-updater，并在同一份 GitHub Release 中交叉校验所有清单。
+      </p>
+      <h2>三种自动更新方案对比</h2>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>评估维度</th>
+              <th>纯 electron-updater</th>
+              <th>仅 Sparkle 桥接包</th>
+              <th>electron-release-kit</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>平台覆盖</td>
+              <td>macOS、Windows、Linux</td>
+              <td>仅限 macOS</td>
+              <td>macOS（Sparkle）+ Windows/Linux（electron-updater）</td>
+            </tr>
+            <tr>
+              <td>无 Apple 证书实现 Mac 自动更新</td>
+              <td>不支持（Squirrel.Mac 拦截）</td>
+              <td>支持（EdDSA 验签）</td>
+              <td>开箱支持（EdDSA + ad-hoc 签名）</td>
+            </tr>
+            <tr>
+              <td>macOS 更新交互</td>
+              <td>需自行编写前端更新提示</td>
+              <td>原生 Sparkle 更新弹窗</td>
+              <td>原生 Sparkle 弹窗 + 主进程事件回调</td>
+            </tr>
+            <tr>
+              <td>跨平台发布校验</td>
+              <td>各平台清单需自行核对</td>
+              <td>不处理 Windows/Linux</td>
+              <td>单工作流统一校验 appcast-*.xml 与 latest*.yml</td>
+            </tr>
+            <tr>
+              <td>主进程运行时依赖</td>
+              <td>需引入 electron-updater</td>
+              <td>视具体桥接库而定</td>
+              <td>electron-release-kit/main 零运行时依赖</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
       <h2>按操作系统分配更新检查</h2>
       <p>
         在打包后的主进程等待 app.whenReady() 完成，再运行下面的 CommonJS
@@ -125,6 +258,21 @@
 } else {
   require('electron-updater').autoUpdater.checkForUpdatesAndNotify()
 }</code></pre>
+      <h2>选型与迁移核对清单</h2>
+      <ul class="checklist">
+        <li>
+          在主进程中对 process.platform === 'darwin' 走 initSparkle()，其他平台保留
+          electron-updater。
+        </li>
+        <li>
+          从 Squirrel.Mac 切换到 Sparkle
+          时，需先发一个过渡版本或引导旧版用户手动重装，因为两者清单格式不互通。
+        </li>
+        <li>若包含 Windows arm64，务必将应用内的 electron-updater 升至 6.6.4 或更高版本。</li>
+        <li>
+          只发布 Windows 或 Linux 时，可在 targets 中移除 macOS，无需接入 Sparkle 或配置密钥。
+        </li>
+      </ul>
       <h2>什么时候保留 electron-updater？</h2>
       <p>
         如果现有的 macOS 签名和更新源运行稳定，保留统一的 API 可以降低维护成本。需要原生 macOS
@@ -135,7 +283,17 @@
         不能。Sparkle 的 appcast 与 electron-updater
         的清单格式不同。需要规划过渡版本，将新更新模块交付给旧用户，或提供手动安装说明。
       </p>
-      <ul>
+      <h2>只做 Windows 和 Linux 应用可以用 Electron Release Kit 吗？</h2>
+      <p>
+        可以。在 release-kit.config.json 的 targets 中不填 macOS 目标即可，工作流会跳过
+        Sparkle，同时继续提供原子发布与 latest*.yml 校验。
+      </p>
+      <h2>不同平台更新包的信任边界有什么区别？</h2>
+      <p>
+        macOS 更新包由 Sparkle 使用 EdDSA 验签；Windows 和 Linux 依赖 latest*.yml 中的 SHA-512
+        摘要与公开 GitHub Release 来源（Windows 可选配代码签名证书）。
+      </p>
+      <ul class="refs">
         <li>
           <a href="https://github.com/PZRvm/electron-release-kit/blob/main/docs/how-it-works.md"
             >项目文档</a

@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Publish a scoped electron-builder app | electron-release-kit</title>
+    <title>Publish Scoped electron-builder Apps | electron-release-kit</title>
     <meta
       name="description"
       content="Keep the npm package name and choose a filename prefix for installers. Electron Release Kit reads artifacts.baseName from release-kit.config.json in the app directory."
@@ -40,7 +40,7 @@
     <meta property="og:type" content="article" />
     <meta
       property="og:title"
-      content="Publish a scoped electron-builder app | electron-release-kit"
+      content="Publish Scoped electron-builder Apps | electron-release-kit"
     />
     <meta
       property="og:description"
@@ -60,21 +60,102 @@
     <script type="application/ld+json">
       {
         "@context": "https://schema.org",
-        "@type": "TechArticle",
-        "headline": "Publish a scoped electron-builder app",
-        "description": "Keep the npm package name and choose a filename prefix for installers. Electron Release Kit reads artifacts.baseName from release-kit.config.json in the app directory.",
-        "inLanguage": "en",
-        "url": "https://pzrvm.github.io/electron-release-kit/electron-builder-release/",
-        "image": "https://pzrvm.github.io/electron-release-kit/site/share-en.png",
-        "about": {
-          "@type": "SoftwareSourceCode",
-          "name": "Electron Release Kit",
-          "alternateName": "electron-release-kit",
-          "codeRepository": "https://github.com/PZRvm/electron-release-kit"
-        },
-        "citation": [
-          "https://github.com/PZRvm/electron-release-kit/blob/main/docs/en/configuration.md",
-          "https://pzrvm.github.io/electron-release-kit/#start"
+        "@graph": [
+          {
+            "@type": "TechArticle",
+            "@id": "https://pzrvm.github.io/electron-release-kit/electron-builder-release/#article",
+            "headline": "Publish a scoped electron-builder app",
+            "description": "Keep the npm package name and choose a filename prefix for installers. Electron Release Kit reads artifacts.baseName from release-kit.config.json in the app directory.",
+            "inLanguage": "en",
+            "url": "https://pzrvm.github.io/electron-release-kit/electron-builder-release/",
+            "image": "https://pzrvm.github.io/electron-release-kit/site/share-en.png",
+            "datePublished": "2026-12-15",
+            "dateModified": "2026-12-15",
+            "author": {
+              "@type": "Person",
+              "name": "Zerui Pang",
+              "url": "https://github.com/PZRvm"
+            },
+            "publisher": {
+              "@type": "Organization",
+              "name": "Electron Release Kit",
+              "url": "https://pzrvm.github.io/electron-release-kit/"
+            },
+            "about": {
+              "@type": "SoftwareSourceCode",
+              "@id": "https://pzrvm.github.io/electron-release-kit/#kit",
+              "name": "Electron Release Kit",
+              "alternateName": "electron-release-kit",
+              "codeRepository": "https://github.com/PZRvm/electron-release-kit",
+              "sameAs": ["https://www.npmjs.com/package/electron-release-kit"]
+            },
+            "citation": [
+              "https://github.com/PZRvm/electron-release-kit/blob/main/docs/en/configuration.md",
+              "https://pzrvm.github.io/electron-release-kit/#start"
+            ]
+          },
+          {
+            "@type": "FAQPage",
+            "@id": "https://pzrvm.github.io/electron-release-kit/electron-builder-release/#faq",
+            "inLanguage": "en",
+            "mainEntity": [
+              {
+                "@type": "Question",
+                "name": "Where should the publisher be configured?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "Check the publish section of electron-builder or the repository field of package.json. The shipped updater must point at the same public repository that receives the release."
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "What if my app already uses afterPack?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "When you run erk build, it chains the original hook. For direct electron-builder calls, use the kit hook and set hooks.afterPack for your existing script. Avoid registering the same hook twice."
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "Can release-kit.config use JavaScript or TypeScript?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "Yes. The kit checks release-kit.config.mjs, release-kit.config.cjs, and release-kit.config.json in order, and supports electron-builder configs using extends, JSON5, TypeScript, and factory functions."
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "Can I override the product name shown on GitHub Releases?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "Yes. Set release.displayName in release-kit.config.json to customize the Release title and body heading without altering installer filenames."
+                }
+              }
+            ]
+          },
+          {
+            "@type": "BreadcrumbList",
+            "itemListElement": [
+              {
+                "@type": "ListItem",
+                "position": 1,
+                "name": "Quickstart",
+                "item": "https://pzrvm.github.io/electron-release-kit/"
+              },
+              {
+                "@type": "ListItem",
+                "position": 2,
+                "name": "Release guides",
+                "item": "https://pzrvm.github.io/electron-release-kit/#guides"
+              },
+              {
+                "@type": "ListItem",
+                "position": 3,
+                "name": "Publish a scoped electron-builder app",
+                "item": "https://pzrvm.github.io/electron-release-kit/electron-builder-release/"
+              }
+            ]
+          }
         ]
       }
     </script>
@@ -111,12 +192,82 @@
         Keep the npm package name and choose a filename prefix for installers. Electron Release Kit
         reads artifacts.baseName from release-kit.config.json in the app directory.
       </p>
+      <p>
+        When package.json uses a scoped name like @acme/desktop, the slash cannot be placed directly
+        into cross-platform installer filenames or GitHub Release asset URLs. Instead of forcing you
+        to rename your npm package, Electron Release Kit lets you keep your package name intact,
+        define a filesystem-safe artifacts.baseName, and reuse your existing electron-builder config
+        and afterPack hooks.
+      </p>
+      <h2>Configuration options for scoped and existing builds</h2>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Option / Command</th>
+              <th>Where set</th>
+              <th>Purpose</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>artifacts.baseName</td>
+              <td>release-kit.config.json</td>
+              <td>
+                Filename prefix for DMG, ZIP, NSIS EXE, and AppImage (letters, digits, -, _, . only)
+              </td>
+            </tr>
+            <tr>
+              <td>publish / repository</td>
+              <td>electron-builder config or package.json</td>
+              <td>
+                First publish provider must match the public GitHub repo receiving the Release
+              </td>
+            </tr>
+            <tr>
+              <td>hooks.afterPack</td>
+              <td>release-kit.config.json</td>
+              <td>
+                Chains your existing afterPack script when invoking electron-builder directly with
+                kit hook
+              </td>
+            </tr>
+            <tr>
+              <td>erk build --config &lt;file&gt;</td>
+              <td>CLI / workflow input</td>
+              <td>
+                Forwards custom electron-builder config paths (yml, json5, ts, toml, extends) to
+                packaging
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
       <h2>Map a scoped name to files</h2>
       <p>
         For a package named @acme/desktop, save the JSON below beside package.json. The slash
         belongs in the package name but cannot be part of a single filename.
       </p>
       <pre><code class="language-json">{ &quot;artifacts&quot;: { &quot;baseName&quot;: &quot;acme-desktop&quot; } }</code></pre>
+      <h2>Scoped package release checklist</h2>
+      <ul class="checklist">
+        <li>
+          Ensure artifacts.baseName uses only letters, digits, hyphens, underscores, or dots without
+          slashes.
+        </li>
+        <li>
+          Verify electron-builder config files use supported loaders (install toml if your config
+          uses TOML).
+        </li>
+        <li>
+          Keep publish free of tokens and confirm the first GitHub provider points to the target
+          public repo.
+        </li>
+        <li>
+          If using erk build locally, let it chain your existing afterPack automatically without
+          double-registering.
+        </li>
+      </ul>
       <h2>Where should the publisher be configured?</h2>
       <p>
         Check the publish section of electron-builder or the repository field of package.json. The
@@ -128,7 +279,18 @@
         the kit hook and set hooks.afterPack for your existing script. Avoid registering the same
         hook twice.
       </p>
-      <ul>
+      <h2>Can release-kit.config use JavaScript or TypeScript?</h2>
+      <p>
+        Yes. The kit checks release-kit.config.mjs, release-kit.config.cjs, and
+        release-kit.config.json in order, and supports electron-builder configs using extends,
+        JSON5, TypeScript, and factory functions.
+      </p>
+      <h2>Can I override the product name shown on GitHub Releases?</h2>
+      <p>
+        Yes. Set release.displayName in release-kit.config.json to customize the Release title and
+        body heading without altering installer filenames.
+      </p>
+      <ul class="refs">
         <li>
           <a href="https://github.com/PZRvm/electron-release-kit/blob/main/docs/en/configuration.md"
             >Project documentation</a

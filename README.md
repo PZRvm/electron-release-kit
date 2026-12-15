@@ -1,4 +1,4 @@
-# Electron Release Kit
+# electron-release-kit
 
 [English](https://github.com/PZRvm/electron-release-kit/blob/main/README.md) · [简体中文](https://github.com/PZRvm/electron-release-kit/blob/main/README.zh-CN.md) · [繁體中文](https://github.com/PZRvm/electron-release-kit/blob/main/README.zh-TW.md) | **[View on npm](https://www.npmjs.com/package/electron-release-kit)** · **[Project site](https://pzrvm.github.io/electron-release-kit/)**
 
@@ -84,7 +84,7 @@ jobs:
     if: >-
       github.event.pull_request.merged == true &&
       github.event.pull_request.head.repo.full_name == github.repository
-    uses: PZRvm/electron-release-kit/.github/workflows/release.yml@v1.7.0
+    uses: PZRvm/electron-release-kit/.github/workflows/release.yml@v1.7.1
     permissions:
       contents: write
     with:
@@ -94,7 +94,7 @@ jobs:
       SPARKLE_PRIVATE_KEY: ${{ secrets.SPARKLE_PRIVATE_KEY }}
 ```
 
-> **Workflow ref**: `erk init` pins the ref to the **immutable version tag** matching your installed kit (e.g. `@v1.7.0`): after upgrading the kit, manually update the `uses:` line to the new version tag (`npm ls electron-release-kit` shows the installed version). To keep the previous behavior (auto-follow the moving `v<major>` tag), pass `--workflow-ref v1`. When the kit version is not a stable release (e.g. `1.4.0-beta.2`) there is no matching release tag, so `init` falls back to `@v<major>` and prints a notice. An existing `@v1` in your workflow can stay as-is: the `v<major>` tag still moves with each release — and the workflow then picks up each new kit version on its own, so upgrade the kit in your project's dependencies along with it, or the build job stops before packaging (see item 13 of the [FAQ](https://github.com/PZRvm/electron-release-kit/blob/main/docs/en/faq.md)).
+> **Workflow ref**: `erk init` pins the ref to the **immutable version tag** matching your installed kit (e.g. `@v1.7.1`): after upgrading the kit, manually update the `uses:` line to the new version tag (`npm ls electron-release-kit` shows the installed version). To keep the previous behavior (auto-follow the moving `v<major>` tag), pass `--workflow-ref v1`. When the kit version is not a stable release (e.g. `1.4.0-beta.2`) there is no matching release tag, so `init` falls back to `@v<major>` and prints a notice. An existing `@v1` in your workflow can stay as-is: the `v<major>` tag still moves with each release — and the workflow then picks up each new kit version on its own, so upgrade the kit in your project's dependencies along with it, or the build job stops before packaging (see item 13 of the [FAQ](https://github.com/PZRvm/electron-release-kit/blob/main/docs/en/faq.md)).
 
 Useful options (add `--print` to preview without writing a file):
 

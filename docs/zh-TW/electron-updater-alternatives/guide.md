@@ -2,6 +2,18 @@
 
 Sparkle 面向 macOS，electron-updater 支援多個平台。Electron Release Kit 在 macOS 整合 Sparkle，在 Windows 和 Linux 沿用 electron-updater，並統一發布各平台的更新檔案。
 
+選擇 Sparkle 還是 electron-updater 不必非此即彼。electron-updater 在 macOS 底層使用 Squirrel.Mac，無法在無 Apple 開發者憑證時自動更新；而 Sparkle 既提供原生 macOS 彈窗體驗，又支援基於 EdDSA 的更新驗章。Electron Release Kit 將兩者組合在同一個工作流程中，macOS 走 Sparkle，Windows 和 Linux 繼續走 electron-updater，並在同一份 GitHub Release 中交叉驗證所有清單。
+
+## 三種自動更新方案對比
+
+| 評估維度                       | 純 electron-updater         | 僅 Sparkle 橋接套件   | electron-release-kit                                |
+| ------------------------------ | --------------------------- | --------------------- | --------------------------------------------------- |
+| 平台涵蓋                       | macOS、Windows、Linux       | 僅限 macOS            | macOS（Sparkle）+ Windows/Linux（electron-updater） |
+| 無 Apple 憑證實現 Mac 自動更新 | 不支援（Squirrel.Mac 攔截） | 支援（EdDSA 驗章）    | 開箱支援（EdDSA + ad-hoc 簽章）                     |
+| macOS 更新互動                 | 需自行編寫前端更新提示      | 原生 Sparkle 更新視窗 | 原生 Sparkle 視窗 + 主程序事件回呼                  |
+| 跨平台發布驗證                 | 各平台清單需自行核對        | 不處理 Windows/Linux  | 單工作流程統一驗證 appcast-_.xml 與 latest_.yml     |
+| 主程序執行期相依               | 需引入 electron-updater     | 視具體橋接庫而定      | electron-release-kit/main 零執行期相依              |
+
 ## 按作業系統分配更新檢查
 
 在打包後的主程序等待 app.whenReady() 完成，再執行下面的 CommonJS 程式碼。需要安裝兩個依賴。已有定時檢查時避免重複觸發。
@@ -16,6 +28,13 @@ if (process.platform === 'darwin') {
 }
 ```
 
+## 選型與遷移核對清單
+
+- 在主程序中對 process.platform === 'darwin' 走 initSparkle()，其他平台保留 electron-updater。
+- 從 Squirrel.Mac 切換到 Sparkle 時，需先發一個過渡版本或引導舊版使用者手動重裝，因為兩者清單格式不互通。
+- 若包含 Windows arm64，務必將應用程式內的 electron-updater 升至 6.6.4 或更高版本。
+- 只發布 Windows 或 Linux 時，可在 targets 中移除 macOS，無須接入 Sparkle 或設定金鑰。
+
 ## 什麼時候保留 electron-updater？
 
 如果現有的 macOS 簽章和更新源執行穩定，保留統一的 API 可以降低維護成本。需要原生 macOS 更新體驗及 EdDSA 更新套件驗證時，可以選擇 Sparkle。
@@ -23,6 +42,14 @@ if (process.platform === 'darwin') {
 ## 只改服務端更新源就能切換嗎？
 
 不能。Sparkle 的 appcast 與 electron-updater 的清單格式不同。需要規劃過渡版本，將新更新模塊交付給舊使用者，或提供手動安裝說明。
+
+## 只做 Windows 和 Linux 應用程式可以用 Electron Release Kit 嗎？
+
+可以。在 release-kit.config.json 的 targets 中不填 macOS 目標即可，工作流程會跳過 Sparkle，同時繼續提供原子發布與 latest\*.yml 驗證。
+
+## 不同平台更新套件的信任邊界有什麼區別？
+
+macOS 更新套件由 Sparkle 使用 EdDSA 驗章；Windows 和 Linux 依賴 latest\*.yml 中的 SHA-512 摘要與公開 GitHub Release 來源（Windows 可選配程式碼簽章憑證）。
 
 - [專案文件](https://github.com/PZRvm/electron-release-kit/blob/main/docs/zh-TW/how-it-works.md)
 - [快速接入](https://pzrvm.github.io/electron-release-kit/zh-TW/#start)

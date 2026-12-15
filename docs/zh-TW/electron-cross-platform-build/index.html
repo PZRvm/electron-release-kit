@@ -60,21 +60,102 @@
     <script type="application/ld+json">
       {
         "@context": "https://schema.org",
-        "@type": "TechArticle",
-        "headline": "按架構打包 Electron 的 macOS、Windows 和 Linux 版本",
-        "description": "預設目標包括 macOS arm64、macOS x64 和 Windows x64。指定 targets 會替換預設清單，請列出應用程式實際支援的全部平台與架構。",
-        "inLanguage": "zh-TW",
-        "url": "https://pzrvm.github.io/electron-release-kit/zh-TW/electron-cross-platform-build/",
-        "image": "https://pzrvm.github.io/electron-release-kit/site/share-zh-TW.png",
-        "about": {
-          "@type": "SoftwareSourceCode",
-          "name": "Electron Release Kit",
-          "alternateName": "electron-release-kit",
-          "codeRepository": "https://github.com/PZRvm/electron-release-kit"
-        },
-        "citation": [
-          "https://github.com/PZRvm/electron-release-kit/blob/main/docs/zh-TW/configuration.md",
-          "https://pzrvm.github.io/electron-release-kit/zh-TW/#start"
+        "@graph": [
+          {
+            "@type": "TechArticle",
+            "@id": "https://pzrvm.github.io/electron-release-kit/zh-TW/electron-cross-platform-build/#article",
+            "headline": "按架構打包 Electron 的 macOS、Windows 和 Linux 版本",
+            "description": "預設目標包括 macOS arm64、macOS x64 和 Windows x64。指定 targets 會替換預設清單，請列出應用程式實際支援的全部平台與架構。",
+            "inLanguage": "zh-TW",
+            "url": "https://pzrvm.github.io/electron-release-kit/zh-TW/electron-cross-platform-build/",
+            "image": "https://pzrvm.github.io/electron-release-kit/site/share-zh-TW.png",
+            "datePublished": "2026-12-15",
+            "dateModified": "2026-12-15",
+            "author": {
+              "@type": "Person",
+              "name": "Zerui Pang",
+              "url": "https://github.com/PZRvm"
+            },
+            "publisher": {
+              "@type": "Organization",
+              "name": "Electron Release Kit",
+              "url": "https://pzrvm.github.io/electron-release-kit/"
+            },
+            "about": {
+              "@type": "SoftwareSourceCode",
+              "@id": "https://pzrvm.github.io/electron-release-kit/#kit",
+              "name": "Electron Release Kit",
+              "alternateName": "electron-release-kit",
+              "codeRepository": "https://github.com/PZRvm/electron-release-kit",
+              "sameAs": ["https://www.npmjs.com/package/electron-release-kit"]
+            },
+            "citation": [
+              "https://github.com/PZRvm/electron-release-kit/blob/main/docs/zh-TW/configuration.md",
+              "https://pzrvm.github.io/electron-release-kit/zh-TW/#start"
+            ]
+          },
+          {
+            "@type": "FAQPage",
+            "@id": "https://pzrvm.github.io/electron-release-kit/zh-TW/electron-cross-platform-build/#faq",
+            "inLanguage": "zh-TW",
+            "mainEntity": [
+              {
+                "@type": "Question",
+                "name": "為什麼 Windows ARM 需要新版更新器？",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "發布 win-arm64 時使用 electron-updater 6.6.4 或以上版本。較早的版本可能在 ARM 裝置上選錯 x64 安裝套件。請核對兩個安裝套件和共用的 latest.yml 條目。"
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "以後能停發某個架構嗎？",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "工具包會比較上一公開版本，預設阻止意外停發。啟用 allowDroppedTargets 前先確認舊使用者和更新源的安排，並從最後一個支援該架構的版本測試升級。"
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "支援只發 macOS 或只發 Windows 嗎？",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "支援。自 1.4.0 起支援任意單平台或單架構組合，例如只發 [\"mac-arm64\"] 或 [\"win-x64\", \"win-arm64\"]。"
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "推送到 CI 前如何在本地單獨打包某個目標？",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "在應用程式目錄執行 npx erk build --mac --arm64、npx erk build --win --x64 或 npx erk build --linux --x64，即可複用同一套發布設定與鉤子。"
+                }
+              }
+            ]
+          },
+          {
+            "@type": "BreadcrumbList",
+            "itemListElement": [
+              {
+                "@type": "ListItem",
+                "position": 1,
+                "name": "快速接入",
+                "item": "https://pzrvm.github.io/electron-release-kit/zh-TW/"
+              },
+              {
+                "@type": "ListItem",
+                "position": 2,
+                "name": "發布指南",
+                "item": "https://pzrvm.github.io/electron-release-kit/zh-TW/#guides"
+              },
+              {
+                "@type": "ListItem",
+                "position": 3,
+                "name": "按架構打包 Electron 的 macOS、Windows 和 Linux 版本",
+                "item": "https://pzrvm.github.io/electron-release-kit/zh-TW/electron-cross-platform-build/"
+              }
+            ]
+          }
         ]
       }
     </script>
@@ -111,12 +192,76 @@
         預設目標包括 macOS arm64、macOS x64 和 Windows x64。指定 targets
         會替換預設清單，請列出應用程式實際支援的全部平台與架構。
       </p>
+      <p>
+        桌面端專案往往不需要一刀切地全平台發布：有的團隊只發 Apple 晶片 Mac 和 Windows
+        x64，有的需要補充 Windows arm64 或 Linux AppImage。Electron Release Kit 允許在
+        release-kit.config.json 中自由組合 6
+        個目標中的任意非空子集，並在發布前攔截未宣告產物或意外停發的架構。
+      </p>
+      <h2>全部 6 個建置目標與相依要求</h2>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>目標識別</th>
+              <th>預設狀態</th>
+              <th>產物與更新清單</th>
+              <th>特殊要求</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>mac-arm64</td>
+              <td>預設啟用</td>
+              <td>*-mac-arm64.dmg, *.zip, appcast-arm64.xml</td>
+              <td>需設定 Sparkle EdDSA 公私鑰</td>
+            </tr>
+            <tr>
+              <td>mac-x64</td>
+              <td>預設啟用</td>
+              <td>*-mac-x64.dmg, *.zip, appcast-x64.xml</td>
+              <td>產生獨立的 Intel Mac 更新來源</td>
+            </tr>
+            <tr>
+              <td>win-x64</td>
+              <td>預設啟用</td>
+              <td>*-win-x64-setup.exe, latest.yml</td>
+              <td>使用 NSIS 與 electron-updater，可選配簽章憑證</td>
+            </tr>
+            <tr>
+              <td>win-arm64</td>
+              <td>按需啟用</td>
+              <td>*-win-arm64-setup.exe, 共用 latest.yml</td>
+              <td>要求應用程式安裝 electron-updater &gt;= 6.6.4</td>
+            </tr>
+            <tr>
+              <td>linux-x64</td>
+              <td>按需啟用</td>
+              <td>*-linux-x86_64.AppImage, latest-linux.yml</td>
+              <td>透過 electron-updater 更新，附帶 SHA-256 驗證</td>
+            </tr>
+            <tr>
+              <td>linux-arm64</td>
+              <td>按需啟用</td>
+              <td>*-linux-arm64.AppImage, latest-linux-arm64.yml</td>
+              <td>在 Linux ARM64 獨立打包並產生對應清單</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
       <h2>選擇建置矩陣</h2>
       <p>
         新應用程式可將以下 JSON 寫入 release-kit.config.json。它選擇 Apple 晶片、兩種 Windows
         架構以及 Linux x64。需要 Intel Mac 時再加入 mac-x64。
       </p>
       <pre><code class="language-json">{ &quot;targets&quot;: [&quot;mac-arm64&quot;, &quot;win-x64&quot;, &quot;win-arm64&quot;, &quot;linux-x64&quot;] }</code></pre>
+      <h2>多架構建置核對清單</h2>
+      <ul class="checklist">
+        <li>targets 陣列必須至少保留一個目標，空陣列會在驗證階段直接失敗。</li>
+        <li>若 targets 中不包含任何 macOS 目標，可將 Sparkle 公私鑰留空。</li>
+        <li>啟用 win-arm64 前先確認應用程式相依套件中的 electron-updater &gt;= 6.6.4。</li>
+        <li>僅在確認舊架構使用者遷移方案後，才開啟 release.allowDroppedTargets。</li>
+      </ul>
       <h2>為什麼 Windows ARM 需要新版更新器？</h2>
       <p>
         發布 win-arm64 時使用 electron-updater 6.6.4 或以上版本。較早的版本可能在 ARM 裝置上選錯 x64
@@ -127,7 +272,17 @@
         工具包會比較上一公開版本，預設阻止意外停發。啟用 allowDroppedTargets
         前先確認舊使用者和更新源的安排，並從最後一個支援該架構的版本測試升級。
       </p>
-      <ul>
+      <h2>支援只發 macOS 或只發 Windows 嗎？</h2>
+      <p>
+        支援。自 1.4.0 起支援任意單平台或單架構組合，例如只發 [&quot;mac-arm64&quot;] 或
+        [&quot;win-x64&quot;, &quot;win-arm64&quot;]。
+      </p>
+      <h2>推送到 CI 前如何在本地單獨打包某個目標？</h2>
+      <p>
+        在應用程式目錄執行 npx erk build --mac --arm64、npx erk build --win --x64 或 npx erk build
+        --linux --x64，即可複用同一套發布設定與鉤子。
+      </p>
+      <ul class="refs">
         <li>
           <a
             href="https://github.com/PZRvm/electron-release-kit/blob/main/docs/zh-TW/configuration.md"

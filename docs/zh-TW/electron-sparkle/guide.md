@@ -2,6 +2,19 @@
 
 Electron Release Kit 在打包 macOS 應用程式時嵌入 Sparkle 原生橋。在 Electron 就緒後，從主程序初始化更新功能。
 
+在 Electron 中自行接入 Sparkle 通常需要維護 Objective-C 原生橋接程式碼、Xcode 建置環境以及與 Electron 版本對齊的標頭檔。Electron Release Kit 基於穩定的 Node-API（N-API v8）編譯原生橋，在打包階段自動嵌入官方 Sparkle.framework，並向主程序提供零執行期相依、同時支援 ESM 與 CommonJS 的封裝介面。
+
+## 主程序介面與事件生命週期
+
+| 介面 / 事件                | 類型        | 作用與跨平台行為                                                                       |
+| -------------------------- | ----------- | -------------------------------------------------------------------------------------- |
+| initSparkle(options?)      | 函式        | 在 app.whenReady() 後初始化原生橋；開發模式或 Windows/Linux 下安全降級不拋例外         |
+| sparkle.available / reason | 布林 / 字串 | 就緒時為 true；不可用時透過 reason 說明原因（如 unsupported-platform、bridge-missing） |
+| sparkle.checkForUpdates()  | 方法        | 喚起 macOS 原生 Sparkle 更新視窗；不可用或已有更新進行中時回傳 false                   |
+| found / not-found          | 事件        | 通知是否在 appcast 中發現新版本；未發現時隨即進入 cycle-finished                       |
+| downloaded                 | 事件        | 更新套件下載完成，但此時尚未通過 EdDSA 驗證，不應在此執行不可逆操作                    |
+| will-install               | 事件        | EdDSA 驗章通過且 Sparkle 即將重新啟動安裝；僅在此處做同步狀態清理                      |
+
 ## 啟動時檢查一次
 
 下面的範例在啟動時發起一次檢查。若希望使用者從選單觸發，請保留回傳的物件，在選單點選事件中呼叫 checkForUpdates。主程序沒有經過打包工具處理時，把工具包安裝到正式環境相依套件。
@@ -16,6 +29,13 @@ app.whenReady().then(() => {
 })
 ```
 
+## 主程序接入檢查清單
+
+- 主程序未經過 Vite、Webpack 或 esbuild 打包時，將 electron-release-kit 安裝在 dependencies 而非 devDependencies。
+- 僅在 app.whenReady() 之後的主執行緒中呼叫 initSparkle()。
+- 在 will-install 中只執行同步清理，切勿在 before-quit 中無條件呼叫 event.preventDefault()。
+- 將選單項的 enabled 綁定到 sparkle.available，即可在非 macOS 平台安全保留選單程式碼。
+
 ## 為什麼 available 是 false？
 
 在 electron . 開發模式或其他作業系統中，原生橋預設不可用。請用安裝後的 macOS 版本測試，確認建置時確實執行了打包鉤子。
@@ -23,6 +43,14 @@ app.whenReady().then(() => {
 ## 安裝更新時應用程式為什麼不退出？
 
 檢查 before-quit 監聽器是否取消了所有退出請求。允許安裝器退出應用程式，在收到 will-install 事件時只做同步清理。
+
+## 每次升級 Electron 大版本都需要重新編譯原生橋嗎？
+
+通常不需要。原生橋僅使用 C 層穩定的 Node-API（N-API v8），預設採用與 Electron 版本解耦的標頭檔策略，並在 CI 中持續驗證 Electron 33 與 45。
+
+## electron-release-kit/main 會給應用程式帶來額外執行期相依套件嗎？
+
+不會。主程序包裝層零執行期相依，在 Windows、Linux 與未打包開發環境均會自動靜默降級。
 
 - [專案文件](https://github.com/PZRvm/electron-release-kit/blob/main/docs/zh-TW/api.md)
 - [快速接入](https://pzrvm.github.io/electron-release-kit/zh-TW/#start)

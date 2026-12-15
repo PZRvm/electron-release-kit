@@ -60,21 +60,102 @@
     <script type="application/ld+json">
       {
         "@context": "https://schema.org",
-        "@type": "TechArticle",
-        "headline": "用 GitHub Actions 自動發布 Electron 應用程式",
-        "description": "在應用程式儲存庫中保留一份簡短的入口工作流程。符合條件的 PR 合併後，它呼叫 Electron Release Kit 的可重複使用工作流程，完成打包與發布。",
-        "inLanguage": "zh-TW",
-        "url": "https://pzrvm.github.io/electron-release-kit/zh-TW/electron-github-actions/",
-        "image": "https://pzrvm.github.io/electron-release-kit/site/share-zh-TW.png",
-        "about": {
-          "@type": "SoftwareSourceCode",
-          "name": "Electron Release Kit",
-          "alternateName": "electron-release-kit",
-          "codeRepository": "https://github.com/PZRvm/electron-release-kit"
-        },
-        "citation": [
-          "https://github.com/PZRvm/electron-release-kit/blob/main/docs/zh-TW/configuration.md",
-          "https://pzrvm.github.io/electron-release-kit/zh-TW/#start"
+        "@graph": [
+          {
+            "@type": "TechArticle",
+            "@id": "https://pzrvm.github.io/electron-release-kit/zh-TW/electron-github-actions/#article",
+            "headline": "用 GitHub Actions 自動發布 Electron 應用程式",
+            "description": "在應用程式儲存庫中保留一份簡短的入口工作流程。符合條件的 PR 合併後，它呼叫 Electron Release Kit 的可重複使用工作流程，完成打包與發布。",
+            "inLanguage": "zh-TW",
+            "url": "https://pzrvm.github.io/electron-release-kit/zh-TW/electron-github-actions/",
+            "image": "https://pzrvm.github.io/electron-release-kit/site/share-zh-TW.png",
+            "datePublished": "2026-12-15",
+            "dateModified": "2026-12-15",
+            "author": {
+              "@type": "Person",
+              "name": "Zerui Pang",
+              "url": "https://github.com/PZRvm"
+            },
+            "publisher": {
+              "@type": "Organization",
+              "name": "Electron Release Kit",
+              "url": "https://pzrvm.github.io/electron-release-kit/"
+            },
+            "about": {
+              "@type": "SoftwareSourceCode",
+              "@id": "https://pzrvm.github.io/electron-release-kit/#kit",
+              "name": "Electron Release Kit",
+              "alternateName": "electron-release-kit",
+              "codeRepository": "https://github.com/PZRvm/electron-release-kit",
+              "sameAs": ["https://www.npmjs.com/package/electron-release-kit"]
+            },
+            "citation": [
+              "https://github.com/PZRvm/electron-release-kit/blob/main/docs/zh-TW/configuration.md",
+              "https://pzrvm.github.io/electron-release-kit/zh-TW/#start"
+            ]
+          },
+          {
+            "@type": "FAQPage",
+            "@id": "https://pzrvm.github.io/electron-release-kit/zh-TW/electron-github-actions/#faq",
+            "inLanguage": "zh-TW",
+            "mainEntity": [
+              {
+                "@type": "Question",
+                "name": "可以只演練不發布嗎？",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "在呼叫任務的 with 中設定 dry-run 為 true。它會建置並驗證附件，不建立標籤或 GitHub Release。保留檢查 PR 已合併、來源儲存庫相同的條件。"
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "更新 npm 套件後要改哪裡？",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "用 npm ls electron-release-kit 查看安裝版本，與 uses 中的標籤比對。產生的工作流程預設固定版本，升級相依套件時同步調整標籤，若失敗則檢查記錄中的能力不相符提示。"
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "只發布 Windows 或 Linux 時還需要 Sparkle 金鑰嗎？",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "不需要。自 1.4.0 起，只要 targets 中不含 macOS 目標，sparkle-public-ed-key 和 SPARKLE_PRIVATE_KEY 都可以留空。"
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "已有 Apple 或 Windows 簽章憑證怎麼傳入？",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "將 Base64 編碼的憑證和密碼存入儲存庫 Secrets，並在呼叫工作流程時透過 macos-certificate / macos-certificate-password 或 windows-certificate / windows-certificate-password 傳入。"
+                }
+              }
+            ]
+          },
+          {
+            "@type": "BreadcrumbList",
+            "itemListElement": [
+              {
+                "@type": "ListItem",
+                "position": 1,
+                "name": "快速接入",
+                "item": "https://pzrvm.github.io/electron-release-kit/zh-TW/"
+              },
+              {
+                "@type": "ListItem",
+                "position": 2,
+                "name": "發布指南",
+                "item": "https://pzrvm.github.io/electron-release-kit/zh-TW/#guides"
+              },
+              {
+                "@type": "ListItem",
+                "position": 3,
+                "name": "用 GitHub Actions 自動發布 Electron 應用程式",
+                "item": "https://pzrvm.github.io/electron-release-kit/zh-TW/electron-github-actions/"
+              }
+            ]
+          }
         ]
       }
     </script>
@@ -111,6 +192,67 @@
         在應用程式儲存庫中保留一份簡短的入口工作流程。符合條件的 PR 合併後，它呼叫 Electron Release
         Kit 的可重複使用工作流程，完成打包與發布。
       </p>
+      <p>
+        手寫多平台 GitHub Actions YAML
+        往往導致各系統重複腳本、簽章機密暴露給建置腳本，或在單個執行器失敗時發布殘缺產物。使用 erk
+        init 產生簡短入口工作流程後，所有打包都在唯讀任務中平行執行，只有最後的隔離發布任務才持有
+        contents: write 權限。
+      </p>
+      <h2>核心工作流程輸入、機密與版本引用</h2>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>設定項</th>
+              <th>設定位置</th>
+              <th>用途與預設值</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>build-command</td>
+              <td>with:</td>
+              <td>必填，打包前執行的正式建置指令（如 npm run build）</td>
+            </tr>
+            <tr>
+              <td>sparkle-public-ed-key</td>
+              <td>GitHub Variables</td>
+              <td>寫入 Info.plist 的 EdDSA 公鑰；當 targets 不包含 macOS 時可留空</td>
+            </tr>
+            <tr>
+              <td>SPARKLE_PRIVATE_KEY</td>
+              <td>GitHub Secrets</td>
+              <td>僅注入 macOS 收尾階段用於簽章 appcast 的私鑰，其他任務不可見</td>
+            </tr>
+            <tr>
+              <td>working-directory</td>
+              <td>with:</td>
+              <td>
+                Monorepo 中應用程式所在目錄（預設 .），也是讀取 release-kit.config.json 的目錄
+              </td>
+            </tr>
+            <tr>
+              <td>head-branch</td>
+              <td>with:</td>
+              <td>可選的來源分支過濾，只發布從指定分支（如 dev）合併的 PR</td>
+            </tr>
+            <tr>
+              <td>dry-run</td>
+              <td>with:</td>
+              <td>
+                設為 true 時完整執行打包、簽章和驗證，但不打 tag 也不建立 Release（預設 false）
+              </td>
+            </tr>
+            <tr>
+              <td>uses: ...@v1.7.1 與 @v1</td>
+              <td>呼叫任務</td>
+              <td>
+                erk init 預設固定與相依套件一致的版本標籤；加 --workflow-ref v1 可跟隨小版本自動前移
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
       <h2>預覽多專案儲存庫的工作流程</h2>
       <p>
         先安裝工具包。範例指定應用程式目錄 apps/desktop，只接受從 dev 合併到 main 的
@@ -119,6 +261,16 @@
       </p>
       <pre><code class="language-bash">npx erk init --print --branch main --head-branch dev \
   --working-directory apps/desktop --build-command &quot;npm run build&quot;</code></pre>
+      <h2>GitHub Actions 設定核對清單</h2>
+      <ul class="checklist">
+        <li>
+          確認 SPARKLE_PUBLIC_ED_KEY 放在儲存庫 Variables（而非 Secrets），SPARKLE_PRIVATE_KEY 放在
+          Secrets。
+        </li>
+        <li>在呼叫工作流程中保留 contents: write 權限，確保最終發布階段可建立標籤和 Release。</li>
+        <li>保持 uses: 引用的標籤與 package.json 中安裝的 electron-release-kit 版本一致。</li>
+        <li>首次接入 Monorepo 或調整參數時，可先用 dry-run: true 演練整條流水線。</li>
+      </ul>
       <h2>可以只演練不發布嗎？</h2>
       <p>
         在呼叫任務的 with 中設定 dry-run 為 true。它會建置並驗證附件，不建立標籤或 GitHub
@@ -129,7 +281,17 @@
         用 npm ls electron-release-kit 查看安裝版本，與 uses
         中的標籤比對。產生的工作流程預設固定版本，升級相依套件時同步調整標籤，若失敗則檢查記錄中的能力不相符提示。
       </p>
-      <ul>
+      <h2>只發布 Windows 或 Linux 時還需要 Sparkle 金鑰嗎？</h2>
+      <p>
+        不需要。自 1.4.0 起，只要 targets 中不含 macOS 目標，sparkle-public-ed-key 和
+        SPARKLE_PRIVATE_KEY 都可以留空。
+      </p>
+      <h2>已有 Apple 或 Windows 簽章憑證怎麼傳入？</h2>
+      <p>
+        將 Base64 編碼的憑證和密碼存入儲存庫 Secrets，並在呼叫工作流程時透過 macos-certificate /
+        macos-certificate-password 或 windows-certificate / windows-certificate-password 傳入。
+      </p>
+      <ul class="refs">
         <li>
           <a
             href="https://github.com/PZRvm/electron-release-kit/blob/main/docs/zh-TW/configuration.md"

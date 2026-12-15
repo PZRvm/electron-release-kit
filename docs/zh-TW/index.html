@@ -52,17 +52,60 @@
     <script type="application/ld+json">
       {
         "@context": "https://schema.org",
-        "@type": "SoftwareSourceCode",
-        "@id": "https://pzrvm.github.io/electron-release-kit/#kit",
-        "name": "Electron Release Kit",
-        "alternateName": "electron-release-kit",
-        "url": "https://pzrvm.github.io/electron-release-kit/",
-        "description": "electron-release-kit 是一個 npm 套件，搭配 GitHub Actions 工作流程和 electron-builder，為 macOS、Windows 和 Linux 打包、驗證並發布 Electron 應用程式。",
-        "codeRepository": "https://github.com/PZRvm/electron-release-kit",
-        "license": "https://github.com/PZRvm/electron-release-kit/blob/main/LICENSE",
-        "programmingLanguage": "JavaScript",
-        "sameAs": ["https://www.npmjs.com/package/electron-release-kit"],
-        "image": "https://pzrvm.github.io/electron-release-kit/site/share-zh-TW.png"
+        "@graph": [
+          {
+            "@type": "SoftwareSourceCode",
+            "@id": "https://pzrvm.github.io/electron-release-kit/#kit",
+            "name": "Electron Release Kit",
+            "alternateName": "electron-release-kit",
+            "url": "https://pzrvm.github.io/electron-release-kit/zh-TW/",
+            "inLanguage": "zh-TW",
+            "softwareVersion": "1.7.1",
+            "dateModified": "2026-12-15",
+            "author": {
+              "@type": "Person",
+              "name": "Zerui Pang",
+              "url": "https://github.com/PZRvm"
+            },
+            "description": "electron-release-kit 是一個 npm 套件，搭配 GitHub Actions 工作流程和 electron-builder，為 macOS、Windows 和 Linux 打包、驗證並發布 Electron 應用程式。",
+            "codeRepository": "https://github.com/PZRvm/electron-release-kit",
+            "license": "https://github.com/PZRvm/electron-release-kit/blob/main/LICENSE",
+            "programmingLanguage": "JavaScript",
+            "sameAs": ["https://www.npmjs.com/package/electron-release-kit"],
+            "image": "https://pzrvm.github.io/electron-release-kit/site/share-zh-TW.png"
+          },
+          {
+            "@type": "FAQPage",
+            "@id": "https://pzrvm.github.io/electron-release-kit/zh-TW/#faq",
+            "inLanguage": "zh-TW",
+            "mainEntity": [
+              {
+                "@type": "Question",
+                "name": "macOS 自動更新需要 Apple 開發者憑證嗎？",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "Sparkle 可以透過 EdDSA 簽章驗證更新套件，無需 Apple 開發者憑證。使用者仍須手動安裝第一個版本，首次啟動時可能看到 Gatekeeper 安全提示。"
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "可以只發布一個平台嗎？",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "可以。在 targets 中選擇平台和架構。Windows 使用 NSIS，Linux 使用 AppImage，兩者均透過 electron-updater 更新。"
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "何時公開 GitHub Release？",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "工作流程先將所選平台的所有安裝套件上傳到 GitHub Release 草稿，核對檔案大小與 SHA-256 摘要，通過後才公開發布。"
+                }
+              }
+            ]
+          }
+        ]
       }
     </script>
     <script defer src="../site/lang.js"></script>

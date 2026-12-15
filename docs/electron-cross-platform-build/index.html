@@ -3,9 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>
-      Build Electron for macOS, Windows and Linux by architecture | electron-release-kit
-    </title>
+    <title>Cross-Platform Electron Builds by Arch | electron-release-kit</title>
     <meta
       name="description"
       content="The default targets are macOS arm64, macOS x64 and Windows x64. A targets array replaces those defaults. Select exactly the installer combinations your app supports."
@@ -42,7 +40,7 @@
     <meta property="og:type" content="article" />
     <meta
       property="og:title"
-      content="Build Electron for macOS, Windows and Linux by architecture | electron-release-kit"
+      content="Cross-Platform Electron Builds by Arch | electron-release-kit"
     />
     <meta
       property="og:description"
@@ -62,21 +60,102 @@
     <script type="application/ld+json">
       {
         "@context": "https://schema.org",
-        "@type": "TechArticle",
-        "headline": "Build Electron for macOS, Windows and Linux by architecture",
-        "description": "The default targets are macOS arm64, macOS x64 and Windows x64. A targets array replaces those defaults. Select exactly the installer combinations your app supports.",
-        "inLanguage": "en",
-        "url": "https://pzrvm.github.io/electron-release-kit/electron-cross-platform-build/",
-        "image": "https://pzrvm.github.io/electron-release-kit/site/share-en.png",
-        "about": {
-          "@type": "SoftwareSourceCode",
-          "name": "Electron Release Kit",
-          "alternateName": "electron-release-kit",
-          "codeRepository": "https://github.com/PZRvm/electron-release-kit"
-        },
-        "citation": [
-          "https://github.com/PZRvm/electron-release-kit/blob/main/docs/en/configuration.md",
-          "https://pzrvm.github.io/electron-release-kit/#start"
+        "@graph": [
+          {
+            "@type": "TechArticle",
+            "@id": "https://pzrvm.github.io/electron-release-kit/electron-cross-platform-build/#article",
+            "headline": "Build Electron for macOS, Windows and Linux by architecture",
+            "description": "The default targets are macOS arm64, macOS x64 and Windows x64. A targets array replaces those defaults. Select exactly the installer combinations your app supports.",
+            "inLanguage": "en",
+            "url": "https://pzrvm.github.io/electron-release-kit/electron-cross-platform-build/",
+            "image": "https://pzrvm.github.io/electron-release-kit/site/share-en.png",
+            "datePublished": "2026-12-15",
+            "dateModified": "2026-12-15",
+            "author": {
+              "@type": "Person",
+              "name": "Zerui Pang",
+              "url": "https://github.com/PZRvm"
+            },
+            "publisher": {
+              "@type": "Organization",
+              "name": "Electron Release Kit",
+              "url": "https://pzrvm.github.io/electron-release-kit/"
+            },
+            "about": {
+              "@type": "SoftwareSourceCode",
+              "@id": "https://pzrvm.github.io/electron-release-kit/#kit",
+              "name": "Electron Release Kit",
+              "alternateName": "electron-release-kit",
+              "codeRepository": "https://github.com/PZRvm/electron-release-kit",
+              "sameAs": ["https://www.npmjs.com/package/electron-release-kit"]
+            },
+            "citation": [
+              "https://github.com/PZRvm/electron-release-kit/blob/main/docs/en/configuration.md",
+              "https://pzrvm.github.io/electron-release-kit/#start"
+            ]
+          },
+          {
+            "@type": "FAQPage",
+            "@id": "https://pzrvm.github.io/electron-release-kit/electron-cross-platform-build/#faq",
+            "inLanguage": "en",
+            "mainEntity": [
+              {
+                "@type": "Question",
+                "name": "Why does Windows ARM need a newer updater?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "Use electron-updater 6.6.4 or later with win-arm64. Older versions can select the x64 installer on ARM devices. Verify both installers and their entries in the shared latest.yml."
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "Can I drop an architecture later?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "The kit checks the previous public version and blocks an accidental removal. Review existing users and the update feed before enabling allowDroppedTargets. Test an upgrade from the last supported version."
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "Can I ship macOS only or Windows only?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "Yes. Any single-platform or single-architecture subset (such as [\"mac-arm64\"] or [\"win-x64\", \"win-arm64\"]) is supported since 1.4.0."
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "How do I test one target locally before pushing?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "Run npx erk build --mac --arm64, npx erk build --win --x64, or npx erk build --linux --x64 from your app directory to reuse the same release config and afterPack hook."
+                }
+              }
+            ]
+          },
+          {
+            "@type": "BreadcrumbList",
+            "itemListElement": [
+              {
+                "@type": "ListItem",
+                "position": 1,
+                "name": "Quickstart",
+                "item": "https://pzrvm.github.io/electron-release-kit/"
+              },
+              {
+                "@type": "ListItem",
+                "position": 2,
+                "name": "Release guides",
+                "item": "https://pzrvm.github.io/electron-release-kit/#guides"
+              },
+              {
+                "@type": "ListItem",
+                "position": 3,
+                "name": "Build Electron for macOS, Windows and Linux by architecture",
+                "item": "https://pzrvm.github.io/electron-release-kit/electron-cross-platform-build/"
+              }
+            ]
+          }
         ]
       }
     </script>
@@ -113,12 +192,83 @@
         The default targets are macOS arm64, macOS x64 and Windows x64. A targets array replaces
         those defaults. Select exactly the installer combinations your app supports.
       </p>
+      <p>
+        Desktop teams rarely want an all-or-nothing build matrix: some apps ship only macOS Apple
+        Silicon and Windows x64, while others add Windows arm64 or Linux AppImage builds. Electron
+        Release Kit lets you declare any non-empty subset of six platform-architecture targets in
+        release-kit.config.json and rejects unrequested outputs or accidental target drops before
+        publication.
+      </p>
+      <h2>Supported build targets and requirements</h2>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Target ID</th>
+              <th>Default</th>
+              <th>Artifacts &amp; Update Feed</th>
+              <th>Special Requirements</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>mac-arm64</td>
+              <td>Included</td>
+              <td>*-mac-arm64.dmg, *.zip, appcast-arm64.xml</td>
+              <td>Requires Sparkle EdDSA keys unless macOS is omitted</td>
+            </tr>
+            <tr>
+              <td>mac-x64</td>
+              <td>Included</td>
+              <td>*-mac-x64.dmg, *.zip, appcast-x64.xml</td>
+              <td>Runs on Intel/macOS runner; separate appcast from arm64</td>
+            </tr>
+            <tr>
+              <td>win-x64</td>
+              <td>Included</td>
+              <td>*-win-x64-setup.exe, latest.yml</td>
+              <td>Uses NSIS + electron-updater; optional Windows certificate</td>
+            </tr>
+            <tr>
+              <td>win-arm64</td>
+              <td>Opt-in</td>
+              <td>*-win-arm64-setup.exe, shared latest.yml</td>
+              <td>Requires electron-updater &gt;= 6.6.4 in app dependencies</td>
+            </tr>
+            <tr>
+              <td>linux-x64</td>
+              <td>Opt-in</td>
+              <td>*-linux-x86_64.AppImage, latest-linux.yml</td>
+              <td>Requires electron-updater; checksum-verified release asset</td>
+            </tr>
+            <tr>
+              <td>linux-arm64</td>
+              <td>Opt-in</td>
+              <td>*-linux-arm64.AppImage, latest-linux-arm64.yml</td>
+              <td>Runs natively on Linux ARM64; independent update feed</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
       <h2>Choose a build matrix</h2>
       <p>
         For a new app, place this JSON in release-kit.config.json. It selects Apple silicon, two
         Windows architectures and Linux x64. Add mac-x64 if you also ship an Intel Mac build.
       </p>
       <pre><code class="language-json">{ &quot;targets&quot;: [&quot;mac-arm64&quot;, &quot;win-x64&quot;, &quot;win-arm64&quot;, &quot;linux-x64&quot;] }</code></pre>
+      <h2>Multi-target matrix checklist</h2>
+      <ul class="checklist">
+        <li>Keep at least one target in the targets array; an empty array fails validation.</li>
+        <li>
+          Leave sparkle-public-ed-key and SPARKLE_PRIVATE_KEY empty when targets excludes mac-arm64
+          and mac-x64.
+        </li>
+        <li>Ensure electron-updater &gt;= 6.6.4 is installed before adding win-arm64.</li>
+        <li>
+          Check release.allowDroppedTargets only after confirming migration for users on a retired
+          architecture.
+        </li>
+      </ul>
       <h2>Why does Windows ARM need a newer updater?</h2>
       <p>
         Use electron-updater 6.6.4 or later with win-arm64. Older versions can select the x64
@@ -130,7 +280,17 @@
         users and the update feed before enabling allowDroppedTargets. Test an upgrade from the last
         supported version.
       </p>
-      <ul>
+      <h2>Can I ship macOS only or Windows only?</h2>
+      <p>
+        Yes. Any single-platform or single-architecture subset (such as [&quot;mac-arm64&quot;] or
+        [&quot;win-x64&quot;, &quot;win-arm64&quot;]) is supported since 1.4.0.
+      </p>
+      <h2>How do I test one target locally before pushing?</h2>
+      <p>
+        Run npx erk build --mac --arm64, npx erk build --win --x64, or npx erk build --linux --x64
+        from your app directory to reuse the same release config and afterPack hook.
+      </p>
+      <ul class="refs">
         <li>
           <a href="https://github.com/PZRvm/electron-release-kit/blob/main/docs/en/configuration.md"
             >Project documentation</a

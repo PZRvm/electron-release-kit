@@ -53,17 +53,60 @@
     <script type="application/ld+json">
       {
         "@context": "https://schema.org",
-        "@type": "SoftwareSourceCode",
-        "@id": "https://pzrvm.github.io/electron-release-kit/#kit",
-        "name": "Electron Release Kit",
-        "alternateName": "electron-release-kit",
-        "url": "https://pzrvm.github.io/electron-release-kit/",
-        "description": "electron-release-kit is an npm package and GitHub Actions workflow for building, verifying and publishing Electron apps on macOS, Windows and Linux with electron-builder.",
-        "codeRepository": "https://github.com/PZRvm/electron-release-kit",
-        "license": "https://github.com/PZRvm/electron-release-kit/blob/main/LICENSE",
-        "programmingLanguage": "JavaScript",
-        "sameAs": ["https://www.npmjs.com/package/electron-release-kit"],
-        "image": "https://pzrvm.github.io/electron-release-kit/site/share-en.png"
+        "@graph": [
+          {
+            "@type": "SoftwareSourceCode",
+            "@id": "https://pzrvm.github.io/electron-release-kit/#kit",
+            "name": "Electron Release Kit",
+            "alternateName": "electron-release-kit",
+            "url": "https://pzrvm.github.io/electron-release-kit/",
+            "inLanguage": "en",
+            "softwareVersion": "1.7.1",
+            "dateModified": "2026-12-15",
+            "author": {
+              "@type": "Person",
+              "name": "Zerui Pang",
+              "url": "https://github.com/PZRvm"
+            },
+            "description": "electron-release-kit is an npm package and GitHub Actions workflow for building, verifying and publishing Electron apps on macOS, Windows and Linux with electron-builder.",
+            "codeRepository": "https://github.com/PZRvm/electron-release-kit",
+            "license": "https://github.com/PZRvm/electron-release-kit/blob/main/LICENSE",
+            "programmingLanguage": "JavaScript",
+            "sameAs": ["https://www.npmjs.com/package/electron-release-kit"],
+            "image": "https://pzrvm.github.io/electron-release-kit/site/share-en.png"
+          },
+          {
+            "@type": "FAQPage",
+            "@id": "https://pzrvm.github.io/electron-release-kit/#faq",
+            "inLanguage": "en",
+            "mainEntity": [
+              {
+                "@type": "Question",
+                "name": "Do I need an Apple Developer certificate?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "Sparkle can verify EdDSA-signed updates without an Apple Developer certificate. Users still install the first version manually, and Gatekeeper may prompt at first launch."
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "Can I release to just one platform?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "Yes. Choose the platforms and architectures in targets. Windows builds use NSIS and Linux builds use AppImage. Both use electron-updater."
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "When does the release go public?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "The workflow uploads all selected packages to a draft GitHub Release. It checks file sizes and SHA-256 digests before publishing."
+                }
+              }
+            ]
+          }
+        ]
       }
     </script>
     <script defer src="site/lang.js"></script>

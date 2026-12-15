@@ -3,9 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>
-      Can Electron update on macOS without an Apple Developer certificate? | electron-release-kit
-    </title>
+    <title>Electron macOS Auto-Update Without Cert | electron-release-kit</title>
     <meta
       name="description"
       content="Yes, for an app that already embeds Sparkle and trusts your EdDSA public key. This verifies subsequent update archives. It does not provide Apple notarization or remove Gatekeeper checks."
@@ -42,7 +40,7 @@
     <meta property="og:type" content="article" />
     <meta
       property="og:title"
-      content="Can Electron update on macOS without an Apple Developer certificate? | electron-release-kit"
+      content="Electron macOS Auto-Update Without Cert | electron-release-kit"
     />
     <meta
       property="og:description"
@@ -62,24 +60,105 @@
     <script type="application/ld+json">
       {
         "@context": "https://schema.org",
-        "@type": "TechArticle",
-        "headline": "Can Electron update on macOS without an Apple Developer certificate?",
-        "description": "Yes, for an app that already embeds Sparkle and trusts your EdDSA public key. This verifies subsequent update archives. It does not provide Apple notarization or remove Gatekeeper checks.",
-        "inLanguage": "en",
-        "url": "https://pzrvm.github.io/electron-release-kit/macos-auto-update-without-certificate/",
-        "image": "https://pzrvm.github.io/electron-release-kit/site/share-en.png",
-        "about": {
-          "@type": "SoftwareSourceCode",
-          "name": "Electron Release Kit",
-          "alternateName": "electron-release-kit",
-          "codeRepository": "https://github.com/PZRvm/electron-release-kit"
-        },
-        "citation": [
-          "https://github.com/PZRvm/electron-release-kit/blob/main/docs/en/faq.md",
-          "https://pzrvm.github.io/electron-release-kit/#start",
-          "https://github.com/PZRvm/electron-release-kit-demo/releases/tag/v1.0.0",
-          "https://github.com/PZRvm/electron-release-kit-demo/releases/tag/v1.0.1",
-          "https://github.com/PZRvm/electron-release-kit-demo/actions/runs/48626829485"
+        "@graph": [
+          {
+            "@type": "TechArticle",
+            "@id": "https://pzrvm.github.io/electron-release-kit/macos-auto-update-without-certificate/#article",
+            "headline": "Can Electron update on macOS without an Apple Developer certificate?",
+            "description": "Yes, for an app that already embeds Sparkle and trusts your EdDSA public key. This verifies subsequent update archives. It does not provide Apple notarization or remove Gatekeeper checks.",
+            "inLanguage": "en",
+            "url": "https://pzrvm.github.io/electron-release-kit/macos-auto-update-without-certificate/",
+            "image": "https://pzrvm.github.io/electron-release-kit/site/share-en.png",
+            "datePublished": "2026-12-15",
+            "dateModified": "2026-12-15",
+            "author": {
+              "@type": "Person",
+              "name": "Zerui Pang",
+              "url": "https://github.com/PZRvm"
+            },
+            "publisher": {
+              "@type": "Organization",
+              "name": "Electron Release Kit",
+              "url": "https://pzrvm.github.io/electron-release-kit/"
+            },
+            "about": {
+              "@type": "SoftwareSourceCode",
+              "@id": "https://pzrvm.github.io/electron-release-kit/#kit",
+              "name": "Electron Release Kit",
+              "alternateName": "electron-release-kit",
+              "codeRepository": "https://github.com/PZRvm/electron-release-kit",
+              "sameAs": ["https://www.npmjs.com/package/electron-release-kit"]
+            },
+            "citation": [
+              "https://github.com/PZRvm/electron-release-kit/blob/main/docs/en/faq.md",
+              "https://pzrvm.github.io/electron-release-kit/#start",
+              "https://github.com/PZRvm/electron-release-kit-demo/releases/tag/v1.0.0",
+              "https://github.com/PZRvm/electron-release-kit-demo/releases/tag/v1.0.1",
+              "https://github.com/PZRvm/electron-release-kit-demo/actions/runs/48626829485"
+            ]
+          },
+          {
+            "@type": "FAQPage",
+            "@id": "https://pzrvm.github.io/electron-release-kit/macos-auto-update-without-certificate/#faq",
+            "inLanguage": "en",
+            "mainEntity": [
+              {
+                "@type": "Question",
+                "name": "What happens to existing installations?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "An older build with no Sparkle bridge cannot use this path on its own. Users must first install a compatible build manually. Keep the key pair stable so installed apps can verify future archives."
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "How can I verify the demo?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "Inspect the ZIP signature recorded in the appcast and the ZIP in v1.0.1. On a test Mac with the v1.0.0 demo installed, choose Check for Updates. Confirm the version after restart. Follow your organization’s first-install policy."
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "Does EdDSA replace Apple notarization?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "No. EdDSA cryptographically proves that an update archive was signed by your private key so Sparkle can install it safely, but only an Apple Developer ID signature and notarization remove first-launch Gatekeeper prompts."
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "What happens if an update archive is tampered with?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "Sparkle rejects the archive before installation and emits a cycle-finished event with signature: true instead of will-install."
+                }
+              }
+            ]
+          },
+          {
+            "@type": "BreadcrumbList",
+            "itemListElement": [
+              {
+                "@type": "ListItem",
+                "position": 1,
+                "name": "Quickstart",
+                "item": "https://pzrvm.github.io/electron-release-kit/"
+              },
+              {
+                "@type": "ListItem",
+                "position": 2,
+                "name": "Release guides",
+                "item": "https://pzrvm.github.io/electron-release-kit/#guides"
+              },
+              {
+                "@type": "ListItem",
+                "position": 3,
+                "name": "Can Electron update on macOS without an Apple Developer certificate?",
+                "item": "https://pzrvm.github.io/electron-release-kit/macos-auto-update-without-certificate/"
+              }
+            ]
+          }
         ]
       }
     </script>
@@ -117,6 +196,52 @@
         subsequent update archives. It does not provide Apple notarization or remove Gatekeeper
         checks.
       </p>
+      <p>
+        Electron's default macOS updater relies on Squirrel.Mac, which rejects ad-hoc signed apps
+        when swapping bundles. By replacing Squirrel.Mac with the official Sparkle framework and
+        EdDSA (Ed25519) signatures, Electron Release Kit lets macOS apps with ad-hoc signing
+        (identity: &quot;-&quot;) verify and install updates automatically without paying for an
+        Apple Developer ID certificate, while staying ready to adopt one later.
+      </p>
+      <h2>Squirrel.Mac vs Sparkle EdDSA without an Apple certificate</h2>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Capability</th>
+              <th>Squirrel.Mac (electron-updater)</th>
+              <th>Sparkle + EdDSA (electron-release-kit)</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>Apple Developer ID ($99/yr)</td>
+              <td>Required for macOS auto-updates</td>
+              <td>Optional (falls back to ad-hoc identity: &quot;-&quot;)</td>
+            </tr>
+            <tr>
+              <td>Update archive verification</td>
+              <td>Relies on Apple code signature</td>
+              <td>EdDSA (Ed25519) key pair verified by Sparkle</td>
+            </tr>
+            <tr>
+              <td>First launch on user's Mac</td>
+              <td>Requires notarization for zero prompts</td>
+              <td>Requires manual first install + Gatekeeper allow once</td>
+            </tr>
+            <tr>
+              <td>Subsequent app updates</td>
+              <td>Blocked if unsigned or ad-hoc signed</td>
+              <td>Downloads, verifies EdDSA, replaces, and relaunches</td>
+            </tr>
+            <tr>
+              <td>Upgrading to Apple signing later</td>
+              <td>N/A</td>
+              <td>Pass macos-certificate secret without changing update code</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
       <h2>Check your signing setup</h2>
       <p>
         On a trusted local Mac with SPARKLE_PUBLIC_ED_KEY and SPARKLE_PRIVATE_KEY already set, run
@@ -124,6 +249,25 @@
         as a secret. Keep an offline backup.
       </p>
       <pre><code class="language-bash">npx erk keys check</code></pre>
+      <h2>EdDSA key and Gatekeeper safety checklist</h2>
+      <ul class="checklist">
+        <li>
+          Generate keys with npx erk keys generate and store SPARKLE_PRIVATE_KEY offline as a
+          permanent backup.
+        </li>
+        <li>
+          Never lose or rotate the key pair casually: installed apps only trust the public key baked
+          into Info.plist.
+        </li>
+        <li>
+          Document first-launch Gatekeeper allowance (Right-click -&gt; Open or System Settings
+          -&gt; Privacy &amp; Security) in your README for un-notarized builds.
+        </li>
+        <li>
+          If you ship an Apple Developer certificate later, pass secrets.macos-certificate without
+          rewriting your updater.
+        </li>
+      </ul>
       <h2>What happens to existing installations?</h2>
       <p>
         An older build with no Sparkle bridge cannot use this path on its own. Users must first
@@ -136,7 +280,18 @@
         the v1.0.0 demo installed, choose Check for Updates. Confirm the version after restart.
         Follow your organization’s first-install policy.
       </p>
-      <ul>
+      <h2>Does EdDSA replace Apple notarization?</h2>
+      <p>
+        No. EdDSA cryptographically proves that an update archive was signed by your private key so
+        Sparkle can install it safely, but only an Apple Developer ID signature and notarization
+        remove first-launch Gatekeeper prompts.
+      </p>
+      <h2>What happens if an update archive is tampered with?</h2>
+      <p>
+        Sparkle rejects the archive before installation and emits a cycle-finished event with
+        signature: true instead of will-install.
+      </p>
+      <ul class="refs">
         <li>
           <a href="https://github.com/PZRvm/electron-release-kit/blob/main/docs/en/faq.md"
             >Project documentation</a
