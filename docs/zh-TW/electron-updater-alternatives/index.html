@@ -1,0 +1,319 @@
+<!doctype html>
+<html lang="zh-TW">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Electron 自動更新選 Sparkle 還是 electron-updater？ | electron-release-kit</title>
+    <meta
+      name="description"
+      content="Sparkle 面向 macOS，electron-updater 支援多個平台。Electron Release Kit 在 macOS 整合 Sparkle，在 Windows 和 Linux 沿用 electron-updater，並統一發布各平台的更新檔案。"
+    />
+    <link
+      rel="canonical"
+      href="https://pzrvm.github.io/electron-release-kit/zh-TW/electron-updater-alternatives/"
+    />
+    <link
+      rel="alternate"
+      hreflang="en"
+      href="https://pzrvm.github.io/electron-release-kit/electron-updater-alternatives/"
+    />
+    <link
+      rel="alternate"
+      hreflang="zh-CN"
+      href="https://pzrvm.github.io/electron-release-kit/zh-CN/electron-updater-alternatives/"
+    />
+    <link
+      rel="alternate"
+      hreflang="zh-TW"
+      href="https://pzrvm.github.io/electron-release-kit/zh-TW/electron-updater-alternatives/"
+    />
+    <link
+      rel="alternate"
+      hreflang="x-default"
+      href="https://pzrvm.github.io/electron-release-kit/electron-updater-alternatives/"
+    />
+    <link
+      rel="alternate"
+      type="text/markdown"
+      href="https://pzrvm.github.io/electron-release-kit/zh-TW/electron-updater-alternatives/guide.md"
+    />
+    <meta property="og:type" content="article" />
+    <meta
+      property="og:title"
+      content="Electron 自動更新選 Sparkle 還是 electron-updater？ | electron-release-kit"
+    />
+    <meta
+      property="og:description"
+      content="Sparkle 面向 macOS，electron-updater 支援多個平台。Electron Release Kit 在 macOS 整合 Sparkle，在 Windows 和 Linux 沿用 electron-updater，並統一發布各平台的更新檔案。"
+    />
+    <meta
+      property="og:url"
+      content="https://pzrvm.github.io/electron-release-kit/zh-TW/electron-updater-alternatives/"
+    />
+    <meta
+      property="og:image"
+      content="https://pzrvm.github.io/electron-release-kit/site/share-zh-TW.png"
+    />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="icon" href="../../site/stack.svg" />
+    <link rel="stylesheet" href="../../site/style.css" />
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@graph": [
+          {
+            "@type": "TechArticle",
+            "@id": "https://pzrvm.github.io/electron-release-kit/zh-TW/electron-updater-alternatives/#article",
+            "headline": "Electron 自動更新選 Sparkle 還是 electron-updater？",
+            "description": "Sparkle 面向 macOS，electron-updater 支援多個平台。Electron Release Kit 在 macOS 整合 Sparkle，在 Windows 和 Linux 沿用 electron-updater，並統一發布各平台的更新檔案。",
+            "inLanguage": "zh-TW",
+            "url": "https://pzrvm.github.io/electron-release-kit/zh-TW/electron-updater-alternatives/",
+            "image": "https://pzrvm.github.io/electron-release-kit/site/share-zh-TW.png",
+            "datePublished": "2026-12-15",
+            "dateModified": "2026-12-15",
+            "author": {
+              "@type": "Person",
+              "name": "Zerui Pang",
+              "url": "https://github.com/PZRvm"
+            },
+            "publisher": {
+              "@type": "Organization",
+              "name": "Electron Release Kit",
+              "url": "https://pzrvm.github.io/electron-release-kit/"
+            },
+            "about": {
+              "@type": "SoftwareSourceCode",
+              "@id": "https://pzrvm.github.io/electron-release-kit/#kit",
+              "name": "Electron Release Kit",
+              "alternateName": "electron-release-kit",
+              "codeRepository": "https://github.com/PZRvm/electron-release-kit",
+              "sameAs": ["https://www.npmjs.com/package/electron-release-kit"]
+            },
+            "citation": [
+              "https://github.com/PZRvm/electron-release-kit/blob/main/docs/zh-TW/how-it-works.md",
+              "https://pzrvm.github.io/electron-release-kit/zh-TW/#start",
+              "https://www.electron.build/docs/features/auto-update/",
+              "https://sparkle-project.org/documentation/"
+            ]
+          },
+          {
+            "@type": "FAQPage",
+            "@id": "https://pzrvm.github.io/electron-release-kit/zh-TW/electron-updater-alternatives/#faq",
+            "inLanguage": "zh-TW",
+            "mainEntity": [
+              {
+                "@type": "Question",
+                "name": "什麼時候保留 electron-updater？",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "如果現有的 macOS 簽章和更新源執行穩定，保留統一的 API 可以降低維護成本。需要原生 macOS 更新體驗及 EdDSA 更新套件驗證時，可以選擇 Sparkle。"
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "只改服務端更新源就能切換嗎？",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "不能。Sparkle 的 appcast 與 electron-updater 的清單格式不同。需要規劃過渡版本，將新更新模塊交付給舊使用者，或提供手動安裝說明。"
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "只做 Windows 和 Linux 應用程式可以用 Electron Release Kit 嗎？",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "可以。在 release-kit.config.json 的 targets 中不填 macOS 目標即可，工作流程會跳過 Sparkle，同時繼續提供原子發布與 latest*.yml 驗證。"
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "不同平台更新套件的信任邊界有什麼區別？",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "macOS 更新套件由 Sparkle 使用 EdDSA 驗章；Windows 和 Linux 依賴 latest*.yml 中的 SHA-512 摘要與公開 GitHub Release 來源（Windows 可選配程式碼簽章憑證）。"
+                }
+              }
+            ]
+          },
+          {
+            "@type": "BreadcrumbList",
+            "itemListElement": [
+              {
+                "@type": "ListItem",
+                "position": 1,
+                "name": "快速接入",
+                "item": "https://pzrvm.github.io/electron-release-kit/zh-TW/"
+              },
+              {
+                "@type": "ListItem",
+                "position": 2,
+                "name": "發布指南",
+                "item": "https://pzrvm.github.io/electron-release-kit/zh-TW/#guides"
+              },
+              {
+                "@type": "ListItem",
+                "position": 3,
+                "name": "Electron 自動更新選 Sparkle 還是 electron-updater？",
+                "item": "https://pzrvm.github.io/electron-release-kit/zh-TW/electron-updater-alternatives/"
+              }
+            ]
+          }
+        ]
+      }
+    </script>
+  </head>
+  <body>
+    <header>
+      <a class="brand" href="../"
+        ><img src="../../site/stack.svg" width="45" height="42" alt="" />Electron Release Kit</a
+      >
+      <nav>
+        <a
+          hreflang="en"
+          lang="en"
+          href="https://pzrvm.github.io/electron-release-kit/electron-updater-alternatives/"
+          >English</a
+        ><a
+          hreflang="zh-CN"
+          lang="zh-CN"
+          href="https://pzrvm.github.io/electron-release-kit/zh-CN/electron-updater-alternatives/"
+          >简体中文</a
+        ><a
+          hreflang="zh-TW"
+          lang="zh-TW"
+          href="https://pzrvm.github.io/electron-release-kit/zh-TW/electron-updater-alternatives/"
+          aria-current="page"
+          >繁體中文</a
+        ><a class="git" href="https://github.com/PZRvm/electron-release-kit">GitHub ↗</a>
+      </nav>
+    </header>
+    <main class="guide">
+      <a href="../#guides">← 發布指南</a>
+      <h1>Electron 自動更新選 Sparkle 還是 electron-updater？</h1>
+      <p>
+        Sparkle 面向 macOS，electron-updater 支援多個平台。Electron Release Kit 在 macOS 整合
+        Sparkle，在 Windows 和 Linux 沿用 electron-updater，並統一發布各平台的更新檔案。
+      </p>
+      <p>
+        選擇 Sparkle 還是 electron-updater 不必非此即彼。electron-updater 在 macOS 底層使用
+        Squirrel.Mac，無法在無 Apple 開發者憑證時自動更新；而 Sparkle 既提供原生 macOS
+        彈窗體驗，又支援基於 EdDSA 的更新驗章。Electron Release Kit
+        將兩者組合在同一個工作流程中，macOS 走 Sparkle，Windows 和 Linux 繼續走
+        electron-updater，並在同一份 GitHub Release 中交叉驗證所有清單。
+      </p>
+      <h2>三種自動更新方案對比</h2>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>評估維度</th>
+              <th>純 electron-updater</th>
+              <th>僅 Sparkle 橋接套件</th>
+              <th>electron-release-kit</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>平台涵蓋</td>
+              <td>macOS、Windows、Linux</td>
+              <td>僅限 macOS</td>
+              <td>macOS（Sparkle）+ Windows/Linux（electron-updater）</td>
+            </tr>
+            <tr>
+              <td>無 Apple 憑證實現 Mac 自動更新</td>
+              <td>不支援（Squirrel.Mac 攔截）</td>
+              <td>支援（EdDSA 驗章）</td>
+              <td>開箱支援（EdDSA + ad-hoc 簽章）</td>
+            </tr>
+            <tr>
+              <td>macOS 更新互動</td>
+              <td>需自行編寫前端更新提示</td>
+              <td>原生 Sparkle 更新視窗</td>
+              <td>原生 Sparkle 視窗 + 主程序事件回呼</td>
+            </tr>
+            <tr>
+              <td>跨平台發布驗證</td>
+              <td>各平台清單需自行核對</td>
+              <td>不處理 Windows/Linux</td>
+              <td>單工作流程統一驗證 appcast-*.xml 與 latest*.yml</td>
+            </tr>
+            <tr>
+              <td>主程序執行期相依</td>
+              <td>需引入 electron-updater</td>
+              <td>視具體橋接庫而定</td>
+              <td>electron-release-kit/main 零執行期相依</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <h2>按作業系統分配更新檢查</h2>
+      <p>
+        在打包後的主程序等待 app.whenReady() 完成，再執行下面的 CommonJS
+        程式碼。需要安裝兩個依賴。已有定時檢查時避免重複觸發。
+      </p>
+      <pre><code class="language-js">if (process.platform === 'darwin') {
+  const { initSparkle } = require('electron-release-kit/main')
+  const updater = initSparkle()
+  if (updater.available) updater.checkForUpdates()
+} else {
+  require('electron-updater').autoUpdater.checkForUpdatesAndNotify()
+}</code></pre>
+      <h2>選型與遷移核對清單</h2>
+      <ul class="checklist">
+        <li>
+          在主程序中對 process.platform === 'darwin' 走 initSparkle()，其他平台保留
+          electron-updater。
+        </li>
+        <li>
+          從 Squirrel.Mac 切換到 Sparkle
+          時，需先發一個過渡版本或引導舊版使用者手動重裝，因為兩者清單格式不互通。
+        </li>
+        <li>若包含 Windows arm64，務必將應用程式內的 electron-updater 升至 6.6.4 或更高版本。</li>
+        <li>
+          只發布 Windows 或 Linux 時，可在 targets 中移除 macOS，無須接入 Sparkle 或設定金鑰。
+        </li>
+      </ul>
+      <h2>什麼時候保留 electron-updater？</h2>
+      <p>
+        如果現有的 macOS 簽章和更新源執行穩定，保留統一的 API 可以降低維護成本。需要原生 macOS
+        更新體驗及 EdDSA 更新套件驗證時，可以選擇 Sparkle。
+      </p>
+      <h2>只改服務端更新源就能切換嗎？</h2>
+      <p>
+        不能。Sparkle 的 appcast 與 electron-updater
+        的清單格式不同。需要規劃過渡版本，將新更新模塊交付給舊使用者，或提供手動安裝說明。
+      </p>
+      <h2>只做 Windows 和 Linux 應用程式可以用 Electron Release Kit 嗎？</h2>
+      <p>
+        可以。在 release-kit.config.json 的 targets 中不填 macOS 目標即可，工作流程會跳過
+        Sparkle，同時繼續提供原子發布與 latest*.yml 驗證。
+      </p>
+      <h2>不同平台更新套件的信任邊界有什麼區別？</h2>
+      <p>
+        macOS 更新套件由 Sparkle 使用 EdDSA 驗章；Windows 和 Linux 依賴 latest*.yml 中的 SHA-512
+        摘要與公開 GitHub Release 來源（Windows 可選配程式碼簽章憑證）。
+      </p>
+      <ul class="refs">
+        <li>
+          <a
+            href="https://github.com/PZRvm/electron-release-kit/blob/main/docs/zh-TW/how-it-works.md"
+            >專案文件</a
+          >
+        </li>
+        <li><a href="https://pzrvm.github.io/electron-release-kit/zh-TW/#start">快速接入</a></li>
+        <li>
+          <a href="https://www.electron.build/docs/features/auto-update/">electron-updater</a>
+        </li>
+        <li><a href="https://sparkle-project.org/documentation/">Sparkle</a></li>
+      </ul>
+      <h2>相關指南</h2>
+      <a href="https://pzrvm.github.io/electron-release-kit/zh-TW/electron-auto-update/"
+        >Electron 自動更新怎樣找到正確的安裝套件？</a
+      >
+    </main>
+    <footer>
+      <strong>Electron Release Kit · MIT</strong>
+      <nav><a href="guide.md">Markdown</a><a href="../#start">快速接入</a></nav>
+    </footer>
+  </body>
+</html>

@@ -1,14 +1,21 @@
 # electron-release-kit
 
-[English](https://github.com/PZRvm/electron-release-kit/blob/main/README.md) · [简体中文](https://github.com/PZRvm/electron-release-kit/blob/main/README.zh-CN.md) · [繁體中文](https://github.com/PZRvm/electron-release-kit/blob/main/README.zh-TW.md) | **[在 npm 查看](https://www.npmjs.com/package/electron-release-kit)**
+[English](https://github.com/PZRvm/electron-release-kit/blob/main/README.md) · [简体中文](https://github.com/PZRvm/electron-release-kit/blob/main/README.zh-CN.md) · [繁體中文](https://github.com/PZRvm/electron-release-kit/blob/main/README.zh-TW.md) | **[在 npm 查看](https://www.npmjs.com/package/electron-release-kit)** · **[项目官网](https://pzrvm.github.io/electron-release-kit/zh-CN/)**
 
 [![npm version](https://img.shields.io/npm/v/electron-release-kit)](https://www.npmjs.com/package/electron-release-kit)
 [![Node.js >= 20](https://img.shields.io/badge/node-%3E%3D20-339933?logo=node.js&logoColor=white)](https://nodejs.org/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](https://github.com/PZRvm/electron-release-kit/blob/main/LICENSE)
 [![Kit self-test](https://github.com/PZRvm/electron-release-kit/actions/workflows/selftest.yml/badge.svg)](https://github.com/PZRvm/electron-release-kit/actions/workflows/selftest.yml)
 
-**让任何基于 `electron-builder` 的 Electron 应用，10 分钟接入跨平台自动发版与自动更新。**  
-macOS 无需 Apple 开发者证书即可使用官方 Sparkle + EdDSA 自动更新；Windows 继续沿用 `electron-updater`（NSIS）；一个 GitHub Actions 可复用工作流完成多平台并行打包、交叉校验与原子发布；发布目标任选：Windows arm64 与 Linux（AppImage）为可选目标，也可以只发 macOS 或只发 Windows。
+**用 GitHub Actions 和 `electron-builder` 为 Electron 应用实现自动发版和自动更新。**
+
+任选一个或多个平台。同一个可复用工作流会完成打包，等所有产物通过校验后，再一起发布到同一个 GitHub Release。
+
+- **macOS** — **无需 Apple 开发者证书**，Sparkle 通过 EdDSA 签名验证更新包。
+- **Windows** — 发布 NSIS 安装包，通过 `electron-updater` 自动更新。
+- **Linux** — 发布 AppImage 安装包和更新元数据。
+
+[5 步快速接入](#5-步快速接入) · [体验 macOS 自动更新](#30-秒演示)
 
 ![electron-release-kit 全链路架构](https://raw.githubusercontent.com/PZRvm/electron-release-kit/main/docs/assets/architecture-overview.png)
 
@@ -79,7 +86,7 @@ jobs:
     if: >-
       github.event.pull_request.merged == true &&
       github.event.pull_request.head.repo.full_name == github.repository
-    uses: PZRvm/electron-release-kit/.github/workflows/release.yml@v1.7.0
+    uses: PZRvm/electron-release-kit/.github/workflows/release.yml@v1.7.1
     permissions:
       contents: write
     with:
@@ -89,7 +96,7 @@ jobs:
       SPARKLE_PRIVATE_KEY: ${{ secrets.SPARKLE_PRIVATE_KEY }}
 ```
 
-> **工作流引用**：`erk init` 默认生成与安装版本对应的**不可变版本标签**（如 `@v1.7.0`）：kit 升级后发布流程不会自动跟着变，把 `uses:` 行手动改成新版本的标签即可（`npm ls electron-release-kit` 可查当前版本）。想保持以前的行为（自动跟随 `v<major>` 标签移动）请加 `--workflow-ref v1`；kit 版本号不是稳定版（如 `1.4.0-beta.2`）时没有对应的发布标签，会退回 `@v<major>` 并打印提醒。已有工作流里的 `@v1` 可以保持不变，`v<major>` 标签仍随每次发版移动；这时工作流会自己用上新版 kit，项目依赖里的 kit 要跟着一起升级，否则构建任务会在打包前停下（见[常见问题与本地联调](https://github.com/PZRvm/electron-release-kit/blob/main/docs/faq.md)第 13 条）。
+> **工作流引用**：`erk init` 默认生成与安装版本对应的**不可变版本标签**（如 `@v1.7.1`）：kit 升级后发布流程不会自动跟着变，把 `uses:` 行手动改成新版本的标签即可（`npm ls electron-release-kit` 可查当前版本）。想保持以前的行为（自动跟随 `v<major>` 标签移动）请加 `--workflow-ref v1`；kit 版本号不是稳定版（如 `1.4.0-beta.2`）时没有对应的发布标签，会退回 `@v<major>` 并打印提醒。已有工作流里的 `@v1` 可以保持不变，`v<major>` 标签仍随每次发版移动；这时工作流会自己用上新版 kit，项目依赖里的 kit 要跟着一起升级，否则构建任务会在打包前停下（见[常见问题与本地联调](https://github.com/PZRvm/electron-release-kit/blob/main/docs/faq.md)第 13 条）。
 
 常用生成参数（支持 `--lang zh-CN|zh-TW|en` 切换输出语言，默认自动识别系统区域或环境变量 `ERK_LANG`；加 `--print` 可先预览不写文件）：
 

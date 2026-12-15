@@ -1,0 +1,338 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Publish Electron Releases on GitHub | electron-release-kit</title>
+    <meta
+      name="description"
+      content="Electron Release Kit collects the packages for a version into one draft GitHub Release. It checks each uploaded file against the release plan before making the release public."
+    />
+    <link rel="canonical" href="https://pzrvm.github.io/electron-release-kit/electron-release/" />
+    <link
+      rel="alternate"
+      hreflang="en"
+      href="https://pzrvm.github.io/electron-release-kit/electron-release/"
+    />
+    <link
+      rel="alternate"
+      hreflang="zh-CN"
+      href="https://pzrvm.github.io/electron-release-kit/zh-CN/electron-release/"
+    />
+    <link
+      rel="alternate"
+      hreflang="zh-TW"
+      href="https://pzrvm.github.io/electron-release-kit/zh-TW/electron-release/"
+    />
+    <link
+      rel="alternate"
+      hreflang="x-default"
+      href="https://pzrvm.github.io/electron-release-kit/electron-release/"
+    />
+    <link
+      rel="alternate"
+      type="text/markdown"
+      href="https://pzrvm.github.io/electron-release-kit/electron-release/guide.md"
+    />
+    <meta property="og:type" content="article" />
+    <meta
+      property="og:title"
+      content="Publish Electron Releases on GitHub | electron-release-kit"
+    />
+    <meta
+      property="og:description"
+      content="Electron Release Kit collects the packages for a version into one draft GitHub Release. It checks each uploaded file against the release plan before making the release public."
+    />
+    <meta
+      property="og:url"
+      content="https://pzrvm.github.io/electron-release-kit/electron-release/"
+    />
+    <meta
+      property="og:image"
+      content="https://pzrvm.github.io/electron-release-kit/site/share-en.png"
+    />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="icon" href="../site/stack.svg" />
+    <link rel="stylesheet" href="../site/style.css" />
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@graph": [
+          {
+            "@type": "TechArticle",
+            "@id": "https://pzrvm.github.io/electron-release-kit/electron-release/#article",
+            "headline": "How to publish an Electron release on GitHub",
+            "description": "Electron Release Kit collects the packages for a version into one draft GitHub Release. It checks each uploaded file against the release plan before making the release public.",
+            "inLanguage": "en",
+            "url": "https://pzrvm.github.io/electron-release-kit/electron-release/",
+            "image": "https://pzrvm.github.io/electron-release-kit/site/share-en.png",
+            "datePublished": "2026-12-15",
+            "dateModified": "2026-12-15",
+            "author": {
+              "@type": "Person",
+              "name": "Zerui Pang",
+              "url": "https://github.com/PZRvm"
+            },
+            "publisher": {
+              "@type": "Organization",
+              "name": "Electron Release Kit",
+              "url": "https://pzrvm.github.io/electron-release-kit/"
+            },
+            "about": {
+              "@type": "SoftwareSourceCode",
+              "@id": "https://pzrvm.github.io/electron-release-kit/#kit",
+              "name": "Electron Release Kit",
+              "alternateName": "electron-release-kit",
+              "codeRepository": "https://github.com/PZRvm/electron-release-kit",
+              "sameAs": ["https://www.npmjs.com/package/electron-release-kit"]
+            },
+            "citation": [
+              "https://github.com/PZRvm/electron-release-kit/blob/main/docs/en/how-it-works.md",
+              "https://pzrvm.github.io/electron-release-kit/#start",
+              "https://github.com/PZRvm/electron-release-kit-demo/releases/tag/v1.0.0",
+              "https://github.com/PZRvm/electron-release-kit-demo/releases/tag/v1.0.1",
+              "https://github.com/PZRvm/electron-release-kit-demo/actions/runs/48626829485"
+            ]
+          },
+          {
+            "@type": "FAQPage",
+            "@id": "https://pzrvm.github.io/electron-release-kit/electron-release/#faq",
+            "inLanguage": "en",
+            "mainEntity": [
+              {
+                "@type": "Question",
+                "name": "What should I check after the merge?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "Compare the tag with package.json. Look for the installer and update feed for each selected architecture. Download SHA256SUMS.txt alongside the files and verify the downloads. A Windows installer alone does not provide the latest.yml used by existing clients."
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "Why did the job skip publication?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "Check the merged PR, the configured source branch and the version gate first. An already published tag can cause a skip. Inspect any existing draft and the workflow log before changing the version again."
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "What happens if CI fails mid-upload?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "Existing public releases remain untouched. Uploaded assets stay in a draft Release on GitHub, and retrying the workflow locates that draft by tag name, uploads only missing files, verifies SHA-256 checksums, and completes publication."
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "Do documentation-only PRs trigger a full build?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "No, if the package.json version is already published. The version gate inspects git diff before npm ci and skips packaging automatically when only Markdown, docs/**, .github/**, or LICENSE files changed."
+                }
+              }
+            ]
+          },
+          {
+            "@type": "BreadcrumbList",
+            "itemListElement": [
+              {
+                "@type": "ListItem",
+                "position": 1,
+                "name": "Quickstart",
+                "item": "https://pzrvm.github.io/electron-release-kit/"
+              },
+              {
+                "@type": "ListItem",
+                "position": 2,
+                "name": "Release guides",
+                "item": "https://pzrvm.github.io/electron-release-kit/#guides"
+              },
+              {
+                "@type": "ListItem",
+                "position": 3,
+                "name": "How to publish an Electron release on GitHub",
+                "item": "https://pzrvm.github.io/electron-release-kit/electron-release/"
+              }
+            ]
+          }
+        ]
+      }
+    </script>
+  </head>
+  <body>
+    <header>
+      <a class="brand" href="../"
+        ><img src="../site/stack.svg" width="45" height="42" alt="" />Electron Release Kit</a
+      >
+      <nav>
+        <a
+          hreflang="en"
+          lang="en"
+          href="https://pzrvm.github.io/electron-release-kit/electron-release/"
+          aria-current="page"
+          >English</a
+        ><a
+          hreflang="zh-CN"
+          lang="zh-CN"
+          href="https://pzrvm.github.io/electron-release-kit/zh-CN/electron-release/"
+          >简体中文</a
+        ><a
+          hreflang="zh-TW"
+          lang="zh-TW"
+          href="https://pzrvm.github.io/electron-release-kit/zh-TW/electron-release/"
+          >繁體中文</a
+        ><a class="git" href="https://github.com/PZRvm/electron-release-kit">GitHub ↗</a>
+      </nav>
+    </header>
+    <main class="guide">
+      <a href="../#guides">← Release guides</a>
+      <h1>How to publish an Electron release on GitHub</h1>
+      <p>
+        Electron Release Kit collects the packages for a version into one draft GitHub Release. It
+        checks each uploaded file against the release plan before making the release public.
+      </p>
+      <p>
+        Cross-platform Electron builds often run on separate CI runners, so a partial failure can
+        leave a half-uploaded release or mismatched update manifests. Electron Release Kit separates
+        read-only build jobs from a dedicated atomic publish job. The pipeline verifies every
+        installer, update feed, and SHA-256 digest in a draft Release before publishing, and never
+        overwrites an existing public release.
+      </p>
+      <h2>Five-stage release pipeline</h2>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Stage</th>
+              <th>Command</th>
+              <th>What it verifies</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>1. Version Gate</td>
+              <td>erk version</td>
+              <td>
+                Runs before npm ci with Node built-ins; checks semver, lockfile sync, release notes,
+                and doc-only PR skips
+              </td>
+            </tr>
+            <tr>
+              <td>2. Parallel Build</td>
+              <td>erk build</td>
+              <td>
+                Builds each declared target in parallel with CSC_FOR_PULL_REQUEST=true and
+                consistent line endings
+              </td>
+            </tr>
+            <tr>
+              <td>3. macOS Finalization</td>
+              <td>erk mac-artifacts</td>
+              <td>
+                Runs strict codesign verify, native bridge load smoke, EdDSA appcast signing, and
+                hdiutil verify
+              </td>
+            </tr>
+            <tr>
+              <td>4. Collect &amp; Cross-Check</td>
+              <td>erk collect</td>
+              <td>
+                Validates appcast signatures, latest*.yml SHA-512 hashes, release notes, and merges
+                Windows manifests
+              </td>
+            </tr>
+            <tr>
+              <td>5. Atomic Publish</td>
+              <td>erk publish</td>
+              <td>
+                Uploads all files + SHA256SUMS.txt to a draft Release, verifies remote size and
+                SHA-256, then publishes
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <h2>Preview a version change</h2>
+      <p>
+        From the app directory, preview the release wizard below. Pick a stable version above the
+        current one. Run again without --print to save the version, lockfile and release notes.
+        Review those changes in the release PR.
+      </p>
+      <pre><code class="language-bash">npx erk prepare-release --print</code></pre>
+      <h2>Pre-release verification checklist</h2>
+      <ul class="checklist">
+        <li>
+          Ensure package.json uses a stable X.Y.Z version and matches package-lock.json via npm
+          version or erk prepare-release.
+        </li>
+        <li>
+          Point electron-builder publish (first provider) or package.json repository to a public
+          GitHub repository.
+        </li>
+        <li>
+          Commit release notes matching changelogs/**/release-notes-v&lt;version&gt;.md (or set
+          releaseNotes.strict to false).
+        </li>
+        <li>
+          Keep the merged-PR and same-repository guards intact in .github/workflows/release.yml.
+        </li>
+      </ul>
+      <h2>What should I check after the merge?</h2>
+      <p>
+        Compare the tag with package.json. Look for the installer and update feed for each selected
+        architecture. Download SHA256SUMS.txt alongside the files and verify the downloads. A
+        Windows installer alone does not provide the latest.yml used by existing clients.
+      </p>
+      <h2>Why did the job skip publication?</h2>
+      <p>
+        Check the merged PR, the configured source branch and the version gate first. An already
+        published tag can cause a skip. Inspect any existing draft and the workflow log before
+        changing the version again.
+      </p>
+      <h2>What happens if CI fails mid-upload?</h2>
+      <p>
+        Existing public releases remain untouched. Uploaded assets stay in a draft Release on
+        GitHub, and retrying the workflow locates that draft by tag name, uploads only missing
+        files, verifies SHA-256 checksums, and completes publication.
+      </p>
+      <h2>Do documentation-only PRs trigger a full build?</h2>
+      <p>
+        No, if the package.json version is already published. The version gate inspects git diff
+        before npm ci and skips packaging automatically when only Markdown, docs/**, .github/**, or
+        LICENSE files changed.
+      </p>
+      <ul class="refs">
+        <li>
+          <a href="https://github.com/PZRvm/electron-release-kit/blob/main/docs/en/how-it-works.md"
+            >Project documentation</a
+          >
+        </li>
+        <li><a href="https://pzrvm.github.io/electron-release-kit/#start">Quickstart</a></li>
+        <li>
+          <a href="https://github.com/PZRvm/electron-release-kit-demo/releases/tag/v1.0.0"
+            >Demo releases v1.0.0</a
+          >
+        </li>
+        <li>
+          <a href="https://github.com/PZRvm/electron-release-kit-demo/releases/tag/v1.0.1"
+            >Demo releases v1.0.1</a
+          >
+        </li>
+        <li>
+          <a href="https://github.com/PZRvm/electron-release-kit-demo/actions/runs/48626829485"
+            >Successful build</a
+          >
+        </li>
+      </ul>
+      <h2>Related guide</h2>
+      <a href="https://pzrvm.github.io/electron-release-kit/electron-github-actions/"
+        >Automate Electron releases with GitHub Actions</a
+      >
+    </main>
+    <footer>
+      <strong>Electron Release Kit · MIT</strong>
+      <nav><a href="guide.md">Markdown</a><a href="../#start">Quickstart</a></nav>
+    </footer>
+  </body>
+</html>

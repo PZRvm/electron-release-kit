@@ -1,10 +1,10 @@
 {
   "name": "electron-release-kit",
-  "version": "1.7.0",
+  "version": "1.7.1",
   "description": "Reusable release kit for electron-builder apps: Sparkle + EdDSA auto-update on macOS, NSIS + electron-updater on Windows, AppImage on Linux, and GitHub Actions multi-target packaging with atomic releases.",
   "license": "MIT",
   "author": "Zerui Pang",
-  "homepage": "https://github.com/PZRvm/electron-release-kit#readme",
+  "homepage": "https://pzrvm.github.io/electron-release-kit/",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/PZRvm/electron-release-kit.git"
@@ -14,9 +14,14 @@
   },
   "keywords": [
     "electron",
+    "electron-release",
+    "release-automation",
+    "electron-auto-update",
+    "electron-packaging",
     "electron-builder",
     "sparkle",
     "auto-update",
+    "eddsa",
     "ed25519",
     "nsis",
     "appimage",
@@ -26,6 +31,8 @@
     "reusable-workflow",
     "electron-updater",
     "unsigned",
+    "macos",
+    "windows",
     "code-signing",
     "macos-auto-update",
     "github-releases",

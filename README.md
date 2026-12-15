@@ -1,14 +1,21 @@
 # electron-release-kit
 
-[English](https://github.com/PZRvm/electron-release-kit/blob/main/README.md) · [简体中文](https://github.com/PZRvm/electron-release-kit/blob/main/README.zh-CN.md) · [繁體中文](https://github.com/PZRvm/electron-release-kit/blob/main/README.zh-TW.md) | **[View on npm](https://www.npmjs.com/package/electron-release-kit)**
+[English](https://github.com/PZRvm/electron-release-kit/blob/main/README.md) · [简体中文](https://github.com/PZRvm/electron-release-kit/blob/main/README.zh-CN.md) · [繁體中文](https://github.com/PZRvm/electron-release-kit/blob/main/README.zh-TW.md) | **[View on npm](https://www.npmjs.com/package/electron-release-kit)** · **[Project site](https://pzrvm.github.io/electron-release-kit/)**
 
 [![npm version](https://img.shields.io/npm/v/electron-release-kit)](https://www.npmjs.com/package/electron-release-kit)
 [![Node.js >= 20](https://img.shields.io/badge/node-%3E%3D20-339933?logo=node.js&logoColor=white)](https://nodejs.org/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](https://github.com/PZRvm/electron-release-kit/blob/main/LICENSE)
 [![Kit self-test](https://github.com/PZRvm/electron-release-kit/actions/workflows/selftest.yml/badge.svg)](https://github.com/PZRvm/electron-release-kit/actions/workflows/selftest.yml)
 
-**Give any `electron-builder` app cross-platform auto-releases and auto-updates in 10 minutes.**  
-Ship official Sparkle + EdDSA auto-updates on macOS **without an Apple Developer certificate**, keep NSIS updates on Windows via `electron-updater`, and package + validate + publish every declared target atomically from a single reusable GitHub Actions workflow. Targets are freely combinable: Windows arm64 and Linux (AppImage) are optional, and you can also ship macOS only or Windows only.
+**Automate Electron releases and auto-updates with GitHub Actions and `electron-builder`.**
+
+Choose one or more platforms. A single reusable workflow builds and verifies every package before publishing them together in one GitHub Release.
+
+- **macOS** — Sparkle verifies updates with EdDSA, even **without an Apple Developer certificate**.
+- **Windows** — Ship NSIS installers with automatic updates via `electron-updater`.
+- **Linux** — Publish AppImage packages and update metadata.
+
+[5-step quickstart](#5-step-quickstart) · [Try a macOS update](#live-demo)
 
 ![electron-release-kit architecture overview](https://raw.githubusercontent.com/PZRvm/electron-release-kit/main/docs/assets/en/architecture-overview.png)
 
@@ -77,7 +84,7 @@ jobs:
     if: >-
       github.event.pull_request.merged == true &&
       github.event.pull_request.head.repo.full_name == github.repository
-    uses: PZRvm/electron-release-kit/.github/workflows/release.yml@v1.7.0
+    uses: PZRvm/electron-release-kit/.github/workflows/release.yml@v1.7.1
     permissions:
       contents: write
     with:
@@ -87,7 +94,7 @@ jobs:
       SPARKLE_PRIVATE_KEY: ${{ secrets.SPARKLE_PRIVATE_KEY }}
 ```
 
-> **Workflow ref**: `erk init` pins the ref to the **immutable version tag** matching your installed kit (e.g. `@v1.7.0`): after upgrading the kit, manually update the `uses:` line to the new version tag (`npm ls electron-release-kit` shows the installed version). To keep the previous behavior (auto-follow the moving `v<major>` tag), pass `--workflow-ref v1`. When the kit version is not a stable release (e.g. `1.4.0-beta.2`) there is no matching release tag, so `init` falls back to `@v<major>` and prints a notice. An existing `@v1` in your workflow can stay as-is: the `v<major>` tag still moves with each release — and the workflow then picks up each new kit version on its own, so upgrade the kit in your project's dependencies along with it, or the build job stops before packaging (see item 13 of the [FAQ](https://github.com/PZRvm/electron-release-kit/blob/main/docs/en/faq.md)).
+> **Workflow ref**: `erk init` pins the ref to the **immutable version tag** matching your installed kit (e.g. `@v1.7.1`): after upgrading the kit, manually update the `uses:` line to the new version tag (`npm ls electron-release-kit` shows the installed version). To keep the previous behavior (auto-follow the moving `v<major>` tag), pass `--workflow-ref v1`. When the kit version is not a stable release (e.g. `1.4.0-beta.2`) there is no matching release tag, so `init` falls back to `@v<major>` and prints a notice. An existing `@v1` in your workflow can stay as-is: the `v<major>` tag still moves with each release — and the workflow then picks up each new kit version on its own, so upgrade the kit in your project's dependencies along with it, or the build job stops before packaging (see item 13 of the [FAQ](https://github.com/PZRvm/electron-release-kit/blob/main/docs/en/faq.md)).
 
 Useful options (add `--print` to preview without writing a file):
 
