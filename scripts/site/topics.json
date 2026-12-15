@@ -68,6 +68,10 @@
         {
           "q": "Do documentation-only PRs trigger a full build?",
           "a": "No, if the package.json version is already published. The version gate inspects git diff before npm ci and skips packaging automatically when only Markdown, docs/**, .github/**, or LICENSE files changed."
+        },
+        {
+          "q": "Does Electron Release Kit publish Electron itself?",
+          "a": "No. It publishes your app. For example, the v1.0.1 demo workflow shipped eight files for macOS. Each architecture has a DMG for installation, a ZIP for updates and a Sparkle appcast. The two shared files are release-notes-v1.0.1.md and SHA256SUMS.txt."
         }
       ]
     },
@@ -133,6 +137,10 @@
         {
           "q": "只改文档的 PR 合并后会触发重新打包吗？",
           "a": "当当前版本号已经发布时不会触发。版本门禁在 npm ci 之前检查 git diff，若仅改动 Markdown、docs/**、.github/** 或 LICENSE，会自动跳过构建并直接通过。"
+        },
+        {
+          "q": "Electron Release Kit 发布的是 Electron 本身吗？",
+          "a": "它发布的是你的应用。以示例应用 v1.0.1 为例，这次只发布 macOS 版，共有 8 个文件。两种架构各有一个首次安装用的 DMG、一个更新用的 ZIP 和一个 Sparkle 更新源，另有共享的发布说明 release-notes-v1.0.1.md 和校验清单 SHA256SUMS.txt。"
         }
       ]
     },
@@ -198,6 +206,10 @@
         {
           "q": "僅修改文件的 PR 合併後會觸發重新打包嗎？",
           "a": "當目前版本號已經發布時不會觸發。版本門禁在 npm ci 之前檢查 git diff，若僅異動 Markdown、docs/**、.github/** 或 LICENSE，會自動跳過建置並直接通過。"
+        },
+        {
+          "q": "Electron Release Kit 發布的是 Electron 本身嗎？",
+          "a": "它發布的是你的應用程式。以範例應用程式 v1.0.1 為例，這次只發布 macOS 版，共有 8 個檔案。兩種架構各有一個首次安裝用的 DMG、一個更新用的 ZIP 和一個 Sparkle 更新來源，另有共用的版本說明 release-notes-v1.0.1.md 和驗證清單 SHA256SUMS.txt。"
         }
       ]
     }

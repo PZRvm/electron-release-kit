@@ -214,6 +214,8 @@ for (const {
         [run, demo + '/actions/runs/48626829485']
       )
     }
+    if (slug === 'electron-release')
+      refs.push(['v1.0.1 · release.yml', demo + '/blob/v1.0.1/.github/workflows/release.yml'])
     if (slug === 'electron-updater-alternatives')
       refs.push(
         ['electron-updater', 'https://www.electron.build/docs/features/auto-update/'],
