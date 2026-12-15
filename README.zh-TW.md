@@ -1,4 +1,4 @@
-# electron-release-kit
+# Electron Release Kit
 
 [English](https://github.com/PZRvm/electron-release-kit/blob/main/README.md) · [简体中文](https://github.com/PZRvm/electron-release-kit/blob/main/README.zh-CN.md) · [繁體中文](https://github.com/PZRvm/electron-release-kit/blob/main/README.zh-TW.md) | **[在 npm 查看](https://www.npmjs.com/package/electron-release-kit)** · **[專案官網](https://pzrvm.github.io/electron-release-kit/zh-TW/)**
 
@@ -7,8 +7,15 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](https://github.com/PZRvm/electron-release-kit/blob/main/LICENSE)
 [![Kit self-test](https://github.com/PZRvm/electron-release-kit/actions/workflows/selftest.yml/badge.svg)](https://github.com/PZRvm/electron-release-kit/actions/workflows/selftest.yml)
 
-**讓任何基於 `electron-builder` 的 Electron 應用程式，10 分鐘接入跨平台自動發布與自動更新。**  
-macOS 不需要 Apple 開發者憑證即可使用官方 Sparkle + EdDSA 自動更新；Windows 繼續沿用 `electron-updater`（NSIS）；一個 GitHub Actions 可複用工作流程完成多平台平行打包、交叉驗證與原子發布；發布目標任選：Windows arm64 與 Linux（AppImage）為可選目標，也可以只發 macOS 或只發 Windows。
+**用 GitHub Actions 和 `electron-builder` 為 Electron 應用程式實現自動發布與自動更新。**
+
+任選一個或多個平台。同一個可重複使用的工作流程會完成打包，等所有產物通過驗證後，再一起發布到同一個 GitHub Release。
+
+- **macOS** — **無需 Apple 開發者憑證**，Sparkle 透過 EdDSA 簽章驗證更新套件。
+- **Windows** — 發布 NSIS 安裝程式，透過 `electron-updater` 自動更新。
+- **Linux** — 發布 AppImage 套件與更新中繼資料。
+
+[5 步快速接入](#5-步快速接入) · [體驗 macOS 自動更新](#30-秒演示)
 
 ![electron-release-kit 全鏈路架構](https://raw.githubusercontent.com/PZRvm/electron-release-kit/main/docs/assets/zh-TW/architecture-overview.png)
 

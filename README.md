@@ -1,4 +1,4 @@
-# electron-release-kit
+# Electron Release Kit
 
 [English](https://github.com/PZRvm/electron-release-kit/blob/main/README.md) · [简体中文](https://github.com/PZRvm/electron-release-kit/blob/main/README.zh-CN.md) · [繁體中文](https://github.com/PZRvm/electron-release-kit/blob/main/README.zh-TW.md) | **[View on npm](https://www.npmjs.com/package/electron-release-kit)** · **[Project site](https://pzrvm.github.io/electron-release-kit/)**
 
@@ -7,8 +7,15 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](https://github.com/PZRvm/electron-release-kit/blob/main/LICENSE)
 [![Kit self-test](https://github.com/PZRvm/electron-release-kit/actions/workflows/selftest.yml/badge.svg)](https://github.com/PZRvm/electron-release-kit/actions/workflows/selftest.yml)
 
-**Give any `electron-builder` app cross-platform auto-releases and auto-updates in 10 minutes.**  
-Ship official Sparkle + EdDSA auto-updates on macOS **without an Apple Developer certificate**, keep NSIS updates on Windows via `electron-updater`, and package + validate + publish every declared target atomically from a single reusable GitHub Actions workflow. Targets are freely combinable: Windows arm64 and Linux (AppImage) are optional, and you can also ship macOS only or Windows only.
+**Automate Electron releases and auto-updates with GitHub Actions and `electron-builder`.**
+
+Choose one or more platforms. A single reusable workflow builds and verifies every package before publishing them together in one GitHub Release.
+
+- **macOS** — Sparkle verifies updates with EdDSA, even **without an Apple Developer certificate**.
+- **Windows** — Ship NSIS installers with automatic updates via `electron-updater`.
+- **Linux** — Publish AppImage packages and update metadata.
+
+[5-step quickstart](#5-step-quickstart) · [Try a macOS update](#live-demo)
 
 ![electron-release-kit architecture overview](https://raw.githubusercontent.com/PZRvm/electron-release-kit/main/docs/assets/en/architecture-overview.png)
 
