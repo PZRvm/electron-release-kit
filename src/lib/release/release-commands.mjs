@@ -265,7 +265,7 @@ export async function collectCommand(input, output, { planFile, api = createApi(
   if (process.env.GITHUB_STEP_SUMMARY) {
     appendFileSync(
       process.env.GITHUB_STEP_SUMMARY,
-      `### 更新附件校验通过\n\n${assets.map((file) => `- \`${file}\``).join('\n')}\n`
+      `### Verified release assets\n\n${assets.map((file) => `- \`${file}\``).join('\n')}\n`
     )
   }
 }
