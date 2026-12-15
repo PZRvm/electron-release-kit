@@ -1,0 +1,273 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>electron-release-kit | Electron 跨平台自动发版与更新</title>
+    <meta
+      name="description"
+      content="electron-release-kit 是一个 npm 包，配合 GitHub Actions 工作流和 electron-builder，为 macOS、Windows 和 Linux 打包、校验并发布 Electron 应用。"
+    />
+    <link
+      rel="sitemap"
+      type="application/xml"
+      href="https://pzrvm.github.io/electron-release-kit/sitemap.xml"
+    />
+    <link rel="canonical" href="https://pzrvm.github.io/electron-release-kit/zh-CN/" />
+    <link rel="alternate" hreflang="en" href="https://pzrvm.github.io/electron-release-kit/" />
+    <link
+      rel="alternate"
+      hreflang="zh-CN"
+      href="https://pzrvm.github.io/electron-release-kit/zh-CN/"
+    />
+    <link
+      rel="alternate"
+      hreflang="zh-TW"
+      href="https://pzrvm.github.io/electron-release-kit/zh-TW/"
+    />
+    <link
+      rel="alternate"
+      hreflang="x-default"
+      href="https://pzrvm.github.io/electron-release-kit/"
+    />
+    <meta property="og:title" content="electron-release-kit | Electron 跨平台自动发版与更新" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Electron Release Kit" />
+    <meta property="og:url" content="https://pzrvm.github.io/electron-release-kit/zh-CN/" />
+    <meta property="og:locale" content="zh_CN" />
+    <meta
+      property="og:description"
+      content="electron-release-kit 是一个 npm 包，配合 GitHub Actions 工作流和 electron-builder，为 macOS、Windows 和 Linux 打包、校验并发布 Electron 应用。"
+    />
+    <meta
+      property="og:image"
+      content="https://pzrvm.github.io/electron-release-kit/site/share-zh-CN.png"
+    />
+    <meta property="og:image:alt" content="Electron Release Kit · macOS / Windows / Linux" />
+    <meta property="og:image:width" content="1280" />
+    <meta property="og:image:height" content="640" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="icon" href="../site/stack.svg" />
+    <link rel="stylesheet" href="../site/style.css" />
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@graph": [
+          {
+            "@type": "SoftwareSourceCode",
+            "@id": "https://pzrvm.github.io/electron-release-kit/#kit",
+            "name": "Electron Release Kit",
+            "alternateName": "electron-release-kit",
+            "url": "https://pzrvm.github.io/electron-release-kit/zh-CN/",
+            "inLanguage": "zh-CN",
+            "softwareVersion": "1.7.1",
+            "dateModified": "2026-12-15",
+            "author": {
+              "@type": "Person",
+              "name": "Zerui Pang",
+              "url": "https://github.com/PZRvm"
+            },
+            "description": "electron-release-kit 是一个 npm 包，配合 GitHub Actions 工作流和 electron-builder，为 macOS、Windows 和 Linux 打包、校验并发布 Electron 应用。",
+            "codeRepository": "https://github.com/PZRvm/electron-release-kit",
+            "license": "https://github.com/PZRvm/electron-release-kit/blob/main/LICENSE",
+            "programmingLanguage": "JavaScript",
+            "sameAs": ["https://www.npmjs.com/package/electron-release-kit"],
+            "image": "https://pzrvm.github.io/electron-release-kit/site/share-zh-CN.png"
+          },
+          {
+            "@type": "FAQPage",
+            "@id": "https://pzrvm.github.io/electron-release-kit/zh-CN/#faq",
+            "inLanguage": "zh-CN",
+            "mainEntity": [
+              {
+                "@type": "Question",
+                "name": "macOS 自动更新需要 Apple 开发者证书吗？",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "Sparkle 可以通过 EdDSA 签名验证更新包，无需 Apple 开发者证书。用户仍需手动安装首个版本，首次启动时可能看到 Gatekeeper 安全提示。"
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "可以只发布一个平台吗？",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "可以。在 targets 中选择平台和架构。Windows 使用 NSIS，Linux 使用 AppImage，两者均通过 electron-updater 更新。"
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "什么时候公开 GitHub Release？",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "工作流先将选定平台的所有安装包上传到 GitHub Release 草稿，核对文件大小与 SHA-256 摘要，通过后才公开发布。"
+                }
+              }
+            ]
+          }
+        ]
+      }
+    </script>
+    <script defer src="../site/lang.js"></script>
+  </head>
+  <body>
+    <header>
+      <a class="brand" href="./"
+        ><img src="../site/stack.svg" width="45" height="42" alt="" />Electron Release Kit</a
+      >
+      <nav>
+        <a lang="en" hreflang="en" href="../">English</a
+        ><a lang="zh-CN" hreflang="zh-CN" href="../zh-CN/" aria-current="page">简体中文</a
+        ><a lang="zh-TW" hreflang="zh-TW" href="../zh-TW/">繁體中文</a
+        ><a class="git" href="https://github.com/PZRvm/electron-release-kit">GitHub ↗</a>
+      </nav>
+    </header>
+    <main>
+      <section class="hero">
+        <h1>一个工作流， <span>发布到三个平台</span></h1>
+        <p>
+          <a href="https://www.npmjs.com/package/electron-release-kit">electron-release-kit</a>
+          是一个 npm 包，配合 GitHub Actions 工作流和 electron-builder，为 macOS、Windows 和 Linux
+          打包、校验并发布 Electron 应用。
+        </p>
+        <div class="actions">
+          <a class="primary" href="#start">快速接入 ↓</a
+          ><a
+            href="https://github.com/PZRvm/electron-release-kit/blob/main/README.zh-CN.md#30-秒演示"
+            >体验 macOS 自动更新 ↗</a
+          >
+        </div>
+        <div
+          class="pipeline"
+          role="img"
+          aria-label="macOS、Windows 和 Linux 的产物通过校验后一起发布到同一个 GitHub Release。"
+        >
+          <div class="platforms">
+            <div><strong>macOS</strong><small>Sparkle + EdDSA</small></div>
+            <div><strong>Windows</strong><small>NSIS</small></div>
+            <div><strong>Linux</strong><small>AppImage</small></div>
+          </div>
+          <svg viewBox="0 0 900 98" preserveAspectRatio="none" aria-hidden="true">
+            <path
+              id="tracks"
+              d="M150 5V20Q150 50 184 50H412Q450 50 450 90 M750 5V20Q750 50 716 50H488Q450 50 450 90 M450 5V95"
+            />
+            <use href="#tracks" />
+            <circle cx="150" cy="6" r="5" />
+            <circle cx="450" cy="6" r="5" />
+            <circle cx="750" cy="6" r="5" />
+          </svg>
+          <div class="release"><b>✓</b> GitHub Release</div>
+        </div>
+      </section>
+      <section id="start">
+        <div>
+          <h2>快速接入</h2>
+          <p>
+            准备一个公开的 GitHub 仓库、electron-builder 26.x 和 Node.js 20
+            或更高版本。在应用目录中运行以下命令。
+          </p>
+          <pre><code>npm install -D electron-release-kit
+npx erk init</code></pre>
+          <p>如果主进程不使用打包器，请去掉 -D，让应用包含运行时依赖。</p>
+          <a
+            href="https://github.com/PZRvm/electron-release-kit/blob/main/README.zh-CN.md#5-步快速接入"
+            >查看五步接入指南 ↗</a
+          >
+        </div>
+        <figure>
+          <img
+            id="gif"
+            width="960"
+            height="700"
+            loading="lazy"
+            src="../assets/quickstart-cli.gif"
+            alt="命令行接入演示"
+          />
+          <figcaption>
+            命令行演示 · 安装与初始化<button
+              hidden
+              aria-controls="gif"
+              data-hide="隐藏动画"
+              data-show="显示动画"
+            >
+              隐藏动画
+            </button>
+          </figcaption>
+        </figure>
+      </section>
+      <section id="guides">
+        <h2>发版指南</h2>
+        <ul>
+          <li><a href="electron-release/">如何把 Electron 安装包发布到 GitHub Release</a></li>
+          <li><a href="electron-auto-update/">Electron 自动更新怎样找到正确的安装包？</a></li>
+          <li><a href="electron-sparkle/">在 Electron 主进程接入 Sparkle 原生更新</a></li>
+          <li><a href="electron-github-actions/">用 GitHub Actions 自动发布 Electron 应用</a></li>
+          <li>
+            <a href="macos-auto-update-without-certificate/"
+              >Electron 在 macOS 上自动更新需要 Apple 开发者证书吗？</a
+            >
+          </li>
+          <li>
+            <a href="electron-builder-release/">electron-builder 如何发布带作用域的 npm 包？</a>
+          </li>
+          <li>
+            <a href="electron-updater-alternatives/"
+              >Electron 自动更新选 Sparkle 还是 electron-updater？</a
+            >
+          </li>
+          <li>
+            <a href="electron-cross-platform-build/"
+              >按架构打包 Electron 的 macOS、Windows 和 Linux 版本</a
+            >
+          </li>
+        </ul>
+      </section>
+      <section id="faq">
+        <h2>发版前常见问题</h2>
+        <div>
+          <article id="signing">
+            <h3>macOS 自动更新需要 Apple 开发者证书吗？</h3>
+            <p>
+              Sparkle 可以通过 EdDSA 签名验证更新包，无需 Apple
+              开发者证书。用户仍需手动安装首个版本，首次启动时可能看到 Gatekeeper 安全提示。
+            </p>
+            <a href="https://github.com/PZRvm/electron-release-kit/blob/main/docs/faq.md"
+              >签名与安装说明 ↗</a
+            >
+          </article>
+          <article id="configuration">
+            <h3>可以只发布一个平台吗？</h3>
+            <p>
+              可以。在 targets 中选择平台和架构。Windows 使用 NSIS，Linux 使用 AppImage，两者均通过
+              electron-updater 更新。
+            </p>
+            <a href="https://github.com/PZRvm/electron-release-kit/blob/main/docs/configuration.md"
+              >配置发布目标 ↗</a
+            >
+          </article>
+          <article id="how-it-works">
+            <h3>什么时候公开 GitHub Release？</h3>
+            <p>
+              工作流先将选定平台的所有安装包上传到 GitHub Release 草稿，核对文件大小与 SHA-256
+              摘要，通过后才公开发布。
+            </p>
+            <a href="https://github.com/PZRvm/electron-release-kit/blob/main/docs/how-it-works.md"
+              >了解发布流程 ↗</a
+            >
+          </article>
+        </div>
+      </section>
+    </main>
+    <footer>
+      <strong>Electron Release Kit · MIT</strong>
+      <nav>
+        <a
+          href="https://github.com/PZRvm/electron-release-kit/blob/main/README.zh-CN.md#5-步快速接入"
+          >接入指南</a
+        ><a href="https://www.npmjs.com/package/electron-release-kit">npm ↗</a
+        ><a href="https://github.com/PZRvm/electron-release-kit-demo">Demo ↗</a>
+      </nav>
+    </footer>
+  </body>
+</html>

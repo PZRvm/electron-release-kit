@@ -1,0 +1,325 @@
+<!doctype html>
+<html lang="zh-TW">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>如何把 Electron 安裝套件發布到 GitHub Release | electron-release-kit</title>
+    <meta
+      name="description"
+      content="Electron Release Kit 把同一版本的各平台產物彙總到一個 GitHub Release 草稿中。工作流程按發布計劃核對每個遠端檔案，全部通過後再公開。"
+    />
+    <link
+      rel="canonical"
+      href="https://pzrvm.github.io/electron-release-kit/zh-TW/electron-release/"
+    />
+    <link
+      rel="alternate"
+      hreflang="en"
+      href="https://pzrvm.github.io/electron-release-kit/electron-release/"
+    />
+    <link
+      rel="alternate"
+      hreflang="zh-CN"
+      href="https://pzrvm.github.io/electron-release-kit/zh-CN/electron-release/"
+    />
+    <link
+      rel="alternate"
+      hreflang="zh-TW"
+      href="https://pzrvm.github.io/electron-release-kit/zh-TW/electron-release/"
+    />
+    <link
+      rel="alternate"
+      hreflang="x-default"
+      href="https://pzrvm.github.io/electron-release-kit/electron-release/"
+    />
+    <link
+      rel="alternate"
+      type="text/markdown"
+      href="https://pzrvm.github.io/electron-release-kit/zh-TW/electron-release/guide.md"
+    />
+    <meta property="og:type" content="article" />
+    <meta
+      property="og:title"
+      content="如何把 Electron 安裝套件發布到 GitHub Release | electron-release-kit"
+    />
+    <meta
+      property="og:description"
+      content="Electron Release Kit 把同一版本的各平台產物彙總到一個 GitHub Release 草稿中。工作流程按發布計劃核對每個遠端檔案，全部通過後再公開。"
+    />
+    <meta
+      property="og:url"
+      content="https://pzrvm.github.io/electron-release-kit/zh-TW/electron-release/"
+    />
+    <meta
+      property="og:image"
+      content="https://pzrvm.github.io/electron-release-kit/site/share-zh-TW.png"
+    />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="icon" href="../../site/stack.svg" />
+    <link rel="stylesheet" href="../../site/style.css" />
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@graph": [
+          {
+            "@type": "TechArticle",
+            "@id": "https://pzrvm.github.io/electron-release-kit/zh-TW/electron-release/#article",
+            "headline": "如何把 Electron 安裝套件發布到 GitHub Release",
+            "description": "Electron Release Kit 把同一版本的各平台產物彙總到一個 GitHub Release 草稿中。工作流程按發布計劃核對每個遠端檔案，全部通過後再公開。",
+            "inLanguage": "zh-TW",
+            "url": "https://pzrvm.github.io/electron-release-kit/zh-TW/electron-release/",
+            "image": "https://pzrvm.github.io/electron-release-kit/site/share-zh-TW.png",
+            "datePublished": "2026-12-15",
+            "dateModified": "2026-12-15",
+            "author": {
+              "@type": "Person",
+              "name": "Zerui Pang",
+              "url": "https://github.com/PZRvm"
+            },
+            "publisher": {
+              "@type": "Organization",
+              "name": "Electron Release Kit",
+              "url": "https://pzrvm.github.io/electron-release-kit/"
+            },
+            "about": {
+              "@type": "SoftwareSourceCode",
+              "@id": "https://pzrvm.github.io/electron-release-kit/#kit",
+              "name": "Electron Release Kit",
+              "alternateName": "electron-release-kit",
+              "codeRepository": "https://github.com/PZRvm/electron-release-kit",
+              "sameAs": ["https://www.npmjs.com/package/electron-release-kit"]
+            },
+            "citation": [
+              "https://github.com/PZRvm/electron-release-kit/blob/main/docs/zh-TW/how-it-works.md",
+              "https://pzrvm.github.io/electron-release-kit/zh-TW/#start",
+              "https://github.com/PZRvm/electron-release-kit-demo/releases/tag/v1.0.0",
+              "https://github.com/PZRvm/electron-release-kit-demo/releases/tag/v1.0.1",
+              "https://github.com/PZRvm/electron-release-kit-demo/actions/runs/48626829485"
+            ]
+          },
+          {
+            "@type": "FAQPage",
+            "@id": "https://pzrvm.github.io/electron-release-kit/zh-TW/electron-release/#faq",
+            "inLanguage": "zh-TW",
+            "mainEntity": [
+              {
+                "@type": "Question",
+                "name": "合併後怎麼驗收？",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "對照 package.json 核對標籤，按目標架構檢查安裝套件和更新源。下載 SHA256SUMS.txt 和相應檔案，逐項核對摘要。只看到 Windows 安裝套件還不夠，已安裝的用戶端還需要 latest.yml。"
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "為什麼工作流程跳過了發布？",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "先檢查 PR 是否已合併、來源分支是否符合設定、版本檢查是否通過。標籤已有公開版本時可能跳過。先查看草稿和記錄，再決定是否需要改版本。"
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "上傳到一半 CI 失敗會覆蓋線上版本嗎？",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "不會。已發布的 Release 永遠不會被覆蓋。中斷的附件會留在草稿 Release 中，重試工作流程時會自動定位該草稿並僅補傳缺失附件，驗證通過後再公開。"
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "僅修改文件的 PR 合併後會觸發重新打包嗎？",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "當目前版本號已經發布時不會觸發。版本門禁在 npm ci 之前檢查 git diff，若僅異動 Markdown、docs/**、.github/** 或 LICENSE，會自動跳過建置並直接通過。"
+                }
+              }
+            ]
+          },
+          {
+            "@type": "BreadcrumbList",
+            "itemListElement": [
+              {
+                "@type": "ListItem",
+                "position": 1,
+                "name": "快速接入",
+                "item": "https://pzrvm.github.io/electron-release-kit/zh-TW/"
+              },
+              {
+                "@type": "ListItem",
+                "position": 2,
+                "name": "發布指南",
+                "item": "https://pzrvm.github.io/electron-release-kit/zh-TW/#guides"
+              },
+              {
+                "@type": "ListItem",
+                "position": 3,
+                "name": "如何把 Electron 安裝套件發布到 GitHub Release",
+                "item": "https://pzrvm.github.io/electron-release-kit/zh-TW/electron-release/"
+              }
+            ]
+          }
+        ]
+      }
+    </script>
+  </head>
+  <body>
+    <header>
+      <a class="brand" href="../"
+        ><img src="../../site/stack.svg" width="45" height="42" alt="" />Electron Release Kit</a
+      >
+      <nav>
+        <a
+          hreflang="en"
+          lang="en"
+          href="https://pzrvm.github.io/electron-release-kit/electron-release/"
+          >English</a
+        ><a
+          hreflang="zh-CN"
+          lang="zh-CN"
+          href="https://pzrvm.github.io/electron-release-kit/zh-CN/electron-release/"
+          >简体中文</a
+        ><a
+          hreflang="zh-TW"
+          lang="zh-TW"
+          href="https://pzrvm.github.io/electron-release-kit/zh-TW/electron-release/"
+          aria-current="page"
+          >繁體中文</a
+        ><a class="git" href="https://github.com/PZRvm/electron-release-kit">GitHub ↗</a>
+      </nav>
+    </header>
+    <main class="guide">
+      <a href="../#guides">← 發布指南</a>
+      <h1>如何把 Electron 安裝套件發布到 GitHub Release</h1>
+      <p>
+        Electron Release Kit 把同一版本的各平台產物彙總到一個 GitHub Release
+        草稿中。工作流程按發布計劃核對每個遠端檔案，全部通過後再公開。
+      </p>
+      <p>
+        跨平台 Electron 應用程式通常需要在不同的 CI
+        執行器上分別打包，一旦某個平台的中繼或上傳中斷，很容易留下殘缺版本或清單不一致的
+        Release。Electron Release Kit 將唯讀建置工作與具備寫入權限的發布工作隔離，先上傳到 GitHub
+        Release 草稿並逐一核對大小與 SHA-256 摘要，全部通過後才公開發布，且絕不覆蓋已公開的舊版本。
+      </p>
+      <h2>五階段發布流水線</h2>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>階段</th>
+              <th>核心指令</th>
+              <th>驗證與防護重點</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>1. 版本門禁</td>
+              <td>erk version</td>
+              <td>
+                在 npm ci 之前僅用 Node 內建模組執行，核對版本號、鎖定檔、發布說明與純文件跳過規則
+              </td>
+            </tr>
+            <tr>
+              <td>2. 多目標平行打包</td>
+              <td>erk build</td>
+              <td>
+                按 targets 平行建置，自動設定 CSC_FOR_PULL_REQUEST=true 並保持儲存庫原始換行符號
+              </td>
+            </tr>
+            <tr>
+              <td>3. macOS 收尾驗證</td>
+              <td>erk mac-artifacts</td>
+              <td>執行嚴格 codesign 驗證、原生橋載入冒煙、EdDSA appcast 簽章與 hdiutil verify</td>
+            </tr>
+            <tr>
+              <td>4. 跨平台彙總驗證</td>
+              <td>erk collect</td>
+              <td>
+                核對 appcast 簽章、latest*.yml 的 SHA-512、發布說明完整性，並合併 Windows 清單
+              </td>
+            </tr>
+            <tr>
+              <td>5. 原子公開發布</td>
+              <td>erk publish</td>
+              <td>上傳全部產物與 SHA256SUMS.txt 到草稿 Release，遠端核對大小與 SHA-256 後公開</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <h2>先預覽版本變更</h2>
+      <p>
+        在應用程式目錄執行下面的指令，選擇高於目前版本的穩定版本號。確認預覽後，去掉 --print
+        再執行一次，儲存版本號、鎖定檔和發布說明，並在發版 PR 中審核這些改動。
+      </p>
+      <pre><code class="language-bash">npx erk prepare-release --print</code></pre>
+      <h2>發布前自檢清單</h2>
+      <ul class="checklist">
+        <li>
+          確認 package.json 為穩定的 X.Y.Z 版本，且透過 npm version 或 erk prepare-release
+          與鎖定檔保持一致。
+        </li>
+        <li>
+          確認 electron-builder 的首個 publish 設定或 package.json 的 repository 指向公開的 GitHub
+          儲存庫。
+        </li>
+        <li>
+          提交符合 changelogs/**/release-notes-v&lt;version&gt;.md 規則的發布說明（或在設定中將
+          releaseNotes.strict 設為 false）。
+        </li>
+        <li>保留 .github/workflows/release.yml 中檢查 PR 已合併且來自同一儲存庫的安全條件。</li>
+      </ul>
+      <h2>合併後怎麼驗收？</h2>
+      <p>
+        對照 package.json 核對標籤，按目標架構檢查安裝套件和更新源。下載 SHA256SUMS.txt
+        和相應檔案，逐項核對摘要。只看到 Windows 安裝套件還不夠，已安裝的用戶端還需要 latest.yml。
+      </p>
+      <h2>為什麼工作流程跳過了發布？</h2>
+      <p>
+        先檢查 PR
+        是否已合併、來源分支是否符合設定、版本檢查是否通過。標籤已有公開版本時可能跳過。先查看草稿和記錄，再決定是否需要改版本。
+      </p>
+      <h2>上傳到一半 CI 失敗會覆蓋線上版本嗎？</h2>
+      <p>
+        不會。已發布的 Release 永遠不會被覆蓋。中斷的附件會留在草稿 Release
+        中，重試工作流程時會自動定位該草稿並僅補傳缺失附件，驗證通過後再公開。
+      </p>
+      <h2>僅修改文件的 PR 合併後會觸發重新打包嗎？</h2>
+      <p>
+        當目前版本號已經發布時不會觸發。版本門禁在 npm ci 之前檢查 git diff，若僅異動
+        Markdown、docs/**、.github/** 或 LICENSE，會自動跳過建置並直接通過。
+      </p>
+      <ul class="refs">
+        <li>
+          <a
+            href="https://github.com/PZRvm/electron-release-kit/blob/main/docs/zh-TW/how-it-works.md"
+            >專案文件</a
+          >
+        </li>
+        <li><a href="https://pzrvm.github.io/electron-release-kit/zh-TW/#start">快速接入</a></li>
+        <li>
+          <a href="https://github.com/PZRvm/electron-release-kit-demo/releases/tag/v1.0.0"
+            >範例應用程式版本 v1.0.0</a
+          >
+        </li>
+        <li>
+          <a href="https://github.com/PZRvm/electron-release-kit-demo/releases/tag/v1.0.1"
+            >範例應用程式版本 v1.0.1</a
+          >
+        </li>
+        <li>
+          <a href="https://github.com/PZRvm/electron-release-kit-demo/actions/runs/48626829485"
+            >發布紀錄</a
+          >
+        </li>
+      </ul>
+      <h2>相關指南</h2>
+      <a href="https://pzrvm.github.io/electron-release-kit/zh-TW/electron-github-actions/"
+        >用 GitHub Actions 自動發布 Electron 應用程式</a
+      >
+    </main>
+    <footer>
+      <strong>Electron Release Kit · MIT</strong>
+      <nav><a href="guide.md">Markdown</a><a href="../#start">快速接入</a></nav>
+    </footer>
+  </body>
+</html>

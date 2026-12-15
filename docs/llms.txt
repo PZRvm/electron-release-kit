@@ -1,0 +1,43 @@
+# Electron Release Kit (electron-release-kit)
+
+> Release automation for electron-builder apps using GitHub Actions. Sparkle on macOS, NSIS on Windows and AppImage on Linux.
+
+- [Source](https://github.com/PZRvm/electron-release-kit)
+- [npm](https://www.npmjs.com/package/electron-release-kit)
+- [Demo](https://github.com/PZRvm/electron-release-kit-demo/releases)
+
+## English
+
+- [Quickstart](https://pzrvm.github.io/electron-release-kit/)
+- [How to publish an Electron release on GitHub](https://pzrvm.github.io/electron-release-kit/electron-release/guide.md)
+- [How Electron apps find updates on three platforms](https://pzrvm.github.io/electron-release-kit/electron-auto-update/guide.md)
+- [Connect Sparkle to the Electron main process](https://pzrvm.github.io/electron-release-kit/electron-sparkle/guide.md)
+- [Automate Electron releases with GitHub Actions](https://pzrvm.github.io/electron-release-kit/electron-github-actions/guide.md)
+- [Can Electron update on macOS without an Apple Developer certificate?](https://pzrvm.github.io/electron-release-kit/macos-auto-update-without-certificate/guide.md)
+- [Publish a scoped electron-builder app](https://pzrvm.github.io/electron-release-kit/electron-builder-release/guide.md)
+- [Sparkle or electron-updater for Electron?](https://pzrvm.github.io/electron-release-kit/electron-updater-alternatives/guide.md)
+- [Build Electron for macOS, Windows and Linux by architecture](https://pzrvm.github.io/electron-release-kit/electron-cross-platform-build/guide.md)
+
+## 简体中文
+
+- [快速接入](https://pzrvm.github.io/electron-release-kit/zh-CN/)
+- [如何把 Electron 安装包发布到 GitHub Release](https://pzrvm.github.io/electron-release-kit/zh-CN/electron-release/guide.md)
+- [Electron 自动更新怎样找到正确的安装包？](https://pzrvm.github.io/electron-release-kit/zh-CN/electron-auto-update/guide.md)
+- [在 Electron 主进程接入 Sparkle 原生更新](https://pzrvm.github.io/electron-release-kit/zh-CN/electron-sparkle/guide.md)
+- [用 GitHub Actions 自动发布 Electron 应用](https://pzrvm.github.io/electron-release-kit/zh-CN/electron-github-actions/guide.md)
+- [Electron 在 macOS 上自动更新需要 Apple 开发者证书吗？](https://pzrvm.github.io/electron-release-kit/zh-CN/macos-auto-update-without-certificate/guide.md)
+- [electron-builder 如何发布带作用域的 npm 包？](https://pzrvm.github.io/electron-release-kit/zh-CN/electron-builder-release/guide.md)
+- [Electron 自动更新选 Sparkle 还是 electron-updater？](https://pzrvm.github.io/electron-release-kit/zh-CN/electron-updater-alternatives/guide.md)
+- [按架构打包 Electron 的 macOS、Windows 和 Linux 版本](https://pzrvm.github.io/electron-release-kit/zh-CN/electron-cross-platform-build/guide.md)
+
+## 繁體中文
+
+- [快速接入](https://pzrvm.github.io/electron-release-kit/zh-TW/)
+- [如何把 Electron 安裝套件發布到 GitHub Release](https://pzrvm.github.io/electron-release-kit/zh-TW/electron-release/guide.md)
+- [Electron 自動更新怎樣找到正確的安裝套件？](https://pzrvm.github.io/electron-release-kit/zh-TW/electron-auto-update/guide.md)
+- [在 Electron 主程序接入 Sparkle 原生更新](https://pzrvm.github.io/electron-release-kit/zh-TW/electron-sparkle/guide.md)
+- [用 GitHub Actions 自動發布 Electron 應用程式](https://pzrvm.github.io/electron-release-kit/zh-TW/electron-github-actions/guide.md)
+- [Electron 在 macOS 上自動更新需要 Apple 開發者憑證嗎？](https://pzrvm.github.io/electron-release-kit/zh-TW/macos-auto-update-without-certificate/guide.md)
+- [electron-builder 如何發布帶作用域的 npm 套件？](https://pzrvm.github.io/electron-release-kit/zh-TW/electron-builder-release/guide.md)
+- [Electron 自動更新選 Sparkle 還是 electron-updater？](https://pzrvm.github.io/electron-release-kit/zh-TW/electron-updater-alternatives/guide.md)
+- [按架構打包 Electron 的 macOS、Windows 和 Linux 版本](https://pzrvm.github.io/electron-release-kit/zh-TW/electron-cross-platform-build/guide.md)

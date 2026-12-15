@@ -1,0 +1,335 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Electron Auto-Update Feeds on 3 Platforms | electron-release-kit</title>
+    <meta
+      name="description"
+      content="The running app needs a matching update feed and a downloadable package. Electron Release Kit generates Sparkle appcasts on macOS and electron-updater manifests on Windows and Linux."
+    />
+    <link
+      rel="canonical"
+      href="https://pzrvm.github.io/electron-release-kit/electron-auto-update/"
+    />
+    <link
+      rel="alternate"
+      hreflang="en"
+      href="https://pzrvm.github.io/electron-release-kit/electron-auto-update/"
+    />
+    <link
+      rel="alternate"
+      hreflang="zh-CN"
+      href="https://pzrvm.github.io/electron-release-kit/zh-CN/electron-auto-update/"
+    />
+    <link
+      rel="alternate"
+      hreflang="zh-TW"
+      href="https://pzrvm.github.io/electron-release-kit/zh-TW/electron-auto-update/"
+    />
+    <link
+      rel="alternate"
+      hreflang="x-default"
+      href="https://pzrvm.github.io/electron-release-kit/electron-auto-update/"
+    />
+    <link
+      rel="alternate"
+      type="text/markdown"
+      href="https://pzrvm.github.io/electron-release-kit/electron-auto-update/guide.md"
+    />
+    <meta property="og:type" content="article" />
+    <meta
+      property="og:title"
+      content="Electron Auto-Update Feeds on 3 Platforms | electron-release-kit"
+    />
+    <meta
+      property="og:description"
+      content="The running app needs a matching update feed and a downloadable package. Electron Release Kit generates Sparkle appcasts on macOS and electron-updater manifests on Windows and Linux."
+    />
+    <meta
+      property="og:url"
+      content="https://pzrvm.github.io/electron-release-kit/electron-auto-update/"
+    />
+    <meta
+      property="og:image"
+      content="https://pzrvm.github.io/electron-release-kit/site/share-en.png"
+    />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="icon" href="../site/stack.svg" />
+    <link rel="stylesheet" href="../site/style.css" />
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@graph": [
+          {
+            "@type": "TechArticle",
+            "@id": "https://pzrvm.github.io/electron-release-kit/electron-auto-update/#article",
+            "headline": "How Electron apps find updates on three platforms",
+            "description": "The running app needs a matching update feed and a downloadable package. Electron Release Kit generates Sparkle appcasts on macOS and electron-updater manifests on Windows and Linux.",
+            "inLanguage": "en",
+            "url": "https://pzrvm.github.io/electron-release-kit/electron-auto-update/",
+            "image": "https://pzrvm.github.io/electron-release-kit/site/share-en.png",
+            "datePublished": "2026-12-15",
+            "dateModified": "2026-12-15",
+            "author": {
+              "@type": "Person",
+              "name": "Zerui Pang",
+              "url": "https://github.com/PZRvm"
+            },
+            "publisher": {
+              "@type": "Organization",
+              "name": "Electron Release Kit",
+              "url": "https://pzrvm.github.io/electron-release-kit/"
+            },
+            "about": {
+              "@type": "SoftwareSourceCode",
+              "@id": "https://pzrvm.github.io/electron-release-kit/#kit",
+              "name": "Electron Release Kit",
+              "alternateName": "electron-release-kit",
+              "codeRepository": "https://github.com/PZRvm/electron-release-kit",
+              "sameAs": ["https://www.npmjs.com/package/electron-release-kit"]
+            },
+            "citation": [
+              "https://github.com/PZRvm/electron-release-kit/blob/main/docs/en/how-it-works.md",
+              "https://pzrvm.github.io/electron-release-kit/#start",
+              "https://github.com/PZRvm/electron-release-kit-demo/releases/tag/v1.0.0",
+              "https://github.com/PZRvm/electron-release-kit-demo/releases/tag/v1.0.1",
+              "https://github.com/PZRvm/electron-release-kit-demo/actions/runs/48626829485"
+            ]
+          },
+          {
+            "@type": "FAQPage",
+            "@id": "https://pzrvm.github.io/electron-release-kit/electron-auto-update/#faq",
+            "inLanguage": "en",
+            "mainEntity": [
+              {
+                "@type": "Question",
+                "name": "Which manifest belongs to my app?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "Windows uses latest.yml for NSIS. Linux x64 reads latest-linux.yml and Linux arm64 reads latest-linux-arm64.yml. Check the repository in resources/app-update.yml inside the packaged Windows or Linux app."
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "How do I test an upgrade?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "Install the previous public build on a test machine. Trigger the update, relaunch and confirm the new version. If no update appears, compare the installed version, feed URL and architecture before rebuilding."
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "How do macOS arm64 and x64 avoid downloading the wrong build?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "Each macOS architecture receives its own appcast-arm64.xml and appcast-x64.xml feed and matching Info.plist SUFeedURL, while CFBundleVersion (sparkle:version) is checked monotonically per architecture."
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "Can update feeds serve localized release notes?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "Yes. Configuring releaseNotes.translations generates locale-specific macOS feeds (appcast-\u003carch>.\u003clocale>.xml) and adds localizedReleaseNotes entries inside Windows latest.yml."
+                }
+              }
+            ]
+          },
+          {
+            "@type": "BreadcrumbList",
+            "itemListElement": [
+              {
+                "@type": "ListItem",
+                "position": 1,
+                "name": "Quickstart",
+                "item": "https://pzrvm.github.io/electron-release-kit/"
+              },
+              {
+                "@type": "ListItem",
+                "position": 2,
+                "name": "Release guides",
+                "item": "https://pzrvm.github.io/electron-release-kit/#guides"
+              },
+              {
+                "@type": "ListItem",
+                "position": 3,
+                "name": "How Electron apps find updates on three platforms",
+                "item": "https://pzrvm.github.io/electron-release-kit/electron-auto-update/"
+              }
+            ]
+          }
+        ]
+      }
+    </script>
+  </head>
+  <body>
+    <header>
+      <a class="brand" href="../"
+        ><img src="../site/stack.svg" width="45" height="42" alt="" />Electron Release Kit</a
+      >
+      <nav>
+        <a
+          hreflang="en"
+          lang="en"
+          href="https://pzrvm.github.io/electron-release-kit/electron-auto-update/"
+          aria-current="page"
+          >English</a
+        ><a
+          hreflang="zh-CN"
+          lang="zh-CN"
+          href="https://pzrvm.github.io/electron-release-kit/zh-CN/electron-auto-update/"
+          >简体中文</a
+        ><a
+          hreflang="zh-TW"
+          lang="zh-TW"
+          href="https://pzrvm.github.io/electron-release-kit/zh-TW/electron-auto-update/"
+          >繁體中文</a
+        ><a class="git" href="https://github.com/PZRvm/electron-release-kit">GitHub ↗</a>
+      </nav>
+    </header>
+    <main class="guide">
+      <a href="../#guides">← Release guides</a>
+      <h1>How Electron apps find updates on three platforms</h1>
+      <p>
+        The running app needs a matching update feed and a downloadable package. Electron Release
+        Kit generates Sparkle appcasts on macOS and electron-updater manifests on Windows and Linux.
+      </p>
+      <p>
+        Auto-update breaks silently when filenames, architecture tags, or update feeds disagree
+        between platforms. Electron Release Kit standardizes every installer name and feed format
+        per architecture, embeds the Sparkle feed URL on macOS, and cross-checks
+        resources/app-update.yml inside packaged Windows and Linux builds before publishing.
+      </p>
+      <h2>Update feeds and assets by platform</h2>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Target</th>
+              <th>Installer / Archive</th>
+              <th>Update Engine</th>
+              <th>Feed / Manifest</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>mac-arm64</td>
+              <td>*-mac-arm64.dmg, *-mac-arm64.zip</td>
+              <td>Sparkle (EdDSA)</td>
+              <td>appcast-arm64.xml</td>
+            </tr>
+            <tr>
+              <td>mac-x64</td>
+              <td>*-mac-x64.dmg, *-mac-x64.zip</td>
+              <td>Sparkle (EdDSA)</td>
+              <td>appcast-x64.xml</td>
+            </tr>
+            <tr>
+              <td>win-x64</td>
+              <td>*-win-x64-setup.exe (+.blockmap)</td>
+              <td>electron-updater (NSIS)</td>
+              <td>latest.yml</td>
+            </tr>
+            <tr>
+              <td>win-arm64</td>
+              <td>*-win-arm64-setup.exe (+.blockmap)</td>
+              <td>electron-updater &gt;= 6.6.4</td>
+              <td>latest.yml (shared)</td>
+            </tr>
+            <tr>
+              <td>linux-x64</td>
+              <td>*-linux-x86_64.AppImage</td>
+              <td>electron-updater (AppImage)</td>
+              <td>latest-linux.yml</td>
+            </tr>
+            <tr>
+              <td>linux-arm64</td>
+              <td>*-linux-arm64.AppImage</td>
+              <td>electron-updater (AppImage)</td>
+              <td>latest-linux-arm64.yml</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <h2>Inspect real update assets</h2>
+      <p>
+        List the public demo files with GitHub CLI. This example ships macOS only. Match
+        appcast-arm64.xml to the ARM ZIP and appcast-x64.xml to the Intel ZIP. The DMG is for
+        installation.
+      </p>
+      <pre><code class="language-bash">gh release view v1.0.1 --repo PZRvm/electron-release-kit-demo --json assets --jq '.assets[].name'</code></pre>
+      <h2>Feed and manifest troubleshooting checks</h2>
+      <ul class="checklist">
+        <li>
+          Keep the GitHub repository public because .../releases/latest/download/&lt;file&gt;
+          returns 404 on private repositories.
+        </li>
+        <li>
+          Ensure the first publish provider in electron-builder (or package.json repository) matches
+          the target GitHub repo.
+        </li>
+        <li>Do not bake personal access tokens or passwords into the publish configuration.</li>
+        <li>
+          Include SHA256SUMS.txt verification and inspect app-update.yml if Windows or Linux clients
+          fail to discover updates.
+        </li>
+      </ul>
+      <h2>Which manifest belongs to my app?</h2>
+      <p>
+        Windows uses latest.yml for NSIS. Linux x64 reads latest-linux.yml and Linux arm64 reads
+        latest-linux-arm64.yml. Check the repository in resources/app-update.yml inside the packaged
+        Windows or Linux app.
+      </p>
+      <h2>How do I test an upgrade?</h2>
+      <p>
+        Install the previous public build on a test machine. Trigger the update, relaunch and
+        confirm the new version. If no update appears, compare the installed version, feed URL and
+        architecture before rebuilding.
+      </p>
+      <h2>How do macOS arm64 and x64 avoid downloading the wrong build?</h2>
+      <p>
+        Each macOS architecture receives its own appcast-arm64.xml and appcast-x64.xml feed and
+        matching Info.plist SUFeedURL, while CFBundleVersion (sparkle:version) is checked
+        monotonically per architecture.
+      </p>
+      <h2>Can update feeds serve localized release notes?</h2>
+      <p>
+        Yes. Configuring releaseNotes.translations generates locale-specific macOS feeds
+        (appcast-&lt;arch&gt;.&lt;locale&gt;.xml) and adds localizedReleaseNotes entries inside
+        Windows latest.yml.
+      </p>
+      <ul class="refs">
+        <li>
+          <a href="https://github.com/PZRvm/electron-release-kit/blob/main/docs/en/how-it-works.md"
+            >Project documentation</a
+          >
+        </li>
+        <li><a href="https://pzrvm.github.io/electron-release-kit/#start">Quickstart</a></li>
+        <li>
+          <a href="https://github.com/PZRvm/electron-release-kit-demo/releases/tag/v1.0.0"
+            >Demo releases v1.0.0</a
+          >
+        </li>
+        <li>
+          <a href="https://github.com/PZRvm/electron-release-kit-demo/releases/tag/v1.0.1"
+            >Demo releases v1.0.1</a
+          >
+        </li>
+        <li>
+          <a href="https://github.com/PZRvm/electron-release-kit-demo/actions/runs/48626829485"
+            >Successful build</a
+          >
+        </li>
+      </ul>
+      <h2>Related guide</h2>
+      <a href="https://pzrvm.github.io/electron-release-kit/electron-updater-alternatives/"
+        >Sparkle or electron-updater for Electron?</a
+      >
+    </main>
+    <footer>
+      <strong>Electron Release Kit · MIT</strong>
+      <nav><a href="guide.md">Markdown</a><a href="../#start">Quickstart</a></nav>
+    </footer>
+  </body>
+</html>
