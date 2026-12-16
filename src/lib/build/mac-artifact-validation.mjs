@@ -1,9 +1,14 @@
 import { execFile, execFileSync, spawn } from 'node:child_process'
-import { existsSync, mkdtempSync, readdirSync, rmSync } from 'node:fs'
+import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { promisify } from 'node:util'
+import { ED_KEY } from '../macos/keys.mjs'
+import { readPlistDict } from '../macos/plist.mjs'
+import { isBuildVersion } from '../plan/build-version.mjs'
 import { sha256 } from '../shared/file-hash.mjs'
+import { STABLE_VERSION } from '../shared/versions.mjs'
+import { readZipEntries } from '../update/zip-entries.mjs'
 
 /** codesign --verify --deep --strict：应用及其内嵌的所有代码签名完好。 */
 export function verifySignature(app) {
@@ -58,6 +63,108 @@ export function verifyArchivedApp(zip, app, manifest) {
 
 // 在后台执行的子进程（输出不透传的那种）：挂载与卸载 DMG 与 ZIP 那一路并行，靠的是它不阻塞事件循环。
 const execFileAsync = promisify(execFile)
+
+// 主程序的 Mach-O 头：magic 与 cputype（arm64 / x64）都按小端读，与 validateArchive 同一张表。
+const MACHO_MAGIC = 0xfeedfacf
+const CPU_TYPE = { arm64: 0x100000c, x64: 0x1000007 }
+
+/** 从主程序的文件头识别架构：只能是 arm64 或 x64 之一。 */
+function executableArchOf(file) {
+  const header = readFileSync(file)
+  const cputype =
+    header.length >= 8 && header.readUInt32LE(0) === MACHO_MAGIC
+      ? header.readUInt32LE(4)
+      : undefined
+  const arch = Object.keys(CPU_TYPE).find((name) => CPU_TYPE[name] === cputype)
+  if (!arch) throw new Error(`无法从主程序的文件头识别架构（不是 arm64/x64 的 Mach-O）：${file}`)
+  return arch
+}
+
+/**
+ * 自托管发布（erk appcast）的更新包校验：不依赖 ERK 的构建清单与输出目录，只看更新包本身。
+ * 先用 readZipEntries 核对中央目录（不是合法 ZIP 时在这里就失败，不浪费一次解包），
+ * 再解到临时目录：顶层必须恰好一个 .app，Info.plist 各字段齐全且版本号合法，
+ * 必须是经过 kit 的 afterPack 钩子嵌入 Sparkle 的应用（公钥、更新源、框架、原生桥），
+ * 主程序架构只能是 arm64 或 x64，最后 codesign --verify --deep --strict 验签名——
+ * 签名坏了的包装上去也起不来。临时目录用完即删。
+ * 返回渲染 appcast 与钥匙核对需要的各项身份信息。
+ */
+export function verifyUpdateArchive(zip) {
+  if (!existsSync(zip)) throw new Error(`更新包不存在：${zip}`)
+  readZipEntries(zip, () => false)
+  const dir = mkdtempSync(join(tmpdir(), 'erk-appcast-'))
+  try {
+    execFileSync('ditto', ['-x', '-k', zip, dir], { stdio: 'inherit' })
+    const apps = readdirSync(dir, { withFileTypes: true })
+      .filter((entry) => entry.isDirectory() && entry.name.endsWith('.app'))
+      .map((entry) => entry.name)
+    if (apps.length !== 1) {
+      throw new Error(`更新 ZIP 的顶层必须是恰好一个 .app，实际有 ${apps.length} 个：${zip}`)
+    }
+    const app = join(dir, apps[0])
+    const plistFile = join(app, 'Contents', 'Info.plist')
+    if (!existsSync(plistFile)) throw new Error(`更新包里没有 Info.plist：${app}`)
+    const plist = readPlistDict(readFileSync(plistFile))
+    const stringOf = (key) => {
+      const value = plist.get(key)
+      return value?.type === 'string' ? value.value : undefined
+    }
+    for (const key of ['CFBundleIdentifier', 'CFBundleName', 'LSMinimumSystemVersion']) {
+      if (!stringOf(key)) throw new Error(`应用的 ${key} 不能为空：${app}`)
+    }
+    const version = stringOf('CFBundleShortVersionString')
+    if (!STABLE_VERSION.test(version ?? '')) {
+      throw new Error(
+        `应用的 CFBundleShortVersionString 不是稳定版本号（X.Y.Z）：${version ?? '未设置'}`
+      )
+    }
+    const buildVersion = stringOf('CFBundleVersion')
+    if (!isBuildVersion(buildVersion ?? '')) {
+      throw new Error(
+        `应用的 CFBundleVersion 不是受支持的构建版本（以点分隔的非负整数）：${buildVersion ?? '未设置'}`
+      )
+    }
+    const embeddedKey = stringOf('SUPublicEDKey')
+    if (!ED_KEY.test(embeddedKey ?? '')) {
+      throw new Error(
+        '更新包的应用没有嵌入有效的 SUPublicEDKey（32 字节 Ed25519 公钥的 Base64）：它不是经过 kit 的 afterPack 钩子嵌入 Sparkle 的应用'
+      )
+    }
+    const feedUrl = stringOf('SUFeedURL')
+    if (!/^https?:\/\/[^\s<>"']+$/.test(feedUrl ?? '')) {
+      throw new Error(`应用的 SUFeedURL 必须是 http(s) 地址，实际是 ${feedUrl ?? '未设置'}`)
+    }
+    const missing = [
+      existsSync(join(app, 'Contents', 'Frameworks', 'Sparkle.framework'))
+        ? null
+        : 'Contents/Frameworks/Sparkle.framework',
+      existsSync(join(app, 'Contents', 'Resources', 'sparkle', 'bridge.node'))
+        ? null
+        : 'Contents/Resources/sparkle/bridge.node'
+    ].filter(Boolean)
+    if (missing.length) {
+      throw new Error(
+        `更新包缺少 Sparkle 运行时（缺 ${missing.join(' 与 ')}）：它不是经过 kit 的 afterPack 钩子嵌入 Sparkle 的应用`
+      )
+    }
+    const executable = stringOf('CFBundleExecutable')
+    if (!executable || /[/\\]/.test(executable)) {
+      throw new Error('应用的 CFBundleExecutable 无效：必须是主程序文件名，不含路径分隔符')
+    }
+    const arch = executableArchOf(join(app, 'Contents', 'MacOS', executable))
+    verifySignature(app)
+    return {
+      arch,
+      version,
+      buildVersion,
+      minimumSystemVersion: stringOf('LSMinimumSystemVersion'),
+      productName: stringOf('CFBundleName'),
+      publicKey: embeddedKey
+    }
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+}
 
 /**
  * hdiutil verify 只证明镜像文件完好。挂载镜像，确认里面的应用与输出目录里、被打进 ZIP 的是同一份。

@@ -353,8 +353,19 @@ buildNumber: '7' # CFBundleVersion 是「版本號.建置號」：1.2.3.7
 - **macOS 只嵌入 Sparkle**：不寫發布說明，也不寫建置清單，輸出目錄裡只有 electron-builder 自己的產物。
 - **不要求 GitHub**：只要更新來源和下載基址都給出了，`publish` 可以是任何 provider，也不需要儲存庫位址；能從 `GITHUB_REPOSITORY` 或 `package.json` 得到儲存庫時照舊帶上。兩個位址缺一個時，kit 仍按原來的規則要求 GitHub。
 - **套件名稱不再受限於檔案名稱**：帶作用域的套件名稱（如 `@scope/desktop`）不需要再設 `artifacts.baseName`。
-- **發布說明和 appcast 由你的發布流程負責**：簽章與產生清單可以用 `electron-release-kit/sparkle` 的底層函式（見 [API 與命令列](./api.md)）。appcast 裡的附件位址按 kit 的慣例命名（`<套件名稱>-<版本>-mac-<arch>.zip`），與你的產物名稱不一致時，在伺服器上按這個名稱提供一份。kit 不替你發布，所以切換 appcast 的時機由你的流程保證：先傳完更新套件，再切換 appcast。
-- **`erk build` 和發布命令不可用**：`erk build`、`erk mac-artifacts`、`erk artifact-list`、`erk collect`、`erk checksums`、`erk publish` 都假定附件發到 GitHub，這個模式下會直接說明原因；`erk keys generate` 照常可用。
+- **打包之後用 `erk appcast` 收尾**：簽章與產生 appcast 不用自己寫腳本呼叫底層函式，一條指令完成「校驗更新包與發布說明 → 簽章 → 產生 appcast → 自校驗」：
+
+  ```bash
+  SPARKLE_PRIVATE_KEY="$SPARKLE_PRIVATE_KEY" \
+  npx erk appcast dist/MyApp-1.2.3-mac-arm64.zip \
+    --notes changelogs/release-notes-1.2.3.md \
+    --base "$SPARKLE_DOWNLOAD_URL" \
+    --releases "https://example.com/releases" # 可選：「完整更新說明」連結
+  ```
+
+  appcast 裡的附件位址用更新包與發布說明的真實檔名（`<基址>/v<版本>/<檔名>`）：產物叫什麼名字都行，不用在伺服器上另放一份改名的檔案；`--notes` 必須給一個本版的 Markdown 說明檔。上傳順序由指令最後列出：先把更新包和發布說明傳到 `<基址>/v<版本>/`，最後用新的 `appcast-<arch>.xml` 取代更新源根目錄裡的舊檔——切換時機仍由你的流程保證。`erk appcast` 不要求 `sparkleOnly`，驗證清單見 [API 與命令列](./api.md#erk-appcast)。
+
+- **`erk build` 和發布命令不可用**：`erk build`、`erk mac-artifacts`、`erk artifact-list`、`erk collect`、`erk checksums`、`erk publish` 都假定附件發到 GitHub，這個模式下會直接說明原因；`erk keys generate` 與 `erk appcast` 照常可用。
 
 ---
 

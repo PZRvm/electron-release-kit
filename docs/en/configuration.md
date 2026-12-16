@@ -353,8 +353,19 @@ With it on:
 - **macOS embeds Sparkle only**: no release notes and no build manifest, so the output directory holds nothing but electron-builder's own files.
 - **GitHub is not required**: as long as both the feed and the download base are given, `publish` may be any provider and no repository address is needed; when `GITHUB_REPOSITORY` or `package.json` yields one, it is still picked up. If either address is missing, the kit keeps its original GitHub rule.
 - **The package name no longer has to work as a file name**: scoped names such as `@scope/desktop` need no `artifacts.baseName`.
-- **Your pipeline owns release notes and the appcast**: to sign and render the appcast, use the low-level functions from `electron-release-kit/sparkle` (see [API & CLI](./api.md)). The archive URL in the appcast follows the kit's naming (`<name>-<version>-mac-<arch>.zip`); when it differs from your artifact names, serve a copy under that name. The kit does not publish for you, so your pipeline decides when the appcast goes live: upload the update package first, then switch the appcast.
-- **`erk build` and the release commands are unavailable**: `erk build`, `erk mac-artifacts`, `erk artifact-list`, `erk collect`, `erk checksums` and `erk publish` all assume the attachments go to GitHub and say so in this mode; `erk keys generate` works as usual.
+- **Finish the pipeline with `erk appcast`**: no need to write your own script against the low-level functions to sign and render the appcast — one command runs "verify the update archive and the release notes → sign → generate the appcast → self-validate":
+
+  ```bash
+  SPARKLE_PRIVATE_KEY="$SPARKLE_PRIVATE_KEY" \
+  npx erk appcast dist/MyApp-1.2.3-mac-arm64.zip \
+    --notes changelogs/release-notes-1.2.3.md \
+    --base "$SPARKLE_DOWNLOAD_URL" \
+    --releases "https://example.com/releases" # optional: the "full release notes" link
+  ```
+
+  The archive URLs in the appcast use the real file names of the update package and the release notes (`<base>/v<version>/<file name>`): whatever your artifacts are called works, and no renamed copy has to be served separately; `--notes` must point at a Markdown file for this version. The command ends by listing the upload order: upload the update package and the release notes to `<base>/v<version>/` first, then replace the old file in the feed root with the new `appcast-<arch>.xml` — when to go live is still your pipeline's call. `erk appcast` does not require `sparkleOnly`; the validation checklist is in [API & CLI](./api.md#erk-appcast).
+
+- **`erk build` and the release commands are unavailable**: `erk build`, `erk mac-artifacts`, `erk artifact-list`, `erk collect`, `erk checksums` and `erk publish` all assume the attachments go to GitHub and say so in this mode; `erk keys generate` and `erk appcast` work as usual.
 
 ---
 

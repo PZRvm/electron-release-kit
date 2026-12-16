@@ -7,7 +7,11 @@ export interface SparkleRepository {
 export type SparkleArch = 'arm64' | 'x64'
 
 export interface AppcastInput {
-  baseName: string
+  /**
+   * 更新包的基础名，只用于推导缺省的更新包与发布说明文件名（见 archiveName / notesName）。
+   * 两个文件名都显式给出时（自托管发布写真实文件名）可以省略。
+   */
+  baseName?: string
   productName: string
   version: string
   /**
@@ -23,13 +27,29 @@ export interface AppcastInput {
   signature: string
   /** RFC 1123 格式的发布时间。 */
   date: string
-  repository: SparkleRepository
+  /** GitHub 仓库：feed / 发布页 / 缺省附件地址都由它推导。自托管发布没有它时必须给出 downloadBase。 */
+  repository?: SparkleRepository
   minimumSystemVersion: string
   /**
    * 更新包与发布说明的下载基址。不给时是 GitHub Release；本地联调时指向本地的 HTTP 服务。
    * validateAppcast 给出它时，appcast 里的地址必须与它一致。
    */
   downloadBase?: string
+  /**
+   * 「完整更新说明」链接（sparkle:fullReleaseNotesLink）。缺省是 GitHub Release 的发布页；
+   * 没有 repository 也没有它时，appcast 里不写这个元素。
+   */
+  releasesUrl?: string
+  /**
+   * 发布说明的文件名。缺省是 kit 的约定命名（release-notes-v<version>.md）；
+   * 自托管发布用它写说明的真实文件名。
+   */
+  notesName?: string
+  /**
+   * 更新包的文件名。缺省是 kit 的约定命名（<baseName>-<version>-mac-<arch>.zip）；
+   * 自托管发布用它写更新包的真实文件名。
+   */
+  archiveName?: string
 }
 
 /** generateAppcast 与 validateArchive 共用的目标描述：逐项取自构建清单。 */
@@ -69,8 +89,11 @@ export function prepareSparkleSdk(options: {
   log?: (message: string) => void
 }): string
 
-/** GitHub Release 的 feed、下载与发布页地址。 */
-export function releaseUrls(repository: SparkleRepository): {
+/** GitHub Release 的 feed、下载与发布页地址。downloadBase 是本地联调或自托管时的附件下载基址。 */
+export function releaseUrls(
+  repository: SparkleRepository,
+  options?: { downloadBase?: string }
+): {
   feed: (arch: string) => string
   download: (version: string) => string
   releases: string

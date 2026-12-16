@@ -96,6 +96,8 @@ const MESSAGES = {
       macOS 收尾：核对更新包、验签、冒烟加载原生桥、生成 appcast、校验 DMG
   artifact-list <mac|win|linux> <arch> [--config <文件>]
       列出需要上传的构建产物
+  appcast <更新包.zip> --notes <发布说明.md> [--base <下载基址>] [--releases <发布页地址>] [--out <目录>]
+      自托管发布：校验更新包与发布说明，签名并生成 appcast（不需要 GitHub）
   workflow-check
       校验安装的 kit 与调用它的工作流 major 一致
   collect <产物目录> <输出目录> [--plan <文件>]
@@ -182,6 +184,8 @@ const MESSAGES = {
         '用法：erk mac-artifacts <arm64|x64> [--config <文件>]' +
         (received === undefined ? '' : `：不认识 "${received}"，架构只能是 arm64 / x64`),
       artifactList: () => '用法：erk artifact-list <mac|win|linux> <arch> [--config <文件>]',
+      appcast: () =>
+        '用法：erk appcast <更新包.zip> --notes <发布说明.md> [--base <下载基址>] [--releases <发布页地址>] [--out <目录>]。--base 缺省读环境变量 SPARKLE_DOWNLOAD_URL',
       collect: () => '用法：erk collect <产物目录> <输出目录> [--plan <文件>]',
       checksums: () => '用法：erk checksums <附件目录> [产物目录] [--plan <文件>]',
       publish: () => '用法：erk publish <附件目录> [产物目录] [--plan <文件>]',
@@ -218,6 +222,8 @@ const MESSAGES = {
       macOS 收尾：核對更新包、驗簽、冒煙載入原生橋、產生 appcast、驗證 DMG
   artifact-list <mac|win|linux> <arch> [--config <檔案>]
       列出需要上傳的建置產物
+  appcast <更新包.zip> --notes <發布說明.md> [--base <下載基址>] [--releases <發布頁位址>] [--out <目錄>]
+      自架託管發布：校驗更新包與發布說明，簽名並產生 appcast（不需要 GitHub）
   workflow-check
       檢查安裝的 kit 與呼叫它的工作流程 major 版本一致
   collect <產物目錄> <輸出目錄> [--plan <檔案>]
@@ -305,6 +311,8 @@ const MESSAGES = {
         '用法：erk mac-artifacts <arm64|x64> [--config <檔案>]' +
         (received === undefined ? '' : `：不認識 "${received}"，架構只能是 arm64 / x64`),
       artifactList: () => '用法：erk artifact-list <mac|win|linux> <arch> [--config <檔案>]',
+      appcast: () =>
+        '用法：erk appcast <更新包.zip> --notes <發布說明.md> [--base <下載基址>] [--releases <發布頁位址>] [--out <目錄>]。--base 預設讀取環境變數 SPARKLE_DOWNLOAD_URL',
       collect: () => '用法：erk collect <產物目錄> <輸出目錄> [--plan <檔案>]',
       checksums: () => '用法：erk checksums <附件目錄> [產物目錄] [--plan <檔案>]',
       publish: () => '用法：erk publish <附件目錄> [產物目錄] [--plan <檔案>]',
@@ -341,6 +349,8 @@ Usage: erk <command> [options]
       macOS finalize: verify the update archive, verify signature, load-smoke native bridge, generate appcast, verify DMG
   artifact-list <mac|win|linux> <arch> [--config <file>]
       List build artifacts to upload
+  appcast <update.zip> --notes <release-notes.md> [--base <download-base>] [--releases <releases-url>] [--out <dir>]
+      Self-hosted publishing: verify the update archive and release notes, sign and generate the appcast (no GitHub required)
   workflow-check
       Verify installed kit major version matches the calling workflow
   collect <artifacts-dir> <output-dir> [--plan <file>]
@@ -438,6 +448,8 @@ Global options: --lang <zh-CN|zh-TW|en> (also honors ERK_LANG or system LANG)
           ? ''
           : `: unrecognized "${received}"; the arch must be arm64 or x64`),
       artifactList: () => 'Usage: erk artifact-list <mac|win|linux> <arch> [--config <file>]',
+      appcast: () =>
+        'Usage: erk appcast <update.zip> --notes <release-notes.md> [--base <download-base>] [--releases <releases-url>] [--out <dir>]. --base defaults to the SPARKLE_DOWNLOAD_URL environment variable',
       collect: () => 'Usage: erk collect <artifacts-dir> <output-dir> [--plan <file>]',
       checksums: () => 'Usage: erk checksums <assets-dir> [artifacts-dir] [--plan <file>]',
       publish: () => 'Usage: erk publish <assets-dir> [artifacts-dir] [--plan <file>]',
