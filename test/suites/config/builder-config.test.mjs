@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { mkdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { test } from 'node:test'
 import { BUILDER_CONFIG_ENV, loadBuilderConfig } from '../../../src/lib/config/builder-config.mjs'
@@ -115,4 +116,19 @@ test('配置缺失或格式不支持时报错', async () => {
   await assert.rejects(loadBuilderConfig(dir, 'config.ts'), /kit 无法读取/)
   write(join(dir, 'electron-builder.js'), 'module.exports = "text"\n')
   await assert.rejects(loadBuilderConfig(dir), /应导出对象/)
+})
+
+// 02-A2：--config 写了就必须有合法值。目录存在但里面没有候选配置文件时报错，
+// 不再静默回退到自动发现（那会加载用户没有指名的另一份配置）。
+test('--config 指向的目录存在但没有候选配置文件时报错', async () => {
+  const dir = tempDir()
+  write(join(dir, 'electron-builder.yml'), 'appId: com.autodiscovered\n')
+  mkdirSync(join(dir, 'empty-config'))
+  await assert.rejects(
+    loadBuilderConfig(dir, 'empty-config'),
+    /empty-config[\s\S]*没有 electron-builder 配置文件/
+  )
+  // 目录里有候选配置时照常工作。
+  write(join(dir, 'empty-config', 'electron-builder.json'), { appId: 'com.in-dir' })
+  assert.equal((await loadBuilderConfig(dir, 'empty-config')).config.appId, 'com.in-dir')
 })

@@ -183,6 +183,57 @@ test('生成的配置能被加载：JS 配置保留函数，YAML 配置内嵌字
   assert.equal(typeof (await import(pathToFileURL(echain).href)).default, 'function')
 })
 
+// 06-B1：消费方 JS 配置导出工厂函数时，生成的发布配置不能再直接展开（展开函数得到空对象，
+// appId、files 全丢）。electron-builder 读到导出的函数会调用并等待（app-builder-lib load.js 的 readConfig）。
+test('函数式 JS 配置生成的发布配置求值后 appId、files 等齐全', async () => {
+  const cases = [
+    [
+      'electron-builder.cjs',
+      'module.exports = () => ({ appId: "com.fn", files: ["app/**"] })\n',
+      false
+    ],
+    [
+      'electron-builder.config.mjs',
+      'export default async () => ({ appId: "com.fn-esm", files: ["app/**"] })\n',
+      true
+    ]
+  ]
+  for (const [name, content, esm] of cases) {
+    const dir = tempDir()
+    write(join(dir, name), content)
+    const loaded = await loadBuilderConfig(dir, name)
+    const generated = writeGeneratedConfig({
+      dir: join(dir, '.cache'),
+      loaded,
+      release: applyReleaseDefaults(loaded.config, plan(dir), '日志').config
+    })
+    const exported = esm
+      ? (await import(pathToFileURL(generated).href)).default
+      : require(generated)
+    // electron-builder 对导出的函数会以 request 调用并 await 结果。
+    const value = typeof exported === 'function' ? await exported({ projectDir: dir }) : exported
+    assert.equal(value.appId, esm ? 'com.fn-esm' : 'com.fn', name)
+    assert.deepEqual(value.files, ['app/**'], name)
+    assert.equal(value.afterPack, KIT_HOOK_SPECIFIER, name)
+    assert.equal(value.mac.identity, '-', name)
+    // 覆盖键不吞消费方的键：工厂返回的其它字段保留。
+    const withExtra = tempDir()
+    write(
+      join(withExtra, 'electron-builder.cjs'),
+      'module.exports = () => ({ appId: "com.extra", productName: "Extra", directories: { output: "out" } })\n'
+    )
+    const extraLoaded = await loadBuilderConfig(withExtra, 'electron-builder.cjs')
+    const extraGenerated = writeGeneratedConfig({
+      dir: join(withExtra, '.cache'),
+      loaded: extraLoaded,
+      release: applyReleaseDefaults(extraLoaded.config, plan(withExtra), '日志').config
+    })
+    const extraValue = await require(extraGenerated)()
+    assert.equal(extraValue.productName, 'Extra')
+    assert.equal(extraValue.directories.output, 'out')
+  }
+})
+
 test('消费方已经指向 kit 自己的钩子时不再串接', async () => {
   const dir = tempDir()
   write(join(dir, 'electron-builder.yml'), `afterPack: ${KIT_HOOK_SPECIFIER}\n`)
