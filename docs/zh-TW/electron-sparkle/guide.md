@@ -52,7 +52,7 @@ app.whenReady().then(() => {
 
 不會。主程序包裝層零執行期相依，在 Windows、Linux 與未打包開發環境均會自動靜默降級。
 
-- [專案文件](https://github.com/PZRvm/electron-release-kit/blob/main/docs/zh-TW/api.md)
+- [專案文件](https://pzrvm.github.io/electron-release-kit/zh-TW/api/)
 - [快速接入](https://pzrvm.github.io/electron-release-kit/zh-TW/quickstart/)
 - [範例應用程式版本 v1.0.0](https://github.com/PZRvm/electron-release-kit-demo/releases/tag/v1.0.0)
 - [範例應用程式版本 v1.0.1](https://github.com/PZRvm/electron-release-kit-demo/releases/tag/v1.0.1)

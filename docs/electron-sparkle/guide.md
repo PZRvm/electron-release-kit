@@ -52,7 +52,7 @@ Usually no. The native bridge uses stable C-layer Node-API (N-API v8) and defaul
 
 No. The main-process wrapper has zero runtime dependencies and degrades gracefully on Windows, Linux, and unpackaged local builds.
 
-- [Project documentation](https://github.com/PZRvm/electron-release-kit/blob/main/docs/en/api.md)
+- [Project documentation](https://pzrvm.github.io/electron-release-kit/api/)
 - [Quickstart](https://pzrvm.github.io/electron-release-kit/quickstart/)
 - [Demo releases v1.0.0](https://github.com/PZRvm/electron-release-kit-demo/releases/tag/v1.0.0)
 - [Demo releases v1.0.1](https://github.com/PZRvm/electron-release-kit-demo/releases/tag/v1.0.1)

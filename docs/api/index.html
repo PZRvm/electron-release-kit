@@ -1,0 +1,938 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Main Process API &amp; CLI Reference | electron-release-kit</title>
+    <meta
+      name="description"
+      content="Main-process Sparkle integration, event lifecycle, erk CLI subcommands, and low-level trial helpers."
+    />
+    <link rel="canonical" href="https://pzrvm.github.io/electron-release-kit/api/" />
+    <link rel="alternate" hreflang="en" href="https://pzrvm.github.io/electron-release-kit/api/" />
+    <link
+      rel="alternate"
+      hreflang="zh-CN"
+      href="https://pzrvm.github.io/electron-release-kit/zh-CN/api/"
+    />
+    <link
+      rel="alternate"
+      hreflang="zh-TW"
+      href="https://pzrvm.github.io/electron-release-kit/zh-TW/api/"
+    />
+    <link
+      rel="alternate"
+      hreflang="x-default"
+      href="https://pzrvm.github.io/electron-release-kit/api/"
+    />
+    <meta
+      property="og:title"
+      content="Main Process API &amp; CLI Reference | electron-release-kit"
+    />
+    <meta property="og:type" content="article" />
+    <meta property="og:site_name" content="Electron Release Kit" />
+    <meta property="og:url" content="https://pzrvm.github.io/electron-release-kit/api/" />
+    <meta property="og:locale" content="en_US" />
+    <meta
+      property="og:description"
+      content="Main-process Sparkle integration, event lifecycle, erk CLI subcommands, and low-level trial helpers."
+    />
+    <meta
+      property="og:image"
+      content="https://pzrvm.github.io/electron-release-kit/site/share-en.png"
+    />
+    <meta property="og:image:alt" content="Electron Release Kit · macOS / Windows / Linux" />
+    <meta property="og:image:width" content="1280" />
+    <meta property="og:image:height" content="640" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="icon" href="../site/stack.svg" />
+    <link rel="stylesheet" href="../site/base.css" />
+    <link rel="stylesheet" href="../site/theme.css" />
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@graph": [
+          {
+            "@type": "TechArticle",
+            "@id": "https://pzrvm.github.io/electron-release-kit/api/#article",
+            "headline": "Main-Process API & CLI Reference",
+            "description": "Main-process Sparkle integration, event lifecycle, erk CLI subcommands, and low-level trial helpers.",
+            "inLanguage": "en",
+            "url": "https://pzrvm.github.io/electron-release-kit/api/",
+            "image": "https://pzrvm.github.io/electron-release-kit/site/share-en.png",
+            "datePublished": "2026-12-16",
+            "dateModified": "2026-12-16",
+            "author": {
+              "@type": "Person",
+              "name": "Zerui Pang",
+              "url": "https://github.com/PZRvm"
+            },
+            "publisher": {
+              "@type": "Organization",
+              "name": "Electron Release Kit",
+              "url": "https://pzrvm.github.io/electron-release-kit/"
+            },
+            "about": {
+              "@type": "SoftwareSourceCode",
+              "@id": "https://pzrvm.github.io/electron-release-kit/#kit",
+              "name": "Electron Release Kit",
+              "alternateName": "electron-release-kit",
+              "codeRepository": "https://github.com/PZRvm/electron-release-kit",
+              "sameAs": ["https://www.npmjs.com/package/electron-release-kit"]
+            }
+          },
+          {
+            "@type": "BreadcrumbList",
+            "itemListElement": [
+              {
+                "@type": "ListItem",
+                "position": 1,
+                "name": "Home",
+                "item": "https://pzrvm.github.io/electron-release-kit/"
+              },
+              {
+                "@type": "ListItem",
+                "position": 2,
+                "name": "Documentation",
+                "item": "https://pzrvm.github.io/electron-release-kit/faq/"
+              },
+              {
+                "@type": "ListItem",
+                "position": 3,
+                "name": "Main-Process API & CLI Reference",
+                "item": "https://pzrvm.github.io/electron-release-kit/api/"
+              }
+            ]
+          }
+        ]
+      }
+    </script>
+    <script defer src="../site/ui.js"></script>
+  </head>
+  <body class="reference">
+    <header class="site-header">
+      <div class="bar wrap">
+        <a class="brand" href="../"
+          ><img src="../site/stack.svg" width="44" height="40" alt="" />Electron Release Kit</a
+        >
+        <nav class="nav">
+          <a href="../#workflow">Workflow</a><a href="../quickstart/">Quickstart</a
+          ><a href="../#guides">Release guides</a><a href="../#faq">FAQ</a>
+        </nav>
+        <div class="utilities">
+          <details class="languages">
+            <summary aria-label="Language">
+              <svg
+                aria-hidden="true"
+                class="icon"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                stroke-width="1.8"
+              >
+                <circle cx="12" cy="12" r="10" />
+                <path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20" />
+                <path d="M2 12h20" /></svg
+              ><span>English</span
+              ><svg
+                aria-hidden="true"
+                class="icon"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                stroke-width="1.8"
+              >
+                <path d="m6 9 6 6 6-6" />
+              </svg>
+            </summary>
+            <div>
+              <a hreflang="en" lang="en" href="../api/" aria-current="page">English</a
+              ><a hreflang="zh-CN" lang="zh-CN" href="../zh-CN/api/">简体中文</a
+              ><a hreflang="zh-TW" lang="zh-TW" href="../zh-TW/api/">繁體中文</a>
+            </div>
+          </details>
+          <a class="git" aria-label="GitHub" href="https://github.com/PZRvm/electron-release-kit"
+            ><svg aria-hidden="true" class="icon" viewBox="0 0 24 24" fill="currentColor">
+              <path
+                d="M12 .297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729 1.205.084 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.998.108-.776.417-1.305.76-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.31.465-2.38 1.235-3.22-.135-.303-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23.96-.267 1.98-.399 3-.405 1.02.006 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23.645 1.653.24 2.873.12 3.176.765.84 1.23 1.91 1.23 3.22 0 4.61-2.805 5.625-5.475 5.92.42.36.81 1.096.81 2.22 0 1.606-.015 2.896-.015 3.286 0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12"
+              /></svg
+          ></a>
+          <button class="hamburger" aria-controls="mobile" aria-expanded="false" aria-label="Menu">
+            <svg
+              aria-hidden="true"
+              class="icon"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              stroke-width="1.8"
+            >
+              <path d="M4 5h16" />
+              <path d="M4 12h16" />
+              <path d="M4 19h16" />
+            </svg>
+          </button>
+        </div>
+        <nav class="nav-mobile" id="mobile" hidden>
+          <a href="../#workflow">Workflow</a><a href="../quickstart/">Quickstart</a
+          ><a href="../#guides">Release guides</a><a href="../#faq">FAQ</a>
+        </nav>
+      </div>
+    </header>
+    <main class="wrap">
+      <div class="crumb"><a href="../">Home</a> / Documentation</div>
+      <div class="doc">
+        <aside class="toc">
+          <div class="toc-docs">
+            <span class="kicker">Documentation</span>
+            <nav aria-label="Documentation">
+              <a href="../faq/">FAQ &amp; Debugging</a><a href="../configuration/">Configuration</a
+              ><a href="../how-it-works/">How It Works</a
+              ><a href="../api/" aria-current="page">API &amp; CLI</a>
+            </nav>
+          </div>
+          <details class="toc-mobile" open>
+            <summary>
+              <span class="kicker">On this page</span
+              ><svg
+                aria-hidden="true"
+                class="icon"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                stroke-width="1.8"
+              >
+                <path d="m6 9 6 6 6-6" />
+              </svg>
+            </summary>
+            <nav class="toc-outline" aria-label="On this page">
+              <a href="#main-process-integration-electron-release-kitmain"
+                >Main-Process Integration (electron-release-kit/main)</a
+              ><a href="#sparkle-event-lifecycle">Sparkle Event Lifecycle</a
+              ><a href="#api-reference">API Reference</a
+              ><a href="#erk-cli-reference">erk CLI Reference</a
+              ><a href="#low-level-helpers-for-trial-tooling-electron-release-kitsparkle"
+                >Low-Level Helpers for Trial Tooling (electron-release-kit/sparkle)</a
+              >
+            </nav>
+          </details>
+        </aside>
+        <article class="article">
+          <h1>Main-Process API &amp; CLI Reference</h1>
+          <p class="lead">
+            Main-process Sparkle integration, event lifecycle, erk CLI subcommands, and low-level
+            trial helpers.
+          </p>
+          <section id="main-process-integration-electron-release-kitmain">
+            <h2>Main-Process Integration (<code>electron-release-kit/main</code>)</h2>
+            <p>
+              The main-process wrapper has <strong>zero runtime dependencies</strong> and works with
+              both ESM and CommonJS. Windows continues to use your existing
+              <code>electron-updater</code> logic.
+            </p>
+            <blockquote class="note">
+              <p>
+                <strong>Where to install</strong>: If your main process is
+                <strong>not</strong> bundled (Webpack / Vite / esbuild), install
+                <code>electron-release-kit</code> in <code>dependencies</code>; if your main process
+                is bundled, <code>devDependencies</code> is sufficient.
+              </p>
+            </blockquote>
+            <h3 id="esm-example">ESM Example</h3>
+            <div class="snippet">
+              <div class="toolbar">
+                <span
+                  ><svg
+                    aria-hidden="true"
+                    class="icon"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    stroke-width="1.8"
+                  >
+                    <path d="M12 19h8" />
+                    <path d="m4 17 6-6-6-6" />
+                  </svg>
+                  js</span
+                ><button class="copy" aria-label="Copy code">
+                  <svg
+                    aria-hidden="true"
+                    class="icon"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    stroke-width="1.8"
+                  >
+                    <rect width="14" height="14" x="8" y="8" rx="2" ry="2" />
+                    <path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2" />
+                  </svg>
+                </button>
+              </div>
+              <pre tabindex="0"><code>import { app, Menu } from 'electron'
+import { initSparkle } from 'electron-release-kit/main'
+
+app.whenReady().then(() =&gt; {
+  const sparkle = initSparkle({
+    onEvent: (event) =&gt; console.log('[sparkle]', event.type)
+  })
+
+  // Sparkle is about to replace the app and relaunch: perform synchronous cleanup only
+  sparkle.on('will-install', () =&gt; flushState())
+
+  Menu.setApplicationMenu(
+    Menu.buildFromTemplate([
+      {
+        label: 'Help',
+        submenu: [
+          {
+            label: 'Check for Updates',
+            enabled: sparkle.available,
+            click: () =&gt; sparkle.checkForUpdates()
+          }
+        ]
+      }
+    ])
+  )
+})</code></pre>
+            </div>
+            <h3 id="commonjs-example">CommonJS Example</h3>
+            <div class="snippet">
+              <div class="toolbar">
+                <span
+                  ><svg
+                    aria-hidden="true"
+                    class="icon"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    stroke-width="1.8"
+                  >
+                    <path d="M12 19h8" />
+                    <path d="m4 17 6-6-6-6" />
+                  </svg>
+                  js</span
+                ><button class="copy" aria-label="Copy code">
+                  <svg
+                    aria-hidden="true"
+                    class="icon"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    stroke-width="1.8"
+                  >
+                    <rect width="14" height="14" x="8" y="8" rx="2" ry="2" />
+                    <path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2" />
+                  </svg>
+                </button>
+              </div>
+              <pre tabindex="0"><code>const { app, Menu } = require('electron')
+const { initSparkle } = require('electron-release-kit/main')</code></pre>
+            </div>
+            <h3 id="graceful-degradation">Graceful Degradation</h3>
+            <p>
+              Initialization failures <strong>never throw uncaught exceptions</strong>: on non-macOS
+              platforms, in unpackaged local dev mode, or if the native bridge fails to load, the
+              app launches normally with <code>sparkle.available === false</code> and logs the
+              reason (<code>sparkle.reason</code>).
+            </p>
+          </section>
+          <section id="sparkle-event-lifecycle">
+            <h2>Sparkle Event Lifecycle</h2>
+            <figure class="doc-figure">
+              <img
+                loading="lazy"
+                src="../assets/en/sparkle-event-lifecycle.png"
+                alt="Sparkle Main-Process Event Lifecycle"
+              />
+              <figcaption>Sparkle Main-Process Event Lifecycle</figcaption>
+            </figure>
+            <div class="table-wrap" tabindex="0">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Event</th>
+                    <th>Payload</th>
+                    <th>Timing &amp; Notes</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td><code>found</code></td>
+                    <td><code>{ type: 'found', version: string, date: number }</code></td>
+                    <td>A new version is available; Sparkle displays its prompt</td>
+                  </tr>
+                  <tr>
+                    <td><code>not-found</code></td>
+                    <td><code>{ type: 'not-found' }</code></td>
+                    <td>
+                      Already on the latest version; transitions to <code>cycle-finished</code>
+                    </td>
+                  </tr>
+                  <tr>
+                    <td><code>downloaded</code></td>
+                    <td><code>{ type: 'downloaded', version: string }</code></td>
+                    <td>
+                      Download finished. <strong>⚠️ Not verified yet</strong>—signature failures
+                      transition to <code>cycle-finished</code> and never emit
+                      <code>will-install</code>
+                    </td>
+                  </tr>
+                  <tr>
+                    <td><code>will-install</code></td>
+                    <td><code>{ type: 'will-install', version: string }</code></td>
+                    <td>
+                      EdDSA verification succeeded and Sparkle is about to relaunch. Run
+                      <strong>synchronous</strong> cleanup here (e.g. flushing state)
+                    </td>
+                  </tr>
+                  <tr>
+                    <td><code>cycle-finished</code></td>
+                    <td>
+                      <code>{ type: 'cycle-finished', message?: string, signature?: boolean }</code>
+                    </td>
+                    <td>
+                      Update session ended; <code>signature: true</code> indicates EdDSA
+                      verification failed
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </section>
+          <section id="api-reference">
+            <h2>API Reference</h2>
+            <p>
+              Full TypeScript declarations live in
+              <a href="https://github.com/PZRvm/electron-release-kit/blob/main/src/main/index.d.ts"
+                ><code>src/main/index.d.ts</code></a
+              >.
+            </p>
+            <h3 id="entry-functions">Entry Functions</h3>
+            <div class="table-wrap" tabindex="0">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Function</th>
+                    <th>Description</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td><code>initSparkle(options?)</code></td>
+                    <td>
+                      Creates and immediately initializes a <code>Sparkle</code> instance. Must be
+                      called on the main thread after <code>app.whenReady()</code>
+                    </td>
+                  </tr>
+                  <tr>
+                    <td><code>createSparkle(options?)</code></td>
+                    <td>
+                      Creates a <code>Sparkle</code> instance without initializing; call
+                      <code>sparkle.init(onEvent?)</code> when ready
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+            <h3 id="sparkleoptions"><code>SparkleOptions</code></h3>
+            <ul>
+              <li>
+                <code>onEvent?: (event: SparkleEvent) =&gt; void</code> — Listener invoked for every
+                update event (you can also subscribe later via <code>sparkle.on()</code>).
+              </li>
+              <li>
+                <code>interactive?: boolean</code> — Headless mode (default <code>true</code>). When
+                <code>false</code>, every Sparkle prompt is answered with “Install” automatically
+                and no UI is shown; it is intended for the CI upgrade test and scripted rehearsals.
+                Events are still emitted. Headless mode cannot answer OS authorization dialogs (they
+                do not go through the user driver); when the app delays termination, the driver
+                retries the quit request immediately, and an app that keeps blocking termination
+                stalls the flow — upgrade rehearsals require apps that do not block quitting.
+              </li>
+              <li>
+                <code>bridgePath?: () =&gt; string</code> — Override path to
+                <code>bridge.node</code> (defaults to
+                <code>process.resourcesPath/sparkle/bridge.node</code>).
+              </li>
+              <li>
+                <code>load?: (bridgePath: string) =&gt; unknown</code> /
+                <code>platform?: string</code> — Primarily for test injection.
+              </li>
+            </ul>
+            <h3 id="sparkle-instance"><code>Sparkle</code> Instance</h3>
+            <div class="table-wrap" tabindex="0">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Member</th>
+                    <th>Type / Return</th>
+                    <th>Description</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td><code>sparkle.available</code></td>
+                    <td><code>boolean</code></td>
+                    <td><code>true</code> when the native bridge is ready</td>
+                  </tr>
+                  <tr>
+                    <td><code>sparkle.reason</code></td>
+                    <td><code>string</code></td>
+                    <td>
+                      Reason when unavailable: <code>unsupported-platform</code> (non-macOS),
+                      <code>bridge-missing</code> (unpackaged dev mode),
+                      <code>bridge-invalid</code> (incomplete exports), or
+                      <code>init-failed</code> (load/start failure); an empty string while available
+                    </td>
+                  </tr>
+                  <tr>
+                    <td><code>sparkle.init(onEvent?)</code></td>
+                    <td><code>boolean</code></td>
+                    <td>Initializes Sparkle manually; subsequent calls are no-ops</td>
+                  </tr>
+                  <tr>
+                    <td><code>sparkle.checkForUpdates()</code></td>
+                    <td><code>boolean</code></td>
+                    <td>
+                      Opens the standard Sparkle update UI. Ignored (returns <code>false</code>) if
+                      unavailable or an update cycle is already active
+                    </td>
+                  </tr>
+                  <tr>
+                    <td><code>sparkle.canCheckForUpdates()</code></td>
+                    <td><code>boolean</code></td>
+                    <td>
+                      Returns <code>true</code> when Sparkle is ready to start a new check (useful
+                      for polling or disabling menu items)
+                    </td>
+                  </tr>
+                  <tr>
+                    <td><code>sparkle.on(type, listener)</code></td>
+                    <td><code>() =&gt; void</code></td>
+                    <td>Subscribes to a specific event type and returns an unsubscribe function</td>
+                  </tr>
+                  <tr>
+                    <td><code>sparkle.dispose()</code></td>
+                    <td><code>void</code></td>
+                    <td>
+                      Stops this instance from receiving events: after disposal neither
+                      <code>on</code> subscriptions nor <code>onEvent</code> fire; the
+                      already-started updater and other instances are unaffected. Calling it again
+                      has no effect
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+            <blockquote class="note">
+              <p>
+                The native bridge only exports <code>init</code>, <code>checkForUpdates</code>, and
+                <code>canCheckForUpdates</code>; UI, download, EdDSA verification, and app
+                replacement are all handled by official <code>Sparkle.framework</code>.
+              </p>
+            </blockquote>
+          </section>
+          <section id="erk-cli-reference">
+            <h2><code>erk</code> CLI Reference</h2>
+            <p>
+              Installing the package exposes two identical CLI commands:
+              <code>npx erk &lt;command&gt;</code> and
+              <code>npx electron-release-kit &lt;command&gt;</code>.
+            </p>
+            <p>
+              <strong
+                >Trilingual CLI (<code>zh-CN</code> / <code>zh-TW</code> / <code>en</code>)</strong
+              >: Running <code>npx erk init</code> in an interactive terminal prompts you to pick
+              <code>1) English</code>, <code>2) 简体中文</code>, or <code>3) 繁體中文</code>. In
+              non-interactive mode (or to skip the prompt), <code>init</code>,
+              <code>prepare-release</code>, <code>keys generate</code>, <code>keys check</code>, and
+              help output accept <code>--lang &lt;zh-CN|zh-TW|en&gt;</code> or the
+              <code>ERK_LANG</code> environment variable; otherwise they fall back to
+              <code>LC_ALL</code> / <code>LC_MESSAGES</code> / <code>LANG</code> (defaulting to
+              <code>zh-CN</code>).
+            </p>
+            <h3 id="everyday-commands">Everyday Commands</h3>
+            <div class="table-wrap" tabindex="0">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Command</th>
+                    <th>Description</th>
+                    <th>Example</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td><code>init [options]</code></td>
+                    <td>
+                      Writes <code>.github/workflows/release.yml</code>; pass
+                      <code>--print</code> to preview without writing
+                    </td>
+                    <td><code>npx erk init --lang en --branch main --head-branch dev</code></td>
+                  </tr>
+                  <tr>
+                    <td><code>prepare-release [--print]</code></td>
+                    <td>Prepare the app version and release notes interactively</td>
+                    <td><code>npx erk prepare-release</code></td>
+                  </tr>
+                  <tr>
+                    <td><code>keys generate</code></td>
+                    <td>
+                      Generates a Sparkle EdDSA key pair (<code>--stdout</code> prints both,
+                      <code>--out &lt;path&gt;</code> writes private key outside project; refuses to
+                      overwrite an existing file unless <code>--force</code> is given)
+                    </td>
+                    <td><code>npx erk keys generate --stdout --lang en</code></td>
+                  </tr>
+                  <tr>
+                    <td><code>keys check</code></td>
+                    <td>
+                      Verifies that <code>SPARKLE_PUBLIC_ED_KEY</code> and
+                      <code>SPARKLE_PRIVATE_KEY</code> are valid and match
+                    </td>
+                    <td><code>npx erk keys check --lang en</code></td>
+                  </tr>
+                  <tr>
+                    <td><code>build [args]</code></td>
+                    <td>
+                      Invokes <code>electron-builder</code> with the generated release config,
+                      forwarding all flags
+                    </td>
+                    <td><code>npx erk build --mac --arm64</code></td>
+                  </tr>
+                  <tr>
+                    <td><code>headers &lt;version&gt;</code></td>
+                    <td>
+                      Downloads Electron headers and prints SHA-256 for
+                      <code>sparkle.headers.sha256</code>
+                    </td>
+                    <td><code>npx erk headers 33.4.11</code></td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+            <p>
+              Options for <code>init</code>: <code>--branch</code> (default <code>main</code>),
+              <code>--head-branch</code> (restrict source PR branch),
+              <code>--working-directory</code> (default <code>.</code>),
+              <code>--build-command</code> (default <code>npm run build</code>),
+              <code>--workflow-ref</code> (workflow ref; defaults to the immutable
+              <code>v&lt;full kit version&gt;</code> tag, falling back to
+              <code>v&lt;major&gt;</code> with a notice when the kit version is not a stable
+              release), <code>--lang &lt;zh-CN|zh-TW|en&gt;</code>, <code>--print</code>.
+            </p>
+            <h4 id="prepare-release"><code>prepare-release</code></h4>
+            <p>
+              Run <code>npx erk prepare-release</code> from the directory containing the app's
+              <code>package.json</code>. Choose <code>patch</code>, <code>minor</code>,
+              <code>major</code>, or enter a stable version. The wizard previews the version and
+              files, then invokes npm to update <code>package.json</code> and existing npm lockfiles
+              after confirmation.
+            </p>
+            <p>
+              The wizard validates and reuses existing Markdown for the selected version. To
+              generate notes, enter one change per line and end with a blank line. The path follows
+              <code>releaseNotes.file</code>. The suggested directory for a wildcard is
+              <code>YYYY-MM</code>. With <code>releaseNotes.strict: false</code>, you can skip
+              writing notes and use the default text.
+            </p>
+            <p>
+              With
+              <a href="../configuration/#localized-release-notes"
+                ><code>releaseNotes.translations</code></a
+              >, the wizard only generates the default file. If that file already exists, the wizard
+              also validates every configured translation before reusing it. Commit the version
+              files, default notes and translations together.
+            </p>
+            <p>
+              Use <code>--print</code> to go through the prompts and preview the result. After
+              writing the files, review <code>git diff</code> and <code>git status</code>, run
+              <code>npx erk version --dry-run</code>, and follow your repository's release PR
+              workflow. CI creates the tag and Release after the PR merges.
+            </p>
+            <h3 id="workflow-internal--self-test-commands">
+              Workflow-Internal &amp; Self-Test Commands
+            </h3>
+            <p>
+              These commands are invoked inside the reusable GitHub Actions workflow and CI
+              self-tests; you normally do not need to run them by hand:
+            </p>
+            <div class="table-wrap" tabindex="0">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Command</th>
+                    <th>Purpose</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td><code>version [--dry-run]</code></td>
+                    <td>
+                      Version gate run before <code>npm ci</code> (Node built-ins only); outputs
+                      <code>version</code> and <code>publish</code>, plus <code>ref</code> (the
+                      commit to build) when resuming an interrupted release
+                    </td>
+                  </tr>
+                  <tr>
+                    <td><code>workflow-check</code></td>
+                    <td>
+                      Verifies the installed <code>electron-release-kit</code> matches the calling
+                      workflow: same major, and it recognizes every CLI capability the workflow
+                      declares (<code>ERK_WORKFLOW_REQUIRES</code>, e.g.
+                      <code>release-plan@1.4.0</code>); when it recognizes them all it prints the
+                      confirmation line <code>erk-workflow-capabilities: ok</code>, which the
+                      workflow requires (CLIs older than 1.4.0 do not know this convention and never
+                      print it)
+                    </td>
+                  </tr>
+                  <tr>
+                    <td><code>mac-artifacts &lt;arm64|x64&gt; [--config &lt;file&gt;]</code></td>
+                    <td>
+                      macOS finalization: cross-check the app inside the update ZIP and the DMG,
+                      <code>codesign</code> verify, bridge load smoke,
+                      <code>appcast-*.xml</code> generation, <code>hdiutil verify</code>. The
+                      private key is used only here and handed to <code>sign_update</code> via stdin
+                      — never passed to any child process
+                    </td>
+                  </tr>
+                  <tr>
+                    <td>
+                      <code
+                        >artifact-list &lt;mac|win|linux&gt; &lt;arch&gt; [--config
+                        &lt;file&gt;]</code
+                      >
+                    </td>
+                    <td>Lists build artifacts to upload for the target</td>
+                  </tr>
+                  <tr>
+                    <td>
+                      <code
+                        >collect &lt;artifacts-dir&gt; &lt;output-dir&gt; [--plan
+                        &lt;file&gt;]</code
+                      >
+                    </td>
+                    <td>
+                      Collects and cross-validates every declared target build, then compares
+                      against the previous public release (dropping an architecture or raising the
+                      minimum macOS version is rejected); <code>--plan</code> also writes a release
+                      plan
+                    </td>
+                  </tr>
+                  <tr>
+                    <td>
+                      <code
+                        >checksums &lt;assets-dir&gt; [artifacts-dir] [--plan &lt;file&gt;]</code
+                      >
+                    </td>
+                    <td>
+                      Writes <code>SHA256SUMS.txt</code>. With an existing <code>--plan</code>,
+                      verifies the assets and release body against the plan. Providing the build
+                      artifacts directory also checks update manifests and release compatibility
+                    </td>
+                  </tr>
+                  <tr>
+                    <td>
+                      <code>publish &lt;assets-dir&gt; [artifacts-dir] [--plan &lt;file&gt;]</code>
+                    </td>
+                    <td>
+                      Atomically publishes the GitHub Release. With <code>--plan</code> it trusts
+                      only the release plan and the verified assets and needs none of the project's
+                      config or dependencies; without <code>--plan</code>, the artifacts directory
+                      is required when macOS targets are declared (the appcast must be checked)
+                    </td>
+                  </tr>
+                  <tr>
+                    <td>
+                      <code
+                        >native-smoke --arch &lt;arch&gt; --electron &lt;path&gt; [--bridge
+                        &lt;file&gt;]</code
+                      >
+                    </td>
+                    <td>
+                      Compiles the native bridge and load-smokes it in the specified Electron binary
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </section>
+          <section id="low-level-helpers-for-trial-tooling-electron-release-kitsparkle">
+            <h2>Low-Level Helpers for Trial Tooling (<code>electron-release-kit/sparkle</code>)</h2>
+            <p>
+              For local upgrade testing scripts (re-signing patched builds, rendering local
+              <code>appcast</code> files, and validating archives), import the ESM helpers below
+              (<strong>not needed for production CI releases</strong>):
+            </p>
+            <div class="snippet">
+              <div class="toolbar">
+                <span
+                  ><svg
+                    aria-hidden="true"
+                    class="icon"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    stroke-width="1.8"
+                  >
+                    <path d="M12 19h8" />
+                    <path d="m4 17 6-6-6-6" />
+                  </svg>
+                  js</span
+                ><button class="copy" aria-label="Copy code">
+                  <svg
+                    aria-hidden="true"
+                    class="icon"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    stroke-width="1.8"
+                  >
+                    <rect width="14" height="14" x="8" y="8" rx="2" ry="2" />
+                    <path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2" />
+                  </svg>
+                </button>
+              </div>
+              <pre tabindex="0"><code>import {
+  prepareSparkleSdk,
+  signArchive,
+  renderAppcast,
+  releaseUrls,
+  validateArchive,
+  validateAppcast
+} from 'electron-release-kit/sparkle'</code></pre>
+            </div>
+            <div class="table-wrap" tabindex="0">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Export</th>
+                    <th>Description</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td><code>prepareSparkleSdk({ projectDir, log? })</code></td>
+                    <td>
+                      Downloads and verifies the pinned Sparkle SDK from
+                      <code>sdk/sparkle.json</code>, returning its extracted directory
+                    </td>
+                  </tr>
+                  <tr>
+                    <td><code>signArchive(file, sdkRoot, { privateKey }?)</code></td>
+                    <td>
+                      Signs an update ZIP with official <code>sign_update</code>. The private key
+                      comes from the argument or <code>SPARKLE_PRIVATE_KEY</code> and is passed via
+                      stdin only; it is absent from the child process's environment
+                    </td>
+                  </tr>
+                  <tr>
+                    <td><code>renderAppcast(input)</code></td>
+                    <td>
+                      Renders the single-version <code>appcast</code> XML expected by the kit. When
+                      <code>buildVersion</code> is given it becomes
+                      <code>sparkle:version</code> (the app's actual <code>CFBundleVersion</code>,
+                      which Sparkle compares) and <code>version</code> is used for
+                      <code>sparkle:shortVersionString</code> and the title; without it the two are
+                      the same. With <code>notesSignature</code>/<code>notesLength</code> the
+                      release-notes signature and size go into
+                      <code>sparkle:releaseNotesLink</code> attributes; with
+                      <code>feedSignature</code> a Sparkle signature block is appended at the end of
+                      the file (<code>sparkle.signedFeed</code>)
+                    </td>
+                  </tr>
+                  <tr>
+                    <td><code>releaseUrls(repository)</code></td>
+                    <td>
+                      Returns GitHub Release <code>feed(arch)</code>,
+                      <code>download(version)</code>, and <code>releases</code> URLs
+                    </td>
+                  </tr>
+                  <tr>
+                    <td><code>validateArchive(file, expected)</code></td>
+                    <td>
+                      Validates <code>Info.plist</code> and main binary architecture inside an
+                      update ZIP (types must match too); also compares
+                      <code>CFBundleIdentifier</code> when the target provides <code>appId</code>,
+                      and <code>CFBundleVersion</code> when it provides
+                      <code>buildVersion</code> (otherwise it must equal <code>version</code>)
+                    </td>
+                  </tr>
+                  <tr>
+                    <td><code>validateAppcast(directory, expected, options?)</code></td>
+                    <td>
+                      Byte-for-byte compares <code>appcast</code> XML and verifies archive size
+                      &amp; EdDSA signature; signatures must be canonical Base64 — only the top 2
+                      bits of the character before <code>==</code> participate in decoding, so
+                      alternative encodings within the same group decode identically but are never
+                      written by the kit (always rejected). <code>expected.date</code> (the build
+                      manifest's <code>builtAt</code>) must match exactly when provided, and so must
+                      <code>sparkle:version</code> when <code>expected.buildVersion</code> is given;
+                      when <code>expected.sparkle.signedFeed</code> is true, a Sparkle signature
+                      block at the end of the file is also required and the feed's own EdDSA
+                      signature is verified with the public key (the release notes must be signed
+                      too)
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+            <p>
+              This subpath is ESM-only. Full type declarations are in
+              <a
+                href="https://github.com/PZRvm/electron-release-kit/blob/main/src/sparkle/index.d.ts"
+                ><code>src/sparkle/index.d.ts</code></a
+              >.
+            </p>
+          </section>
+          <a class="more" href="../quickstart/"
+            >Quickstart
+            <svg
+              aria-hidden="true"
+              class="icon"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              stroke-width="1.8"
+            >
+              <path d="M5 12h14" />
+              <path d="m12 5 7 7-7 7" /></svg
+          ></a>
+        </article>
+      </div>
+    </main>
+    <footer class="footer wrap">
+      <div>
+        <strong>Electron Release Kit</strong> ·
+        <a href="https://www.npmjs.com/package/electron-release-kit">electron-release-kit</a> · MIT
+      </div>
+      <nav>
+        <a href="../quickstart/">Quickstart</a
+        ><a href="https://www.npmjs.com/package/electron-release-kit">npm ↗</a
+        ><a href="https://github.com/PZRvm/electron-release-kit-demo">Demo ↗</a
+        ><a href="https://github.com/PZRvm/electron-release-kit">GitHub ↗</a>
+      </nav>
+    </footer>
+  </body>
+</html>

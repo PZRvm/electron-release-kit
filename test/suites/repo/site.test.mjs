@@ -7,8 +7,10 @@ const { homepage, name, version } = JSON.parse(read('package.json'))
 const topics = JSON.parse(read('scripts/site/topics.json'))
 const homeFolders = ['', 'zh-CN/', 'zh-TW/']
 const quickstartFolders = homeFolders.map((base) => base + 'quickstart/')
+const docSlugs = ['faq', 'configuration', 'how-it-works', 'api']
+const docFolders = homeFolders.flatMap((base) => docSlugs.map((slug) => base + slug + '/'))
 const topicFolders = homeFolders.flatMap((base) => topics.map(({ slug }) => base + slug + '/'))
-const folders = [...homeFolders, ...quickstartFolders, ...topicFolders]
+const folders = [...homeFolders, ...quickstartFolders, ...docFolders, ...topicFolders]
 
 function readJsonLd(html, label) {
   const match = html.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/)
@@ -16,7 +18,7 @@ function readJsonLd(html, label) {
   return JSON.parse(match[1])
 }
 
-test('官网两份站点地图与 robots.txt 覆盖所有语言和专题，网址无重复', () => {
+test('官网两份站点地图与 robots.txt 覆盖所有语言、文档和专题，网址无重复', () => {
   const expected = folders.map((folder) => homepage + folder).sort()
   assert.equal(new Set(expected).size, expected.length)
   const xml = [...read('docs/sitemap.xml').matchAll(/<loc>(.*?)<\/loc>/g)].map((match) => match[1])
@@ -72,6 +74,19 @@ test('官网静态页面的包名、规范地址和结构化数据与 npm 元数
       assert.equal(howTo.step?.length, 5, folder + ' HowTo should have 5 steps')
       const breadcrumb = ld['@graph'].find((node) => node['@type'] === 'BreadcrumbList')
       assert.ok(breadcrumb, folder + ' missing BreadcrumbList')
+    } else if (docFolders.includes(folder)) {
+      assert.ok(title.length <= 75, `${folder} title too long (${title.length}): ${title}`)
+      const article = ld['@graph'].find((node) => node['@type'] === 'TechArticle')
+      assert.ok(article, folder + ' missing TechArticle')
+      assert.equal(article.url, expectedUrl, folder + ' TechArticle.url')
+      assert.ok(article.dateModified, folder + ' TechArticle.dateModified')
+      const breadcrumb = ld['@graph'].find((node) => node['@type'] === 'BreadcrumbList')
+      assert.ok(breadcrumb, folder + ' missing BreadcrumbList')
+      if (folder.endsWith('faq/')) {
+        const faq = ld['@graph'].find((node) => node['@type'] === 'FAQPage')
+        assert.ok(faq, folder + ' missing FAQPage')
+        assert.ok(faq.mainEntity.length >= 10, folder + ' FAQPage.mainEntity')
+      }
     } else {
       assert.ok(title.length <= 75, `${folder} title too long (${title.length}): ${title}`)
       assert.ok(html.includes('<table>'), folder + ' missing comparison table')
@@ -86,6 +101,62 @@ test('官网静态页面的包名、规范地址和结构化数据与 npm 元数
       assert.ok(breadcrumb, folder + ' missing BreadcrumbList')
       const md = read('docs/' + folder + 'guide.md')
       assert.ok(md.includes('| ---'), folder + 'guide.md missing Markdown table')
+    }
+  }
+})
+
+test('官网 FAQ 与文档链接指向站内独立网页而非 GitHub Markdown，且站内锚点与图片有效', () => {
+  for (const base of homeFolders) {
+    const homeHtml = read('docs/' + base + 'index.html')
+    const faqSection = homeHtml.match(/<section id="faq"[\s\S]*?<\/section>/)?.[0] || ''
+    assert.ok(faqSection, base + ' missing #faq section')
+    assert.ok(
+      !faqSection.includes('github.com/PZRvm/electron-release-kit/blob/main/docs/'),
+      base + ' #faq must link to intra-site pages instead of GitHub docs'
+    )
+    for (const slug of ['faq/', 'configuration/', 'how-it-works/']) {
+      assert.ok(faqSection.includes(`href="${slug}"`), `${base} #faq missing ${slug}`)
+    }
+  }
+
+  for (const folder of topicFolders) {
+    const html = read('docs/' + folder + 'index.html')
+    const refs = html.match(/<p class="refs">[\s\S]*?<\/p>/)?.[0] || ''
+    assert.ok(
+      !refs.includes('github.com/PZRvm/electron-release-kit/blob/main/docs/'),
+      folder + ' .refs must link to intra-site doc page'
+    )
+  }
+
+  for (const folder of docFolders) {
+    const base = homeFolders.find((b) => (b ? folder.startsWith(b) : !folder.startsWith('zh-')))
+    const html = read('docs/' + folder + 'index.html')
+    const articleHtml = html.match(/<article class="article">[\s\S]*?<\/article>/)?.[0] || ''
+    assert.ok(articleHtml, folder + ' missing article')
+
+    for (const [, src] of articleHtml.matchAll(/<img[^>]+src="([^"]+)"/g)) {
+      const resolved = new URL(src, 'https://example.com/' + folder).pathname.slice(1)
+      assert.ok(
+        existsSync('docs/' + resolved),
+        `${folder} broken image: ${src} -> docs/${resolved}`
+      )
+    }
+
+    for (const [, href] of html.matchAll(/<a[^>]+href="([^"]+)"/g)) {
+      if (href.startsWith('http') || href.startsWith('mailto:')) continue
+      const [pathPart, hashPart] = href.split('#')
+      if (!hashPart) continue
+      const targetFolder = pathPart
+        ? new URL(pathPart, 'https://example.com/' + folder).pathname.slice(1)
+        : folder
+      const targetFile = 'docs/' + targetFolder + 'index.html'
+      assert.ok(existsSync(targetFile), `${folder} missing target page for ${href}`)
+      const targetHtml = read(targetFile)
+      const decodedHash = decodeURIComponent(hashPart)
+      assert.ok(
+        targetHtml.includes(`id="${decodedHash}"`) || targetHtml.includes(`id="${hashPart}"`),
+        `${folder} broken anchor ${href} in ${targetFile}`
+      )
     }
   }
 })

@@ -2,6 +2,7 @@
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { format, resolveConfig } from 'prettier'
 import { hero } from './hero.mjs'
+import { extractHeadingIds, renderDocMarkdown } from './markdown.mjs'
 import { steps } from './steps.mjs'
 
 const fromRoot = (path) => new URL('../../' + path, import.meta.url)
@@ -332,9 +333,66 @@ for (const locale of locales) {
     )
   })
 
+  const refDocs = [
+    {
+      slug: 'faq',
+      nav: t('FAQ & Debugging', '常见问题', '常見問題'),
+      seoTitle: t('FAQ & Local Update Debugging', '常见问题与本地联调', '常見問題與本地聯調'),
+      lead: t(
+        'Answers on update behaviour, code signing, version gates, and a step-by-step local feed debugging guide.',
+        '关于更新行为、代码签名、版本门禁的常见问题解答，以及本机 HTTP 更新联调完整步骤。',
+        '關於更新行為、程式碼簽章、版本門禁的常見問題解答，以及本機 HTTP 更新聯調完整步驟。'
+      ),
+      next: 'configuration'
+    },
+    {
+      slug: 'configuration',
+      nav: t('Configuration', '配置指南', '設定指南'),
+      seoTitle: t(
+        'Configuration & Workflow Inputs',
+        '配置指南与工作流参数',
+        '設定指南與工作流程參數'
+      ),
+      lead: t(
+        'Complete reference for release-kit.config, multi-target recipes, reusable workflow inputs, and secrets.',
+        'release-kit.config 配置结构、多平台与构建号常见配方、可复用工作流输入与机密完整参考。',
+        'release-kit.config 設定結構、多平台與建置號常見配方、可重複使用工作流程輸入與機密完整參考。'
+      ),
+      next: 'how-it-works'
+    },
+    {
+      slug: 'how-it-works',
+      nav: t('How It Works', '工作原理', '工作原理'),
+      seoTitle: t('How It Works & Security Design', '工作原理与安全设计', '工作原理與安全設計'),
+      lead: t(
+        'End-to-end 5-stage release pipeline, output assets, signing key isolation, and security boundaries.',
+        '五阶段发布流水线、标准产物清单、私钥隔离机制及工程与安全边界说明。',
+        '五階段發布流水線、標準產物清單、私鑰隔離機制及工程與安全邊界說明。'
+      ),
+      next: 'api'
+    },
+    {
+      slug: 'api',
+      nav: t('API & CLI', 'API 与命令行', 'API 與命令列'),
+      seoTitle: t(
+        'Main Process API & CLI Reference',
+        '主进程 API 与命令行手册',
+        '主程序 API 與命令列手冊'
+      ),
+      lead: t(
+        'Main-process Sparkle integration, event lifecycle, erk CLI subcommands, and low-level trial helpers.',
+        '主进程 Sparkle 接入接口、事件生命周期、erk 命令行子命令及底层试用接口完整参考。',
+        '主程序 Sparkle 串接介面、事件生命週期、erk 命令列子指令及底層試用介面完整參考。'
+      ),
+      next: 'quickstart'
+    }
+  ]
+
   llms.push(
     '## ' + localeName,
     `- [${home}](${base})\n- [${quick}](${quickUrl})\n` +
+      refDocs.map((d) => '- ' + mdLink(d.nav, base + d.slug + '/')).join('\n') +
+      '\n' +
       topics.map((x) => '- ' + mdLink(x[lang].title, base + x.slug + '/guide.md')).join('\n')
   )
 
@@ -366,19 +424,12 @@ for (const locale of locales) {
       )
       .join('')
     const refSpecs = [
-      [
-        t('Project documentation', '项目文档', '專案文件'),
-        repo + '/blob/main/docs/' + docs + doc + '.md',
-        ' ↗'
-      ],
+      [t('Project documentation', '项目文档', '專案文件'), '../' + doc + '/', ''],
       [quick, '../quickstart/', ''],
       ['Markdown', 'guide.md', ' ↗']
     ]
     const mdRefSpecs = [
-      [
-        t('Project documentation', '项目文档', '專案文件'),
-        repo + '/blob/main/docs/' + docs + doc + '.md'
-      ],
+      [t('Project documentation', '项目文档', '專案文件'), base + doc + '/'],
       [quick, base + 'quickstart/']
     ]
     if (
@@ -501,6 +552,95 @@ for (const locale of locales) {
         mdLink('HTML', topicUrl)
       ].join('\n\n')
     )
+  }
+
+  // 4. Standalone reference documentation pages (faq, configuration, how-it-works, api)
+  const docLabel = t('Documentation', '项目文档', '專案文件')
+  const onThisPage = t('On this page', '本页目录', '本頁目錄')
+  const subDocsAssets = subRootRel + 'assets/'
+  const docSources = new Map()
+  const headingMap = new Map()
+  for (const d of refDocs) {
+    const md = readFileSync(fromRoot('docs/' + docs + d.slug + '.md'), 'utf8')
+    docSources.set(d.slug, md)
+    headingMap.set(d.slug, extractHeadingIds(md))
+  }
+  for (const d of refDocs) {
+    const docPath = d.slug + '/'
+    const docUrl = base + docPath
+    urls.push(docUrl)
+    const rendered = renderDocMarkdown(docSources.get(d.slug), {
+      docsAssets: subDocsAssets,
+      repo,
+      docSlug: d.slug,
+      headingMap,
+      snippet
+    })
+    const docSwitcher = refDocs
+      .map(
+        (item) =>
+          `<a href="../${item.slug}/"${item.slug === d.slug ? ' aria-current="page"' : ''}>${esc(item.nav)}</a>`
+      )
+      .join('')
+    const outlineLinks = rendered.outline
+      .map(({ id, text }) => `<a href="#${esc(id)}">${esc(text)}</a>`)
+      .join('')
+    const tocHtml = `<div class="toc-docs"><span class="kicker">${esc(docLabel)}</span><nav aria-label="${esc(docLabel)}">${docSwitcher}</nav></div><details class="toc-mobile" open><summary><span class="kicker">${esc(onThisPage)}</span>${icon('down')}</summary><nav class="toc-outline" aria-label="${esc(onThisPage)}">${outlineLinks}</nav></details>`
+    const nextTarget = refDocs.find((item) => item.slug === d.next)
+    const nextLink = nextTarget
+      ? more('../' + nextTarget.slug + '/', esc(nextTarget.nav))
+      : more('../quickstart/', esc(quick))
+
+    const graph = [
+      {
+        '@type': 'TechArticle',
+        '@id': `${docUrl}#article`,
+        headline: rendered.title,
+        description: d.lead,
+        inLanguage: lang,
+        url: docUrl,
+        image,
+        datePublished: UPDATED,
+        dateModified: UPDATED,
+        author: AUTHOR,
+        publisher: { '@type': 'Organization', name: 'Electron Release Kit', url: site },
+        about: {
+          '@type': 'SoftwareSourceCode',
+          '@id': `${site}#kit`,
+          name: 'Electron Release Kit',
+          alternateName: name,
+          codeRepository: repo,
+          sameAs: [npm]
+        }
+      },
+      {
+        '@type': 'BreadcrumbList',
+        itemListElement: [
+          { '@type': 'ListItem', position: 1, name: home, item: base },
+          { '@type': 'ListItem', position: 2, name: docLabel, item: `${base}faq/` },
+          { '@type': 'ListItem', position: 3, name: rendered.title, item: docUrl }
+        ]
+      }
+    ]
+    if (d.slug === 'faq' && rendered.faqItems.length) {
+      graph.push(faqSchema(docUrl, lang, rendered.faqItems))
+    }
+
+    mkdirSync(fromRoot(root + docPath), { recursive: true })
+    await writePage({
+      outputPath: root + docPath + 'index.html',
+      pagePath: docPath,
+      kind: 'reference',
+      title: `${d.seoTitle} | ${name}`,
+      description: d.lead,
+      canonical: docUrl,
+      ogType: 'article',
+      schema: { '@context': 'https://schema.org', '@graph': graph },
+      siteAssets: subSiteAssets,
+      homeRel: '../',
+      rootRel: subRootRel,
+      body: `<main class="wrap"><div class="crumb">${link('../', home)} / ${esc(docLabel)}</div><div class="doc"><aside class="toc">${tocHtml}</aside><article class="article"><h1>${esc(rendered.title)}</h1><p class="lead">${esc(d.lead)}</p>${rendered.bodyHtml}${nextLink}</article></div></main>`
+    })
   }
 
   function article(label, title, lead, toc, body) {

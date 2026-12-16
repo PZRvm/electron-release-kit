@@ -48,7 +48,7 @@ No. Since version 1.4.0, when targets has no macOS entry, leave both sparkle-pub
 
 Store the Base64-encoded p12/pfx and password in GitHub Secrets and pass them to the reusable workflow via secrets.macos-certificate / macos-certificate-password or windows-certificate / windows-certificate-password.
 
-- [Project documentation](https://github.com/PZRvm/electron-release-kit/blob/main/docs/en/configuration.md)
+- [Project documentation](https://pzrvm.github.io/electron-release-kit/configuration/)
 - [Quickstart](https://pzrvm.github.io/electron-release-kit/quickstart/)
 
 ## Related guide

@@ -554,6 +554,15 @@
 .quickstart .toc a:has(~ [aria-current]) .num {
   background: #edecff;
 }
+.reference .toc-docs a[aria-current] {
+  background: #edecff;
+  border-color: var(--accent);
+  font-weight: 600;
+}
+.reference .toc-outline a {
+  padding: 8px 12px;
+  font-size: 14px;
+}
 @media (max-width: 800px) {
   .quickstart .toc a:not(:last-child)::after {
     left: 25px;

@@ -49,7 +49,7 @@ npx erk prepare-release --print
 
 它发布的是你的应用。以示例应用 v1.0.1 为例，这次只发布 macOS 版，共有 8 个文件。两种架构各有一个首次安装用的 DMG、一个更新用的 ZIP 和一个 Sparkle 更新源，另有共享的发布说明 release-notes-v1.0.1.md 和校验清单 SHA256SUMS.txt。
 
-- [项目文档](https://github.com/PZRvm/electron-release-kit/blob/main/docs/how-it-works.md)
+- [项目文档](https://pzrvm.github.io/electron-release-kit/zh-CN/how-it-works/)
 - [快速接入](https://pzrvm.github.io/electron-release-kit/zh-CN/quickstart/)
 - [示例应用版本 v1.0.0](https://github.com/PZRvm/electron-release-kit-demo/releases/tag/v1.0.0)
 - [示例应用版本 v1.0.1](https://github.com/PZRvm/electron-release-kit-demo/releases/tag/v1.0.1)

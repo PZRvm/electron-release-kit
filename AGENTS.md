@@ -9,4 +9,6 @@
 
 面向使用者的文档有三种语言：`docs/`（简体中文）、`docs/en/`、`docs/zh-TW/`。行为有变化时三份要同步。
 
+官网（`docs/` 下的静态站点，由 `scripts/site/build.mjs` 构建）中所有面向使用者的文档和 FAQ 延伸阅读链接（如 `faq/`、`configuration/`、`how-it-works/`、`api/`）都必须生成站内独立网页并保持三语同步，不要把站内文档或 FAQ 链接直接指向 GitHub 上的 Markdown 文件；只有仓库源码、Demo 发布页、构建记录等真实外部入口指向 GitHub。
+
 发现这里的说明与仓库的实际情况不符，先向用户指出来，再按实际情况修正文档。

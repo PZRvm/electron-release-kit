@@ -24,12 +24,18 @@ const localeLinks = [...document.querySelectorAll('a[hreflang]')]
 const requested = new URLSearchParams(location.search).get('lang')
 const dest = localeLinks.find((a) => a.hreflang === requested)
 if (dest && requested !== lang) location.replace(dest.href + location.hash)
-const anchors = [...document.querySelectorAll('.quickstart .toc a')]
+const anchors = [...document.querySelectorAll('.quickstart .toc a, .reference .toc-outline a')]
+function targetFor(a) {
+  return document.getElementById(decodeURIComponent(a.hash.slice(1)))
+}
 function highlight() {
   const atEnd = window.scrollY + window.innerHeight >= document.documentElement.scrollHeight - 2
   const current = atEnd
     ? anchors.at(-1)
-    : anchors.findLast((a) => one(a.hash).getBoundingClientRect().top <= 155)
+    : anchors.findLast((a) => {
+        const el = targetFor(a)
+        return el && el.getBoundingClientRect().top <= 155
+      })
   const active = current || anchors[0]
   for (const a of anchors) {
     if (a === active) a.setAttribute('aria-current', 'step')
@@ -41,6 +47,15 @@ function highlight() {
 }
 highlight()
 if (anchors.length) window.addEventListener('scroll', highlight, { passive: true })
+const tocMobile = one('.toc-mobile')
+if (tocMobile && matchMedia('(max-width: 800px)').matches) tocMobile.open = false
+if (tocMobile) {
+  for (const a of tocMobile.querySelectorAll('a')) {
+    a.addEventListener('click', () => {
+      if (matchMedia('(max-width: 800px)').matches) tocMobile.open = false
+    })
+  }
+}
 languages.addEventListener('toggle', highlight)
 function reveal() {
   const el = document.getElementById(location.hash.slice(1))

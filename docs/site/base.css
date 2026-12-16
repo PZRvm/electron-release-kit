@@ -558,6 +558,41 @@ th {
     flex-direction: column-reverse;
     gap: 42px;
   }
+  .reference .toc-docs nav {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .reference .toc-docs a {
+    border-left: 0;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    padding: 7px 12px;
+  }
+  .toc-mobile summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    pointer-events: auto;
+    min-height: 44px;
+    padding: 8px 14px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    background: var(--surface);
+  }
+  .toc-mobile summary .kicker {
+    margin-bottom: 0;
+  }
+  .toc-mobile summary .icon {
+    display: block;
+    transition: transform 0.22s;
+  }
+  .toc-mobile[open] summary .icon {
+    transform: rotate(180deg);
+  }
+  .toc-outline {
+    margin-top: 10px;
+  }
   .toc {
     position: static;
     max-height: none;
@@ -615,6 +650,87 @@ th {
   }
 }
 
+.reference .article h1 {
+  font-size: clamp(32px, 3.6vw, 48px);
+}
+.reference .article h3 {
+  font-size: clamp(19px, 1.5vw, 22px);
+  font-weight: 650;
+  margin: 32px 0 12px;
+  color: var(--ink);
+  letter-spacing: -0.02em;
+  line-height: 1.45;
+}
+.reference .article h4 {
+  font-size: 17px;
+  font-weight: 620;
+  margin: 24px 0 10px;
+  color: var(--ink);
+}
+.reference .article ul,
+.reference .article ol {
+  padding-left: 1.4em;
+  margin: 14px 0;
+  color: var(--muted);
+}
+.reference .article li strong {
+  color: var(--ink);
+  font-weight: 620;
+}
+.reference .article ul ul,
+.reference .article ol ul {
+  margin: 8px 0;
+}
+.reference .article blockquote.note {
+  margin: 20px 0;
+}
+.reference .article blockquote.note p {
+  margin: 8px 0;
+}
+.reference .article blockquote.note p:first-child {
+  margin-top: 0;
+}
+.reference .article blockquote.note p:last-child {
+  margin-bottom: 0;
+}
+.doc-preamble {
+  margin-top: 24px;
+}
+.doc-figure {
+  margin: 24px 0;
+}
+.doc-figure img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  border-radius: var(--radius);
+  border: 1px solid var(--line);
+  background: white;
+}
+.doc-figure figcaption {
+  margin-top: 10px;
+  font-size: 14px;
+  color: var(--muted);
+}
+.toc-docs {
+  margin-bottom: 24px;
+  padding-bottom: 18px;
+  border-bottom: 1px solid var(--line);
+}
+@media (min-width: 801px) {
+  .toc-mobile summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    pointer-events: none;
+  }
+  .toc-mobile summary .kicker {
+    margin-bottom: 14px;
+  }
+  .toc-mobile summary .icon {
+    display: none;
+  }
+}
 .refs {
   display: flex;
   flex-wrap: wrap;
