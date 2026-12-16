@@ -91,22 +91,22 @@ Full TypeScript declarations live in [`src/main/index.d.ts`](../../src/main/inde
 
 ### `SparkleOptions`
 
-- `onEvent?: (event: SparkleEvent) => void` — Listener invoked for every update event (you can also subscribe later via `sparkle.on()`).
+- `onEvent?: (event: SparkleEvent) => void` — Listener invoked for every update event (you can also subscribe later via `sparkle.on()`). An exception thrown by a listener is logged (`console.error`, with stack); the remaining listeners still run.
 - `interactive?: boolean` — Headless mode (default `true`). When `false`, every Sparkle prompt is answered with “Install” automatically and no UI is shown; it is intended for the CI upgrade test and scripted rehearsals. Events are still emitted. Headless mode cannot answer OS authorization dialogs (they do not go through the user driver); when the app delays termination, the driver retries the quit request immediately, and an app that keeps blocking termination stalls the flow — upgrade rehearsals require apps that do not block quitting.
 - `bridgePath?: () => string` — Override path to `bridge.node` (defaults to `process.resourcesPath/sparkle/bridge.node`).
 - `load?: (bridgePath: string) => unknown` / `platform?: string` — Primarily for test injection.
 
 ### `Sparkle` Instance
 
-| Member                         | Type / Return | Description                                                                                                                                                                                                        |
-| ------------------------------ | ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `sparkle.available`            | `boolean`     | `true` when the native bridge is ready                                                                                                                                                                             |
-| `sparkle.reason`               | `string`      | Reason when unavailable: `unsupported-platform` (non-macOS), `bridge-missing` (unpackaged dev mode), `bridge-invalid` (incomplete exports), or `init-failed` (load/start failure); an empty string while available |
-| `sparkle.init(onEvent?)`       | `boolean`     | Initializes Sparkle manually; subsequent calls are no-ops                                                                                                                                                          |
-| `sparkle.checkForUpdates()`    | `boolean`     | Opens the standard Sparkle update UI. Ignored (returns `false`) if unavailable or an update cycle is already active                                                                                                |
-| `sparkle.canCheckForUpdates()` | `boolean`     | Returns `true` when Sparkle is ready to start a new check (useful for polling or disabling menu items)                                                                                                             |
-| `sparkle.on(type, listener)`   | `() => void`  | Subscribes to a specific event type and returns an unsubscribe function                                                                                                                                            |
-| `sparkle.dispose()`            | `void`        | Stops this instance from receiving events: after disposal neither `on` subscriptions nor `onEvent` fire; the already-started updater and other instances are unaffected. Calling it again has no effect            |
+| Member                         | Type / Return | Description                                                                                                                                                                                                                                     |
+| ------------------------------ | ------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `sparkle.available`            | `boolean`     | `true` when the native bridge is ready                                                                                                                                                                                                          |
+| `sparkle.reason`               | `string`      | Reason when unavailable: `unsupported-platform` (non-macOS), `bridge-missing` (unpackaged dev mode), `bridge-invalid` (incomplete exports), or `init-failed` (load/start failure); an empty string while available                              |
+| `sparkle.init(onEvent?)`       | `boolean`     | Initializes Sparkle manually; subsequent calls are no-ops                                                                                                                                                                                       |
+| `sparkle.checkForUpdates()`    | `boolean`     | Opens the standard Sparkle update UI. Ignored (returns `false`) if unavailable or an update cycle is already active                                                                                                                             |
+| `sparkle.canCheckForUpdates()` | `boolean`     | Returns `true` when Sparkle is ready to start a new check (useful for polling or disabling menu items)                                                                                                                                          |
+| `sparkle.on(type, listener)`   | `() => void`  | Subscribes to a specific event type and returns an unsubscribe function. An exception thrown by one listener is logged (`console.error`, with stack); the remaining listeners still run, and the update flow and other instances are unaffected |
+| `sparkle.dispose()`            | `void`        | Stops this instance from receiving events: after disposal neither `on` subscriptions nor `onEvent` fire; the already-started updater and other instances are unaffected. Calling it again has no effect                                         |
 
 > The native bridge only exports `init`, `checkForUpdates`, and `canCheckForUpdates`; UI, download, EdDSA verification, and app replacement are all handled by official `Sparkle.framework`.
 

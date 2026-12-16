@@ -54,11 +54,12 @@ test('readZipEntries：非 ZIP 文件与损坏的中央目录要报错', () => {
     bytes[bytes.length - 22] ^= 0xff // EOCD 签名破坏
     writeFileSync(file, bytes)
     throws(() => readZipEntries(file, () => true), /不是 ZIP 文件/)
-    // EOCD 里的中央目录偏移指向文件外：中央目录损坏
+    // EOCD 里的中央目录偏移指向文件外：读不满请求的字节数，按条目数据不完整拒绝（比之前的
+    // 笼统「中央目录损坏」更接近根因）。
     const bytes2 = readFileSync(good)
     bytes2.writeUInt32LE(bytes2.length + 100, bytes2.length - 6)
     writeFileSync(file, bytes2)
-    throws(() => readZipEntries(file, () => true), /中央目录损坏/)
+    throws(() => readZipEntries(file, () => true), /ZIP 条目数据不完整/)
   } finally {
     rmSync(dir, { recursive: true, force: true })
   }
@@ -153,6 +154,33 @@ test('readZipEntries：EOCD 字段带 zip64 标记（0xFFFFFFFF）时明确拒�
       writeFileSync(file, marked)
       throws(() => readZipEntries(file, () => true), /不支持 zip64/)
     }
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+// 05-B3：条目的 compressedSize 以「文件大小 - 数据段起点」为上界，读取不足请求字节数时明确报错。
+// 此前伪造放大的 compressedSize 会静默读出带垃圾的缓冲（极端值还会尝试 4 GiB 分配）。
+test('readZipEntries：伪造放大的 compressedSize 被拒绝，短读报条目数据不完整', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'erk-zip-entries-size-'))
+  try {
+    const zip = new AdmZip()
+    zip.addFile('a.txt', Buffer.from('hello'))
+    const good = join(dir, 'good.zip')
+    zip.writeZip(good)
+    // 中央目录条目（PK\x01\x02）里偏移 20 是 compressedSize：改成远超文件大小的值。
+    const bytes = readFileSync(good)
+    const central = bytes.indexOf(Buffer.from([0x50, 0x4b, 0x01, 0x02]))
+    ok(central > 0)
+    bytes.writeUInt32LE(10_000_000, central + 20)
+    const file = join(dir, 'huge-size.zip')
+    writeFileSync(file, bytes)
+    throws(() => readZipEntries(file, () => true), /ZIP 条目数据不完整/)
+    // 极端值 0xFFFFFFFF 同样拒绝，不再尝试 4 GiB 分配。
+    const extreme = readFileSync(good)
+    extreme.writeUInt32LE(0xffffffff, central + 20)
+    writeFileSync(file, extreme)
+    throws(() => readZipEntries(file, () => true), /ZIP 条目数据不完整/)
   } finally {
     rmSync(dir, { recursive: true, force: true })
   }

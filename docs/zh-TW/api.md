@@ -91,7 +91,7 @@ const { initSparkle } = require('electron-release-kit/main')
 
 ### `SparkleOptions`
 
-- `onEvent?: (event: SparkleEvent) => void`：監聽所有更新事件（也可以之後透過 `sparkle.on()` 訂閱）。
+- `onEvent?: (event: SparkleEvent) => void`：監聽所有更新事件（也可以之後透過 `sparkle.on()` 訂閱）。監聽器拋出的例外會被印出（`console.error`，含堆疊），其餘監聽器照常執行。
 - `interactive?: boolean`：無介面模式（預設 `true`）。為 `false` 時所有 Sparkle 詢問自動應答「安裝」，不發出任何 UI；供 CI 的升級測試與腳本化演練使用，事件照常發出。無介面模式應答不了作業系統彈出的授權對話框（它們不經使用者驅動）；應用延遲退出時驅動會立即重試退出請求，應用持續阻止退出則流程一直等待——升級演練要求應用不阻止退出。
 - `bridgePath?: () => string`：自訂橋檔案路徑（預設 `process.resourcesPath/sparkle/bridge.node`）。
 - `load?: (bridgePath: string) => unknown` / `platform?: string`：主要用於測試注入。
@@ -105,7 +105,7 @@ const { initSparkle } = require('electron-release-kit/main')
 | `sparkle.init(onEvent?)`       | `boolean`     | 手動啟動 Sparkle；重複呼叫無副作用                                                                                                                                          |
 | `sparkle.checkForUpdates()`    | `boolean`     | 彈出官方標準更新視窗。不可用或上一個會話尚未結束時忽略本次呼叫並回傳 `false`                                                                                                |
 | `sparkle.canCheckForUpdates()` | `boolean`     | 更新器是否已就緒且可發起新檢查（適合在程式化觸發前輪詢判斷，或控制選單置灰）                                                                                                |
-| `sparkle.on(type, listener)`   | `() => void`  | 依事件類型訂閱，回傳取消訂閱的函式                                                                                                                                          |
+| `sparkle.on(type, listener)`   | `() => void`  | 依事件類型訂閱，回傳取消訂閱的函式。某個監聽器拋出的例外會被印出（`console.error`，含堆疊），其餘監聽器照常執行，不影響更新流程與其他實例                                   |
 | `sparkle.dispose()`            | `void`        | 解除本實例的事件接收：之後 `on` 的訂閱與 `onEvent` 都不再收到事件；不影響已啟動的更新器與其他實例。重複呼叫無副作用                                                         |
 
 > 原生橋只匯出 `init`、`checkForUpdates`、`canCheckForUpdates` 三個底層函式，更新介面、下載、驗簽與替換重啟皆由官方 `Sparkle.framework` 完成。

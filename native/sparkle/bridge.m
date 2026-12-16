@@ -45,7 +45,8 @@ static void emit(NSString *type, NSDictionary *fields) {
     if (data != NULL && napi_create_string_utf8(eventEnv, (const char *)data.bytes, data.length, &argument) == napi_ok) {
       napi_get_undefined(eventEnv, &receiver);
       napi_call_function(eventEnv, receiver, callback, 1, &argument, NULL);
-      // 回调抛出的异常交给 JavaScript 的 uncaughtException，不在原生层吞掉。
+      // 回调抛出的异常不在原生层吞掉：隔离由包装层（src/main/index.cjs 的 dispatch）负责，
+      // 绕过包装层直接加载本桥的调用方走 napi_fatal_exception → uncaughtException。
       if (napi_is_exception_pending(eventEnv, &pending) == napi_ok && pending &&
           napi_get_and_clear_last_exception(eventEnv, &error) == napi_ok) {
         napi_fatal_exception(eventEnv, error);

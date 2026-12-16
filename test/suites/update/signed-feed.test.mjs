@@ -5,7 +5,12 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { test } from 'node:test'
 import { loadKitConfig } from '../../../src/lib/config/config.mjs'
-import { renderAppcast, validateAppcast } from '../../../src/lib/update/appcast.mjs'
+import {
+  parseAppcast,
+  renderAppcast,
+  validateAppcast,
+  validateAppcastText
+} from '../../../src/lib/update/appcast.mjs'
 import { makeKeys, signEd25519, tempDir, withKey, write } from '../../helpers.mjs'
 
 const repository = { owner: 'octo', repo: 'app' }
@@ -177,4 +182,47 @@ test('signedFeed 打开时，infoPlist 里的 SUVerifyUpdateBeforeExtraction 只
       .SUVerifyUpdateBeforeExtraction,
     false
   )
+})
+
+// 05-B1：渲染规则与校验规则要对称。signedFeed 关闭时规范格式里没有发布说明的签名属性，
+// 带着属性却能逐字重建通过的口子，会让被改过的属性原样流进下一次发布的 appcast。
+test('signedFeed 关闭时，带发布说明的签名属性判为格式不符（文本校验与条目解析同步）', () => {
+  const keys = makeKeys()
+  const bytes = randomBytes(2048)
+  const notesBytes = '# 说明\n- 一条\n'
+  const notesSignature = signEd25519(keys.privateKey, Buffer.from(notesBytes, 'utf8'))
+  const unsigned = {
+    baseName: 'demo-app',
+    productName: 'Demo App',
+    version: '1.2.3',
+    arch: 'arm64',
+    repository,
+    minimumSystemVersion: '13.0',
+    sparkle: { signedFeed: false }
+  }
+  const withNotes = renderAppcast({
+    ...unsigned,
+    length: bytes.length,
+    signature: signEd25519(keys.privateKey, bytes),
+    date: DATE,
+    notesSignature,
+    notesLength: Buffer.byteLength(notesBytes)
+  })
+  assert.throws(
+    () => withKey(keys.publicKey, () => validateAppcastText(withNotes, unsigned)),
+    /appcast 格式、版本或 URL 不符/
+  )
+  // 上一版 appcast 的条目解析同样拒绝：没有签名块的文本里不该有发布说明的签名属性。
+  assert.throws(() => parseAppcast(withNotes, 'arm64'), /不是 kit 的规范格式/)
+  // 对照：不带签名属性的文本与条目照常通过。
+  const plain = renderAppcast({
+    ...unsigned,
+    length: bytes.length,
+    signature: signEd25519(keys.privateKey, bytes),
+    date: DATE
+  })
+  withKey(keys.publicKey, () => validateAppcastText(plain, unsigned))
+  assert.deepEqual(parseAppcast(plain, 'arm64').items, [
+    plain.match(/^ {4}<item>[\s\S]*<\/item>$/m)[0]
+  ])
 })

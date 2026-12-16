@@ -7,6 +7,13 @@ const EOCD = 0x06054b50
 const CENTRAL = 0x02014b50
 const LOCAL = 0x04034b50
 
+/** 读满请求的字节数；返回值不足说明文件被截断或字段被伪造，报「ZIP 条目数据不完整」。 */
+function readExact(fd, buffer, length, position, name) {
+  const read = readSync(fd, buffer, 0, length, position)
+  if (read !== length) throw new Error(`ZIP 条目数据不完整：${name}`)
+  return read
+}
+
 /**
  * 读出 ZIP 里匹配的条目（同步）。
  * matcher 是条目名到布尔值的函数；返回 { name: Buffer }。只从磁盘读中央目录与这些条目的字节段。
@@ -42,7 +49,7 @@ export function readZipEntries(file, matcher) {
       throw new Error(`ZIP 中央目录损坏：中央目录大小 ${cdSize} 超过文件大小 ${size}`)
     }
     const central = Buffer.alloc(cdSize)
-    readSync(fd, central, 0, cdSize, cdOffset)
+    readExact(fd, central, cdSize, cdOffset, '中央目录')
     const entries = {}
     let offset = 0
     for (let i = 0; i < count; i++) {
@@ -59,14 +66,21 @@ export function readZipEntries(file, matcher) {
       if (!matcher(name)) continue
       // 本地文件头里的大小可能是 0（流式压缩时写在数据描述符里）：以中央目录的值为准。
       const local = Buffer.alloc(30)
-      readSync(fd, local, 0, 30, localOffset)
+      readExact(fd, local, 30, localOffset, name)
       if (local.readUInt32LE(0) !== LOCAL) throw new Error(`ZIP 本地文件头损坏：${name}`)
       // 数据段的起点按本地文件头自己的名字长度算（它和中央目录里的通常相同，但以它为准才符合规范）。
       const localNameLength = local.readUInt16LE(26)
       const localExtra = local.readUInt16LE(28)
       const dataStart = localOffset + 30 + localNameLength + localExtra
+      // 条目大小以「文件大小 - 数据段起点」为上界（与中央目录的封顶同一道防线）：
+      // 字段被伪造放大会静默读出带垃圾的缓冲，极端值还会尝试 4 GiB 的分配。
+      if (compressedSize > size - dataStart) {
+        throw new Error(
+          `ZIP 条目数据不完整：${name} 声明的大小 ${compressedSize} 超过文件剩余的 ${size - dataStart} 字节`
+        )
+      }
       const compressed = Buffer.alloc(compressedSize)
-      readSync(fd, compressed, 0, compressedSize, dataStart)
+      readExact(fd, compressed, compressedSize, dataStart, name)
       entries[name] = method === 0 ? compressed : inflateRawSync(compressed)
     }
     return entries
