@@ -23,7 +23,7 @@
   border-bottom-color: #eeeff8;
 }
 .hero {
-  --scene: clamp(624px, calc(100svh - 80px), 920px);
+  --scene: clamp(580px, calc(100svh - 140px), 760px);
   overflow: clip;
   background:
     radial-gradient(ellipse 47% 28% at 79% 24%, #dcdfffaa, transparent),
@@ -40,12 +40,14 @@
   position: relative;
   z-index: 1;
   min-width: 0;
-  min-height: var(--scene);
   display: flex;
   align-items: flex-start;
-  justify-content: center;
   flex-direction: column;
-  padding-block: 48px 106px;
+}
+.copy-area {
+  min-height: var(--scene);
+  justify-content: center;
+  padding-block: 48px 36px;
 }
 .version {
   display: inline-flex;
@@ -134,13 +136,13 @@
 }
 .art {
   position: sticky;
-  top: max(86px, calc((100svh - min(51vw, 597px)) / 2 + 12px));
+  top: min(200px, max(86px, calc((100svh - min(51vw, 597px)) / 2 + 12px)));
   grid-row: 1 / 3;
   grid-column: 2;
   width: 118%;
   align-self: start;
   margin-left: -5%;
-  margin-block: max(0px, calc((var(--scene) - min(51vw, 597px)) / 2 - 28px));
+  margin-block: max(0px, calc((var(--scene) - min(51vw, 597px)) / 2 - 20px)) 56px;
   pointer-events: none;
 }
 .stack-art {
@@ -154,7 +156,7 @@
 }
 .workflow {
   grid-column: 1;
-  padding-block: 72px;
+  padding-block: 64px clamp(112px, 16svh, 168px);
 }
 .workflow h2 {
   font-size: clamp(40px, 4.5vw, 67px);
@@ -486,6 +488,7 @@
     gap: 22px 10%;
     text-align: left;
     align-items: center;
+    padding-block: 48px 80px;
   }
   .workflow p,
   .workflow .platforms {
