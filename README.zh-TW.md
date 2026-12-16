@@ -113,8 +113,8 @@ npx erk keys generate --stdout
 
 指令會輸出一對金鑰。請打開你的 GitHub 儲存庫 **Settings → Secrets and variables → Actions**，分別填入對應分頁：
 
-- **Variables** 分頁 → 新增 `SPARKLE_PUBLIC_ED_KEY`（填入第 1 行**公鑰**，非機密）
-- **Secrets** 分頁 → 新增 `SPARKLE_PRIVATE_KEY`（填入第 2 行**私鑰**，嚴格保密）
+- **Variables** 分頁 → 新增 `SPARKLE_PUBLIC_ED_KEY`（填入**公鑰**標籤下方的值，非機密）
+- **Secrets** 分頁 → 新增 `SPARKLE_PRIVATE_KEY`（填入**私鑰**標籤下方的值，嚴格保密）
 
 ![GitHub Repository Variables 與 Secrets 設定位置](https://raw.githubusercontent.com/PZRvm/electron-release-kit/main/docs/assets/zh-TW/github-secrets-setup.png)
 

@@ -111,8 +111,8 @@ npx erk keys generate --stdout
 
 In your GitHub repository under **Settings → Secrets and variables → Actions**:
 
-- **Variables** tab → create `SPARKLE_PUBLIC_ED_KEY` with the **public key** (line 1, not a secret)
-- **Secrets** tab → create `SPARKLE_PRIVATE_KEY` with the **private key** (line 2, keep confidential)
+- **Variables** tab → create `SPARKLE_PUBLIC_ED_KEY` with the value below the **public key** label (non-secret)
+- **Secrets** tab → create `SPARKLE_PRIVATE_KEY` with the value below the **private key** label (keep confidential)
 
 ![GitHub Repository Variables and Secrets setup](https://raw.githubusercontent.com/PZRvm/electron-release-kit/main/docs/assets/en/github-secrets-setup.png)
 
