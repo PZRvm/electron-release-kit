@@ -10,6 +10,7 @@
 
 - [Home](https://pzrvm.github.io/electron-release-kit/)
 - [Quickstart](https://pzrvm.github.io/electron-release-kit/quickstart/)
+- [Docs](https://pzrvm.github.io/electron-release-kit/docs/)
 - [FAQ & Debugging](https://pzrvm.github.io/electron-release-kit/faq/)
 - [Configuration](https://pzrvm.github.io/electron-release-kit/configuration/)
 - [How It Works](https://pzrvm.github.io/electron-release-kit/how-it-works/)
@@ -27,6 +28,7 @@
 
 - [首页](https://pzrvm.github.io/electron-release-kit/zh-CN/)
 - [快速接入](https://pzrvm.github.io/electron-release-kit/zh-CN/quickstart/)
+- [文档](https://pzrvm.github.io/electron-release-kit/zh-CN/docs/)
 - [常见问题](https://pzrvm.github.io/electron-release-kit/zh-CN/faq/)
 - [配置指南](https://pzrvm.github.io/electron-release-kit/zh-CN/configuration/)
 - [工作原理](https://pzrvm.github.io/electron-release-kit/zh-CN/how-it-works/)
@@ -44,6 +46,7 @@
 
 - [首頁](https://pzrvm.github.io/electron-release-kit/zh-TW/)
 - [快速接入](https://pzrvm.github.io/electron-release-kit/zh-TW/quickstart/)
+- [文件](https://pzrvm.github.io/electron-release-kit/zh-TW/docs/)
 - [常見問題](https://pzrvm.github.io/electron-release-kit/zh-TW/faq/)
 - [設定指南](https://pzrvm.github.io/electron-release-kit/zh-TW/configuration/)
 - [工作原理](https://pzrvm.github.io/electron-release-kit/zh-TW/how-it-works/)

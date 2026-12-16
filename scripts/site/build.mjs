@@ -1,6 +1,7 @@
 // Run node scripts/site/build.mjs from the repository root after editing topics.json, faq.json, or steps.mjs.
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { format, resolveConfig } from 'prettier'
+import { buildDocsGuide } from './docs-guide.mjs'
 import { hero } from './hero.mjs'
 import { extractHeadingIds, renderDocMarkdown } from './markdown.mjs'
 import { steps } from './steps.mjs'
@@ -142,6 +143,7 @@ for (const locale of locales) {
 
   const workflow = t('Workflow', '发布流程', '發布流程')
   const quick = t('Quickstart', '快速接入', '快速接入')
+  const docsNav = t('Docs', '文档', '文件')
   const guides = t('Release guides', '发版指南', '發布指南')
   const faqLabel = t('Frequently asked questions', '常见问题', '常見問題')
   const home = t('Home', '首页', '首頁')
@@ -180,7 +182,7 @@ for (const locale of locales) {
     <p>${t('Start with a public GitHub repository, electron-builder 26.x and Node.js 20 or later. Run these commands in your app directory.', '准备公开的 GitHub 仓库、electron-builder 26.x 和 Node.js 20 或更高版本。在应用目录运行以下命令。', '準備公開的 GitHub 儲存庫、electron-builder 26.x 和 Node.js 20 或更新版本。在應用程式目錄執行以下指令。')}</p>
     ${snippet('npm install -D electron-release-kit\nnpx erk init')}
     <p>${t('If your main process runs without a bundler, omit <code>-D</code> to include the runtime in the packaged app.', '如果主进程代码未经打包器处理，请去掉 <code>-D</code>，确保安装包包含运行时依赖。', '若主程序未經打包工具處理，請移除 <code>-D</code>，確保安裝套件包含執行階段相依套件。')}</p>
-    ${more('quickstart/', t('Follow the five steps', '查看五步接入指南', '查看五步接入指南'))}</div>${cli}</section>`
+    <div class="start-links">${more('quickstart/', t('Follow the five steps', '查看五步接入指南', '查看五步接入指南'))}<a class="more more-muted" href="docs/">${t('Read full documentation', '查看完整文档', '查看完整文件')} ${icon('arrow')}</a></div></div>${cli}</section>`
   const catalog = `<section id="guides" class="guides home-section wrap"><h2>${guides}</h2><div class="guide-list">${guideLinks}</div></section>`
   const before = `<section id="faq" class="faq home-section wrap"><h2>${faqLabel}</h2>${faq(questions[lang])}</section>`
   const homeSchema = {
@@ -390,7 +392,7 @@ for (const locale of locales) {
 
   llms.push(
     '## ' + localeName,
-    `- [${home}](${base})\n- [${quick}](${quickUrl})\n` +
+    `- [${home}](${base})\n- [${quick}](${quickUrl})\n- [${docsNav}](${base}docs/)\n` +
       refDocs.map((d) => '- ' + mdLink(d.nav, base + d.slug + '/')).join('\n') +
       '\n' +
       topics.map((x) => '- ' + mdLink(x[lang].title, base + x.slug + '/guide.md')).join('\n')
@@ -554,10 +556,90 @@ for (const locale of locales) {
     )
   }
 
-  // 4. Standalone reference documentation pages (faq, configuration, how-it-works, api)
+  // 4. Standalone documentation pages (docs overview + faq, configuration, how-it-works, api)
   const docLabel = t('Documentation', '项目文档', '專案文件')
   const onThisPage = t('On this page', '本页目录', '本頁目錄')
   const subDocsAssets = subRootRel + 'assets/'
+  const docNavItems = [
+    { slug: 'docs', nav: t('Overview', '文档总览', '文件總覽') },
+    ...refDocs.map(({ slug, nav }) => ({ slug, nav }))
+  ]
+  const renderDocToc = (currentSlug, outline) => {
+    const docSwitcher = docNavItems
+      .map(
+        (item) =>
+          `<a href="../${item.slug}/"${item.slug === currentSlug ? ' aria-current="page"' : ''}>${esc(item.nav)}</a>`
+      )
+      .join('')
+    const outlineLinks = outline
+      .map(({ id, text }) => `<a href="#${esc(id)}">${esc(text)}</a>`)
+      .join('')
+    return `<div class="toc-docs"><span class="kicker">${esc(docLabel)}</span><nav aria-label="${esc(docLabel)}">${docSwitcher}</nav></div><details class="toc-mobile" open><summary><span class="kicker">${esc(onThisPage)}</span>${icon('down')}</summary><nav class="toc-outline" aria-label="${esc(onThisPage)}">${outlineLinks}</nav></details>`
+  }
+
+  const docsPath = 'docs/'
+  const docsUrl = base + docsPath
+  urls.push(docsUrl)
+  const docsGuide = buildDocsGuide({
+    t,
+    version,
+    esc,
+    icon,
+    snippet,
+    command,
+    link,
+    more,
+    docsAssets: subDocsAssets
+  })
+  const docsSchema = {
+    '@context': 'https://schema.org',
+    '@graph': [
+      {
+        '@type': 'TechArticle',
+        '@id': `${docsUrl}#article`,
+        headline: docsGuide.title,
+        description: docsGuide.lead,
+        inLanguage: lang,
+        url: docsUrl,
+        image,
+        datePublished: UPDATED,
+        dateModified: UPDATED,
+        author: AUTHOR,
+        publisher: { '@type': 'Organization', name: 'Electron Release Kit', url: site },
+        about: {
+          '@type': 'SoftwareSourceCode',
+          '@id': `${site}#kit`,
+          name: 'Electron Release Kit',
+          alternateName: name,
+          codeRepository: repo,
+          sameAs: [npm]
+        }
+      },
+      {
+        '@type': 'BreadcrumbList',
+        itemListElement: [
+          { '@type': 'ListItem', position: 1, name: home, item: base },
+          { '@type': 'ListItem', position: 2, name: docLabel, item: docsUrl }
+        ]
+      }
+    ]
+  }
+  mkdirSync(fromRoot(root + docsPath), { recursive: true })
+  await writePage({
+    outputPath: root + docsPath + 'index.html',
+    pagePath: docsPath,
+    kind: 'reference',
+    title: `${docsGuide.seoTitle} | ${name}`,
+    description: docsGuide.lead,
+    canonical: docsUrl,
+    ogType: 'article',
+    schema: docsSchema,
+    siteAssets: subSiteAssets,
+    homeRel: '../',
+    rootRel: subRootRel,
+    body: `<main class="wrap"><div class="crumb">${link('../', home)} / ${esc(docLabel)}</div><div class="doc"><aside class="toc">${renderDocToc('docs', docsGuide.outline)}</aside><article class="article"><h1>${esc(docsGuide.title)}</h1><p class="lead">${esc(docsGuide.lead)}</p>${docsGuide.bodyHtml}</article></div></main>`
+  })
+
   const docSources = new Map()
   const headingMap = new Map()
   for (const d of refDocs) {
@@ -576,16 +658,7 @@ for (const locale of locales) {
       headingMap,
       snippet
     })
-    const docSwitcher = refDocs
-      .map(
-        (item) =>
-          `<a href="../${item.slug}/"${item.slug === d.slug ? ' aria-current="page"' : ''}>${esc(item.nav)}</a>`
-      )
-      .join('')
-    const outlineLinks = rendered.outline
-      .map(({ id, text }) => `<a href="#${esc(id)}">${esc(text)}</a>`)
-      .join('')
-    const tocHtml = `<div class="toc-docs"><span class="kicker">${esc(docLabel)}</span><nav aria-label="${esc(docLabel)}">${docSwitcher}</nav></div><details class="toc-mobile" open><summary><span class="kicker">${esc(onThisPage)}</span>${icon('down')}</summary><nav class="toc-outline" aria-label="${esc(onThisPage)}">${outlineLinks}</nav></details>`
+    const tocHtml = renderDocToc(d.slug, rendered.outline)
     const nextTarget = refDocs.find((item) => item.slug === d.next)
     const nextLink = nextTarget
       ? more('../' + nextTarget.slug + '/', esc(nextTarget.nav))
@@ -617,7 +690,7 @@ for (const locale of locales) {
         '@type': 'BreadcrumbList',
         itemListElement: [
           { '@type': 'ListItem', position: 1, name: home, item: base },
-          { '@type': 'ListItem', position: 2, name: docLabel, item: `${base}faq/` },
+          { '@type': 'ListItem', position: 2, name: docLabel, item: docsUrl },
           { '@type': 'ListItem', position: 3, name: rendered.title, item: docUrl }
         ]
       }
@@ -639,7 +712,7 @@ for (const locale of locales) {
       siteAssets: subSiteAssets,
       homeRel: '../',
       rootRel: subRootRel,
-      body: `<main class="wrap"><div class="crumb">${link('../', home)} / ${esc(docLabel)}</div><div class="doc"><aside class="toc">${tocHtml}</aside><article class="article"><h1>${esc(rendered.title)}</h1><p class="lead">${esc(d.lead)}</p>${rendered.bodyHtml}${nextLink}</article></div></main>`
+      body: `<main class="wrap"><div class="crumb">${link('../', home)} / ${link('../docs/', esc(docLabel))}</div><div class="doc"><aside class="toc">${tocHtml}</aside><article class="article"><h1>${esc(rendered.title)}</h1><p class="lead">${esc(d.lead)}</p>${rendered.bodyHtml}${nextLink}</article></div></main>`
     })
   }
 
@@ -662,7 +735,9 @@ for (const locale of locales) {
     rootRel,
     body
   }) {
-    const nav = `${link(homeRel + '#workflow', workflow)}<a href="${homeRel}quickstart/"${kind === 'quickstart' ? ' aria-current="page"' : ''}>${quick}</a>${link(homeRel + '#guides', guides)}${link(homeRel + '#faq', t('FAQ', '常见问题', '常見問題'))}`
+    const docsAttr =
+      pagePath === 'docs/' ? ' aria-current="page"' : kind === 'reference' ? ' class="active"' : ''
+    const nav = `${link(homeRel + '#workflow', workflow)}<a href="${homeRel}quickstart/"${kind === 'quickstart' ? ' aria-current="page"' : ''}>${quick}</a><a href="${homeRel}docs/"${docsAttr}>${docsNav}</a>${link(homeRel + '#guides', guides)}${link(homeRel + '#faq', t('FAQ', '常见问题', '常見問題'))}`
     const langs = locales
       .map(
         (l) =>
@@ -697,7 +772,7 @@ for (const locale of locales) {
       <button class="hamburger" aria-controls="mobile" aria-expanded="false" aria-label="${t('Menu', '菜单', '選單')}">${icon('menu')}</button></div>
       <nav class="nav-mobile" id="mobile" hidden>${nav}</nav></div></header>
       ${body}
-      <footer class="footer wrap"><div><strong>Electron Release Kit</strong> · <a href="${npm}">${name}</a> · MIT</div><nav>${link(homeRel + 'quickstart/', quick)}${link(npm, 'npm ↗')}${link(demo, 'Demo ↗')}${link(repo, 'GitHub ↗')}</nav></footer>
+      <footer class="footer wrap"><div><strong>Electron Release Kit</strong> · <a href="${npm}">${name}</a> · MIT</div><nav>${link(homeRel + 'quickstart/', quick)}${link(homeRel + 'docs/', docsNav)}${link(npm, 'npm ↗')}${link(demo, 'Demo ↗')}${link(repo, 'GitHub ↗')}</nav></footer>
     </body></html>`
     await writeFormatted(outputPath, html)
   }

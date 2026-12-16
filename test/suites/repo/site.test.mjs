@@ -7,7 +7,7 @@ const { homepage, name, version } = JSON.parse(read('package.json'))
 const topics = JSON.parse(read('scripts/site/topics.json'))
 const homeFolders = ['', 'zh-CN/', 'zh-TW/']
 const quickstartFolders = homeFolders.map((base) => base + 'quickstart/')
-const docSlugs = ['faq', 'configuration', 'how-it-works', 'api']
+const docSlugs = ['docs', 'faq', 'configuration', 'how-it-works', 'api']
 const docFolders = homeFolders.flatMap((base) => docSlugs.map((slug) => base + slug + '/'))
 const topicFolders = homeFolders.flatMap((base) => topics.map(({ slug }) => base + slug + '/'))
 const folders = [...homeFolders, ...quickstartFolders, ...docFolders, ...topicFolders]
@@ -108,12 +108,19 @@ test('官网静态页面的包名、规范地址和结构化数据与 npm 元数
 test('官网 FAQ 与文档链接指向站内独立网页而非 GitHub Markdown，且站内锚点与图片有效', () => {
   for (const base of homeFolders) {
     const homeHtml = read('docs/' + base + 'index.html')
+    assert.ok(
+      !homeHtml.includes('github.com/PZRvm/electron-release-kit/blob/main/docs/'),
+      base + ' must link to intra-site pages instead of GitHub docs'
+    )
+    const headerNav = homeHtml.match(/<nav class="nav">[\s\S]*?<\/nav>/)?.[0] || ''
+    assert.ok(headerNav.includes('href="./docs/"'), `${base} header nav missing ./docs/`)
+    const startSection = homeHtml.match(/<section class="start[\s\S]*?<\/section>/)?.[0] || ''
+    assert.ok(startSection.includes('href="quickstart/"'), `${base} #start missing quickstart/`)
+    assert.ok(startSection.includes('href="docs/"'), `${base} #start missing docs/`)
+    const footerNav = homeHtml.match(/<footer[\s\S]*?<\/footer>/)?.[0] || ''
+    assert.ok(footerNav.includes('href="./docs/"'), `${base} footer missing ./docs/`)
     const faqSection = homeHtml.match(/<section id="faq"[\s\S]*?<\/section>/)?.[0] || ''
     assert.ok(faqSection, base + ' missing #faq section')
-    assert.ok(
-      !faqSection.includes('github.com/PZRvm/electron-release-kit/blob/main/docs/'),
-      base + ' #faq must link to intra-site pages instead of GitHub docs'
-    )
     for (const slug of ['faq/', 'configuration/', 'how-it-works/']) {
       assert.ok(faqSection.includes(`href="${slug}"`), `${base} #faq missing ${slug}`)
     }
@@ -129,10 +136,15 @@ test('官网 FAQ 与文档链接指向站内独立网页而非 GitHub Markdown�
   }
 
   for (const folder of docFolders) {
-    const base = homeFolders.find((b) => (b ? folder.startsWith(b) : !folder.startsWith('zh-')))
     const html = read('docs/' + folder + 'index.html')
     const articleHtml = html.match(/<article class="article">[\s\S]*?<\/article>/)?.[0] || ''
     assert.ok(articleHtml, folder + ' missing article')
+    assert.ok(
+      !html.includes('github.com/PZRvm/electron-release-kit/blob/main/docs/'),
+      folder + ' must not link directly to GitHub Markdown docs'
+    )
+    const tocDocs = html.match(/<div class="toc-docs">[\s\S]*?<\/div>/)?.[0] || ''
+    assert.ok(tocDocs.includes('href="../docs/"'), `${folder} .toc-docs missing ../docs/`)
 
     for (const [, src] of articleHtml.matchAll(/<img[^>]+src="([^"]+)"/g)) {
       const resolved = new URL(src, 'https://example.com/' + folder).pathname.slice(1)
@@ -145,12 +157,14 @@ test('官网 FAQ 与文档链接指向站内独立网页而非 GitHub Markdown�
     for (const [, href] of html.matchAll(/<a[^>]+href="([^"]+)"/g)) {
       if (href.startsWith('http') || href.startsWith('mailto:')) continue
       const [pathPart, hashPart] = href.split('#')
-      if (!hashPart) continue
       const targetFolder = pathPart
         ? new URL(pathPart, 'https://example.com/' + folder).pathname.slice(1)
         : folder
-      const targetFile = 'docs/' + targetFolder + 'index.html'
+      const targetFile = targetFolder.endsWith('.md')
+        ? 'docs/' + targetFolder
+        : 'docs/' + targetFolder + 'index.html'
       assert.ok(existsSync(targetFile), `${folder} missing target page for ${href}`)
+      if (!hashPart) continue
       const targetHtml = read(targetFile)
       const decodedHash = decodeURIComponent(hashPart)
       assert.ok(

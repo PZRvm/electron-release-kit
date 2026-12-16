@@ -1,0 +1,1096 @@
+<!doctype html>
+<html lang="zh-TW">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>完整使用文件與框架指南 | electron-release-kit</title>
+    <meta
+      name="description"
+      content="全面掌握 Electron Release Kit：框架分工、五階段 GitHub Actions 發布流水線、主程序 Sparkle 串接、多目標設定與常用 CLI 指令。"
+    />
+    <link rel="canonical" href="https://pzrvm.github.io/electron-release-kit/zh-TW/docs/" />
+    <link rel="alternate" hreflang="en" href="https://pzrvm.github.io/electron-release-kit/docs/" />
+    <link
+      rel="alternate"
+      hreflang="zh-CN"
+      href="https://pzrvm.github.io/electron-release-kit/zh-CN/docs/"
+    />
+    <link
+      rel="alternate"
+      hreflang="zh-TW"
+      href="https://pzrvm.github.io/electron-release-kit/zh-TW/docs/"
+    />
+    <link
+      rel="alternate"
+      hreflang="x-default"
+      href="https://pzrvm.github.io/electron-release-kit/docs/"
+    />
+    <meta property="og:title" content="完整使用文件與框架指南 | electron-release-kit" />
+    <meta property="og:type" content="article" />
+    <meta property="og:site_name" content="Electron Release Kit" />
+    <meta property="og:url" content="https://pzrvm.github.io/electron-release-kit/zh-TW/docs/" />
+    <meta property="og:locale" content="zh_TW" />
+    <meta
+      property="og:description"
+      content="全面掌握 Electron Release Kit：框架分工、五階段 GitHub Actions 發布流水線、主程序 Sparkle 串接、多目標設定與常用 CLI 指令。"
+    />
+    <meta
+      property="og:image"
+      content="https://pzrvm.github.io/electron-release-kit/site/share-zh-TW.png"
+    />
+    <meta property="og:image:alt" content="Electron Release Kit · macOS / Windows / Linux" />
+    <meta property="og:image:width" content="1280" />
+    <meta property="og:image:height" content="640" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="icon" href="../../site/stack.svg" />
+    <link rel="stylesheet" href="../../site/base.css" />
+    <link rel="stylesheet" href="../../site/theme.css" />
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@graph": [
+          {
+            "@type": "TechArticle",
+            "@id": "https://pzrvm.github.io/electron-release-kit/zh-TW/docs/#article",
+            "headline": "使用文件與框架指南",
+            "description": "全面掌握 Electron Release Kit：框架分工、五階段 GitHub Actions 發布流水線、主程序 Sparkle 串接、多目標設定與常用 CLI 指令。",
+            "inLanguage": "zh-TW",
+            "url": "https://pzrvm.github.io/electron-release-kit/zh-TW/docs/",
+            "image": "https://pzrvm.github.io/electron-release-kit/site/share-zh-TW.png",
+            "datePublished": "2026-12-16",
+            "dateModified": "2026-12-16",
+            "author": {
+              "@type": "Person",
+              "name": "Zerui Pang",
+              "url": "https://github.com/PZRvm"
+            },
+            "publisher": {
+              "@type": "Organization",
+              "name": "Electron Release Kit",
+              "url": "https://pzrvm.github.io/electron-release-kit/"
+            },
+            "about": {
+              "@type": "SoftwareSourceCode",
+              "@id": "https://pzrvm.github.io/electron-release-kit/#kit",
+              "name": "Electron Release Kit",
+              "alternateName": "electron-release-kit",
+              "codeRepository": "https://github.com/PZRvm/electron-release-kit",
+              "sameAs": ["https://www.npmjs.com/package/electron-release-kit"]
+            }
+          },
+          {
+            "@type": "BreadcrumbList",
+            "itemListElement": [
+              {
+                "@type": "ListItem",
+                "position": 1,
+                "name": "首頁",
+                "item": "https://pzrvm.github.io/electron-release-kit/zh-TW/"
+              },
+              {
+                "@type": "ListItem",
+                "position": 2,
+                "name": "專案文件",
+                "item": "https://pzrvm.github.io/electron-release-kit/zh-TW/docs/"
+              }
+            ]
+          }
+        ]
+      }
+    </script>
+    <script defer src="../../site/ui.js"></script>
+  </head>
+  <body class="reference">
+    <header class="site-header">
+      <div class="bar wrap">
+        <a class="brand" href="../"
+          ><img src="../../site/stack.svg" width="44" height="40" alt="" />Electron Release Kit</a
+        >
+        <nav class="nav">
+          <a href="../#workflow">發布流程</a><a href="../quickstart/">快速接入</a
+          ><a href="../docs/" aria-current="page">文件</a><a href="../#guides">發布指南</a
+          ><a href="../#faq">常見問題</a>
+        </nav>
+        <div class="utilities">
+          <details class="languages">
+            <summary aria-label="語言">
+              <svg
+                aria-hidden="true"
+                class="icon"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                stroke-width="1.8"
+              >
+                <circle cx="12" cy="12" r="10" />
+                <path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20" />
+                <path d="M2 12h20" /></svg
+              ><span>繁體中文</span
+              ><svg
+                aria-hidden="true"
+                class="icon"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                stroke-width="1.8"
+              >
+                <path d="m6 9 6 6 6-6" />
+              </svg>
+            </summary>
+            <div>
+              <a hreflang="en" lang="en" href="../../docs/">English</a
+              ><a hreflang="zh-CN" lang="zh-CN" href="../../zh-CN/docs/">简体中文</a
+              ><a hreflang="zh-TW" lang="zh-TW" href="../../zh-TW/docs/" aria-current="page"
+                >繁體中文</a
+              >
+            </div>
+          </details>
+          <a class="git" aria-label="GitHub" href="https://github.com/PZRvm/electron-release-kit"
+            ><svg aria-hidden="true" class="icon" viewBox="0 0 24 24" fill="currentColor">
+              <path
+                d="M12 .297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729 1.205.084 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.998.108-.776.417-1.305.76-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.31.465-2.38 1.235-3.22-.135-.303-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23.96-.267 1.98-.399 3-.405 1.02.006 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23.645 1.653.24 2.873.12 3.176.765.84 1.23 1.91 1.23 3.22 0 4.61-2.805 5.625-5.475 5.92.42.36.81 1.096.81 2.22 0 1.606-.015 2.896-.015 3.286 0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12"
+              /></svg
+          ></a>
+          <button class="hamburger" aria-controls="mobile" aria-expanded="false" aria-label="選單">
+            <svg
+              aria-hidden="true"
+              class="icon"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              stroke-width="1.8"
+            >
+              <path d="M4 5h16" />
+              <path d="M4 12h16" />
+              <path d="M4 19h16" />
+            </svg>
+          </button>
+        </div>
+        <nav class="nav-mobile" id="mobile" hidden>
+          <a href="../#workflow">發布流程</a><a href="../quickstart/">快速接入</a
+          ><a href="../docs/" aria-current="page">文件</a><a href="../#guides">發布指南</a
+          ><a href="../#faq">常見問題</a>
+        </nav>
+      </div>
+    </header>
+    <main class="wrap">
+      <div class="crumb"><a href="../">首頁</a> / 專案文件</div>
+      <div class="doc">
+        <aside class="toc">
+          <div class="toc-docs">
+            <span class="kicker">專案文件</span>
+            <nav aria-label="專案文件">
+              <a href="../docs/" aria-current="page">文件總覽</a><a href="../faq/">常見問題</a
+              ><a href="../configuration/">設定指南</a><a href="../how-it-works/">工作原理</a
+              ><a href="../api/">API 與命令列</a>
+            </nav>
+          </div>
+          <details class="toc-mobile" open>
+            <summary>
+              <span class="kicker">本頁目錄</span
+              ><svg
+                aria-hidden="true"
+                class="icon"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                stroke-width="1.8"
+              >
+                <path d="m6 9 6 6 6-6" />
+              </svg>
+            </summary>
+            <nav class="toc-outline" aria-label="本頁目錄">
+              <a href="#overview">框架總覽與分工邊界</a><a href="#workflow">端到端發布流程</a
+              ><a href="#integration">三端應用程式更新串接</a
+              ><a href="#configuration">設定與常見場景</a><a href="#cli">常用 CLI 指令與本地驗證</a
+              ><a href="#guides">專題指南與下一步</a>
+            </nav>
+          </details>
+        </aside>
+        <article class="article">
+          <h1>使用文件與框架指南</h1>
+          <p class="lead">
+            全面掌握 Electron Release Kit：框架分工、五階段 GitHub Actions 發布流水線、主程序
+            Sparkle 串接、多目標設定與常用 CLI 指令。
+          </p>
+          <nav class="docs-index" aria-label="文件目錄索引">
+            <a class="docs-index-item" href="../quickstart/"
+              ><span class="docs-index-head"
+                ><span class="docs-index-title">快速接入</span
+                ><svg
+                  aria-hidden="true"
+                  class="icon"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  stroke-width="1.8"
+                >
+                  <path d="M5 12h14" />
+                  <path d="m12 5 7 7-7 7" /></svg></span
+              ><span class="docs-index-desc"
+                >從安裝相依套件到完成首個 GitHub Release 的五步接入清單。</span
+              ></a
+            ><a class="docs-index-item" href="../configuration/"
+              ><span class="docs-index-head"
+                ><span class="docs-index-title">設定指南</span
+                ><svg
+                  aria-hidden="true"
+                  class="icon"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  stroke-width="1.8"
+                >
+                  <path d="M5 12h14" />
+                  <path d="m12 5 7 7-7 7" /></svg></span
+              ><span class="docs-index-desc"
+                >release-kit.config 完整結構、6 個建置目標、工作流程輸入與機密參考。</span
+              ></a
+            ><a class="docs-index-item" href="../api/"
+              ><span class="docs-index-head"
+                ><span class="docs-index-title">API 與命令列</span
+                ><svg
+                  aria-hidden="true"
+                  class="icon"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  stroke-width="1.8"
+                >
+                  <path d="M5 12h14" />
+                  <path d="m12 5 7 7-7 7" /></svg></span
+              ><span class="docs-index-desc"
+                >主程序 Sparkle 介面、事件生命週期、erk 子指令與本地試用助手。</span
+              ></a
+            ><a class="docs-index-item" href="../how-it-works/"
+              ><span class="docs-index-head"
+                ><span class="docs-index-title">工作原理</span
+                ><svg
+                  aria-hidden="true"
+                  class="icon"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  stroke-width="1.8"
+                >
+                  <path d="M5 12h14" />
+                  <path d="m12 5 7 7-7 7" /></svg></span
+              ><span class="docs-index-desc"
+                >五階段發布流水線、標準產物清單、私鑰隔離與工程安全邊界。</span
+              ></a
+            ><a class="docs-index-item" href="../faq/"
+              ><span class="docs-index-head"
+                ><span class="docs-index-title">常見問題</span
+                ><svg
+                  aria-hidden="true"
+                  class="icon"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  stroke-width="1.8"
+                >
+                  <path d="M5 12h14" />
+                  <path d="m12 5 7 7-7 7" /></svg></span
+              ><span class="docs-index-desc"
+                >更新體驗、簽章設定、版本門禁排錯與本機 HTTP 更新聯調步驟。</span
+              ></a
+            ><a class="docs-index-item" href="../#guides"
+              ><span class="docs-index-head"
+                ><span class="docs-index-title">發布指南</span
+                ><svg
+                  aria-hidden="true"
+                  class="icon"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  stroke-width="1.8"
+                >
+                  <path d="M5 12h14" />
+                  <path d="m12 5 7 7-7 7" /></svg></span
+              ><span class="docs-index-desc"
+                >八篇專題指南，詳解 Sparkle、electron-updater 選型與多架構打包。</span
+              ></a
+            >
+          </nav>
+          <section id="overview">
+            <h2>框架總覽與分工邊界</h2>
+            <p>
+              Electron Release Kit 建立在現有的
+              <code>electron-builder</code>
+              專案之上，負責多端發布驗證與自動更新鏈路，無須重寫原有的建置或打包設定。
+            </p>
+            <div class="table-wrap" tabindex="0">
+              <table>
+                <thead>
+                  <tr>
+                    <th>職責劃分</th>
+                    <th>專案保留不變的部分</th>
+                    <th>由套件自動接管的部分</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td><strong>應用程式打包</strong></td>
+                    <td>
+                      保留原有的
+                      <code>electron-builder</code> 設定（<code>electron-builder.yml</code>、<code
+                        >package.json</code
+                      >
+                      的 <code>build</code> 欄位、<code>extends</code>、JSON5/TOML/TS）、既有
+                      <code>afterPack</code> 鉤子與 <code>.npmrc</code> 鏡像設定。
+                    </td>
+                    <td>
+                      <code>erk build</code> 自動產生暫存發布設定：先串接你的
+                      <code>afterPack</code> 鉤子，在 macOS 嵌入 <code>Sparkle.framework</code> 與
+                      N-API v8 原生橋，無憑證時啟用 ad-hoc 簽章，並統一安裝檔檔名範本。
+                    </td>
+                  </tr>
+                  <tr>
+                    <td><strong>發布流水線</strong></td>
+                    <td>
+                      儲存庫內僅維護一份精簡的
+                      <code>.github/workflows/release.yml</code>
+                      入口，宣告發布分支、建置指令與選用機密。
+                    </td>
+                    <td>
+                      可重複使用工作流程
+                      <code>release.yml@v1.7.1</code>
+                      自動執行五階段流水線：秒級版本門禁、多目標平行打包、macOS
+                      收尾驗簽、跨平台彙總驗證與原子發布。
+                    </td>
+                  </tr>
+                  <tr>
+                    <td><strong>應用程式更新</strong></td>
+                    <td>
+                      Windows 與 Linux 繼續沿用既有的 <code>electron-updater</code> 邏輯；macOS
+                      主程序僅需幾行程式碼呼叫 <code>initSparkle()</code>。
+                    </td>
+                    <td>
+                      零執行期相依的 <code>electron-release-kit/main</code>（同時支援 ESM 與
+                      CJS）對接官方 <code>Sparkle.framework</code>；CI 自動簽發並驗證
+                      <code>appcast-*.xml</code>、<code>latest.yml</code> 與
+                      <code>latest-linux*.yml</code> 更新清單。
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+            <h3>前置條件與相依支援矩陣</h3>
+            <p>
+              自動更新來源指向 GitHub Releases
+              公開下載位址（<code>…/releases/latest/download/&lt;file&gt;</code>），因此目標儲存庫必須為<strong>公開儲存庫</strong>，<code
+                >erk collect</code
+              >
+              會明確拒絕私有儲存庫。<code>erk build</code> 啟動時會核對主要相依版本：
+            </p>
+            <div class="table-wrap" tabindex="0">
+              <table>
+                <thead>
+                  <tr>
+                    <th>相依項目</th>
+                    <th>支援範圍</th>
+                    <th>說明</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td>Node.js</td>
+                    <td>≥ 20</td>
+                    <td>已在 22（CI）與 26 驗證；版本門禁僅相依 Node 內建模組。</td>
+                  </tr>
+                  <tr>
+                    <td><code>electron-builder</code></td>
+                    <td>26.x</td>
+                    <td>已在 26.18.0 驗證；其他大版本的更新清單格式可能存在差異。</td>
+                  </tr>
+                  <tr>
+                    <td>Electron</td>
+                    <td>33 – 45</td>
+                    <td>
+                      已在 33、45（原生橋載入冒煙）與 45.3.0（全流程）驗證；N-API v8 原生橋與
+                      Electron 版本解耦。
+                    </td>
+                  </tr>
+                  <tr>
+                    <td><code>electron-updater</code></td>
+                    <td>發布 <code>win-arm64</code> 時 ≥ 6.6.4</td>
+                    <td>
+                      更早版本在 ARM64 裝置上會誤裝 x64 安裝套件；低於 6.6.4 時
+                      <code>erk build --win --arm64</code> 會直接報錯。
+                    </td>
+                  </tr>
+                  <tr>
+                    <td>Sparkle</td>
+                    <td>2.10.1（釘死）</td>
+                    <td>
+                      版本與 SHA-256 釘死在 <code>sdk/sparkle.json</code>；預設最低 macOS 系統版本為
+                      13.0。
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+            <figure class="doc-figure">
+              <img
+                width="1280"
+                height="762"
+                loading="lazy"
+                src="../../assets/zh-TW/architecture-overview.png"
+                alt="Electron Release Kit 全鏈路架構圖"
+              />
+              <figcaption>Electron Release Kit 全鏈路架構圖</figcaption>
+            </figure>
+          </section>
+          <section id="workflow">
+            <h2>端到端發布流程</h2>
+            <p>從首次接入到向使用者推送經過驗證的自動更新，每次發布都遵循同一條可重複的鏈路：</p>
+            <ol class="docs-flow">
+              <li>
+                <strong>產生發布工作流程</strong>——在儲存庫根目錄執行
+                <code>npx erk init</code>，寫出指向 <code>@v1.7.1</code> 的
+                <code>.github/workflows/release.yml</code>，並確認發布分支（<code>main</code>）與
+                <code>build-command</code>（<code>npm run build</code>）。
+              </li>
+              <li>
+                <strong>設定 Sparkle EdDSA 金鑰</strong>——包含 macOS 目標時，在本機私有終端機執行
+                <code>npx erk keys generate --stdout</code>。將公鑰存入儲存庫
+                <strong>Variables</strong>（<code>SPARKLE_PUBLIC_ED_KEY</code>），私鑰存入
+                <strong>Secrets</strong>（<code>SPARKLE_PRIVATE_KEY</code>）；只發 Windows / Linux
+                時兩項留空。
+              </li>
+              <li>
+                <strong>串接應用程式更新</strong>——在 macOS 主程序的
+                <code>app.whenReady()</code> 後呼叫 <code>initSparkle()</code>，Windows 與 Linux
+                保留 <code>electron-updater</code>。
+              </li>
+              <li>
+                <strong>準備版本號與發行說明</strong>——在應用程式
+                <code>package.json</code> 所在目錄執行
+                <code>npx erk prepare-release</code>，同步更新穩定版本號 <code>X.Y.Z</code> 與 npm
+                鎖定檔，並建立或驗證 <code>changelogs/**/release-notes-v&lt;version&gt;.md</code>。
+              </li>
+              <li>
+                <strong>合併同儲存庫 PR</strong>——從同一儲存庫的分支向發布分支合併 PR（自動攔截 fork
+                PR；若目前版本 tag 已公開且僅修改文件，將自動跳過打包與發布）。
+              </li>
+            </ol>
+            <h3>五階段 CI 發布流水線</h3>
+            <div class="table-wrap" tabindex="0">
+              <table>
+                <thead>
+                  <tr>
+                    <th>階段</th>
+                    <th>執行指令</th>
+                    <th>核心職責與防線</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td><strong>1. 版本門禁</strong></td>
+                    <td><code>erk version</code></td>
+                    <td>
+                      在 <code>npm ci</code> 之前執行（僅相依 Node
+                      內建模組）；秒級攔截不合法版本、鎖定檔不一致或缺少發行說明，支援草稿續發。
+                    </td>
+                  </tr>
+                  <tr>
+                    <td><strong>2. 多目標平行打包</strong></td>
+                    <td><code>erk build</code></td>
+                    <td>
+                      透過 <code>workflow-check</code> 確認工作流程與 CLI 配套，固定注入
+                      <code>CSC_FOR_PULL_REQUEST=true</code> 防止合併 PR
+                      跳過簽章，各目標在獨立建置機平行打包。
+                    </td>
+                  </tr>
+                  <tr>
+                    <td><strong>3. macOS 收尾</strong></td>
+                    <td><code>erk mac-artifacts</code></td>
+                    <td>
+                      平行驗證更新 ZIP 與 DMG：<code>codesign --verify --deep --strict</code
+                      >、原生橋載入冒煙、<code>sign_update</code>（<code>SPARKLE_PRIVATE_KEY</code>
+                      僅經 stdin 傳入）產生 <code>appcast-*.xml</code> 與
+                      <code>hdiutil verify</code>。
+                    </td>
+                  </tr>
+                  <tr>
+                    <td><strong>4. 彙總交叉驗證</strong></td>
+                    <td><code>erk collect</code></td>
+                    <td>
+                      交叉核對 <code>appcast-*.xml</code> 簽章與時間、<code>latest*.yml</code>
+                      SHA-512、各平台發行說明一致、儲存庫公開性、未意外停發架構或回退
+                      <code>CFBundleVersion</code>，並寫出發布計劃。
+                    </td>
+                  </tr>
+                  <tr>
+                    <td><strong>5. 原子發布</strong></td>
+                    <td><code>erk publish</code></td>
+                    <td>
+                      在只執行 kit 自身程式碼的寫權限任務中執行：建立草稿 Release、上傳全部附件與
+                      <code>SHA256SUMS.txt</code>、遠端核對大小與 SHA-256
+                      後正式公開，永不覆蓋已發布版本。
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+            <p>
+              查看 <a href="../how-it-works/#發布流程的-5-個階段">發布流程的 5 個階段</a> 與
+              <a href="../how-it-works/#關鍵工程與安全約定">關鍵工程與安全約定</a
+              >，了解標準產物清單與私鑰隔離細節。
+            </p>
+          </section>
+          <section id="integration">
+            <h2>三端應用程式更新串接</h2>
+            <h3>安裝為開發相依還是執行期相依</h3>
+            <p>
+              如果你的主程序程式碼經過打包工具（Webpack、Vite 或
+              esbuild）打包，安裝為開發相依套件即可：
+            </p>
+            <div class="command">
+              <code>npm install -D electron-release-kit</code
+              ><button class="copy" aria-label="複製程式碼">
+                <svg
+                  aria-hidden="true"
+                  class="icon"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  stroke-width="1.8"
+                >
+                  <rect width="14" height="14" x="8" y="8" rx="2" ry="2" />
+                  <path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2" />
+                </svg>
+              </button>
+            </div>
+            <p>
+              如果 Electron 直接執行未打包的主程序原始碼，請移除 <code>-D</code>（<code
+                >npm install electron-release-kit</code
+              >），確保成品安裝包包含 <code>electron-release-kit/main</code>。
+            </p>
+
+            <h3>macOS：透過 electron-release-kit/main 串接 Sparkle</h3>
+            <p>
+              <code>electron-release-kit/main</code> 零執行期相依，同時支援 ESM 與
+              CommonJS。在主執行緒的 <code>app.whenReady()</code> 之後呼叫
+              <code>initSparkle()</code>：
+            </p>
+            <div class="snippet">
+              <div class="toolbar">
+                <span
+                  ><svg
+                    aria-hidden="true"
+                    class="icon"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    stroke-width="1.8"
+                  >
+                    <path d="M12 19h8" />
+                    <path d="m4 17 6-6-6-6" />
+                  </svg>
+                  js</span
+                ><button class="copy" aria-label="複製程式碼">
+                  <svg
+                    aria-hidden="true"
+                    class="icon"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    stroke-width="1.8"
+                  >
+                    <rect width="14" height="14" x="8" y="8" rx="2" ry="2" />
+                    <path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2" />
+                  </svg>
+                </button>
+              </div>
+              <pre tabindex="0"><code>import { app, Menu } from 'electron'
+import { initSparkle } from 'electron-release-kit/main'
+
+app.whenReady().then(() =&gt; {
+  const sparkle = initSparkle({
+    onEvent: (event) =&gt; console.log('[sparkle]', event.type)
+  })
+
+  // Sparkle 即將替換應用程式並重新啟動：在此做同步收尾，不要在 before-quit 無條件阻止退出
+  sparkle.on('will-install', () =&gt; flushState())
+
+  Menu.setApplicationMenu(
+    Menu.buildFromTemplate([
+      {
+        label: '說明',
+        submenu: [
+          {
+            label: '檢查更新',
+            enabled: sparkle.available,
+            click: () =&gt; sparkle.checkForUpdates()
+          }
+        ]
+      }
+    ])
+  )
+})</code></pre>
+            </div>
+            <blockquote class="note">
+              <p>
+                <strong>優雅降級與退出約定：</strong
+                ><code>initSparkle()</code> 絕不拋出未捕獲例外。在 Windows / Linux（<code
+                  >reason: "unsupported-platform"</code
+                >）或未打包的本地開發模式（<code>reason: "bridge-missing"</code>）下，<code
+                  >sparkle.available</code
+                >
+                回傳 <code>false</code>，應用程式照常啟動。切勿在 Electron 的
+                <code>before-quit</code> 裡無條件呼叫
+                <code>event.preventDefault()</code>，否則會阻斷 Sparkle 重啟替換。
+              </p>
+            </blockquote>
+
+            <h3>Sparkle 五類更新事件</h3>
+            <div class="table-wrap" tabindex="0">
+              <table>
+                <thead>
+                  <tr>
+                    <th>事件名稱</th>
+                    <th>載荷欄位</th>
+                    <th>觸發時機與注意事項</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td><code>found</code></td>
+                    <td><code>{ type: 'found', version, date }</code></td>
+                    <td>發現新版本，Sparkle 彈出官方標準更新提示視窗。</td>
+                  </tr>
+                  <tr>
+                    <td><code>not-found</code></td>
+                    <td><code>{ type: 'not-found' }</code></td>
+                    <td>目前已是最新版本，隨後進入 <code>cycle-finished</code>。</td>
+                  </tr>
+                  <tr>
+                    <td><code>downloaded</code></td>
+                    <td><code>{ type: 'downloaded', version }</code></td>
+                    <td>
+                      更新檔下載完成。<strong>此時尚未驗簽</strong>，驗簽失敗會直接進入
+                      <code>cycle-finished</code>，不會觸發 <code>will-install</code>。
+                    </td>
+                  </tr>
+                  <tr>
+                    <td><code>will-install</code></td>
+                    <td><code>{ type: 'will-install', version }</code></td>
+                    <td>
+                      EdDSA 驗簽通過，Sparkle
+                      即將替換並重新啟動應用程式；請在此執行<strong>同步收尾</strong>。
+                    </td>
+                  </tr>
+                  <tr>
+                    <td><code>cycle-finished</code></td>
+                    <td><code>{ type: 'cycle-finished', message?, signature? }</code></td>
+                    <td>
+                      本次更新會話結束；<code>signature: true</code> 表示 EdDSA 驗簽失敗遭拒絕。
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+
+            <h3>Windows NSIS 與 Linux AppImage：繼續使用 electron-updater</h3>
+            <p>
+              Windows 與 Linux 繼續由應用程式內的
+              <code>electron-updater</code>
+              負責檢查與安裝更新，套件負責打包、驗證並發布安裝檔與更新清單。Windows 的
+              <code>win-x64</code> 與 <code>win-arm64</code> 共用合併後的
+              <code>latest.yml</code>（發布 ARM64 需
+              <code>electron-updater &gt;= 6.6.4</code>）；Linux 統一產出 AppImage
+              與分架構清單（<code>latest-linux.yml</code>、<code>latest-linux-arm64.yml</code>），建議在
+              <code>electron-builder</code> 設定中加入
+              <code>toolsets: { appimage: "1.0.3" }</code>，不依賴 FUSE2 即可在 Ubuntu
+              24.04+、Fedora 與 Arch 直接啟動。CI 建置期間，<code>erk artifact-list</code>
+              會檢查成品中的
+              <code>resources/app-update.yml</code>，確保寫入應用程式的更新來源與發布計劃一致。
+            </p>
+            <p>
+              前往 <a href="../api/#主程序接入electron-release-kitmain">主程序 API 參考</a> 查看
+              <code>createSparkle()</code>、<code>SparkleOptions</code>（含無介面
+              <code>interactive: false</code>）、CommonJS 寫法與全部實例方法。
+            </p>
+          </section>
+          <section id="configuration">
+            <h2>設定與常見場景</h2>
+            <p>
+              絕大多數專案<strong>零設定即可起步</strong>。需要自訂發布目標、安裝檔命名、發行說明或
+              Sparkle 參數時，在應用程式根目錄（<code>working-directory</code>）放置
+              <code>release-kit.config.mjs</code>、<code>.cjs</code> 或
+              <code>.json</code> 即可；未知欄位或型別不符會直接報錯，避免拼字錯誤被靜默忽略。
+            </p>
+
+            <h3>六個受支援的發布目標</h3>
+            <p>
+              可在 <code>targets</code> 中任選非空組合，也支援單平台發布（例如僅發 Windows
+              時完全不需要 Sparkle
+              金鑰）。若相比上一公開版本減少了目標架構，彙總階段會預設攔截，需顯式開啟
+              <code>release.allowDroppedTargets: true</code>
+              並由套件沿用舊版更新來源，避免舊架構使用者遇到 404。
+            </p>
+            <div class="table-wrap" tabindex="0">
+              <table>
+                <thead>
+                  <tr>
+                    <th>目標識別</th>
+                    <th>預設啟用</th>
+                    <th>預設 Runner</th>
+                    <th>發布產物</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td><code>mac-arm64</code></td>
+                    <td>是</td>
+                    <td><code>macos-15</code></td>
+                    <td><code>.dmg</code>, <code>.zip</code>, <code>appcast-arm64.xml</code></td>
+                  </tr>
+                  <tr>
+                    <td><code>mac-x64</code></td>
+                    <td>是</td>
+                    <td><code>macos-15-intel</code></td>
+                    <td><code>.dmg</code>, <code>.zip</code>, <code>appcast-x64.xml</code></td>
+                  </tr>
+                  <tr>
+                    <td><code>win-x64</code></td>
+                    <td>是</td>
+                    <td><code>windows-2025</code></td>
+                    <td><code>-setup.exe</code>, <code>latest.yml</code></td>
+                  </tr>
+                  <tr>
+                    <td><code>win-arm64</code></td>
+                    <td>選用</td>
+                    <td><code>windows-11-arm</code></td>
+                    <td><code>-setup.exe</code>、共用 <code>latest.yml</code></td>
+                  </tr>
+                  <tr>
+                    <td><code>linux-x64</code></td>
+                    <td>選用</td>
+                    <td><code>ubuntu-24.04</code></td>
+                    <td><code>.AppImage</code>, <code>latest-linux.yml</code></td>
+                  </tr>
+                  <tr>
+                    <td><code>linux-arm64</code></td>
+                    <td>選用</td>
+                    <td><code>ubuntu-24.04-arm</code></td>
+                    <td><code>.AppImage</code>, <code>latest-linux-arm64.yml</code></td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+
+            <h3>常見設定場景</h3>
+            <ul>
+              <li>
+                <strong>帶作用域的 npm 套件名稱（<code>@scope/app</code>）：</strong>保持
+                <code>package.json</code> 的 <code>name</code> 不變，設定
+                <code>artifacts.baseName</code
+                >（僅含字母、數字、<code>-</code>、<code>_</code>、<code>.</code>）作為跨平台安裝檔前綴。
+              </li>
+              <li>
+                <strong>Monorepo 專案：</strong>將
+                <code>release-kit.config.json</code> 放在應用程式子目錄（如
+                <code>apps/desktop/</code>），在 <code>release.yml</code> 傳入
+                <code>working-directory</code>，必要時透過
+                <code>releaseInputs.paths</code> 限定觸發發布的檔案範圍。
+              </li>
+              <li>
+                <strong>多語言發行說明：</strong>設定
+                <code>releaseNotes.translations</code>，為每種語言宣告唯一
+                <code>locale</code>、語言自稱 <code>label</code> 與不重疊路徑範本（需開啟
+                <code>strict: true</code>，不可與
+                <code>sparkle.signedFeed</code> 同開），自動產生多語
+                <code>appcast-&lt;arch&gt;.&lt;locale&gt;.xml</code> 與 <code>latest.yml</code> 中的
+                <code>localizedReleaseNotes</code>，詳見
+                <a href="../configuration/#多語言發行說明">多語言發行說明</a>。
+              </li>
+              <li>
+                <strong>選用程式碼簽章憑證：</strong>透過工作流程機密傳入
+                <code>macos-certificate</code> / <code>macos-certificate-password</code> 與
+                <code>windows-certificate</code> /
+                <code>windows-certificate-password</code>（Windows 需同步設定陣列形式的
+                <code>publish.publisherName</code> 供
+                <code>electron-updater</code> 驗證發行者）。留空時 macOS 自動採用 ad-hoc
+                簽章、Windows 不簽章，詳見
+                <a href="../configuration/#選用的程式碼簽章憑證secret">選用的程式碼簽章憑證</a>。
+              </li>
+              <li>
+                <strong>macOS 建置號（<code>CFBundleVersion</code>）：</strong>直接沿用
+                <code>electron-builder</code> 的 <code>buildNumber</code>、<code>buildVersion</code>
+                或 <code>mac.bundleVersion</code>（點分隔非負整數），<code>erk collect</code>
+                會逐架構攔截不高於上一公開版本的回退，詳見
+                <a href="../configuration/#10-給-macos-安裝套件加建置號"
+                  >給 macOS 安裝套件加建置號</a
+                >。
+              </li>
+            </ul>
+            <div class="snippet">
+              <div class="toolbar">
+                <span
+                  ><svg
+                    aria-hidden="true"
+                    class="icon"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    stroke-width="1.8"
+                  >
+                    <path d="M12 19h8" />
+                    <path d="m4 17 6-6-6-6" />
+                  </svg>
+                  json</span
+                ><button class="copy" aria-label="複製程式碼">
+                  <svg
+                    aria-hidden="true"
+                    class="icon"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    stroke-width="1.8"
+                  >
+                    <rect width="14" height="14" x="8" y="8" rx="2" ry="2" />
+                    <path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2" />
+                  </svg>
+                </button>
+              </div>
+              <pre tabindex="0"><code>{
+  &quot;targets&quot;: [&quot;mac-arm64&quot;, &quot;mac-x64&quot;, &quot;win-x64&quot;, &quot;linux-x64&quot;],
+  &quot;artifacts&quot;: {
+    &quot;baseName&quot;: &quot;acme-desktop&quot;
+  },
+  &quot;releaseNotes&quot;: {
+    &quot;file&quot;: &quot;changelogs/**/release-notes-v&lt;version&gt;.md&quot;,
+    &quot;strict&quot;: true
+  }
+}</code></pre>
+            </div>
+            <a class="more" href="../configuration/"
+              >查看完整設定指南與工作流程參數
+              <svg
+                aria-hidden="true"
+                class="icon"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                stroke-width="1.8"
+              >
+                <path d="M5 12h14" />
+                <path d="m12 5 7 7-7 7" /></svg
+            ></a>
+          </section>
+          <section id="cli">
+            <h2>常用 CLI 指令與本地驗證</h2>
+            <p>
+              安裝套件提供兩個完全等價的命令列入口：<code>npx erk &lt;指令&gt;</code> 與
+              <code>npx electron-release-kit &lt;指令&gt;</code>。互動指令與說明資訊皆支援透過
+              <code>--lang &lt;zh-CN|zh-TW|en&gt;</code> 或環境變數 <code>ERK_LANG</code> 指定語言。
+            </p>
+            <div class="table-wrap" tabindex="0">
+              <table>
+                <thead>
+                  <tr>
+                    <th>指令</th>
+                    <th>用途</th>
+                    <th>常用參數</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td><code>erk init</code></td>
+                    <td>產生 <code>.github/workflows/release.yml</code>。</td>
+                    <td>
+                      <code>--print</code>, <code>--branch</code>, <code>--head-branch</code>,
+                      <code>--working-directory</code>, <code>--build-command</code>,
+                      <code>--workflow-ref</code>, <code>--lang</code>
+                    </td>
+                  </tr>
+                  <tr>
+                    <td><code>erk keys generate</code></td>
+                    <td>產生一對 Sparkle EdDSA 金鑰。</td>
+                    <td>
+                      <code>--stdout</code>, <code>--out &lt;path&gt;</code>, <code>--force</code>,
+                      <code>--lang</code>
+                    </td>
+                  </tr>
+                  <tr>
+                    <td><code>erk keys check</code></td>
+                    <td>檢查環境變數中的公私鑰格式正確且配對。</td>
+                    <td><code>--lang</code></td>
+                  </tr>
+                  <tr>
+                    <td><code>erk prepare-release</code></td>
+                    <td>互動更新版本號與 npm 鎖定檔，並建立或驗證發行說明。</td>
+                    <td><code>--print</code>, <code>--lang</code></td>
+                  </tr>
+                  <tr>
+                    <td><code>erk build [args]</code></td>
+                    <td>以產生的發布設定呼叫 <code>electron-builder</code>，原樣透傳參數。</td>
+                    <td>
+                      <code>--mac</code>, <code>--win</code>, <code>--linux</code>,
+                      <code>--arm64</code>, <code>--x64</code>, <code>--config &lt;file&gt;</code>,
+                      <code>--build-id &lt;id&gt;</code>
+                    </td>
+                  </tr>
+                  <tr>
+                    <td><code>erk mac-artifacts &lt;arch&gt;</code></td>
+                    <td>
+                      執行 macOS 收尾：<code>codesign</code> 驗簽、原生橋冒煙、簽發
+                      <code>appcast</code> 與 <code>hdiutil verify</code>。
+                    </td>
+                    <td>
+                      <code>arm64 | x64</code>, <code>--config &lt;file&gt;</code>,
+                      <code>--build-id &lt;id&gt;</code>
+                    </td>
+                  </tr>
+                  <tr>
+                    <td><code>erk native-smoke</code></td>
+                    <td>在指定的 Electron 執行檔上編譯並冒煙載入原生橋。</td>
+                    <td>
+                      <code>--arch &lt;arch&gt;</code>, <code>--electron &lt;path&gt;</code>,
+                      <code>--bridge &lt;file&gt;</code>
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+            <h3>本地打包與 HTTP 更新聯調</h3>
+            <div class="snippet">
+              <div class="toolbar">
+                <span
+                  ><svg
+                    aria-hidden="true"
+                    class="icon"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    stroke-width="1.8"
+                  >
+                    <path d="M12 19h8" />
+                    <path d="m4 17 6-6-6-6" />
+                  </svg>
+                  bash</span
+                ><button class="copy" aria-label="複製程式碼">
+                  <svg
+                    aria-hidden="true"
+                    class="icon"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    stroke-width="1.8"
+                  >
+                    <rect width="14" height="14" x="8" y="8" rx="2" ry="2" />
+                    <path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2" />
+                  </svg>
+                </button>
+              </div>
+              <pre tabindex="0"><code># 用與 CI 相同的發布設定在本地打包並執行 macOS 收尾驗證
+npx erk build --mac --arm64
+npx erk mac-artifacts arm64</code></pre>
+            </div>
+            <p>
+              無須推送到 GitHub，即可透過 <code>release-kit.trial.json</code>、<code
+                >SPARKLE_FEED_URL</code
+              >
+              與 <code>SPARKLE_DOWNLOAD_URL</code> 在本機 HTTP 服務上演練「舊版發現更新 → 下載 →
+              EdDSA 驗簽 → 替換重啟」全流程，完整步驟見
+              <a href="../faq/#本地聯調更新完整指南">本地聯調更新完整指南</a
+              >。工作流程內部指令（<code>version</code>、<code>workflow-check</code>、<code>artifact-list</code>、<code>collect</code>、<code>checksums</code>、<code>publish</code>）與底層
+              <code>electron-release-kit/sparkle</code> 介面見
+              <a href="../api/#erk-命令列手冊">API 與命令列手冊</a>。
+            </p>
+          </section>
+          <section id="guides">
+            <h2>專題指南與下一步</h2>
+            <p>
+              如果你想深入了解某一專項主題，八篇發布指南分別詳解 GitHub Releases
+              自動化、三端更新機制、Sparkle 主程序串接、無蘋果憑證的 macOS
+              更新、作用域套件名稱、Sparkle 與 <code>electron-updater</code> 比較以及多架構建置。
+            </p>
+            <div class="docs-next">
+              <a class="more" href="../quickstart/"
+                >進入五步快速接入
+                <svg
+                  aria-hidden="true"
+                  class="icon"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  stroke-width="1.8"
+                >
+                  <path d="M5 12h14" />
+                  <path d="m12 5 7 7-7 7" /></svg
+              ></a>
+              <a class="more" href="../#guides"
+                >瀏覽全部 8 篇發布指南
+                <svg
+                  aria-hidden="true"
+                  class="icon"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  stroke-width="1.8"
+                >
+                  <path d="M5 12h14" />
+                  <path d="m12 5 7 7-7 7" /></svg
+              ></a>
+            </div>
+          </section>
+        </article>
+      </div>
+    </main>
+    <footer class="footer wrap">
+      <div>
+        <strong>Electron Release Kit</strong> ·
+        <a href="https://www.npmjs.com/package/electron-release-kit">electron-release-kit</a> · MIT
+      </div>
+      <nav>
+        <a href="../quickstart/">快速接入</a><a href="../docs/">文件</a
+        ><a href="https://www.npmjs.com/package/electron-release-kit">npm ↗</a
+        ><a href="https://github.com/PZRvm/electron-release-kit-demo">Demo ↗</a
+        ><a href="https://github.com/PZRvm/electron-release-kit">GitHub ↗</a>
+      </nav>
+    </footer>
+  </body>
+</html>

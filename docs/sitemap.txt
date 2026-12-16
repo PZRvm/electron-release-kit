@@ -8,6 +8,7 @@ https://pzrvm.github.io/electron-release-kit/macos-auto-update-without-certifica
 https://pzrvm.github.io/electron-release-kit/electron-builder-release/
 https://pzrvm.github.io/electron-release-kit/electron-updater-alternatives/
 https://pzrvm.github.io/electron-release-kit/electron-cross-platform-build/
+https://pzrvm.github.io/electron-release-kit/docs/
 https://pzrvm.github.io/electron-release-kit/faq/
 https://pzrvm.github.io/electron-release-kit/configuration/
 https://pzrvm.github.io/electron-release-kit/how-it-works/
@@ -22,6 +23,7 @@ https://pzrvm.github.io/electron-release-kit/zh-CN/macos-auto-update-without-cer
 https://pzrvm.github.io/electron-release-kit/zh-CN/electron-builder-release/
 https://pzrvm.github.io/electron-release-kit/zh-CN/electron-updater-alternatives/
 https://pzrvm.github.io/electron-release-kit/zh-CN/electron-cross-platform-build/
+https://pzrvm.github.io/electron-release-kit/zh-CN/docs/
 https://pzrvm.github.io/electron-release-kit/zh-CN/faq/
 https://pzrvm.github.io/electron-release-kit/zh-CN/configuration/
 https://pzrvm.github.io/electron-release-kit/zh-CN/how-it-works/
@@ -36,6 +38,7 @@ https://pzrvm.github.io/electron-release-kit/zh-TW/macos-auto-update-without-cer
 https://pzrvm.github.io/electron-release-kit/zh-TW/electron-builder-release/
 https://pzrvm.github.io/electron-release-kit/zh-TW/electron-updater-alternatives/
 https://pzrvm.github.io/electron-release-kit/zh-TW/electron-cross-platform-build/
+https://pzrvm.github.io/electron-release-kit/zh-TW/docs/
 https://pzrvm.github.io/electron-release-kit/zh-TW/faq/
 https://pzrvm.github.io/electron-release-kit/zh-TW/configuration/
 https://pzrvm.github.io/electron-release-kit/zh-TW/how-it-works/
