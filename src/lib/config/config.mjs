@@ -189,7 +189,8 @@ function validate(config, projectDir) {
     throw new Error(`sparkle.deploymentTarget 应形如 13.0：${sparkle.deploymentTarget}`)
   }
   for (const [language, name] of Object.entries(sparkle.localizedDisplayNames)) {
-    if (!/^[A-Za-z]{2,3}([-_][A-Za-z0-9]+)*$/.test(language) || !/^[^"\r\n]+$/.test(name)) {
+    // 反斜杠与双引号同待遇：写 InfoPlist.strings 时不转义，带它们的名字会写出不可解析的 .strings。
+    if (!/^[A-Za-z]{2,3}([-_][A-Za-z0-9]+)*$/.test(language) || !/^[^"\\\r\n]+$/.test(name)) {
       throw new Error(`sparkle.localizedDisplayNames 配置无效：${language}`)
     }
   }

@@ -315,3 +315,35 @@ mac(
     assert.equal(existsSync(cache), false)
   }
 )
+
+// 06-A2：编译成功之后、拷贝完成之前的任何一步失败，都不能把桥的中间产物留在缓存目录。
+mac('embedSparkle：拷贝段失败时清掉编译出的桥中间产物', (t) => {
+  const probe = spawnSync('clang', ['--version'], { encoding: 'utf8' })
+  if (probe.status !== 0) {
+    return t.skip(`clang 不可用，没法编译原生桥：${(probe.stderr || '').trim().split('\n')[0]}`)
+  }
+  const previous = process.env.SPARKLE_PUBLIC_ED_KEY
+  t.after(() => {
+    if (previous === undefined) delete process.env.SPARKLE_PUBLIC_ED_KEY
+    else process.env.SPARKLE_PUBLIC_ED_KEY = previous
+  })
+  process.env.SPARKLE_PUBLIC_ED_KEY = makeKeys().publicKey
+  const projectDir = project(t)
+  const { context, app } = packedApp(projectDir, {})
+  // 缓存目录是各用例共享的：按增量断言，运行前记录已有的中间产物，失败后不许有新增。
+  const cache = cacheDir(projectDir)
+  const before = new Set(
+    existsSync(cache) ? readdirSync(cache).filter((name) => name.startsWith('bridge-')) : []
+  )
+  // 让拷贝段在编译之后失败：Contents/Frameworks 应是目录，这里放一个同名文件，
+  // 拷贝 Sparkle.framework 前的清理与复制都会失败。
+  write(join(app, 'Contents', 'Frameworks'), '不是目录')
+  assert.throws(() =>
+    embedSparkle(context, { kitConfig: defaultConfig(), arch: ARCH, log: () => {} })
+  )
+  // 失败之后缓存目录里没有新增的桥中间产物（成功路径同样不留，见上面那个用例）。
+  assert.deepEqual(
+    readdirSync(cache).filter((name) => name.startsWith('bridge-') && !before.has(name)),
+    []
+  )
+})

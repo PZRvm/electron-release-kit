@@ -356,6 +356,9 @@ export async function prepareUpdateAssets(
       }
       const manifestFile = manifestName(target.platform, target.arch)
       for (const asset of readdirSync(directory)) {
+        // writeManifest 的临时文件在进程被杀时会残留（.erk-manifest-*.tmp）。它不是产物，
+        // 但也不该让之后每次 collect 都失败：当它不存在，不进附件清单。
+        if (/^\.erk-manifest-.+\.tmp$/.test(asset)) continue
         const source = join(directory, asset)
         if (asset !== manifestFile && !required.includes(asset) && !optional.includes(asset)) {
           throw new Error(`意外 artifact：${folder}/${asset}`)

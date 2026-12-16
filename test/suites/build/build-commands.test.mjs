@@ -5,10 +5,12 @@ import {
   mkdirSync,
   readFileSync,
   readdirSync,
+  realpathSync,
   rmSync,
   symlinkSync,
   writeFileSync
 } from 'node:fs'
+import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { createRequire } from 'node:module'
 import { pathToFileURL } from 'node:url'
@@ -743,6 +745,64 @@ test('artifact-list 沿用 erk build --config 指定的配置（参数或 ERK_BU
   assert.match(await output(), /files<<ERK_ARTIFACTS\nout\/demo-app-1\.2\.3-win-x64-setup\.exe\n/)
 })
 
+// 06-B5：工作区位于符号链接路径下（macOS 的 /var → /private/var）时，产物一侧也要按真实路径
+// 求相对路径。根目录一侧做了 realpath，产物一侧不做：路径写法不一致时（配置里写绝对路径、
+// 环境变量给逻辑写法），会输出 ../../../var/... 这种指错方向的相对路径。
+test('artifact-list：路径写法含符号链接时输出稳定的相对路径', async (t) => {
+  const dir = tempDir('erk-artifact-list-')
+  // tempDir 建在 /var/folders/...（逻辑写法）；cwd 在 chdir 后是 /private/var/...（真实写法）。
+  // 两者指向同一个目录，只差符号链接——这正是要复现的不对称。
+  if (realpathSync(dir) === dir) {
+    return t.skip('临时目录不是符号链接路径，复现不了 /var → /private/var 的场景')
+  }
+  json(join(dir, 'package.json'), { name: 'demo-app', version: '1.2.3', main: 'index.js' })
+  const out = join(dir, 'dist')
+  const files = ['demo-app-1.2.3-win-x64-setup.exe', 'latest.yml', 'release-notes-v1.2.3.md']
+  for (const file of files) write(join(out, file), 'x')
+  // artifact-list 会读成品里的更新源并与发布计划比对：与配置的 publish 一致。
+  write(
+    join(out, 'win-unpacked', 'resources', 'app-update.yml'),
+    'provider: github\nowner: octo\nrepo: app\n'
+  )
+  json(join(out, 'erk-manifest-win32-x64.json'), { baseName: 'demo-app', version: '1.2.3' })
+  // 配置里的输出目录是绝对路径的逻辑写法：resolve 会原样保留它，产物一侧就带着符号链接写法。
+  write(
+    join(dir, 'electron-builder.yml'),
+    `appId: com.octo.app\ndirectories:\n  output: ${out}\npublish:\n  provider: github\n  owner: octo\n  repo: app\n`
+  )
+  write(join(dir, 'changelogs', 'release-notes-v1.2.3.md'), '## 改进\n- 修复若干问题')
+  const cwd = process.cwd()
+  process.chdir(dir)
+  const saved = {
+    ERK_BUILDER_CONFIG: process.env.ERK_BUILDER_CONFIG,
+    GITHUB_OUTPUT: process.env.GITHUB_OUTPUT,
+    GITHUB_WORKSPACE: process.env.GITHUB_WORKSPACE
+  }
+  delete process.env.ERK_BUILDER_CONFIG
+  const outputFile = join(dir, 'github-output')
+  process.env.GITHUB_OUTPUT = outputFile
+  // 工作区给的是逻辑写法：真实写法只差在 realpath 之后。
+  process.env.GITHUB_WORKSPACE = dir
+  t.after(() => {
+    process.chdir(cwd)
+    for (const [key, value] of Object.entries(saved)) {
+      if (value === undefined) delete process.env[key]
+      else process.env[key] = value
+    }
+  })
+  // artifact-list 的列表走 process.stdout.write 直写：捕获掉，不让它进结果通道。
+  const previousWrite = process.stdout.write
+  process.stdout.write = () => true
+  try {
+    await artifactListCommand('win32', 'x64')
+  } finally {
+    process.stdout.write = previousWrite
+  }
+  const output = readFileSync(outputFile, 'utf8')
+  assert.match(output, /(^|\n)dist\/demo-app-1\.2\.3-win-x64-setup\.exe\n/)
+  assert.doesNotMatch(output, /\.\.\//)
+})
+
 test('loadBuiltPlan：版本覆盖时以构建清单记录的版本重算产物名', () => {
   const dir = tempDir('erk-built-plan-')
   writeManifest(dir, 'darwin', 'arm64', { version: '9.9.9', baseName: 'demo-app' })
@@ -759,6 +819,21 @@ test('loadBuiltPlan：版本覆盖时以构建清单记录的版本重算产物�
   assert.notEqual(built.artifacts, plan.artifacts)
 })
 
+// 03-A1：版本覆盖时 baseName 也要跟着清单走，别让 baseName 与 artifacts 各说各话。
+test('loadBuiltPlan：清单 baseName 与配置不一致时，返回对象两者一致', () => {
+  const dir = tempDir('erk-built-plan-')
+  writeManifest(dir, 'darwin', 'arm64', { version: '9.9.9', baseName: 'other-name' })
+  const plan = {
+    outDir: dir,
+    version: '1.0.0',
+    baseName: 'demo-app',
+    artifacts: artifactNames('demo-app', '1.0.0')
+  }
+  const { plan: built } = loadBuiltPlan(plan, 'darwin', 'arm64')
+  assert.equal(built.baseName, 'other-name')
+  assert.equal(built.artifacts.mac('arm64').zip, 'other-name-9.9.9-mac-arm64.zip')
+})
+
 test('loadBuiltPlan：版本一致时原样返回计划', () => {
   const dir = tempDir('erk-built-plan-')
   writeManifest(dir, 'darwin', 'arm64', { version: '1.2.3', baseName: 'demo-app' })
@@ -767,18 +842,36 @@ test('loadBuiltPlan：版本一致时原样返回计划', () => {
   assert.equal(built, plan)
 })
 
-test('deleteMacGenericFiles：删通用 mac 清单与 mac blockmap，不动别的产物', () => {
+// 03-A1：版本覆盖时 baseName 也要跟着清单走，别让 baseName 与 artifacts 各说各话。
+test('loadBuiltPlan：清单 baseName 与配置不一致时，返回对象两者一致', () => {
+  const dir = tempDir('erk-built-plan-')
+  writeManifest(dir, 'darwin', 'arm64', { version: '9.9.9', baseName: 'other-name' })
+  const plan = {
+    outDir: dir,
+    version: '1.0.0',
+    baseName: 'demo-app',
+    artifacts: artifactNames('demo-app', '1.0.0')
+  }
+  const { plan: built } = loadBuiltPlan(plan, 'darwin', 'arm64')
+  assert.equal(built.baseName, 'other-name')
+  assert.equal(built.artifacts.mac('arm64').zip, 'other-name-9.9.9-mac-arm64.zip')
+})
+
+test('deleteMacGenericFiles：按计划的产物名精确删 mac blockmap，包名含 -mac- 的其它平台产物不动', () => {
   const dir = tempDir('erk-mac-generic-')
   const write = (name) => writeFileSync(join(dir, name), 'x')
   write('latest-mac.yml')
   write('demo-app-1.2.3-mac-arm64.zip.blockmap')
   write('demo-app-1.2.3-mac-arm64.dmg.blockmap')
   write('demo-app-1.2.3-win-x64-setup.exe.blockmap')
+  // 包名自带 -mac- 的 Windows 产物：按 -mac- 子串匹配会把它误删（06-B2）。
+  write('my-mac-tool-1.0.0-win-x64-setup.exe.blockmap')
   write('demo-app-1.2.3-mac-arm64.zip')
-  deleteMacGenericFiles(dir)
+  deleteMacGenericFiles(dir, { artifacts: artifactNames('demo-app', '1.2.3') }, 'arm64')
   assert.deepStrictEqual(readdirSync(dir).sort(), [
     'demo-app-1.2.3-mac-arm64.zip',
-    'demo-app-1.2.3-win-x64-setup.exe.blockmap'
+    'demo-app-1.2.3-win-x64-setup.exe.blockmap',
+    'my-mac-tool-1.0.0-win-x64-setup.exe.blockmap'
   ])
 })
 

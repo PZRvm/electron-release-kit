@@ -73,6 +73,22 @@ test('未知键、类型错误、保留键和缺失的 SHA-256 都会报错', as
   }
 })
 
+// 06-B3：写 InfoPlist.strings 时不转义反斜杠，名字带 `\` 会写出引号配对被破坏、不可解析的 .strings。
+// 校验把它与双引号同待遇排除。
+test('localizedDisplayNames 的名字排除反斜杠', async () => {
+  for (const name of ['示例\\应用', 'a\\']) {
+    const dir = configDir('release-kit.config.json', {
+      sparkle: { localizedDisplayNames: { zh_CN: name } }
+    })
+    await assert.rejects(loadKitConfig(dir), /localizedDisplayNames 配置无效/)
+  }
+  // 引号与换行之外的一般字符照常。
+  const ok = configDir('release-kit.config.json', {
+    sparkle: { localizedDisplayNames: { zh_CN: '示例应用' } }
+  })
+  await loadKitConfig(ok)
+})
+
 test('targets 默认是原有三项；可选目标要显式声明，解析结果按固定顺序', async () => {
   assert.deepEqual(defaultConfig().targets, ['mac-arm64', 'mac-x64', 'win-x64'])
   const dir = configDir('release-kit.config.json', { targets: ['win-x64', 'mac-arm64'] })
