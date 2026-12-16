@@ -23,43 +23,29 @@ if (window.gsap && window.ScrollTrigger) {
       })
       // Open the three builds, then bring them into one release and stamp the result.
       scene
-        .to(
-          '.blueprint',
-          { scale: 1.15, svgOrigin: '350 300', opacity: 0.55, duration: 1, ease: 'none' },
-          0
-        )
-        .to('.cap', { y: -60, x: 74, duration: 0.34 }, 0)
-        .to('.lower', { y: 56, x: -74, duration: 0.34 }, 0)
+        .to('.blueprint', { scale: 1.15, svgOrigin: '350 300', opacity: 0.55, duration: 1 }, 0)
+        .to('.cap', { y: -60, x: 74, duration: 0.32 }, 0)
+        .to('.lower', { y: 56, x: -74, duration: 0.32 }, 0)
         .to('.assembly', { scale: 0.88, svgOrigin: '350 295', duration: 0.34 }, 0)
         .to(
           '.trace',
           {
             attr: { 'stroke-dashoffset': -1 },
             ease: 'power1.inOut',
-            duration: 0.62,
+            duration: 0.59,
             stagger: 0.05
           },
-          0.04
+          0.03
         )
-        .to('.lower', { y: -62, x: 0, duration: 0.44, ease: 'power1.inOut' }, 0.34)
-        .to('.cap', { y: 62, x: 0, duration: 0.44, ease: 'power1.inOut' }, 0.36)
-        .to(
-          '.assembly',
-          { scale: 1.08, svgOrigin: '350 295', duration: 0.5, ease: 'power1.inOut' },
-          0.34
-        )
-        .to('.light', { x: 830, duration: 0.6, stagger: 0.05, ease: 'power1.inOut' }, 0.24)
+        .to('.cap', { y: 62, x: 0, duration: 0.39 }, 0.34)
+        .to('.lower', { y: -62, x: 0, duration: 0.39 }, 0.31)
+        .to('.assembly', { scale: 1.08, svgOrigin: '350 295', duration: 0.46 }, 0.34)
+        .to('.light', { x: 830, duration: 0.6, stagger: 0.04 }, 0.19)
         .fromTo(
           '.seal',
-          { scale: 0.45, y: 22, rotation: -12, opacity: 0, svgOrigin: '518 391' },
-          { scale: 1, y: 0, rotation: 0, opacity: 1, duration: 0.22, ease: 'back.out(1.45)' },
-          0.72
-        )
-        .fromTo(
-          '.seal-check',
-          { attr: { 'stroke-dashoffset': 1 } },
-          { attr: { 'stroke-dashoffset': 0 }, duration: 0.2, ease: 'power1.out' },
-          0.8
+          { scale: 0.7, opacity: 0, svgOrigin: '518 392' },
+          { scale: 1, opacity: 1, duration: 0.18, ease: 'power3.out' },
+          0.78
         )
 
       // Reveal sections once. All content stays visible when scripts are unavailable.

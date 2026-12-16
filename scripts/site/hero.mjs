@@ -100,7 +100,7 @@ function stack(platform) {
       <circle cx="518" cy="397" r="70" fill="#0e856f"/>
       <circle cx="518" cy="391" r="70" fill="url(#top0)" stroke="white" stroke-width="3"/>
       <circle cx="518" cy="391" r="60" stroke="#fff" stroke-opacity=".6" stroke-width="1.5"/>
-      <path class="seal-check" pathLength="1" stroke-dasharray="1" stroke-dashoffset="0" d="M488 391l21 21 40-43" stroke="#102f42" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/>
+      <path d="M488 391l21 21 40-43" stroke="#102f42" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/>
    </g>
    </g></svg>`
 }
