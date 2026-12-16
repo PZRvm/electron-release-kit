@@ -20,7 +20,7 @@
 electron-release-kit/
 ├── cli.mjs                  # erk / electron-release-kit 命令列入口
 ├── AGENTS.md                # 給自動化代理的說明：長期文件都在 docs/ 下，開工前先讀哪些
-├── docs/                    # 三語文件；分支與合併的工作流程在 docs/workflow/git-workflow.md
+├── docs/                    # 三語文件；docs/ 根目錄 = 簡中用戶文件 + 英文網站頁，docs/zh-CN/ = 簡中網站頁（scripts/site 產生）；分支與合併的工作流程在 docs/workflow/git-workflow.md
 ├── sdk/sparkle.json         # 釘死的 Sparkle SDK 與預設 Electron headers 版本及 SHA-256
 ├── native/sparkle/bridge.m  # macOS Objective-C 原生橋原始碼（Node-API v8）
 ├── src/
@@ -55,6 +55,7 @@ electron-release-kit/
 | `npm run format`         | 使用 Prettier 格式化全部檔案                                                                  |
 | `npm run format:check`   | 檢查程式碼與文件格式是否符合 `.prettierrc`                                                    |
 | `npm run lint:workflows` | 使用 `actionlint` 靜態檢查 `.github/workflows/*.yml`                                          |
+| `npm run build:site`     | 編輯 `scripts/site/topics.json` 後重新產生官網靜態頁（`docs/` 下的專題頁與 sitemap）          |
 
 測試依模組放在 `test/suites/`。例如，可以用 `node --test test/suites/build/builder-schema.test.mjs` 單獨驗證產生的建置設定。
 

@@ -163,7 +163,6 @@ test('writeManifest 原子替换：覆盖旧清单且不留临时文件', () => 
   )
 })
 
-<<<<<<< HEAD
 // 只用 Sparkle 的打包钩子：kit 不替这个项目发布，更新清单和更新包都在它自己的服务器上。
 test('resolvePlan 的 sparkleOnly：项目自带更新服务器时，不要求 GitHub publish、仓库地址和能当文件名的包名', () => {
   const projectDir = tempDir()

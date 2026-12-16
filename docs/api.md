@@ -92,7 +92,7 @@ const { initSparkle } = require('electron-release-kit/main')
 ### `SparkleOptions`
 
 - `onEvent?: (event: SparkleEvent) => void`：监听所有更新事件（也可以之后通过 `sparkle.on()` 订阅）。监听器抛出的异常会被打印（`console.error`，含堆栈），其余监听器照常执行。
-- `interactive?: boolean`：无界面模式（默认 `true`）。为 `false` 时所有 Sparkle 询问自动应答“安装”，不发出任何 UI；供 CI 的升级测试与脚本化演练使用，事件照常发出。无界面模式应答不了操作系统弹出的授权对话框（它们不经用户驱动）；应用延迟退出时驱动会立即重试退出请求，应用持续阻止退出则流程一直等待——升级演练要求应用不阻止退出。
+- `interactive?: boolean`：无界面模式（默认 `true`）。为 `false` 时所有 Sparkle 询问自动应答“安装”，不发出任何 UI；供 CI 的升级测试与脚本化演练使用，事件照常发出。无界面模式应答不了操作系统弹出的授权对话框（它们不经用户驱动）；应用延迟退出时驱动会立即重试退出请求，应用持续阻止退出则流程一直等待——升级演练要求应用不阻止退出。只在第一次初始化时生效；多个实例共用更新器时以首个实例为准。
 - `bridgePath?: () => string`：自定义桥文件路径（默认 `process.resourcesPath/sparkle/bridge.node`）。
 - `load?: (bridgePath: string) => unknown` / `platform?: string`：主要用于测试注入。
 
@@ -108,7 +108,7 @@ const { initSparkle } = require('electron-release-kit/main')
 | `sparkle.on(type, listener)`   | `() => void`  | 按事件类型订阅，返回取消订阅的函数。某个监听器抛出的异常会被打印（`console.error`，含堆栈），其余监听器照常执行，不影响更新流程与其他实例                                     |
 | `sparkle.dispose()`            | `void`        | 解除本实例的事件接收：之后 `on` 的订阅与 `onEvent` 都不再收到事件；不影响已启动的更新器与其他实例。重复调用无副作用                                                           |
 
-> 原生桥只导出 `init`、`checkForUpdates`、`canCheckForUpdates` 三个底层函数，更新界面、下载、验签和替换重启均由官方 `Sparkle.framework` 完成。
+> 原生桥只导出 `init`、`checkForUpdates`、`canCheckForUpdates` 三个底层函数及只读的 `buildInfo` 字符串，更新界面、下载、验签和替换重启均由官方 `Sparkle.framework` 完成。
 
 ---
 
@@ -147,7 +147,7 @@ const { initSparkle } = require('electron-release-kit/main')
 
 | 命令                                                                                                      | 作用                                                                                                                                                                                                                                                                              |
 | --------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `version [--dry-run]`                                                                                     | 版本门禁，在 `npm ci` 前运行（仅依赖 Node 内置模块），输出 `version` / `publish`，补发时另有 `ref`（要构建的提交）                                                                                                                                                                |
+| `version [--dry-run]`                                                                                     | 版本门禁，在 `npm ci` 前运行（仅依赖 Node 内置模块），输出 `version` / `publish`，补发时另有 `ref`（要构建的提交）。标签判断基于本地标签，CI 用 `fetch-depth: 0` 检出                                                                                                             |
 | `workflow-check`                                                                                          | 校验项目安装的 `electron-release-kit` 与调用工作流配套：大版本一致，且认识工作流声明的全部 CLI 能力（`ERK_WORKFLOW_REQUIRES`，形如 `release-plan@1.4.0`）；全部认识时输出确认行 `erk-workflow-capabilities: ok`，工作流以这一行为准（早于 1.4.0 的 CLI 不认识这个约定，不会输出） |
 | `mac-artifacts <arm64\|x64> [--config <文件>]`                                                            | macOS 收尾：核对更新 ZIP 与 DMG 中的应用、代码验签、原生桥加载冒烟、生成 `appcast-*.xml`、校验 DMG。私钥只在这一步使用，经 stdin 交给 `sign_update`，不传给任何子进程                                                                                                             |
 | `appcast <更新包.zip> --notes <发布说明.md> [--base <下载基址>] [--releases <发布页地址>] [--out <目录>]` | 自托管发布：校验更新包与发布说明，签名并生成 `appcast-<arch>.xml`。不需要 GitHub，也不需要构建清单；验证清单与上传顺序见下文                                                                                                                                                      |
@@ -177,6 +177,8 @@ const { initSparkle } = require('electron-release-kit/main')
 **生成与自校验**：附件地址是 `<基址>/v<版本>/<更新包文件名>`，发布说明地址是 `<基址>/v<版本>/<说明文件名>`——文件名用真实名字，不要求 kit 的约定命名；`--releases` 作为「完整更新说明」链接，不给就不写这个元素。`appcast-<arch>.xml` 先通过自校验（用包里嵌的公钥）才落盘，放在更新包旁边或 `--out` 指的目录。
 
 **上传顺序**：命令最后会列出三个文件。先传更新包和发布说明到 `<基址>/v<版本>/`，最后用新的 `appcast-<arch>.xml` 替换更新源根目录里的旧文件（更新源就是 `SPARKLE_FEED_URL` 指向的地址；没设置时命令会提醒你）。
+
+> `publish` 与 `collect` 里对 Release 的操作经 `gh` CLI 完成。gh 的 release 子命令按标签定位 Release 时，先查已发布的（REST），再按待发布标签查草稿（GraphQL）——这一查找自 gh v2.21.0（2022-12）起才可靠，更早的版本有按标签找不到草稿的已知问题（cli/cli#6198）。运行发布的环境里 gh 不应低于 v2.21.0。
 
 ---
 

@@ -92,7 +92,7 @@ const { initSparkle } = require('electron-release-kit/main')
 ### `SparkleOptions`
 
 - `onEvent?: (event: SparkleEvent) => void`：監聽所有更新事件（也可以之後透過 `sparkle.on()` 訂閱）。監聽器拋出的例外會被印出（`console.error`，含堆疊），其餘監聽器照常執行。
-- `interactive?: boolean`：無介面模式（預設 `true`）。為 `false` 時所有 Sparkle 詢問自動應答「安裝」，不發出任何 UI；供 CI 的升級測試與腳本化演練使用，事件照常發出。無介面模式應答不了作業系統彈出的授權對話框（它們不經使用者驅動）；應用延遲退出時驅動會立即重試退出請求，應用持續阻止退出則流程一直等待——升級演練要求應用不阻止退出。
+- `interactive?: boolean`：無介面模式（預設 `true`）。為 `false` 時所有 Sparkle 詢問自動應答「安裝」，不發出任何 UI；供 CI 的升級測試與腳本化演練使用，事件照常發出。無介面模式應答不了作業系統彈出的授權對話框（它們不經使用者驅動）；應用延遲退出時驅動會立即重試退出請求，應用持續阻止退出則流程一直等待——升級演練要求應用不阻止退出。只在第一次初始化時生效；多個實例共用更新器時以首個實例為準。
 - `bridgePath?: () => string`：自訂橋檔案路徑（預設 `process.resourcesPath/sparkle/bridge.node`）。
 - `load?: (bridgePath: string) => unknown` / `platform?: string`：主要用於測試注入。
 
@@ -108,7 +108,7 @@ const { initSparkle } = require('electron-release-kit/main')
 | `sparkle.on(type, listener)`   | `() => void`  | 依事件類型訂閱，回傳取消訂閱的函式。某個監聽器拋出的例外會被印出（`console.error`，含堆疊），其餘監聽器照常執行，不影響更新流程與其他實例                                   |
 | `sparkle.dispose()`            | `void`        | 解除本實例的事件接收：之後 `on` 的訂閱與 `onEvent` 都不再收到事件；不影響已啟動的更新器與其他實例。重複呼叫無副作用                                                         |
 
-> 原生橋只匯出 `init`、`checkForUpdates`、`canCheckForUpdates` 三個底層函式，更新介面、下載、驗簽與替換重啟皆由官方 `Sparkle.framework` 完成。
+> 原生橋只匯出 `init`、`checkForUpdates`、`canCheckForUpdates` 三個底層函式及唯讀的 `buildInfo` 字串，更新介面、下載、驗簽與替換重啟皆由官方 `Sparkle.framework` 完成。
 
 ---
 
@@ -147,7 +147,7 @@ const { initSparkle } = require('electron-release-kit/main')
 
 | 指令                                                                                                      | 作用                                                                                                                                                                                                                                                                                    |
 | --------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `version [--dry-run]`                                                                                     | 版本門禁，在 `npm ci` 前執行（僅相依 Node 內建模組），輸出 `version` / `publish`，補發時另有 `ref`（要建置的提交）                                                                                                                                                                      |
+| `version [--dry-run]`                                                                                     | 版本門禁，在 `npm ci` 前執行（僅相依 Node 內建模組），輸出 `version` / `publish`，補發時另有 `ref`（要建置的提交）。標籤判斷基於本地標籤，CI 以 `fetch-depth: 0` 檢出                                                                                                                   |
 | `workflow-check`                                                                                          | 檢查專案安裝的 `electron-release-kit` 與呼叫工作流程配套：大版本一致，且認得工作流程宣告的全部 CLI 能力（`ERK_WORKFLOW_REQUIRES`，形如 `release-plan@1.4.0`）；全部認得時輸出確認行 `erk-workflow-capabilities: ok`，工作流程以這一行為準（早於 1.4.0 的 CLI 不認識這個約定，不會輸出） |
 | `mac-artifacts <arm64\|x64> [--config <檔案>]`                                                            | macOS 收尾：核對更新 ZIP 與 DMG 中的應用程式、程式碼驗簽、原生橋載入冒煙、產生 `appcast-*.xml`、驗證 DMG。私鑰只在這一步使用，經 stdin 交給 `sign_update`，不傳給任何子程序                                                                                                             |
 | `appcast <更新包.zip> --notes <發布說明.md> [--base <下載基址>] [--releases <發布頁位址>] [--out <目錄>]` | 自架託管發布：校驗更新包與發布說明，簽名並產生 `appcast-<arch>.xml`。不需要 GitHub，也不需要建置清單；驗證清單與上傳順序見下文                                                                                                                                                          |
@@ -177,6 +177,8 @@ const { initSparkle } = require('electron-release-kit/main')
 **產生與自校驗**：附件位址是 `<基址>/v<版本>/<更新包檔名>`，發布說明位址是 `<基址>/v<版本>/<說明檔名>`——檔名用真實的名字，不要求 kit 的約定命名；`--releases` 作為「完整更新說明」連結，不給就不寫這個元素。`appcast-<arch>.xml` 先通過自校驗（用包裡嵌的公鑰）才寫入磁碟，放在更新包旁邊或 `--out` 指的目錄。
 
 **上傳順序**：指令最後會列出三個檔案。先傳更新包和發布說明到 `<基址>/v<版本>/`，最後用新的 `appcast-<arch>.xml` 取代更新源根目錄裡的舊檔（更新源就是 `SPARKLE_FEED_URL` 指向的位址；沒設定時指令會提醒你）。
+
+> `publish` 與 `collect` 裡對 Release 的操作經 `gh` CLI 完成。gh 的 release 子命令按標籤定位 Release 時，先查已發布的（REST），再按待發布標籤查草稿（GraphQL）——這一查找自 gh v2.21.0（2022-12）起才可靠，更早的版本有按標籤找不到草稿的已知問題（cli/cli#6198）。執行發布的環境裡 gh 不應低於 v2.21.0。
 
 ---
 

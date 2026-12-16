@@ -50,6 +50,17 @@ export interface AppcastInput {
    * 自托管发布用它写更新包的真实文件名。
    */
   archiveName?: string
+  /**
+   * 发布说明的 EdDSA 签名与字节数。两者都给出时，会写进 sparkle:releaseNotesLink 的属性
+   * （sparkle.signedFeed 时 Sparkle 校验发布说明）。
+   */
+  notesSignature?: string
+  notesLength?: number
+  /**
+   * 更新源自身的 EdDSA 签名。给出时在文件末尾追加 Sparkle 的签名注释块
+   * （sparkle.signedFeed 打开时，官方工具按这个格式渲染）。
+   */
+  feedSignature?: string
 }
 
 /** generateAppcast 与 validateArchive 共用的目标描述：逐项取自构建清单。 */
@@ -103,10 +114,14 @@ export function releaseUrls(
 export function renderAppcast(input: AppcastInput): string
 
 /**
- * 用官方 sign_update 给更新包签名。私钥取自环境变量 SPARKLE_PRIVATE_KEY，只经 stdin 传入。
- * sdkRoot 是 prepareSparkleSdk 的返回值。
+ * 用官方 sign_update 给更新包签名。私钥取自 options.privateKey 或环境变量 SPARKLE_PRIVATE_KEY
+ * （参数优先，供不想到处传环境变量的调用方），只经 stdin 传入。sdkRoot 是 prepareSparkleSdk 的返回值。
  */
-export function signArchive(file: string, sdkRoot: string): string
+export function signArchive(
+  file: string,
+  sdkRoot: string,
+  options?: { privateKey?: string }
+): string
 
 /** 校验更新 ZIP 里应用的 Info.plist 与主程序，必须与目标逐项一致（类型也要相同）；不符时抛错。 */
 export function validateArchive(file: string, expected: AppcastTarget): void

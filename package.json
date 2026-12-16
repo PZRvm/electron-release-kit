@@ -79,7 +79,8 @@
     "test": "node test/run-tests.mjs",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "lint:workflows": "actionlint"
+    "lint:workflows": "actionlint",
+    "build:site": "node scripts/site/build.mjs"
   },
   "dependencies": {
     "js-yaml": "4.3.2"

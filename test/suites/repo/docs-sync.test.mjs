@@ -82,3 +82,29 @@ test('只发 macOS 或只发 Windows 是受支持的组合，三份 README 不�
     )
   }
 })
+
+// 01-A2：api / how-it-works / development / faq 四篇的行为变化最常被涉及，
+// 三语只有约定没有守卫，漏译一个章节不会被 CI 拦下。这里比较三份文件的 H1/H2
+// 标题层级序列（数量与顺序一致；标题文字本就各语言不同，不比文字）。
+const DOC_PAGES = ['api', 'how-it-works', 'development', 'faq']
+const DOC_LANGS = ['', 'en/', 'zh-TW/']
+
+function headingShape(text) {
+  return text
+    .split('\n')
+    .flatMap((line) => (/^(#{1,2}) /.test(line) ? [line.match(/^(#{1,2}) /)[1]] : []))
+}
+
+test('api、how-it-works、development、faq 四篇三语的 H1/H2 标题结构一致', () => {
+  assert.ok(DOC_PAGES.length >= 4)
+  for (const page of DOC_PAGES) {
+    const shapes = DOC_LANGS.map((lang) => headingShape(read(join('docs', lang, `${page}.md`))))
+    for (const [index, shape] of shapes.entries()) {
+      assert.equal(shape[0], '#', `docs/${DOC_LANGS[index]}${page}.md 应以一个 H1 开头`)
+      assert.ok(shape.length > 2, `docs/${DOC_LANGS[index]}${page}.md 的 H1/H2 太少，守卫失效`)
+    }
+    const [simplified, english, traditional] = shapes
+    assert.deepEqual(english, simplified, `docs/en/${page}.md 的 H1/H2 结构与简中不一致`)
+    assert.deepEqual(traditional, simplified, `docs/zh-TW/${page}.md 的 H1/H2 结构与简中不一致`)
+  }
+})
