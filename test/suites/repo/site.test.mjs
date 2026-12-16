@@ -50,6 +50,11 @@ test('官网静态页面的包名、规范地址和结构化数据与 npm 元数
     if (homeFolders.includes(folder)) {
       const code = ld['@graph'].find((node) => node['@type'] === 'SoftwareSourceCode')
       assert.ok(code, folder + ' missing SoftwareSourceCode')
+      const hero = html.match(/<section class="hero">(.*?)<\/section>/)?.[1]
+      assert.ok(hero, folder + ' missing hero')
+      const heading = hero.match(/<h1>(.*?)<\/h1>/)?.[1]?.replace(/<[^>]+>/g, '')
+      assert.equal(heading, code.name, folder + ' product name')
+      assert.ok(hero.includes('href="electron-release/"'), folder + ' missing release guide')
       assert.equal(code.url, expectedUrl, folder + ' SoftwareSourceCode.url')
       assert.equal(code.softwareVersion, version, folder + ' SoftwareSourceCode.softwareVersion')
       assert.ok(code.dateModified, folder + ' SoftwareSourceCode.dateModified')

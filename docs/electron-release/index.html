@@ -91,7 +91,8 @@
               "https://pzrvm.github.io/electron-release-kit/#start",
               "https://github.com/PZRvm/electron-release-kit-demo/releases/tag/v1.0.0",
               "https://github.com/PZRvm/electron-release-kit-demo/releases/tag/v1.0.1",
-              "https://github.com/PZRvm/electron-release-kit-demo/actions/runs/48626829485"
+              "https://github.com/PZRvm/electron-release-kit-demo/actions/runs/48626829485",
+              "https://github.com/PZRvm/electron-release-kit-demo/blob/v1.0.1/.github/workflows/release.yml"
             ]
           },
           {
@@ -129,6 +130,14 @@
                 "acceptedAnswer": {
                   "@type": "Answer",
                   "text": "No, if the package.json version is already published. The version gate inspects git diff before npm ci and skips packaging automatically when only Markdown, docs/**, .github/**, or LICENSE files changed."
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "Does Electron Release Kit publish Electron itself?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "No. It publishes your app. For example, the v1.0.1 demo workflow shipped eight files for macOS. Each architecture has a DMG for installation, a ZIP for updates and a Sparkle appcast. The two shared files are release-notes-v1.0.1.md and SHA256SUMS.txt."
                 }
               }
             ]
@@ -302,6 +311,12 @@
         before npm ci and skips packaging automatically when only Markdown, docs/**, .github/**, or
         LICENSE files changed.
       </p>
+      <h2>Does Electron Release Kit publish Electron itself?</h2>
+      <p>
+        No. It publishes your app. For example, the v1.0.1 demo workflow shipped eight files for
+        macOS. Each architecture has a DMG for installation, a ZIP for updates and a Sparkle
+        appcast. The two shared files are release-notes-v1.0.1.md and SHA256SUMS.txt.
+      </p>
       <ul class="refs">
         <li>
           <a href="https://github.com/PZRvm/electron-release-kit/blob/main/docs/en/how-it-works.md"
@@ -322,6 +337,12 @@
         <li>
           <a href="https://github.com/PZRvm/electron-release-kit-demo/actions/runs/48626829485"
             >Successful build</a
+          >
+        </li>
+        <li>
+          <a
+            href="https://github.com/PZRvm/electron-release-kit-demo/blob/v1.0.1/.github/workflows/release.yml"
+            >v1.0.1 · release.yml</a
           >
         </li>
       </ul>
