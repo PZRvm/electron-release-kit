@@ -72,16 +72,3 @@ for (const btn of document.querySelectorAll('.copy')) {
     }, 2000)
   }
 }
-const gif = one('#gif')
-if (gif) {
-  const button = one('figcaption button')
-  function visible(show) {
-    gif.hidden = !show
-    if (show) gif.src = gif.dataset.src
-    else gif.removeAttribute('src')
-    button.textContent = show ? button.dataset.hide : button.dataset.show
-    button.setAttribute('aria-expanded', String(show))
-  }
-  button.onclick = () => visible(gif.hidden)
-  visible(!matchMedia('(prefers-reduced-motion: reduce)').matches)
-}

@@ -315,10 +315,6 @@ pre,
   color: var(--muted);
   margin-top: 10px;
 }
-figcaption button {
-  color: var(--accent);
-  padding: 6px;
-}
 .kicker,
 .num {
   text-transform: uppercase;

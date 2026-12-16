@@ -174,7 +174,7 @@ for (const locale of locales) {
       link(x.slug + '/', `<span class="num">${num(i)}</span>${esc(x[lang].title)}${icon('arrow')}`)
     )
     .join('')
-  const cli = `<figure><img hidden width="960" height="700" loading="lazy" id="gif" data-src="${homeDocsAssets}${t('en/', '', 'zh-TW/')}quickstart-cli.gif" alt="${t('CLI setup demo', '命令行接入演示', '命令列接入示範')}"><figcaption>${t('CLI demo', '命令行演示', '命令列示範')}<button aria-controls="gif" data-show="${t('Show animation', '显示动图', '顯示動畫')}" data-hide="${t('Hide animation', '隐藏动图', '隱藏動畫')}"></button></figcaption></figure>`
+  const cli = `<figure><img width="960" height="700" loading="lazy" src="${homeDocsAssets}${t('en/', '', 'zh-TW/')}quickstart-cli.gif" alt="${t('CLI setup demo', '命令行接入演示', '命令列接入示範')}"><figcaption>${t('CLI demo', '命令行演示', '命令列示範')}</figcaption></figure>`
   const start = `<section class="start home-section wrap" id="start"><div><h2>${quick}</h2>
     <p>${t('Start with a public GitHub repository, electron-builder 26.x and Node.js 20 or later. Run these commands in your app directory.', '准备公开的 GitHub 仓库、electron-builder 26.x 和 Node.js 20 或更高版本。在应用目录运行以下命令。', '準備公開的 GitHub 儲存庫、electron-builder 26.x 和 Node.js 20 或更新版本。在應用程式目錄執行以下指令。')}</p>
     ${snippet('npm install -D electron-release-kit\nnpx erk init')}
