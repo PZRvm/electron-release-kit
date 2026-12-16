@@ -16,6 +16,8 @@ const MAC_TARGETS = TARGETS.filter((target) => target.platform === 'darwin').map
   (target) => target.id
 )
 
+const TARGET_IDS = TARGETS.map((target) => target.id)
+
 const isAttachmentName = (name) =>
   typeof name === 'string' && name && name !== '.' && name !== '..' && !/[\\/]/.test(name)
 
@@ -42,6 +44,21 @@ export function parseReleasePlan(text) {
     throw new Error('发布计划缺少合法的目标仓库')
   }
   if (!/^[0-9a-f]{40}$/.test(plan.commit)) throw new Error('发布计划里的提交号无效')
+  // targets：这次发布包含的目标 id。writePlan 从 resolveTargets 写出，总是非空数组；
+  // 缺省或损坏的计划会在正文对账处以裸 TypeError 炸开，未知 id 会渲染出 undefined 的平台标签，
+  // 都在这里拦下。
+  if (
+    !Array.isArray(plan.targets) ||
+    !plan.targets.length ||
+    plan.targets.some((id) => !TARGET_IDS.includes(id))
+  ) {
+    throw new Error(`发布计划里的发布目标无效：应为非空数组，每项是 ${TARGET_IDS.join('、')} 之一`)
+  }
+  // compatibility：与上一版比较的结论（previous/dropped/raised）。writePlan 总是写出对象或 null；
+  // 其它类型说明计划被损坏或手工改坏。旧版计划缺省没有这一项，放行。
+  if (plan.compatibility != null && !isPlainObject(plan.compatibility)) {
+    throw new Error('发布计划里的兼容性结论无效：应为对象或 null')
+  }
   // bodyFooter：自定义的 Release 正文页脚（计划模式按同一规则重算正文时要用）。缺省页脚没有这一项。
   if (plan.bodyFooter !== undefined && typeof plan.bodyFooter !== 'string') {
     throw new Error('发布计划里的正文页脚无效：应为字符串')

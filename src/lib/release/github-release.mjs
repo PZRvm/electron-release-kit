@@ -104,13 +104,20 @@ export function createApi({ timeoutMs = GH_TIMEOUT_MS.default } = {}) {
  * 所以必须走分页列表接口并按 tag_name 过滤。
  */
 export function getReleaseByTag(api, base, tag) {
-  for (let page = 1; page <= 10; page++) {
+  const MAX_RELEASE_PAGES = 10
+  for (let page = 1; page <= MAX_RELEASE_PAGES; page++) {
     const list = api.get(`${base}/releases?per_page=100&page=${page}`)
     if (!Array.isArray(list) || !list.length) return null
     const hit = list.find((release) => release.tag_name === tag)
     if (hit) return hit
     if (list.length < 100) return null
   }
+  // 翻满页数上限还没命中：列表可能还没扫完（草稿与预发布也占页，compatibility 的同类
+  // 遍历同样受此约束并给出警告）。返回值行为不变，但要让操作者知道结果可能不准——
+  // 门禁会把已发布误判成补发，publish 会看到误导性的防覆盖错误。
+  console.warn(
+    `[erk] 查找 ${tag} 翻完了 ${MAX_RELEASE_PAGES} 页 Release（每页 100 条）仍未命中：列表可能还没扫完，结果可能不准确`
+  )
   return null
 }
 
@@ -174,6 +181,7 @@ export function renderReleaseBody({
   const url = `https://github.com/${repository.owner}/${repository.repo}`
   // 没有发布 macOS 安装包时不提 Sparkle：这次发布里没有它验证的更新包。
   const macos = platforms.some((label) => label.startsWith('macOS'))
+  let body
   if (translations.length) {
     const links = translations.map(({ label, path }) => {
       const encoded = path
@@ -185,7 +193,7 @@ export function renderReleaseBody({
     const tail = footer
       ? fill(footer, { version, commit, repository: `${repository.owner}/${repository.repo}` })
       : `Downloads: ${platforms.join(', ')}. See SHA256SUMS.txt for checksums.${macos ? ' Sparkle verifies macOS updates with EdDSA.' : ''}`
-    const result =
+    body =
       [
         links.join(' · '),
         notes,
@@ -194,20 +202,26 @@ export function renderReleaseBody({
         `Source commit: [${commit.slice(0, 7)}](${url}/commit/${commit})`,
         tail
       ].join('\n\n') + '\n'
-    if (result.length > 125000) throw new Error('多语言发布正文过长')
-    return result
+  } else {
+    const tail = footer
+      ? fill(footer, { version, commit, repository: `${repository.owner}/${repository.repo}` })
+      : [
+          `安装包：${platforms.join('、')}。`,
+          'SHA256SUMS.txt 提供各附件的 SHA-256 校验和。',
+          ...(macos ? ['macOS 更新包由 Sparkle 通过 EdDSA 验证来源。'] : [])
+        ].join('\n')
+    body =
+      `${notes}\n\n---\n\n${productName} v${version}\n\n` +
+      `源码提交：[${commit.slice(0, 7)}](${url}/commit/${commit})\n\n${tail}\n`
   }
-  const tail = footer
-    ? fill(footer, { version, commit, repository: `${repository.owner}/${repository.repo}` })
-    : [
-        `安装包：${platforms.join('、')}。`,
-        'SHA256SUMS.txt 提供各附件的 SHA-256 校验和。',
-        ...(macos ? ['macOS 更新包由 Sparkle 通过 EdDSA 验证来源。'] : [])
-      ].join('\n')
-  return (
-    `${notes}\n\n---\n\n${productName} v${version}\n\n` +
-    `源码提交：[${commit.slice(0, 7)}](${url}/commit/${commit})\n\n${tail}\n`
-  )
+  // 单语言与多语言共用同一个出口检查：GitHub 的 Release 正文上限是 125,000 字符，
+  // 超限时 gh release create 会以 422 失败（非瞬态，不重试），在这里提前给出可读错误。
+  if (body.length > 125000) {
+    throw new Error(
+      `发布正文过长（${body.length} 字符，上限 125000）：请缩短发布说明或调小 releaseNotes.maxLength`
+    )
+  }
+  return body
 }
 
 /**
@@ -263,6 +277,13 @@ export async function publishRelease({
       if (!api.get(refPath)) throw error
     }
     ref = api.get(refPath)
+    if (!ref) {
+      // POST 已成功但回读仍查不到：GitHub 写后读短暂不一致。报带标签名的可读错误，
+      // 重跑工作流会从这一步继续（标签已在，直接进草稿与附件环节）。
+      throw new Error(
+        `${tag} 标签已创建，但随后的读取请求查不到它（写入后读取不一致）：请稍后重跑发布任务`
+      )
+    }
   }
   let object = ref.object
   for (let depth = 0; object.type === 'tag' && depth < 5; depth++) {

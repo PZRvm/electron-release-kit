@@ -599,7 +599,9 @@ jobs:
       needs.collect.result == 'success' &&
       (inputs.smoke-command == '' || needs.prepare.outputs.smoke == 'none' || needs.smoke.result == 'success')
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    # 单次上传超时 10 分钟 × 重试 3 次 ≈ 最长 30 分钟：任务时限要容得下整条重试链，
+    # 否则第一次上传耗尽时限后重试形同虚设，操作者看到的只是平台超时。
+    timeout-minutes: 40
     permissions:
       contents: write
     env:
