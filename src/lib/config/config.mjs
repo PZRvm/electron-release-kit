@@ -326,10 +326,12 @@ export function resolveRepository({ publish, pkg, env = process.env, optional = 
   const fromPackage = () => {
     const repository = pkg?.repository
     const url = typeof repository === 'string' ? repository : repository?.url
+    // ssh 形式（git+ssh:// 与 ssh://）也按文本读出 owner/repo：发布走 gh 与令牌，不需要 ssh 密钥。
+    // 仍然只接受 github.com 的地址，别的 host 照旧不认。
     const match =
       typeof url === 'string' &&
       url.match(
-        /^(?:github:|git\+https:\/\/github\.com\/|https?:\/\/github\.com\/)([\w.-]+)\/([\w.-]+?)(?:\.git|\/)?$/
+        /^(?:github:|git\+https:\/\/github\.com\/|https?:\/\/github\.com\/|git\+ssh:\/\/git@github\.com\/|ssh:\/\/git@github\.com\/)([\w.-]+)\/([\w.-]+?)(?:\.git|\/)?$/
       )
     return match ? { owner: match[1], repo: match[2], source: 'package.json#repository' } : null
   }

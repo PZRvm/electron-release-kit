@@ -28,7 +28,7 @@ import { assertWindowsArm64Updater, toolchainWarnings } from '../../../src/lib/b
 import { artifactListCommand } from '../../../src/lib/build/artifact-list.mjs'
 import { deleteMacGenericFiles } from '../../../src/lib/build/mac-artifacts.mjs'
 import { loadBuiltPlan } from '../../../src/lib/plan/plan.mjs'
-import { buildPlatforms } from '../../../src/lib/build/build-options.mjs'
+import { buildPlatforms, splitArgs } from '../../../src/lib/build/build-options.mjs'
 import {
   workflowCheckCommand,
   WORKFLOW_CAPABILITIES_OK
@@ -202,6 +202,18 @@ test('buildPlatforms 按 electron-builder 的参数判断要打包哪些平台�
   assert.deepEqual(buildPlatforms(['--mwl'], 'linux'), ['darwin', 'win32', 'linux'])
   assert.deepEqual(buildPlatforms(['--publish', 'never'], 'win32'), ['win32'])
   assert.deepEqual(buildPlatforms([], 'darwin'), ['darwin'])
+})
+
+// 02-A4：--lang 是 kit 的全局选项，不该原样透传给 electron-builder（放进它的 argv 属未定义行为）。
+test('splitArgs 把 --lang 及其值从透传参数里摘掉', () => {
+  const { forward } = splitArgs(['--lang', 'en', '--mac', '--arm64', '--publish', 'never'])
+  assert.deepEqual(forward, ['--mac', '--arm64', '--publish', 'never'])
+  const inline = splitArgs(['--lang=zh-CN', '--win'])
+  assert.deepEqual(inline.forward, ['--win'])
+  // 其它参数不受影响；--config 的消费行为照旧。
+  const mixed = splitArgs(['--mac', '--lang', 'en', '-c', 'eb.yml', '--x64'])
+  assert.deepEqual(mixed.forward, ['--mac', '--x64'])
+  assert.equal(mixed.explicit, 'eb.yml')
 })
 
 // 在一个配置齐全的临时项目里执行 erk build，返回退出码与输出。electron-builder 没有安装：

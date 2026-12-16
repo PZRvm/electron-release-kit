@@ -8,7 +8,7 @@ import assert from 'node:assert/strict'
 import { createRequire } from 'node:module'
 import { test } from 'node:test'
 import fc from 'fast-check'
-import { compareVersions } from '../../../src/lib/shared/versions.mjs'
+import { compareVersions, STABLE_VERSION } from '../../../src/lib/shared/versions.mjs'
 import { kitVersion } from '../../../src/lib/shared/kit.mjs'
 import { getCliMessages, SUPPORTED_LOCALES } from '../../../src/lib/cli/i18n.mjs'
 import {
@@ -113,10 +113,15 @@ test('属性（隐患 26）：能力声明里认识的名字不拦截，不认�
               pairs.length > 0
             )
           } else {
-            // 不认识的名字被点名（畸形声明不带版本时，最低版本一栏如实显示 undefined）。
+            // 不认识的名字被点名。声明了合法版本时点出最低版本；畸形声明（不带版本或版本
+            // 不是 X.Y.Z）按「未声明」处理，提示升级到最新版，不再输出 undefined。
+            // 这里的版本段都是 1.v.0 的合法写法，所以只区分「带不带版本」。
+            const hasVersion = unknown.some(([, v]) => v != null)
             assert.throws(
               () => workflowCheckCommand(),
-              /需要 electron-release-kit \S+ 起才有的能力/
+              hasVersion
+                ? /需要 electron-release-kit \S+ 起才有的能力/
+                : /未声明最低版本.*请升级到最新版/
             )
           }
         } finally {
@@ -184,5 +189,51 @@ test('属性（隐患 17）：分支名按字符串写进 YAML——对任意分
       }
     ),
     { numRuns: 200 }
+  )
+})
+
+// 03-B2：版本段只接受 X.Y.Z，非法版本（v1.2.0 这类）按「未声明」处理，不再让 compareVersions 抛 SyntaxError。
+// 02-A5：未声明最低版本时给出「请升级到最新版」的提示，不再输出字面 undefined。
+function runWorkflowCheck(requires) {
+  const previous = {
+    MAJOR: process.env.ERK_WORKFLOW_MAJOR,
+    REQUIRES: process.env.ERK_WORKFLOW_REQUIRES
+  }
+  process.env.ERK_WORKFLOW_MAJOR = String(kitVersion.split('.')[0])
+  process.env.ERK_WORKFLOW_REQUIRES = requires
+  try {
+    return workflowCheckCommand()
+  } finally {
+    if (previous.MAJOR === undefined) delete process.env.ERK_WORKFLOW_MAJOR
+    else process.env.ERK_WORKFLOW_MAJOR = previous.MAJOR
+    if (previous.REQUIRES === undefined) delete process.env.ERK_WORKFLOW_REQUIRES
+    else process.env.ERK_WORKFLOW_REQUIRES = previous.REQUIRES
+  }
+}
+
+test('能力声明的版本段不是 X.Y.Z 时按未声明处理，给出可读的升级提示', () => {
+  for (const requires of ['cap@v1.2.0', 'cap@1.2', 'cap@latest', 'cap@']) {
+    assert.throws(
+      () => runWorkflowCheck(requires),
+      (error) => {
+        assert.ok(error instanceof Error, requires)
+        assert.doesNotMatch(error.message, /SyntaxError|BigInt/)
+        assert.match(error.message, /未声明最低版本/, requires)
+        assert.doesNotMatch(error.message, /undefined/, requires)
+        return true
+      },
+      requires
+    )
+  }
+  // 带合法版本段的声明仍点出最低版本。
+  assert.throws(
+    () => runWorkflowCheck('cap@1.2.0'),
+    /需要 electron-release-kit 1\.2\.0 起才有的能力/
+  )
+  // 未声明版本的不输出 undefined。
+  assert.throws(() => runWorkflowCheck('cap'), /未声明最低版本/)
+  assert.throws(
+    () => runWorkflowCheck('cap'),
+    (error) => !error.message.includes('undefined')
   )
 })

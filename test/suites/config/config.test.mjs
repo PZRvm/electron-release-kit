@@ -181,6 +181,30 @@ test('resolveRepository：publish 优先，其次 package.json，最后 GITHUB_R
   assert.throws(() => resolveRepository({ env: {} }), /无法确定 GitHub 仓库/)
 })
 
+// 02-B4：ssh 形式的 repository 只是文本解析出 owner/repo，发布仍走 gh 与令牌，不需要 ssh 密钥。
+test('resolveRepository：git+ssh:// 与 ssh:// 的 GitHub 地址被识别，非 GitHub 的 ssh 地址照旧拒绝', () => {
+  assert.deepEqual(
+    resolveRepository({ pkg: { repository: 'git+ssh://git@github.com/octo/app.git' }, env: {} }),
+    { owner: 'octo', repo: 'app', source: 'package.json#repository' }
+  )
+  assert.deepEqual(
+    resolveRepository({
+      pkg: { repository: { url: 'ssh://git@github.com/octo/app.git' } },
+      env: {}
+    }),
+    { owner: 'octo', repo: 'app', source: 'package.json#repository' }
+  )
+  // 别的 host 依旧不认：回退 GITHUB_REPOSITORY，也没有时照旧报「无法确定 GitHub 仓库」。
+  assert.throws(
+    () =>
+      resolveRepository({
+        pkg: { repository: 'ssh://git@gitlab.com/octo/app.git' },
+        env: {}
+      }),
+    /无法确定 GitHub 仓库/
+  )
+})
+
 test('resolveFeedUrl：默认指向 Latest Release，构建期可覆盖，非 HTTPS 需显式允许', () => {
   const config = defaultConfig()
   const feed = resolveFeedUrl({ arch: 'arm64', repository, config, env: {} })
