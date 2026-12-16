@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict'
-import { mkdirSync, readFileSync } from 'node:fs'
+import { mkdirSync, readdirSync, readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { join } from 'node:path'
 import { test } from 'node:test'
 import { json, tempDir, write } from '../../helpers.mjs'
+import { kitRoot } from '../../../src/lib/shared/kit.mjs'
 
 const require = createRequire(import.meta.url)
 const afterPack = require('../../../src/hooks/after-pack.cjs')
@@ -154,4 +155,108 @@ test('打开 artifacts.allowVersionOverride 后，清单以应用的实际版本
 
 test('默认导出与 module.exports 是同一个钩子', () => {
   assert.equal(afterPack.default, afterPack)
+})
+
+// 只用 Sparkle 的项目有自己的发布流程和更新服务器：publish 不是 GitHub、包名带作用域、
+// 没有发布说明文件，这些都不该被拒绝；输出目录里也不该多出 kit 的文件。
+const SELF_HOSTED = {
+  SPARKLE_FEED_URL: 'https://update.example/appcast-<arch>.xml',
+  SPARKLE_DOWNLOAD_URL: 'https://update.example/releases'
+}
+
+function sparkleOnlyProject(config = { sparkleOnly: true }) {
+  const dir = tempDir('erk-hook-only-')
+  mkdirSync(join(dir, 'dist'))
+  json(join(dir, 'package.json'), { name: '@scope/desktop', version: '1.2.3', main: 'index.js' })
+  json(join(dir, 'release-kit.config.json'), config)
+  return dir
+}
+
+function sparkleOnlyContext(dir, overrides = {}) {
+  return context(dir, {
+    appOutDir: join(dir, 'dist', 'app-unpacked'),
+    packager: {
+      projectDir: dir,
+      config: {
+        productName: 'Demo App',
+        publish: { provider: 'generic', url: 'https://update.example' },
+        directories: { output: 'dist' }
+      },
+      appInfo: { version: '1.2.3', productFilename: 'Demo App', id: 'com.octo.app' }
+    },
+    ...overrides
+  })
+}
+
+async function withSparkleOnlyEnv(run) {
+  const names = [...Object.keys(SELF_HOSTED), 'SPARKLE_PUBLIC_ED_KEY']
+  const previous = Object.fromEntries(names.map((name) => [name, process.env[name]]))
+  Object.assign(process.env, SELF_HOSTED)
+  delete process.env.SPARKLE_PUBLIC_ED_KEY
+  try {
+    return await run()
+  } finally {
+    for (const name of names) {
+      if (previous[name] === undefined) delete process.env[name]
+      else process.env[name] = previous[name]
+    }
+  }
+}
+
+test('sparkleOnly：Windows 与 Linux 上只执行消费方的钩子，不往输出目录写任何文件', async () => {
+  await withSparkleOnlyEnv(async () => {
+    // 架构不在 kit 的发布目标里也无妨：这些平台上 kit 什么都不做。
+    for (const [arch, platform] of [
+      [1, 'win32'],
+      [3, 'linux'],
+      [3, 'win32'],
+      [1, 'linux'],
+      [2, 'win32']
+    ]) {
+      const dir = sparkleOnlyProject({
+        sparkleOnly: true,
+        hooks: { afterPack: './hook.cjs' }
+      })
+      const log = join(dir, 'log.txt')
+      write(
+        join(dir, 'hook.cjs'),
+        "const { appendFileSync } = require('node:fs')\nmodule.exports = async () => appendFileSync(process.env.ERK_TEST_LOG, 'own\\n')\n"
+      )
+      process.env.ERK_TEST_LOG = log
+      try {
+        await afterPack(sparkleOnlyContext(dir, { arch, electronPlatformName: platform }))
+      } finally {
+        delete process.env.ERK_TEST_LOG
+      }
+      assert.equal(readFileSync(log, 'utf8'), 'own\n', `${platform}-${arch}`)
+      assert.deepEqual(
+        readdirSync(join(dir, 'dist')),
+        [],
+        `${platform}-${arch} 的输出目录不该有 kit 的文件`
+      )
+    }
+  })
+})
+
+test('sparkleOnly：macOS 上直接嵌入 Sparkle，不先写发布说明和构建清单', async () => {
+  await withSparkleOnlyEnv(async () => {
+    const dir = sparkleOnlyProject()
+    // 没有 SPARKLE_PUBLIC_ED_KEY 时 embedSparkle 在动工前就报错。能走到这一步，说明计划已经通过
+    // （非 GitHub 的 publish、带作用域的包名、没有仓库地址都没有被拒）。
+    await assert.rejects(
+      afterPack(sparkleOnlyContext(dir, { arch: 3, electronPlatformName: 'darwin' })),
+      /SPARKLE_PUBLIC_ED_KEY/
+    )
+    assert.deepEqual(readdirSync(join(dir, 'dist')), [])
+  })
+})
+
+test('sparkleOnly 的嵌入不写构建清单，钩子在写发布说明之前就返回', () => {
+  const source = readFileSync(join(kitRoot, 'src', 'hooks', 'after-pack.cjs'), 'utf8')
+  const branch = source.slice(
+    source.indexOf('if (sparkleOnly) {'),
+    source.indexOf('// 发布说明是每次发布的附件')
+  )
+  assert.match(branch, /manifestFile: false/)
+  assert.match(branch, /if \(!embedOnly\) return/)
 })

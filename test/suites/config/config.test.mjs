@@ -6,6 +6,7 @@ import {
   TARGETS,
   defaultConfig,
   fill,
+  hasCustomUpdateSource,
   loadKitConfig,
   resolveDownloadBase,
   resolveFeedUrl,
@@ -302,4 +303,68 @@ test('resolveDownloadBase：本地联调时 appcast 的附件地址跟着指向�
 test('fill 替换占位符并拒绝未知占位符', () => {
   assert.equal(fill('appcast-<arch>.xml', { arch: 'x64' }), 'appcast-x64.xml')
   assert.throws(() => fill('a-<bogus>', { arch: 'x64' }), /未知占位符/)
+})
+
+test('sparkleOnly 默认关闭，只接受布尔值', async () => {
+  assert.equal(defaultConfig().sparkleOnly, false)
+  const dir = configDir('release-kit.config.json', { sparkleOnly: 'yes' })
+  await assert.rejects(loadKitConfig(dir), /sparkleOnly 应为布尔值/)
+  json(join(dir, 'release-kit.config.json'), { sparkleOnly: true })
+  assert.equal((await loadKitConfig(dir)).config.sparkleOnly, true)
+})
+
+test('hasCustomUpdateSource：更新源和下载基址都给出才算项目自带更新服务器', () => {
+  const feed = 'https://update.example/appcast-<arch>.xml'
+  const download = 'https://update.example/releases'
+  assert.equal(hasCustomUpdateSource({}), false)
+  // 只给更新源时，appcast 里的附件地址还要从仓库地址推出。
+  assert.equal(hasCustomUpdateSource({ SPARKLE_FEED_URL: feed }), false)
+  assert.equal(hasCustomUpdateSource({ SPARKLE_DOWNLOAD_URL: download }), false)
+  assert.equal(
+    hasCustomUpdateSource({ SPARKLE_FEED_URL: feed, SPARKLE_DOWNLOAD_URL: download }),
+    true
+  )
+})
+
+test('resolveRepository：optional 且项目自带更新服务器时，不要求 publish 是 GitHub，仓库地址也可以没有', () => {
+  const generic = { provider: 'generic', url: 'https://update.example' }
+  const selfHosted = {
+    SPARKLE_FEED_URL: 'https://update.example/appcast-<arch>.xml',
+    SPARKLE_DOWNLOAD_URL: 'https://update.example/releases'
+  }
+  assert.equal(resolveRepository({ publish: generic, env: selfHosted, optional: true }), null)
+  // 不带 optional 的调用方（发布流程）行为不变。
+  assert.throws(
+    () => resolveRepository({ publish: generic, env: selfHosted }),
+    /第一个 provider（generic）写进应用/
+  )
+  // 仓库地址给得出时照常取出：appcast 里指向 GitHub 发布页的链接用得上。
+  assert.deepEqual(
+    resolveRepository({
+      publish: generic,
+      env: { ...selfHosted, GITHUB_REPOSITORY: 'octo/app' },
+      optional: true
+    }),
+    { owner: 'octo', repo: 'app', source: 'GITHUB_REPOSITORY' }
+  )
+  // 没给下载基址就不放开：附件地址得从仓库地址推出。
+  assert.throws(
+    () =>
+      resolveRepository({
+        publish: generic,
+        env: { SPARKLE_FEED_URL: selfHosted.SPARKLE_FEED_URL },
+        optional: true
+      }),
+    /第一个 provider（generic）写进应用/
+  )
+  // 凭证的拒绝与 kit 是否发布无关：它会被打进安装包。
+  assert.throws(
+    () =>
+      resolveRepository({
+        publish: { ...generic, password: 'secret' },
+        env: selfHosted,
+        optional: true
+      }),
+    /不能写 password/
+  )
 })

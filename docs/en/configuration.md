@@ -69,7 +69,8 @@ Every field is optional and falls back to the defaults below. Unknown keys or mi
     "loadSmoke": "warn",
     "allowInsecureFeed": false,
     "signedFeed": false
-  }
+  },
+  "sparkleOnly": false
 }
 ```
 
@@ -170,6 +171,12 @@ collect preserves the default feeds and notes and adds assets such as release-no
 | `loadSmoke`             | `"warn"` | Post-pack bridge load test on the built `.app`: `warn` \| `required` \| `off`                                                                                                                                                                                                                                                                       |
 | `allowInsecureFeed`     | `false`  | Allows non-HTTPS `SPARKLE_FEED_URL` (e.g. `http://127.0.0.1`) at build time; only for [Local Update Debugging](./faq.md#local-update-debugging-guide)                                                                                                                                                                                               |
 | `signedFeed`            | `false`  | Have the kit sign the appcast and release notes and write `SURequireSignedFeed` together with `SUVerifyUpdateBeforeExtraction` into the app (Sparkle requires the pair; without the latter the updater fails to start), so tampered feeds are rejected. Off by default; the macOS finish step needs the Sparkle private key (`SPARKLE_PRIVATE_KEY`) |
+
+### `sparkleOnly` · Sparkle Only
+
+| Field         | Default | Description                                                                                                                                                                                                                                                                                                        |
+| ------------- | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `sparkleOnly` | `false` | Turn it on when the project already has its own release pipeline and update server. The kit then does exactly one thing: embed Sparkle into the macOS app in afterPack. It does nothing on other platforms and writes neither release notes nor a build manifest. See recipe 11 under Common Configuration Recipes |
 
 ---
 
@@ -323,6 +330,31 @@ buildNumber: '7' # CFBundleVersion becomes "<version>.<buildNumber>": 1.2.3.7
 - **The format is constrained**: a build version consists of period-separated non-negative integers only — no leading zeros in a component and no component above `9223372036854775807` (Sparkle compares component by component as 64-bit integers). Examples: `7`, `1.2.3.7`, `20261207`. Values such as `1.2.3-rc.7` or `01` are rejected before `erk build` starts packaging; values passed on the command line (e.g. `-c.buildNumber=…`) are rejected in the afterPack hook, before the native bridge is compiled. Apple's convention for `CFBundleVersion` is one to three period-separated integers; the `buildNumber` form has four components (electron-builder's default, and the form the kit's real upgrade test covers) — use `buildVersion` or `mac.bundleVersion` if you need to follow the convention strictly.
 - **How the kit uses it**: the build manifest records the release version (`version`) and the app's actual `CFBundleVersion` (`buildVersion`) separately. The appcast's `sparkle:version` uses the latter, its `sparkle:shortVersionString` and title the former; archive validation checks that the app inside the update ZIP really carries the recorded build version; the release plan (`erk collect --plan`) records it per architecture in `buildVersions`, and publishing checks it against the shipped appcast once more.
 - **No regressions**: `erk collect` compares this release's build version with the previous public release's `sparkle:version`, architecture by architecture, and rejects anything not strictly greater. **There is no override**: Sparkle only offers an update when the value is greater, so a regressed build version would never reach users on the previous release. Common causes: a bare-counter `buildVersion` that is lower than or equal to the previous one (e.g. a value written once and forgotten), a reset counter on the build machine, or dropping the build number after a release that had one. The version-suffix form (`buildNumber`) cannot run into this.
+
+### 11. Existing Release Pipeline and Update Server: Borrow Sparkle Only
+
+Some projects keep their own release pipeline: their CI builds and publishes, and the update packages live on their own server (object storage, a CDN or a self-hosted site). They only want the kit's Sparkle integration so that macOS apps can update in place without an Apple Developer ID. In that case `publish` stays as it is and no release notes file is needed:
+
+1. Set `afterPack: electron-release-kit/after-pack` in the `electron-builder` config (same as recipe 3).
+2. Turn on `sparkleOnly` in `release-kit.config.json`; a hook you were chaining still goes in `hooks.afterPack`:
+
+   ```json
+   {
+     "sparkleOnly": true,
+     "hooks": { "afterPack": "./scripts/my-after-pack.cjs" }
+   }
+   ```
+
+3. Provide the public key and two addresses at build time: `SPARKLE_PUBLIC_ED_KEY`, `SPARKLE_FEED_URL` (the update manifest the app reads; `<arch>` is allowed) and `SPARKLE_DOWNLOAD_URL` (the root address of the directory that holds the update packages).
+
+With it on:
+
+- **Other platforms do nothing**: the Windows and Linux output directories get no kit files; only the hook you chained runs.
+- **macOS embeds Sparkle only**: no release notes and no build manifest, so the output directory holds nothing but electron-builder's own files.
+- **GitHub is not required**: as long as both the feed and the download base are given, `publish` may be any provider and no repository address is needed; when `GITHUB_REPOSITORY` or `package.json` yields one, it is still picked up. If either address is missing, the kit keeps its original GitHub rule.
+- **The package name no longer has to work as a file name**: scoped names such as `@scope/desktop` need no `artifacts.baseName`.
+- **Your pipeline owns release notes and the appcast**: to sign and render the appcast, use the low-level functions from `electron-release-kit/sparkle` (see [API & CLI](./api.md)). The archive URL in the appcast follows the kit's naming (`<name>-<version>-mac-<arch>.zip`); when it differs from your artifact names, serve a copy under that name. The kit does not publish for you, so your pipeline decides when the appcast goes live: upload the update package first, then switch the appcast.
+- **`erk build` and the release commands are unavailable**: `erk build`, `erk mac-artifacts`, `erk artifact-list`, `erk collect`, `erk checksums` and `erk publish` all assume the attachments go to GitHub and say so in this mode; `erk keys generate` works as usual.
 
 ---
 

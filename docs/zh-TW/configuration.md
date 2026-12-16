@@ -69,7 +69,8 @@
     "loadSmoke": "warn",
     "allowInsecureFeed": false,
     "signedFeed": false
-  }
+  },
+  "sparkleOnly": false
 }
 ```
 
@@ -170,6 +171,12 @@ collect 保留原有清單和預設說明，另產生 release-notes-v1.2.3.zh-CN
 | `loadSmoke`             | `"warn"` | 打包後用成品 `.app` 載入 `bridge.node` 的冒煙策略：`warn` \| `required` \| `off`                                                                                                                                                                                                                  |
 | `allowInsecureFeed`     | `false`  | 允許建置期透過 `SPARKLE_FEED_URL` 指定非 HTTPS（如 `http://127.0.0.1`）更新來源，僅用於[本地聯調更新](./faq.md#本地聯調更新完整指南)                                                                                                                                                              |
 | `signedFeed`            | `false`  | 讓 kit 簽發 appcast 與發布說明，並把 `SURequireSignedFeed` 與 `SUVerifyUpdateBeforeExtraction` 寫進應用程式（Sparkle 要求成對啟用，缺了後者更新器起不來）：應用程式只認有 kit 簽名的更新來源，被竄改的更新來源會被拒絕。預設關閉；需要 macOS 收尾步驟能取到 Sparkle 私鑰（`SPARKLE_PRIVATE_KEY`） |
+
+### `sparkleOnly` · 只借用 Sparkle 能力
+
+| 欄位          | 預設值  | 說明                                                                                                                                                                                      |
+| ------------- | ------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `sparkleOnly` | `false` | 專案已經有自己的發布流程和更新伺服器時開啟。kit 只做一件事：在 afterPack 裡把 Sparkle 嵌進 macOS 應用程式；其他平台上什麼都不做，也不寫發布說明和建置清單。見「常見場景設定配方」第 11 條 |
 
 ---
 
@@ -323,6 +330,31 @@ buildNumber: '7' # CFBundleVersion 是「版本號.建置號」：1.2.3.7
 - **格式受控**：建置版本只能由以點分隔的非負整數組成，每個分量不帶前導零、不超過 `9223372036854775807`（Sparkle 用 64 位元整數逐段比較）。例如 `7`、`1.2.3.7`、`20261207`；`1.2.3-rc.7`、`01` 這類值在 `erk build` 打包之前就被拒絕，寫在命令列上的（如 `-c.buildNumber=…`）在 afterPack 鉤子裡、編譯原生橋之前拒絕。Apple 對 `CFBundleVersion` 的約定是一至三個以點分隔的整數；`buildNumber` 的寫法是四個分量（electron-builder 的預設行為，kit 的真實升級測試覆蓋的就是它），要嚴格符合約定就用 `buildVersion` 或 `mac.bundleVersion`。
 - **kit 怎麼用它**：建置清單裡分開記錄發布版本（`version`）與應用程式實際的 `CFBundleVersion`（`buildVersion`）。appcast 的 `sparkle:version` 用後者，`sparkle:shortVersionString` 與標題用前者；封存校驗核對更新 ZIP 裡的應用程式確實寫著清單記的建置版本；發布計劃（`erk collect --plan`）在 `buildVersions` 裡按架構記下它，發布時再與附件裡的 appcast 核對一次。
 - **不許回退**：`erk collect` 把這次的建置版本與上一個公開版本 appcast 裡的 `sparkle:version` 逐個架構比較，不高於上一版就拒絕，**沒有放行開關**——Sparkle 只在它更大時才提示更新，回退的版本對上一版的使用者等於不存在。常見原因：純計數的 `buildVersion` 比上一版小或相等（例如設定寫過一次忘了改）、建置機的計數被重置、上一版帶建置號而這一版去掉了。接在版本號後面的寫法（`buildNumber`）不會出現這個問題。
+
+### 11. 專案已有發布流程和更新伺服器：只借用 Sparkle
+
+有的專案不走 kit 的發布流程：CI 自己建置、自己發布，更新套件放在自己的伺服器上（物件儲存、CDN 或自架站台），只是想借 kit 的 Sparkle 解決 macOS 不買 Apple 憑證也能應用程式內更新的問題。這時不用改 `publish`，也不用補發布說明檔案：
+
+1. 在 `electron-builder` 設定裡設定 `afterPack: electron-release-kit/after-pack`（與配方 3 相同）。
+2. 在 `release-kit.config.json` 裡開啟 `sparkleOnly`，原來串接的鉤子照舊寫在 `hooks.afterPack`：
+
+   ```json
+   {
+     "sparkleOnly": true,
+     "hooks": { "afterPack": "./scripts/my-after-pack.cjs" }
+   }
+   ```
+
+3. 建置時給出公鑰和兩個位址：`SPARKLE_PUBLIC_ED_KEY`、`SPARKLE_FEED_URL`（應用程式讀取的更新清單，可用 `<arch>` 佔位符）和 `SPARKLE_DOWNLOAD_URL`（更新套件所在目錄的根位址）。
+
+開啟之後：
+
+- **其他平台什麼都不做**：Windows、Linux 的輸出目錄裡不會多出 kit 的檔案，只執行你自己串接的鉤子。
+- **macOS 只嵌入 Sparkle**：不寫發布說明，也不寫建置清單，輸出目錄裡只有 electron-builder 自己的產物。
+- **不要求 GitHub**：只要更新來源和下載基址都給出了，`publish` 可以是任何 provider，也不需要儲存庫位址；能從 `GITHUB_REPOSITORY` 或 `package.json` 得到儲存庫時照舊帶上。兩個位址缺一個時，kit 仍按原來的規則要求 GitHub。
+- **套件名稱不再受限於檔案名稱**：帶作用域的套件名稱（如 `@scope/desktop`）不需要再設 `artifacts.baseName`。
+- **發布說明和 appcast 由你的發布流程負責**：簽章與產生清單可以用 `electron-release-kit/sparkle` 的底層函式（見 [API 與命令列](./api.md)）。appcast 裡的附件位址按 kit 的慣例命名（`<套件名稱>-<版本>-mac-<arch>.zip`），與你的產物名稱不一致時，在伺服器上按這個名稱提供一份。kit 不替你發布，所以切換 appcast 的時機由你的流程保證：先傳完更新套件，再切換 appcast。
+- **`erk build` 和發布命令不可用**：`erk build`、`erk mac-artifacts`、`erk artifact-list`、`erk collect`、`erk checksums`、`erk publish` 都假定附件發到 GitHub，這個模式下會直接說明原因；`erk keys generate` 照常可用。
 
 ---
 

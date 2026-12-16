@@ -5,6 +5,7 @@ import { test } from 'node:test'
 import {
   artifactNames,
   artifactTemplates,
+  loadPlan,
   readPackage,
   resolvePlan,
   targetArtifacts
@@ -159,5 +160,76 @@ test('writeManifest 原子替换：覆盖旧清单且不留临时文件', () => 
   assert.deepEqual(
     readdirSync(dir).filter((name) => name.endsWith('.tmp')),
     []
+  )
+})
+
+// 只用 Sparkle 的打包钩子：kit 不替这个项目发布，更新清单和更新包都在它自己的服务器上。
+test('resolvePlan 的 sparkleOnly：项目自带更新服务器时，不要求 GitHub publish、仓库地址和能当文件名的包名', () => {
+  const projectDir = tempDir()
+  const env = {
+    SPARKLE_FEED_URL: 'https://update.example/appcast-<arch>.xml',
+    SPARKLE_DOWNLOAD_URL: 'https://update.example/releases'
+  }
+  const builderConfig = {
+    productName: 'Demo App',
+    publish: { provider: 'generic', url: 'https://update.example' },
+    // electron-builder 的平台级 publish 会整体取代顶层配置；kit 不发布，各平台不必指向同一个仓库。
+    mac: { publish: { provider: 'generic', url: 'https://mirror.example' } },
+    directories: { output: 'out' }
+  }
+  const pkg = { name: '@scope/desktop', version: '1.2.3' }
+  const kitConfig = defaultConfig()
+  const plan = resolvePlan({ builderConfig, pkg, kitConfig, projectDir, env, sparkleOnly: true })
+  assert.equal(plan.repository, null)
+  assert.equal(plan.baseName, '@scope/desktop')
+  assert.equal(plan.productName, 'Demo App')
+  assert.equal(plan.outDir, join(projectDir, 'out'))
+  // 发布流程的行为不变：非 GitHub 的 publish 与带作用域的包名照旧拒绝（包名先检查）。
+  assert.throws(
+    () =>
+      resolvePlan({
+        builderConfig,
+        pkg: { name: 'demo-app', version: '1.2.3' },
+        kitConfig,
+        projectDir,
+        env
+      }),
+    /第一个 provider（generic）写进应用/
+  )
+  assert.throws(
+    () =>
+      resolvePlan({
+        builderConfig: { ...builderConfig, mac: undefined },
+        pkg,
+        kitConfig,
+        projectDir,
+        env
+      }),
+    /baseName/
+  )
+  // 仓库地址给得出时照常带上：appcast 里指向 GitHub 发布页的链接用得上。
+  const located = resolvePlan({
+    builderConfig,
+    pkg,
+    kitConfig,
+    projectDir,
+    env: { ...env, GITHUB_REPOSITORY: 'octo/app' },
+    sparkleOnly: true
+  })
+  assert.equal(located.repository.repo, 'app')
+  // 没有自带更新服务器时，sparkleOnly 也不放开 GitHub 的要求。
+  assert.throws(
+    () => resolvePlan({ builderConfig, pkg, kitConfig, projectDir, env: {}, sparkleOnly: true }),
+    /第一个 provider（generic）写进应用/
+  )
+})
+
+test('loadPlan：sparkleOnly 模式下 erk build 与发布命令不可用，并说明该怎么做', async () => {
+  const projectDir = tempDir()
+  json(join(projectDir, 'package.json'), { name: 'demo-app', version: '1.2.3', main: 'index.js' })
+  json(join(projectDir, 'release-kit.config.json'), { sparkleOnly: true })
+  await assert.rejects(
+    loadPlan(undefined, projectDir),
+    /sparkleOnly 模式下 kit 只负责在 afterPack 里嵌入 Sparkle.*afterPack: electron-release-kit\/after-pack/
   )
 })
