@@ -124,7 +124,6 @@ export function hero({ t, platform, actions, version, intro, icon, command }) {
       <p>${intro}</p>
       ${actions}
       ${command('npm install -D electron-release-kit')}
-      <a class="explore" href="#workflow">${icon('down')} ${t('See how it works', '了解发布流程', '瞭解發布流程')}</a>
     </div>
     <div class="art">${stack(platform)}</div>
     <section class="workflow" id="workflow">

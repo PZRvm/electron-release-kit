@@ -47,27 +47,6 @@
   flex-direction: column;
   padding-block: 48px 106px;
 }
-.explore {
-  display: inline-flex;
-  gap: 10px;
-  align-items: center;
-  position: absolute;
-  bottom: clamp(20px, calc(10svh - 40px), 56px);
-  color: var(--muted);
-  font-size: 14px;
-  font-weight: 520;
-}
-.explore svg {
-  border: 1px solid #cbd0eb;
-  padding: 6px;
-  box-sizing: content-box;
-  border-radius: 50%;
-  background: #ffffffb3;
-  transition: transform 0.25s;
-}
-.explore:hover svg {
-  transform: translateY(4px);
-}
 .version {
   display: inline-flex;
   align-items: center;
@@ -351,9 +330,6 @@
   }
   .workflow h2 {
     font-size: clamp(36px, 8vw, 48px);
-  }
-  .explore {
-    display: none;
   }
   .platforms a {
     gap: 10px;
