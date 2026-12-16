@@ -49,6 +49,11 @@ function checkedNames(baseName, version, arch, buildVersion) {
  * buildVersion 是应用实际的 CFBundleVersion（带构建号时与发布版本不同）：Sparkle 按它比较新旧。
  * 不给出时与发布版本相同，渲染结果与不带构建号时逐字节一样。
  *
+ * releaseUrls / names 推导出的地址与文件名可以按条目覆盖（自托管发布用它把真实文件名写进 appcast）：
+ *   - releasesUrl：「完整更新说明」链接。缺省是 GitHub 的发布页；没有 repository 也没有它时不写这个元素。
+ *   - notesName / archiveName：发布说明与更新包的文件名。缺省是 kit 的约定命名。
+ * 附件地址始终是 <基址>/v<版本>/：downloadBase 给出时是它，否则由 repository 推出 GitHub Release。
+ *
  * sparkle.signedFeed 打开时还带三样（对照 Sparkle 2.10.1 的源码 common_cli/Signing.swift 与
  * Sparkle/SUAppcastItem.m）：
  *   - notesSignature / notesLength：发布说明的 EdDSA 签名与大小，写在 sparkle:releaseNotesLink 的
@@ -71,11 +76,23 @@ export function renderAppcast({
   notesSignature,
   notesLength,
   feedSignature,
-  carriedItem
+  carriedItem,
+  releasesUrl,
+  notesName,
+  archiveName
 }) {
   const names = checkedNames(baseName, version, arch, buildVersion)
-  const urls = releaseUrls(repository, { downloadBase })
-  const base = urls.download(version)
+  // 自托管发布没有 GitHub 仓库：附件地址用 downloadBase，「完整更新说明」只在显式给出时写。
+  const urls = repository ? releaseUrls(repository, { downloadBase }) : undefined
+  const base = downloadBase !== undefined ? `${downloadBase}/v${version}` : urls?.download(version)
+  if (base === undefined) {
+    throw new Error('appcast 缺少附件地址：需要 GitHub 仓库或下载基址（downloadBase）')
+  }
+  const releasesLink = releasesUrl ?? urls?.releases
+  const releasesLine =
+    releasesLink !== undefined
+      ? `      <sparkle:fullReleaseNotesLink>${xml(releasesLink)}</sparkle:fullReleaseNotesLink>\n`
+      : ''
   const notesAttributes =
     notesSignature !== undefined
       ? ` sparkle:edSignature="${notesSignature}" length="${notesLength}"`
@@ -94,9 +111,8 @@ ${carriedItem}`
       <sparkle:version>${xml(buildVersion ?? version)}</sparkle:version>
       <sparkle:shortVersionString>${xml(version)}</sparkle:shortVersionString>
       <sparkle:minimumSystemVersion>${xml(minimumSystemVersion)}</sparkle:minimumSystemVersion>
-      <sparkle:fullReleaseNotesLink>${xml(urls.releases)}</sparkle:fullReleaseNotesLink>
-      <sparkle:releaseNotesLink${notesAttributes}>${xml(`${base}/${names.notes}`)}</sparkle:releaseNotesLink>
-      <enclosure url="${xml(`${base}/${names.mac(arch).zip}`)}" length="${length}" type="application/octet-stream" sparkle:edSignature="${signature}" />
+${releasesLine}      <sparkle:releaseNotesLink${notesAttributes}>${xml(`${base}/${notesName ?? names.notes}`)}</sparkle:releaseNotesLink>
+      <enclosure url="${xml(`${base}/${archiveName ?? names.mac(arch).zip}`)}" length="${length}" type="application/octet-stream" sparkle:edSignature="${signature}" />
     </item>${carried}
   </channel>
 </rss>
@@ -112,7 +128,8 @@ ${carriedItem}`
  * appcast 必须与之一致的内容（renderAppcast 与 validateAppcast 的输入）。
  * identity 给出这次发布是谁（baseName、productName、version、repository）：收尾步骤用刚写出的构建清单，
  * 汇总用当前的发布计划；manifest 是该架构的构建清单，可以只带核对用到的几项（minimumSystemVersion、
- * builtAt、buildVersion）。附件地址不在这里：始终由 repository 推出的 GitHub Release 地址，不取自清单。
+ * builtAt、buildVersion）。附件地址不在这里：由 repository 推出 GitHub Release 地址，
+ * 本地联调或自托管时以 downloadBase 为准，不取自清单。
  */
 export function appcastExpectation(identity, arch, manifest = {}) {
   return {

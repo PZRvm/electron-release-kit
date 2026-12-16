@@ -113,6 +113,21 @@ async function main() {
         messages.build
       )
     }
+    // 自托管发布：验证更新包与发布说明后签名并生成 appcast，不依赖 GitHub，也不依赖构建清单。
+    case 'appcast': {
+      const { appcastCommand } = await import('./src/lib/build/appcast-command.mjs')
+      const messages = cliMessages(lang)
+      // 更新包是第一个位置参数；--notes 必填，缺了就报用法错误。
+      const [zip] = positionals(args)
+      const notes = option(args, '--notes')
+      if (!zip || !notes) throw new Error(messages.usage.appcast())
+      return appcastCommand(zip, {
+        notes,
+        base: option(args, '--base'),
+        releases: option(args, '--releases'),
+        out: option(args, '--out')
+      })
+    }
     case 'workflow-check': {
       const { workflowCheckCommand } = await import('./src/lib/cli/workflow-check.mjs')
       return workflowCheckCommand()

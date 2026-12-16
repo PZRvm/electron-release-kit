@@ -43,7 +43,8 @@ export function buildPlan(context, kitConfig) {
     builderConfig: context.packager.config,
     pkg: appVersion === pkg.version ? pkg : { ...pkg, version: appVersion },
     kitConfig,
-    projectDir
+    projectDir,
+    sparkleOnly: kitConfig.sparkleOnly === true
   })
 }
 
@@ -176,8 +177,10 @@ export function writePlainManifest(context, kitConfig, platform, arch) {
 /**
  * 写入 Sparkle.framework、原生桥与 Info.plist 键，最后写出构建清单。
  * 框架和桥都在 electron-builder 的签名步骤之前写入；若 builder 不会签名，这里补一次 ad-hoc 签名。
+ * manifestFile 为 false 时只嵌入、不写构建清单：只用 Sparkle 的项目有自己的发布流程，
+ * 输出目录里不该多出 kit 的文件。
  */
-export function embedSparkle(context, { kitConfig, arch, log = console.log }) {
+export function embedSparkle(context, { kitConfig, arch, log = console.log, manifestFile = true }) {
   const plan = buildPlan(context, kitConfig)
   const key = process.env.SPARKLE_PUBLIC_ED_KEY
   if (!ED_KEY.test(key || '')) {
@@ -315,6 +318,6 @@ export function embedSparkle(context, { kitConfig, arch, log = console.log }) {
       downloadBase: resolveDownloadBase({ config: kitConfig })
     }
   }
-  writeManifest(context.outDir, 'darwin', arch, manifest)
+  if (manifestFile) writeManifest(context.outDir, 'darwin', arch, manifest)
   return manifest
 }

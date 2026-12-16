@@ -75,7 +75,8 @@ export function defaultConfig() {
       loadSmoke: 'warn',
       allowInsecureFeed: false,
       signedFeed: false
-    }
+    },
+    sparkleOnly: false
   }
 }
 
@@ -273,14 +274,27 @@ export function fill(template, values) {
 }
 
 /**
+ * 更新源（SPARKLE_FEED_URL）和下载基址（SPARKLE_DOWNLOAD_URL）都显式给出时，
+ * 应用不从 GitHub 取任何东西：更新清单和更新包都在项目自己的服务器上。
+ */
+export function hasCustomUpdateSource(env = process.env) {
+  return Boolean(env.SPARKLE_FEED_URL && env.SPARKLE_DOWNLOAD_URL)
+}
+
+/**
  * 确定发布到哪个 GitHub 仓库：electron-builder 配置的 publish 优先，其次 package.json 的 repository，
  * 最后回退到 GITHUB_REPOSITORY。
  *
  * electron-builder 会把解析后的第一个 publish provider 写进应用（Windows / Linux 的 app-update.yml），
  * 应用以后就去那里查更新。所以第一个 provider 必须就是这次发布要用的 GitHub 仓库，
  * 否则更新源与实际发布位置对不上；provider 配置里的 token / password 也会随之打进安装包，直接拒绝。
+ *
+ * optional 只给只用 Sparkle 的打包钩子用（见 release-kit.config 的 sparkleOnly）：kit 不替这个项目
+ * 发布，更新源和下载基址又都已显式给出，publish 就可以是任何 provider，也不需要仓库地址，
+ * 这时返回 null。其余命令仍要求仓库地址。
  */
-export function resolveRepository({ publish, pkg, env = process.env } = {}) {
+export function resolveRepository({ publish, pkg, env = process.env, optional = false } = {}) {
+  const selfHosted = optional && hasCustomUpdateSource(env)
   const fromPublish = () => {
     const list = Array.isArray(publish)
       ? publish
@@ -299,6 +313,7 @@ export function resolveRepository({ publish, pkg, env = process.env } = {}) {
     const provider = typeof first === 'string' ? first : first?.provider
     // "github" 不带 owner / repo 时，electron-builder 回退到 package.json 的 repository，与这里一致。
     if (provider !== 'github') {
+      if (selfHosted) return null
       throw new Error(
         `electron-builder 会把 publish 的第一个 provider（${provider ?? '未知'}）写进应用：kit 只支持它是以 GitHub 为目标的发布，否则应用读取的更新源与实际发布位置不一致。请把 github 放在 publish 的第一项，或去掉其它 provider`
       )
@@ -328,6 +343,8 @@ export function resolveRepository({ publish, pkg, env = process.env } = {}) {
   }
   const repository = fromPublish() || fromPackage() || fromEnv()
   if (!repository) {
+    // 仓库地址只用来拼 GitHub 上的默认地址；更新源和下载基址都显式给出时用不到它。
+    if (selfHosted) return null
     throw new Error(
       '无法确定 GitHub 仓库：请在 electron-builder 配置里填写 publish.owner/repo，或 package.json 的 repository，或设置 GITHUB_REPOSITORY'
     )

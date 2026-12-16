@@ -143,18 +143,40 @@ const { initSparkle } = require('electron-release-kit/main')
 
 ### 工作流程內部與自測指令
 
-以下指令主要在 GitHub Actions 可複用工作流程及儲存庫自測中使用，一般無須手動執行：
+以下指令主要在 GitHub Actions 可複用工作流程及儲存庫自測中使用，一般無須手動執行。例外是 `erk appcast`：它給不走 GitHub 發布的自架託管專案手動使用：
 
-| 指令                                                               | 作用                                                                                                                                                                                                                                                                                    |
-| ------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `version [--dry-run]`                                              | 版本門禁，在 `npm ci` 前執行（僅相依 Node 內建模組），輸出 `version` / `publish`，補發時另有 `ref`（要建置的提交）                                                                                                                                                                      |
-| `workflow-check`                                                   | 檢查專案安裝的 `electron-release-kit` 與呼叫工作流程配套：大版本一致，且認得工作流程宣告的全部 CLI 能力（`ERK_WORKFLOW_REQUIRES`，形如 `release-plan@1.4.0`）；全部認得時輸出確認行 `erk-workflow-capabilities: ok`，工作流程以這一行為準（早於 1.4.0 的 CLI 不認識這個約定，不會輸出） |
-| `mac-artifacts <arm64\|x64> [--config <檔案>]`                     | macOS 收尾：核對更新 ZIP 與 DMG 中的應用程式、程式碼驗簽、原生橋載入冒煙、產生 `appcast-*.xml`、驗證 DMG。私鑰只在這一步使用，經 stdin 交給 `sign_update`，不傳給任何子程序                                                                                                             |
-| `artifact-list <mac\|win\|linux> <arch> [--config <檔案>]`         | 輸出本平台須上傳的建置產物清單                                                                                                                                                                                                                                                          |
-| `collect <產物目錄> <輸出目錄> [--plan <檔案>]`                    | 彙總各發布目標的產物並交叉驗證一致性，與上一個公開版本比較（停發架構、提高最低系統版本會被拒絕）；`--plan` 另外寫出發布計劃                                                                                                                                                             |
-| `checksums <附件目錄> [產物目錄] [--plan <檔案>]`                  | 產生 `SHA256SUMS.txt`。只提供既有的 `--plan` 時，依計劃驗證附件與正文；同時提供建置成品目錄時，還會核對更新清單及發布相容性                                                                                                                                                             |
-| `publish <附件目錄> [產物目錄] [--plan <檔案>]`                    | 原子發布 GitHub Release。`--plan` 只認發布計劃與核對過的附件，不需要專案的設定與相依；不帶 `--plan` 且宣告了 macOS 目標時產物目錄必填（要比對 appcast）                                                                                                                                 |
-| `native-smoke --arch <arch> --electron <路徑> [--bridge <原始碼>]` | 在指定 Electron 執行檔上編譯並冒煙載入原生橋（支援 `--bridge` 測試自訂橋）                                                                                                                                                                                                              |
+| 指令                                                                                                      | 作用                                                                                                                                                                                                                                                                                    |
+| --------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `version [--dry-run]`                                                                                     | 版本門禁，在 `npm ci` 前執行（僅相依 Node 內建模組），輸出 `version` / `publish`，補發時另有 `ref`（要建置的提交）                                                                                                                                                                      |
+| `workflow-check`                                                                                          | 檢查專案安裝的 `electron-release-kit` 與呼叫工作流程配套：大版本一致，且認得工作流程宣告的全部 CLI 能力（`ERK_WORKFLOW_REQUIRES`，形如 `release-plan@1.4.0`）；全部認得時輸出確認行 `erk-workflow-capabilities: ok`，工作流程以這一行為準（早於 1.4.0 的 CLI 不認識這個約定，不會輸出） |
+| `mac-artifacts <arm64\|x64> [--config <檔案>]`                                                            | macOS 收尾：核對更新 ZIP 與 DMG 中的應用程式、程式碼驗簽、原生橋載入冒煙、產生 `appcast-*.xml`、驗證 DMG。私鑰只在這一步使用，經 stdin 交給 `sign_update`，不傳給任何子程序                                                                                                             |
+| `appcast <更新包.zip> --notes <發布說明.md> [--base <下載基址>] [--releases <發布頁位址>] [--out <目錄>]` | 自架託管發布：校驗更新包與發布說明，簽名並產生 `appcast-<arch>.xml`。不需要 GitHub，也不需要建置清單；驗證清單與上傳順序見下文                                                                                                                                                          |
+| `artifact-list <mac\|win\|linux> <arch> [--config <檔案>]`                                                | 輸出本平台須上傳的建置產物清單                                                                                                                                                                                                                                                          |
+| `collect <產物目錄> <輸出目錄> [--plan <檔案>]`                                                           | 彙總各發布目標的產物並交叉驗證一致性，與上一個公開版本比較（停發架構、提高最低系統版本會被拒絕）；`--plan` 另外寫出發布計劃                                                                                                                                                             |
+| `checksums <附件目錄> [產物目錄] [--plan <檔案>]`                                                         | 產生 `SHA256SUMS.txt`。只提供既有的 `--plan` 時，依計劃驗證附件與正文；同時提供建置成品目錄時，還會核對更新清單及發布相容性                                                                                                                                                             |
+| `publish <附件目錄> [產物目錄] [--plan <檔案>]`                                                           | 原子發布 GitHub Release。`--plan` 只認發布計劃與核對過的附件，不需要專案的設定與相依；不帶 `--plan` 且宣告了 macOS 目標時產物目錄必填（要比對 appcast）                                                                                                                                 |
+| `native-smoke --arch <arch> --electron <路徑> [--bridge <原始碼>]`                                        | 在指定 Electron 執行檔上編譯並冒煙載入原生橋（支援 `--bridge` 測試自訂橋）                                                                                                                                                                                                              |
+
+#### `erk appcast`
+
+給自架託管專案用：electron-builder（掛上 kit 的 afterPack 鉤子）產出更新包之後，一條指令完成「驗證安裝包與發布說明 → 簽章 → 產生 appcast → 自校驗」。它不依賴 GitHub，也不依賴 ERK 的建置清單：全部身分資訊直接讀自更新包本身。私鑰從環境變數 `SPARKLE_PRIVATE_KEY` 取走，經 stdin 交給官方 `sign_update`，不進任何子程序；`--base` 預設讀取環境變數 `SPARKLE_DOWNLOAD_URL`，兩者都沒有就報錯（非 HTTPS 位址需要在 `release-kit.config.json` 設定 `sparkle.allowInsecureFeed: true`）。
+
+**安裝包驗證**（任何一項不過都不簽章、不產出檔案）：
+
+1. 更新包是合法的 ZIP；
+2. 解包後頂層恰好一個 `.app`；
+3. `Info.plist`：`CFBundleIdentifier`、`CFBundleName` 非空；`CFBundleShortVersionString` 是穩定版本號（X.Y.Z）；`CFBundleVersion` 是受支援的建置版本；`LSMinimumSystemVersion` 非空；
+4. 是經過 kit 的 afterPack 鉤子嵌入 Sparkle 的應用程式：`SUPublicEDKey` 是有效公鑰、`SUFeedURL` 是 http(s) 位址、包裡有 `Sparkle.framework` 與 `bridge.node`；
+5. 主程式的架構是 arm64 或 x64 之一；
+6. `codesign --verify --deep --strict` 通過——簽章壞掉的包裝上去也起不來。
+
+**發布說明驗證**：檔案存在；去掉 BOM 與 front matter 後非空，且不超過 `releaseNotes.maxLength`（預設 12000）；檔名或正文第一個標題裡出現更新包的版本號，防止拿錯版本的說明。
+
+**金鑰核對**：私鑰必須與更新包裡嵌的 `SUPublicEDKey` 配對（應用程式裝得上這個更新）；環境變數 `SPARKLE_PUBLIC_ED_KEY` 有給時必須與包裡的一致。`sparkle.signedFeed` 開啟時明確回報「暫不支援」。
+
+**產生與自校驗**：附件位址是 `<基址>/v<版本>/<更新包檔名>`，發布說明位址是 `<基址>/v<版本>/<說明檔名>`——檔名用真實的名字，不要求 kit 的約定命名；`--releases` 作為「完整更新說明」連結，不給就不寫這個元素。`appcast-<arch>.xml` 先通過自校驗（用包裡嵌的公鑰）才寫入磁碟，放在更新包旁邊或 `--out` 指的目錄。
+
+**上傳順序**：指令最後會列出三個檔案。先傳更新包和發布說明到 `<基址>/v<版本>/`，最後用新的 `appcast-<arch>.xml` 取代更新源根目錄裡的舊檔（更新源就是 `SPARKLE_FEED_URL` 指向的位址；沒設定時指令會提醒你）。
 
 ---
 
