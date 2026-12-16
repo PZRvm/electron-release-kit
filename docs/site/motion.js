@@ -1,6 +1,14 @@
 // Keep the natural document scroll. The diagram is the only sticky part of the story.
 if (window.gsap && window.ScrollTrigger) {
   gsap.registerPlugin(ScrollTrigger)
+  // ScrollTrigger scrolls to the top before measuring and then trusts its cached scroll position. Chrome only
+  // applies that scroll synchronously when the style before it is flushed, so flush the switch to instant
+  // scrolling here. Otherwise a reload shifts every start and end by the restored scroll offset.
+  ScrollTrigger.addEventListener('refreshInit', () => {
+    const root = document.documentElement
+    root.style.scrollBehavior = 'auto'
+    void getComputedStyle(root).scrollBehavior
+  })
   const media = gsap.matchMedia()
   media.add(
     {

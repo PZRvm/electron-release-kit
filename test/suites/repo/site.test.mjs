@@ -189,3 +189,15 @@ test('官网所需静态资源与脚本文件完整存在', () => {
     assert.ok(existsSync('docs/site/' + file), 'missing docs/site/' + file)
   }
 })
+
+test('首页在 ScrollTrigger 测量前把根滚动切到即时并刷新样式', () => {
+  // 刷新页面后浏览器会恢复滚动位置。ScrollTrigger 测量前滚回顶部却读取缓存的滚动量，Chrome 只有在样式
+  // 已刷新时才同步应用这次滚动，否则每个触发区间的起止点都会偏移一个恢复的滚动量。
+  const motion = read('docs/site/motion.js')
+  const refreshInit = motion.indexOf("addEventListener('refreshInit'")
+  assert.ok(refreshInit > -1, 'motion.js 未监听 refreshInit')
+  const setInstant = motion.indexOf("style.scrollBehavior = 'auto'", refreshInit)
+  const flush = motion.indexOf('getComputedStyle(root).scrollBehavior', refreshInit)
+  assert.ok(setInstant > refreshInit, '应在 refreshInit 里把 scroll-behavior 切为 auto')
+  assert.ok(flush > setInstant, '切换后应读取一次计算样式')
+})
