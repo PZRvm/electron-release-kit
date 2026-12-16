@@ -37,26 +37,32 @@
       type="text/markdown"
       href="https://pzrvm.github.io/electron-release-kit/electron-builder-release/guide.md"
     />
-    <meta property="og:type" content="article" />
     <meta
       property="og:title"
       content="Publish Scoped electron-builder Apps | electron-release-kit"
     />
+    <meta property="og:type" content="article" />
+    <meta property="og:site_name" content="Electron Release Kit" />
+    <meta
+      property="og:url"
+      content="https://pzrvm.github.io/electron-release-kit/electron-builder-release/"
+    />
+    <meta property="og:locale" content="en_US" />
     <meta
       property="og:description"
       content="Keep the npm package name and choose a filename prefix for installers. Electron Release Kit reads artifacts.baseName from release-kit.config.json in the app directory."
     />
     <meta
-      property="og:url"
-      content="https://pzrvm.github.io/electron-release-kit/electron-builder-release/"
-    />
-    <meta
       property="og:image"
       content="https://pzrvm.github.io/electron-release-kit/site/share-en.png"
     />
+    <meta property="og:image:alt" content="Electron Release Kit · macOS / Windows / Linux" />
+    <meta property="og:image:width" content="1280" />
+    <meta property="og:image:height" content="640" />
     <meta name="twitter:card" content="summary_large_image" />
     <link rel="icon" href="../site/stack.svg" />
-    <link rel="stylesheet" href="../site/style.css" />
+    <link rel="stylesheet" href="../site/base.css" />
+    <link rel="stylesheet" href="../site/theme.css" />
     <script type="application/ld+json">
       {
         "@context": "https://schema.org",
@@ -69,8 +75,8 @@
             "inLanguage": "en",
             "url": "https://pzrvm.github.io/electron-release-kit/electron-builder-release/",
             "image": "https://pzrvm.github.io/electron-release-kit/site/share-en.png",
-            "datePublished": "2026-12-15",
-            "dateModified": "2026-12-15",
+            "datePublished": "2026-12-16",
+            "dateModified": "2026-12-16",
             "author": {
               "@type": "Person",
               "name": "Zerui Pang",
@@ -91,7 +97,7 @@
             },
             "citation": [
               "https://github.com/PZRvm/electron-release-kit/blob/main/docs/en/configuration.md",
-              "https://pzrvm.github.io/electron-release-kit/#start"
+              "https://pzrvm.github.io/electron-release-kit/quickstart/"
             ]
           },
           {
@@ -139,7 +145,7 @@
               {
                 "@type": "ListItem",
                 "position": 1,
-                "name": "Quickstart",
+                "name": "Home",
                 "item": "https://pzrvm.github.io/electron-release-kit/"
               },
               {
@@ -159,153 +165,356 @@
         ]
       }
     </script>
+    <script defer src="../site/ui.js"></script>
   </head>
-  <body>
-    <header>
-      <a class="brand" href="../"
-        ><img src="../site/stack.svg" width="45" height="42" alt="" />Electron Release Kit</a
-      >
-      <nav>
-        <a
-          hreflang="en"
-          lang="en"
-          href="https://pzrvm.github.io/electron-release-kit/electron-builder-release/"
-          aria-current="page"
-          >English</a
-        ><a
-          hreflang="zh-CN"
-          lang="zh-CN"
-          href="https://pzrvm.github.io/electron-release-kit/zh-CN/electron-builder-release/"
-          >简体中文</a
-        ><a
-          hreflang="zh-TW"
-          lang="zh-TW"
-          href="https://pzrvm.github.io/electron-release-kit/zh-TW/electron-builder-release/"
-          >繁體中文</a
-        ><a class="git" href="https://github.com/PZRvm/electron-release-kit">GitHub ↗</a>
-      </nav>
-    </header>
-    <main class="guide">
-      <a href="../#guides">← Release guides</a>
-      <h1>Publish a scoped electron-builder app</h1>
-      <p>
-        Keep the npm package name and choose a filename prefix for installers. Electron Release Kit
-        reads artifacts.baseName from release-kit.config.json in the app directory.
-      </p>
-      <p>
-        When package.json uses a scoped name like @acme/desktop, the slash cannot be placed directly
-        into cross-platform installer filenames or GitHub Release asset URLs. Instead of forcing you
-        to rename your npm package, Electron Release Kit lets you keep your package name intact,
-        define a filesystem-safe artifacts.baseName, and reuse your existing electron-builder config
-        and afterPack hooks.
-      </p>
-      <h2>Configuration options for scoped and existing builds</h2>
-      <div class="table-wrap">
-        <table>
-          <thead>
-            <tr>
-              <th>Option / Command</th>
-              <th>Where set</th>
-              <th>Purpose</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr>
-              <td>artifacts.baseName</td>
-              <td>release-kit.config.json</td>
-              <td>
-                Filename prefix for DMG, ZIP, NSIS EXE, and AppImage (letters, digits, -, _, . only)
-              </td>
-            </tr>
-            <tr>
-              <td>publish / repository</td>
-              <td>electron-builder config or package.json</td>
-              <td>
-                First publish provider must match the public GitHub repo receiving the Release
-              </td>
-            </tr>
-            <tr>
-              <td>hooks.afterPack</td>
-              <td>release-kit.config.json</td>
-              <td>
-                Chains your existing afterPack script when invoking electron-builder directly with
-                kit hook
-              </td>
-            </tr>
-            <tr>
-              <td>erk build --config &lt;file&gt;</td>
-              <td>CLI / workflow input</td>
-              <td>
-                Forwards custom electron-builder config paths (yml, json5, ts, toml, extends) to
-                packaging
-              </td>
-            </tr>
-          </tbody>
-        </table>
+  <body class="topic">
+    <header class="site-header">
+      <div class="bar wrap">
+        <a class="brand" href="../"
+          ><img src="../site/stack.svg" width="44" height="40" alt="" />Electron Release Kit</a
+        >
+        <nav class="nav">
+          <a href="../#workflow">Workflow</a><a href="../quickstart/">Quickstart</a
+          ><a href="../#guides">Release guides</a><a href="../#faq">FAQ</a>
+        </nav>
+        <div class="utilities">
+          <details class="languages">
+            <summary aria-label="Language">
+              <svg
+                aria-hidden="true"
+                class="icon"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                stroke-width="1.8"
+              >
+                <circle cx="12" cy="12" r="10" />
+                <path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20" />
+                <path d="M2 12h20" /></svg
+              ><span>English</span
+              ><svg
+                aria-hidden="true"
+                class="icon"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                stroke-width="1.8"
+              >
+                <path d="m6 9 6 6 6-6" />
+              </svg>
+            </summary>
+            <div>
+              <a hreflang="en" lang="en" href="../electron-builder-release/" aria-current="page"
+                >English</a
+              ><a hreflang="zh-CN" lang="zh-CN" href="../zh-CN/electron-builder-release/"
+                >简体中文</a
+              ><a hreflang="zh-TW" lang="zh-TW" href="../zh-TW/electron-builder-release/"
+                >繁體中文</a
+              >
+            </div>
+          </details>
+          <a class="git" aria-label="GitHub" href="https://github.com/PZRvm/electron-release-kit"
+            ><svg aria-hidden="true" class="icon" viewBox="0 0 24 24" fill="currentColor">
+              <path
+                d="M12 .297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729 1.205.084 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.998.108-.776.417-1.305.76-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.31.465-2.38 1.235-3.22-.135-.303-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23.96-.267 1.98-.399 3-.405 1.02.006 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23.645 1.653.24 2.873.12 3.176.765.84 1.23 1.91 1.23 3.22 0 4.61-2.805 5.625-5.475 5.92.42.36.81 1.096.81 2.22 0 1.606-.015 2.896-.015 3.286 0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12"
+              /></svg
+          ></a>
+          <button class="hamburger" aria-controls="mobile" aria-expanded="false" aria-label="Menu">
+            <svg
+              aria-hidden="true"
+              class="icon"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              stroke-width="1.8"
+            >
+              <path d="M4 5h16" />
+              <path d="M4 12h16" />
+              <path d="M4 19h16" />
+            </svg>
+          </button>
+        </div>
+        <nav class="nav-mobile" id="mobile" hidden>
+          <a href="../#workflow">Workflow</a><a href="../quickstart/">Quickstart</a
+          ><a href="../#guides">Release guides</a><a href="../#faq">FAQ</a>
+        </nav>
       </div>
-      <h2>Map a scoped name to files</h2>
-      <p>
-        For a package named @acme/desktop, save the JSON below beside package.json. The slash
-        belongs in the package name but cannot be part of a single filename.
-      </p>
-      <pre><code class="language-json">{ &quot;artifacts&quot;: { &quot;baseName&quot;: &quot;acme-desktop&quot; } }</code></pre>
-      <h2>Scoped package release checklist</h2>
-      <ul class="checklist">
-        <li>
-          Ensure artifacts.baseName uses only letters, digits, hyphens, underscores, or dots without
-          slashes.
-        </li>
-        <li>
-          Verify electron-builder config files use supported loaders (install toml if your config
-          uses TOML).
-        </li>
-        <li>
-          Keep publish free of tokens and confirm the first GitHub provider points to the target
-          public repo.
-        </li>
-        <li>
-          If using erk build locally, let it chain your existing afterPack automatically without
-          double-registering.
-        </li>
-      </ul>
-      <h2>Where should the publisher be configured?</h2>
-      <p>
-        Check the publish section of electron-builder or the repository field of package.json. The
-        shipped updater must point at the same public repository that receives the release.
-      </p>
-      <h2>What if my app already uses afterPack?</h2>
-      <p>
-        When you run erk build, it chains the original hook. For direct electron-builder calls, use
-        the kit hook and set hooks.afterPack for your existing script. Avoid registering the same
-        hook twice.
-      </p>
-      <h2>Can release-kit.config use JavaScript or TypeScript?</h2>
-      <p>
-        Yes. The kit checks release-kit.config.mjs, release-kit.config.cjs, and
-        release-kit.config.json in order, and supports electron-builder configs using extends,
-        JSON5, TypeScript, and factory functions.
-      </p>
-      <h2>Can I override the product name shown on GitHub Releases?</h2>
-      <p>
-        Yes. Set release.displayName in release-kit.config.json to customize the Release title and
-        body heading without altering installer filenames.
-      </p>
-      <ul class="refs">
-        <li>
-          <a href="https://github.com/PZRvm/electron-release-kit/blob/main/docs/en/configuration.md"
-            >Project documentation</a
+    </header>
+    <main class="wrap">
+      <div class="crumb"><a href="../">Home</a> / Release guides</div>
+      <div class="doc">
+        <aside class="toc">
+          <span class="kicker">Release guides</span
+          ><a href="../electron-release/">How to publish an Electron release on GitHub</a
+          ><a href="../electron-auto-update/">How Electron apps find updates on three platforms</a
+          ><a href="../electron-sparkle/">Connect Sparkle to the Electron main process</a
+          ><a href="../electron-github-actions/">Automate Electron releases with GitHub Actions</a
+          ><a href="../macos-auto-update-without-certificate/"
+            >Can Electron update on macOS without an Apple Developer certificate?</a
+          ><a href="../electron-builder-release/" aria-current="page"
+            >Publish a scoped electron-builder app</a
+          ><a href="../electron-updater-alternatives/">Sparkle or electron-updater for Electron?</a
+          ><a href="../electron-cross-platform-build/"
+            >Build Electron for macOS, Windows and Linux by architecture</a
           >
-        </li>
-        <li><a href="https://pzrvm.github.io/electron-release-kit/#start">Quickstart</a></li>
-      </ul>
-      <h2>Related guide</h2>
-      <a href="https://pzrvm.github.io/electron-release-kit/electron-github-actions/"
-        >Automate Electron releases with GitHub Actions</a
-      >
+        </aside>
+        <article class="article">
+          <h1>Publish a scoped electron-builder app</h1>
+          <p class="lead">
+            Keep the npm package name and choose a filename prefix for installers. Electron Release
+            Kit reads artifacts.baseName from release-kit.config.json in the app directory.
+          </p>
+          <p>
+            When package.json uses a scoped name like @acme/desktop, the slash cannot be placed
+            directly into cross-platform installer filenames or GitHub Release asset URLs. Instead
+            of forcing you to rename your npm package, Electron Release Kit lets you keep your
+            package name intact, define a filesystem-safe artifacts.baseName, and reuse your
+            existing electron-builder config and afterPack hooks.
+          </p>
+          <section>
+            <h2>Configuration options for scoped and existing builds</h2>
+            <div class="table-wrap" tabindex="0">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Option / Command</th>
+                    <th>Where set</th>
+                    <th>Purpose</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td>artifacts.baseName</td>
+                    <td>release-kit.config.json</td>
+                    <td>
+                      Filename prefix for DMG, ZIP, NSIS EXE, and AppImage (letters, digits, -, _, .
+                      only)
+                    </td>
+                  </tr>
+                  <tr>
+                    <td>publish / repository</td>
+                    <td>electron-builder config or package.json</td>
+                    <td>
+                      First publish provider must match the public GitHub repo receiving the Release
+                    </td>
+                  </tr>
+                  <tr>
+                    <td>hooks.afterPack</td>
+                    <td>release-kit.config.json</td>
+                    <td>
+                      Chains your existing afterPack script when invoking electron-builder directly
+                      with kit hook
+                    </td>
+                  </tr>
+                  <tr>
+                    <td>erk build --config &lt;file&gt;</td>
+                    <td>CLI / workflow input</td>
+                    <td>
+                      Forwards custom electron-builder config paths (yml, json5, ts, toml, extends)
+                      to packaging
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </section>
+          <section>
+            <h2>Map a scoped name to files</h2>
+            <p>
+              For a package named @acme/desktop, save the JSON below beside package.json. The slash
+              belongs in the package name but cannot be part of a single filename.
+            </p>
+            <div class="snippet">
+              <div class="toolbar">
+                <span
+                  ><svg
+                    aria-hidden="true"
+                    class="icon"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    stroke-width="1.8"
+                  >
+                    <path d="M12 19h8" />
+                    <path d="m4 17 6-6-6-6" />
+                  </svg>
+                  json</span
+                ><button class="copy" aria-label="Copy code">
+                  <svg
+                    aria-hidden="true"
+                    class="icon"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    stroke-width="1.8"
+                  >
+                    <rect width="14" height="14" x="8" y="8" rx="2" ry="2" />
+                    <path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2" />
+                  </svg>
+                </button>
+              </div>
+              <pre
+                tabindex="0"
+              ><code>{ &quot;artifacts&quot;: { &quot;baseName&quot;: &quot;acme-desktop&quot; } }</code></pre>
+            </div>
+          </section>
+          <section>
+            <h2>Scoped package release checklist</h2>
+            <ul>
+              <li>
+                Ensure artifacts.baseName uses only letters, digits, hyphens, underscores, or dots
+                without slashes.
+              </li>
+              <li>
+                Verify electron-builder config files use supported loaders (install toml if your
+                config uses TOML).
+              </li>
+              <li>
+                Keep publish free of tokens and confirm the first GitHub provider points to the
+                target public repo.
+              </li>
+              <li>
+                If using erk build locally, let it chain your existing afterPack automatically
+                without double-registering.
+              </li>
+            </ul>
+          </section>
+          <section class="faq">
+            <h2>Frequently asked questions</h2>
+            <details>
+              <summary>
+                Where should the publisher be configured?
+                <svg
+                  aria-hidden="true"
+                  class="icon"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  stroke-width="1.8"
+                >
+                  <path d="m6 9 6 6 6-6" />
+                </svg>
+              </summary>
+              <p>
+                Check the publish section of electron-builder or the repository field of
+                package.json. The shipped updater must point at the same public repository that
+                receives the release.
+              </p>
+            </details>
+            <details>
+              <summary>
+                What if my app already uses afterPack?
+                <svg
+                  aria-hidden="true"
+                  class="icon"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  stroke-width="1.8"
+                >
+                  <path d="m6 9 6 6 6-6" />
+                </svg>
+              </summary>
+              <p>
+                When you run erk build, it chains the original hook. For direct electron-builder
+                calls, use the kit hook and set hooks.afterPack for your existing script. Avoid
+                registering the same hook twice.
+              </p>
+            </details>
+            <details>
+              <summary>
+                Can release-kit.config use JavaScript or TypeScript?
+                <svg
+                  aria-hidden="true"
+                  class="icon"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  stroke-width="1.8"
+                >
+                  <path d="m6 9 6 6 6-6" />
+                </svg>
+              </summary>
+              <p>
+                Yes. The kit checks release-kit.config.mjs, release-kit.config.cjs, and
+                release-kit.config.json in order, and supports electron-builder configs using
+                extends, JSON5, TypeScript, and factory functions.
+              </p>
+            </details>
+            <details>
+              <summary>
+                Can I override the product name shown on GitHub Releases?
+                <svg
+                  aria-hidden="true"
+                  class="icon"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  stroke-width="1.8"
+                >
+                  <path d="m6 9 6 6 6-6" />
+                </svg>
+              </summary>
+              <p>
+                Yes. Set release.displayName in release-kit.config.json to customize the Release
+                title and body heading without altering installer filenames.
+              </p>
+            </details>
+          </section>
+          <p class="refs">
+            <a
+              href="https://github.com/PZRvm/electron-release-kit/blob/main/docs/en/configuration.md"
+              >Project documentation ↗</a
+            >
+            <a href="../quickstart/">Quickstart</a> <a href="guide.md">Markdown ↗</a>
+          </p>
+          <a class="more" href="../electron-github-actions/"
+            >Automate Electron releases with GitHub Actions
+            <svg
+              aria-hidden="true"
+              class="icon"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              stroke-width="1.8"
+            >
+              <path d="M5 12h14" />
+              <path d="m12 5 7 7-7 7" /></svg
+          ></a>
+        </article>
+      </div>
     </main>
-    <footer>
-      <strong>Electron Release Kit · MIT</strong>
-      <nav><a href="guide.md">Markdown</a><a href="../#start">Quickstart</a></nav>
+    <footer class="footer wrap">
+      <div>
+        <strong>Electron Release Kit</strong> ·
+        <a href="https://www.npmjs.com/package/electron-release-kit">electron-release-kit</a> · MIT
+      </div>
+      <nav>
+        <a href="../quickstart/">Quickstart</a
+        ><a href="https://www.npmjs.com/package/electron-release-kit">npm ↗</a
+        ><a href="https://github.com/PZRvm/electron-release-kit-demo">Demo ↗</a
+        ><a href="https://github.com/PZRvm/electron-release-kit">GitHub ↗</a>
+      </nav>
     </footer>
   </body>
 </html>

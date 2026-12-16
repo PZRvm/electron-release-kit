@@ -49,7 +49,7 @@ npx erk init --print --branch main --head-branch dev \
 將 Base64 編碼的憑證和密碼存入儲存庫 Secrets，並在呼叫工作流程時透過 macos-certificate / macos-certificate-password 或 windows-certificate / windows-certificate-password 傳入。
 
 - [專案文件](https://github.com/PZRvm/electron-release-kit/blob/main/docs/zh-TW/configuration.md)
-- [快速接入](https://pzrvm.github.io/electron-release-kit/zh-TW/#start)
+- [快速接入](https://pzrvm.github.io/electron-release-kit/zh-TW/quickstart/)
 
 ## 相關指南
 

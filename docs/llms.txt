@@ -8,7 +8,8 @@
 
 ## English
 
-- [Quickstart](https://pzrvm.github.io/electron-release-kit/)
+- [Home](https://pzrvm.github.io/electron-release-kit/)
+- [Quickstart](https://pzrvm.github.io/electron-release-kit/quickstart/)
 - [How to publish an Electron release on GitHub](https://pzrvm.github.io/electron-release-kit/electron-release/guide.md)
 - [How Electron apps find updates on three platforms](https://pzrvm.github.io/electron-release-kit/electron-auto-update/guide.md)
 - [Connect Sparkle to the Electron main process](https://pzrvm.github.io/electron-release-kit/electron-sparkle/guide.md)
@@ -20,7 +21,8 @@
 
 ## 简体中文
 
-- [快速接入](https://pzrvm.github.io/electron-release-kit/zh-CN/)
+- [首页](https://pzrvm.github.io/electron-release-kit/zh-CN/)
+- [快速接入](https://pzrvm.github.io/electron-release-kit/zh-CN/quickstart/)
 - [如何把 Electron 安装包发布到 GitHub Release](https://pzrvm.github.io/electron-release-kit/zh-CN/electron-release/guide.md)
 - [Electron 自动更新怎样找到正确的安装包？](https://pzrvm.github.io/electron-release-kit/zh-CN/electron-auto-update/guide.md)
 - [在 Electron 主进程接入 Sparkle 原生更新](https://pzrvm.github.io/electron-release-kit/zh-CN/electron-sparkle/guide.md)
@@ -32,7 +34,8 @@
 
 ## 繁體中文
 
-- [快速接入](https://pzrvm.github.io/electron-release-kit/zh-TW/)
+- [首頁](https://pzrvm.github.io/electron-release-kit/zh-TW/)
+- [快速接入](https://pzrvm.github.io/electron-release-kit/zh-TW/quickstart/)
 - [如何把 Electron 安裝套件發布到 GitHub Release](https://pzrvm.github.io/electron-release-kit/zh-TW/electron-release/guide.md)
 - [Electron 自動更新怎樣找到正確的安裝套件？](https://pzrvm.github.io/electron-release-kit/zh-TW/electron-auto-update/guide.md)
 - [在 Electron 主程序接入 Sparkle 原生更新](https://pzrvm.github.io/electron-release-kit/zh-TW/electron-sparkle/guide.md)

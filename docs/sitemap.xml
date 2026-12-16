@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <url><loc>https://pzrvm.github.io/electron-release-kit/</loc></url>
+  <url><loc>https://pzrvm.github.io/electron-release-kit/quickstart/</loc></url>
   <url><loc>https://pzrvm.github.io/electron-release-kit/electron-release/</loc></url>
   <url><loc>https://pzrvm.github.io/electron-release-kit/electron-auto-update/</loc></url>
   <url><loc>https://pzrvm.github.io/electron-release-kit/electron-sparkle/</loc></url>
@@ -10,6 +11,7 @@
   <url><loc>https://pzrvm.github.io/electron-release-kit/electron-updater-alternatives/</loc></url>
   <url><loc>https://pzrvm.github.io/electron-release-kit/electron-cross-platform-build/</loc></url>
   <url><loc>https://pzrvm.github.io/electron-release-kit/zh-CN/</loc></url>
+  <url><loc>https://pzrvm.github.io/electron-release-kit/zh-CN/quickstart/</loc></url>
   <url><loc>https://pzrvm.github.io/electron-release-kit/zh-CN/electron-release/</loc></url>
   <url><loc>https://pzrvm.github.io/electron-release-kit/zh-CN/electron-auto-update/</loc></url>
   <url><loc>https://pzrvm.github.io/electron-release-kit/zh-CN/electron-sparkle/</loc></url>
@@ -19,6 +21,7 @@
   <url><loc>https://pzrvm.github.io/electron-release-kit/zh-CN/electron-updater-alternatives/</loc></url>
   <url><loc>https://pzrvm.github.io/electron-release-kit/zh-CN/electron-cross-platform-build/</loc></url>
   <url><loc>https://pzrvm.github.io/electron-release-kit/zh-TW/</loc></url>
+  <url><loc>https://pzrvm.github.io/electron-release-kit/zh-TW/quickstart/</loc></url>
   <url><loc>https://pzrvm.github.io/electron-release-kit/zh-TW/electron-release/</loc></url>
   <url><loc>https://pzrvm.github.io/electron-release-kit/zh-TW/electron-auto-update/</loc></url>
   <url><loc>https://pzrvm.github.io/electron-release-kit/zh-TW/electron-sparkle/</loc></url>

@@ -37,26 +37,32 @@
       type="text/markdown"
       href="https://pzrvm.github.io/electron-release-kit/zh-CN/electron-sparkle/guide.md"
     />
-    <meta property="og:type" content="article" />
     <meta
       property="og:title"
       content="在 Electron 主进程接入 Sparkle 原生更新 | electron-release-kit"
     />
+    <meta property="og:type" content="article" />
+    <meta property="og:site_name" content="Electron Release Kit" />
+    <meta
+      property="og:url"
+      content="https://pzrvm.github.io/electron-release-kit/zh-CN/electron-sparkle/"
+    />
+    <meta property="og:locale" content="zh_CN" />
     <meta
       property="og:description"
       content="Electron Release Kit 在打包 macOS 应用时嵌入 Sparkle 原生桥。在 Electron 就绪后，从主进程初始化更新功能。"
     />
     <meta
-      property="og:url"
-      content="https://pzrvm.github.io/electron-release-kit/zh-CN/electron-sparkle/"
-    />
-    <meta
       property="og:image"
       content="https://pzrvm.github.io/electron-release-kit/site/share-zh-CN.png"
     />
+    <meta property="og:image:alt" content="Electron Release Kit · macOS / Windows / Linux" />
+    <meta property="og:image:width" content="1280" />
+    <meta property="og:image:height" content="640" />
     <meta name="twitter:card" content="summary_large_image" />
     <link rel="icon" href="../../site/stack.svg" />
-    <link rel="stylesheet" href="../../site/style.css" />
+    <link rel="stylesheet" href="../../site/base.css" />
+    <link rel="stylesheet" href="../../site/theme.css" />
     <script type="application/ld+json">
       {
         "@context": "https://schema.org",
@@ -69,8 +75,8 @@
             "inLanguage": "zh-CN",
             "url": "https://pzrvm.github.io/electron-release-kit/zh-CN/electron-sparkle/",
             "image": "https://pzrvm.github.io/electron-release-kit/site/share-zh-CN.png",
-            "datePublished": "2026-12-15",
-            "dateModified": "2026-12-15",
+            "datePublished": "2026-12-16",
+            "dateModified": "2026-12-16",
             "author": {
               "@type": "Person",
               "name": "Zerui Pang",
@@ -91,7 +97,7 @@
             },
             "citation": [
               "https://github.com/PZRvm/electron-release-kit/blob/main/docs/api.md",
-              "https://pzrvm.github.io/electron-release-kit/zh-CN/#start",
+              "https://pzrvm.github.io/electron-release-kit/zh-CN/quickstart/",
               "https://github.com/PZRvm/electron-release-kit-demo/releases/tag/v1.0.0",
               "https://github.com/PZRvm/electron-release-kit-demo/releases/tag/v1.0.1",
               "https://github.com/PZRvm/electron-release-kit-demo/actions/runs/48626829485"
@@ -142,7 +148,7 @@
               {
                 "@type": "ListItem",
                 "position": 1,
-                "name": "快速接入",
+                "name": "首页",
                 "item": "https://pzrvm.github.io/electron-release-kit/zh-CN/"
               },
               {
@@ -162,165 +168,365 @@
         ]
       }
     </script>
+    <script defer src="../../site/ui.js"></script>
   </head>
-  <body>
-    <header>
-      <a class="brand" href="../"
-        ><img src="../../site/stack.svg" width="45" height="42" alt="" />Electron Release Kit</a
-      >
-      <nav>
-        <a
-          hreflang="en"
-          lang="en"
-          href="https://pzrvm.github.io/electron-release-kit/electron-sparkle/"
-          >English</a
-        ><a
-          hreflang="zh-CN"
-          lang="zh-CN"
-          href="https://pzrvm.github.io/electron-release-kit/zh-CN/electron-sparkle/"
-          aria-current="page"
-          >简体中文</a
-        ><a
-          hreflang="zh-TW"
-          lang="zh-TW"
-          href="https://pzrvm.github.io/electron-release-kit/zh-TW/electron-sparkle/"
-          >繁體中文</a
-        ><a class="git" href="https://github.com/PZRvm/electron-release-kit">GitHub ↗</a>
-      </nav>
-    </header>
-    <main class="guide">
-      <a href="../#guides">← 发版指南</a>
-      <h1>在 Electron 主进程接入 Sparkle 原生更新</h1>
-      <p>
-        Electron Release Kit 在打包 macOS 应用时嵌入 Sparkle 原生桥。在 Electron
-        就绪后，从主进程初始化更新功能。
-      </p>
-      <p>
-        在 Electron 中自行接入 Sparkle 通常需要维护 Objective-C 原生桥接代码、Xcode 编译环境以及与
-        Electron 版本对齐的头文件。Electron Release Kit 基于稳定的 Node-API（N-API
-        v8）编译原生桥，在打包阶段自动嵌入官方
-        Sparkle.framework，并向主进程提供零运行时依赖、同时支持 ESM 与 CommonJS 的封装接口。
-      </p>
-      <h2>主进程接口与事件生命周期</h2>
-      <div class="table-wrap">
-        <table>
-          <thead>
-            <tr>
-              <th>接口 / 事件</th>
-              <th>类型</th>
-              <th>作用与跨平台行为</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr>
-              <td>initSparkle(options?)</td>
-              <td>函数</td>
-              <td>
-                在 app.whenReady() 后初始化原生桥；开发模式或 Windows/Linux 下安全降级不抛异常
-              </td>
-            </tr>
-            <tr>
-              <td>sparkle.available / reason</td>
-              <td>布尔 / 字符串</td>
-              <td>
-                就绪时为 true；不可用时通过 reason 说明原因（如
-                unsupported-platform、bridge-missing）
-              </td>
-            </tr>
-            <tr>
-              <td>sparkle.checkForUpdates()</td>
-              <td>方法</td>
-              <td>唤起 macOS 原生 Sparkle 更新弹窗；不可用或已有更新进行中时返回 false</td>
-            </tr>
-            <tr>
-              <td>found / not-found</td>
-              <td>事件</td>
-              <td>通知是否在 appcast 中发现新版本；未发现时随即进入 cycle-finished</td>
-            </tr>
-            <tr>
-              <td>downloaded</td>
-              <td>事件</td>
-              <td>更新包下载完成，但此时尚未通过 EdDSA 校验，不应在此执行不可逆操作</td>
-            </tr>
-            <tr>
-              <td>will-install</td>
-              <td>事件</td>
-              <td>EdDSA 验签通过且 Sparkle 即将重启安装；仅在此处做同步状态清理</td>
-            </tr>
-          </tbody>
-        </table>
+  <body class="topic">
+    <header class="site-header">
+      <div class="bar wrap">
+        <a class="brand" href="../"
+          ><img src="../../site/stack.svg" width="44" height="40" alt="" />Electron Release Kit</a
+        >
+        <nav class="nav">
+          <a href="../#workflow">发布流程</a><a href="../quickstart/">快速接入</a
+          ><a href="../#guides">发版指南</a><a href="../#faq">常见问题</a>
+        </nav>
+        <div class="utilities">
+          <details class="languages">
+            <summary aria-label="语言">
+              <svg
+                aria-hidden="true"
+                class="icon"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                stroke-width="1.8"
+              >
+                <circle cx="12" cy="12" r="10" />
+                <path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20" />
+                <path d="M2 12h20" /></svg
+              ><span>简体中文</span
+              ><svg
+                aria-hidden="true"
+                class="icon"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                stroke-width="1.8"
+              >
+                <path d="m6 9 6 6 6-6" />
+              </svg>
+            </summary>
+            <div>
+              <a hreflang="en" lang="en" href="../../electron-sparkle/">English</a
+              ><a
+                hreflang="zh-CN"
+                lang="zh-CN"
+                href="../../zh-CN/electron-sparkle/"
+                aria-current="page"
+                >简体中文</a
+              ><a hreflang="zh-TW" lang="zh-TW" href="../../zh-TW/electron-sparkle/">繁體中文</a>
+            </div>
+          </details>
+          <a class="git" aria-label="GitHub" href="https://github.com/PZRvm/electron-release-kit"
+            ><svg aria-hidden="true" class="icon" viewBox="0 0 24 24" fill="currentColor">
+              <path
+                d="M12 .297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729 1.205.084 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.998.108-.776.417-1.305.76-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.31.465-2.38 1.235-3.22-.135-.303-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23.96-.267 1.98-.399 3-.405 1.02.006 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23.645 1.653.24 2.873.12 3.176.765.84 1.23 1.91 1.23 3.22 0 4.61-2.805 5.625-5.475 5.92.42.36.81 1.096.81 2.22 0 1.606-.015 2.896-.015 3.286 0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12"
+              /></svg
+          ></a>
+          <button class="hamburger" aria-controls="mobile" aria-expanded="false" aria-label="菜单">
+            <svg
+              aria-hidden="true"
+              class="icon"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              stroke-width="1.8"
+            >
+              <path d="M4 5h16" />
+              <path d="M4 12h16" />
+              <path d="M4 19h16" />
+            </svg>
+          </button>
+        </div>
+        <nav class="nav-mobile" id="mobile" hidden>
+          <a href="../#workflow">发布流程</a><a href="../quickstart/">快速接入</a
+          ><a href="../#guides">发版指南</a><a href="../#faq">常见问题</a>
+        </nav>
       </div>
-      <h2>启动时检查一次</h2>
-      <p>
-        下面的示例在启动时发起一次检查。若希望用户从菜单触发，请保留返回的对象，在菜单点击事件中调用
-        checkForUpdates。主进程没有经过打包器处理时，把工具包安装到生产依赖。
-      </p>
-      <pre><code class="language-js">import { app } from 'electron'
+    </header>
+    <main class="wrap">
+      <div class="crumb"><a href="../">首页</a> / 发版指南</div>
+      <div class="doc">
+        <aside class="toc">
+          <span class="kicker">发版指南</span
+          ><a href="../electron-release/">如何把 Electron 安装包发布到 GitHub Release</a
+          ><a href="../electron-auto-update/">Electron 自动更新怎样找到正确的安装包？</a
+          ><a href="../electron-sparkle/" aria-current="page"
+            >在 Electron 主进程接入 Sparkle 原生更新</a
+          ><a href="../electron-github-actions/">用 GitHub Actions 自动发布 Electron 应用</a
+          ><a href="../macos-auto-update-without-certificate/"
+            >Electron 在 macOS 上自动更新需要 Apple 开发者证书吗？</a
+          ><a href="../electron-builder-release/">electron-builder 如何发布带作用域的 npm 包？</a
+          ><a href="../electron-updater-alternatives/"
+            >Electron 自动更新选 Sparkle 还是 electron-updater？</a
+          ><a href="../electron-cross-platform-build/"
+            >按架构打包 Electron 的 macOS、Windows 和 Linux 版本</a
+          >
+        </aside>
+        <article class="article">
+          <h1>在 Electron 主进程接入 Sparkle 原生更新</h1>
+          <p class="lead">
+            Electron Release Kit 在打包 macOS 应用时嵌入 Sparkle 原生桥。在 Electron
+            就绪后，从主进程初始化更新功能。
+          </p>
+          <p>
+            在 Electron 中自行接入 Sparkle 通常需要维护 Objective-C 原生桥接代码、Xcode
+            编译环境以及与 Electron 版本对齐的头文件。Electron Release Kit 基于稳定的
+            Node-API（N-API v8）编译原生桥，在打包阶段自动嵌入官方
+            Sparkle.framework，并向主进程提供零运行时依赖、同时支持 ESM 与 CommonJS 的封装接口。
+          </p>
+          <section>
+            <h2>主进程接口与事件生命周期</h2>
+            <div class="table-wrap" tabindex="0">
+              <table>
+                <thead>
+                  <tr>
+                    <th>接口 / 事件</th>
+                    <th>类型</th>
+                    <th>作用与跨平台行为</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td>initSparkle(options?)</td>
+                    <td>函数</td>
+                    <td>
+                      在 app.whenReady() 后初始化原生桥；开发模式或 Windows/Linux 下安全降级不抛异常
+                    </td>
+                  </tr>
+                  <tr>
+                    <td>sparkle.available / reason</td>
+                    <td>布尔 / 字符串</td>
+                    <td>
+                      就绪时为 true；不可用时通过 reason 说明原因（如
+                      unsupported-platform、bridge-missing）
+                    </td>
+                  </tr>
+                  <tr>
+                    <td>sparkle.checkForUpdates()</td>
+                    <td>方法</td>
+                    <td>唤起 macOS 原生 Sparkle 更新弹窗；不可用或已有更新进行中时返回 false</td>
+                  </tr>
+                  <tr>
+                    <td>found / not-found</td>
+                    <td>事件</td>
+                    <td>通知是否在 appcast 中发现新版本；未发现时随即进入 cycle-finished</td>
+                  </tr>
+                  <tr>
+                    <td>downloaded</td>
+                    <td>事件</td>
+                    <td>更新包下载完成，但此时尚未通过 EdDSA 校验，不应在此执行不可逆操作</td>
+                  </tr>
+                  <tr>
+                    <td>will-install</td>
+                    <td>事件</td>
+                    <td>EdDSA 验签通过且 Sparkle 即将重启安装；仅在此处做同步状态清理</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </section>
+          <section>
+            <h2>启动时检查一次</h2>
+            <p>
+              下面的示例在启动时发起一次检查。若希望用户从菜单触发，请保留返回的对象，在菜单点击事件中调用
+              checkForUpdates。主进程没有经过打包器处理时，把工具包安装到生产依赖。
+            </p>
+            <div class="snippet">
+              <div class="toolbar">
+                <span
+                  ><svg
+                    aria-hidden="true"
+                    class="icon"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    stroke-width="1.8"
+                  >
+                    <path d="M12 19h8" />
+                    <path d="m4 17 6-6-6-6" />
+                  </svg>
+                  js</span
+                ><button class="copy" aria-label="复制代码">
+                  <svg
+                    aria-hidden="true"
+                    class="icon"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    stroke-width="1.8"
+                  >
+                    <rect width="14" height="14" x="8" y="8" rx="2" ry="2" />
+                    <path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2" />
+                  </svg>
+                </button>
+              </div>
+              <pre tabindex="0"><code>import { app } from 'electron'
 import { initSparkle } from 'electron-release-kit/main'
 
 app.whenReady().then(() =&gt; {
   const sparkle = initSparkle()
   if (sparkle.available) sparkle.checkForUpdates()
 })</code></pre>
-      <h2>主进程接入检查清单</h2>
-      <ul class="checklist">
-        <li>
-          主进程未经过 Vite、Webpack 或 esbuild 打包时，将 electron-release-kit 安装在 dependencies
-          而非 devDependencies。
-        </li>
-        <li>仅在 app.whenReady() 之后的主线程中调用 initSparkle()。</li>
-        <li>
-          在 will-install 中只执行同步清理，切勿在 before-quit 中无条件调用 event.preventDefault()。
-        </li>
-        <li>将菜单项的 enabled 绑定到 sparkle.available，即可在非 macOS 平台安全保留菜单代码。</li>
-      </ul>
-      <h2>为什么 available 是 false？</h2>
-      <p>
-        在 electron . 开发模式或其他操作系统中，原生桥默认不可用。请用安装后的 macOS
-        版本测试，确认构建时确实执行了打包钩子。
-      </p>
-      <h2>安装更新时应用为什么不退出？</h2>
-      <p>
-        检查 before-quit 监听器是否取消了所有退出请求。允许安装器退出应用，在收到 will-install
-        事件时只做同步清理。
-      </p>
-      <h2>每次升级 Electron 大版本都需要重新编译原生桥吗？</h2>
-      <p>
-        通常不需要。原生桥仅使用 C 层稳定的 Node-API（N-API v8），默认采用与 Electron
-        版本解耦的头文件策略，并在 CI 中持续验证 Electron 33 与 45。
-      </p>
-      <h2>electron-release-kit/main 会给应用带来额外运行时依赖吗？</h2>
-      <p>不会。主进程包装层零运行时依赖，在 Windows、Linux 与未打包开发环境均会自动静默降级。</p>
-      <ul class="refs">
-        <li>
-          <a href="https://github.com/PZRvm/electron-release-kit/blob/main/docs/api.md">项目文档</a>
-        </li>
-        <li><a href="https://pzrvm.github.io/electron-release-kit/zh-CN/#start">快速接入</a></li>
-        <li>
-          <a href="https://github.com/PZRvm/electron-release-kit-demo/releases/tag/v1.0.0"
-            >示例应用版本 v1.0.0</a
-          >
-        </li>
-        <li>
-          <a href="https://github.com/PZRvm/electron-release-kit-demo/releases/tag/v1.0.1"
-            >示例应用版本 v1.0.1</a
-          >
-        </li>
-        <li>
-          <a href="https://github.com/PZRvm/electron-release-kit-demo/actions/runs/48626829485"
-            >发布记录</a
-          >
-        </li>
-      </ul>
-      <h2>相关指南</h2>
-      <a
-        href="https://pzrvm.github.io/electron-release-kit/zh-CN/macos-auto-update-without-certificate/"
-        >Electron 在 macOS 上自动更新需要 Apple 开发者证书吗？</a
-      >
+            </div>
+          </section>
+          <section>
+            <h2>主进程接入检查清单</h2>
+            <ul>
+              <li>
+                主进程未经过 Vite、Webpack 或 esbuild 打包时，将 electron-release-kit 安装在
+                dependencies 而非 devDependencies。
+              </li>
+              <li>仅在 app.whenReady() 之后的主线程中调用 initSparkle()。</li>
+              <li>
+                在 will-install 中只执行同步清理，切勿在 before-quit 中无条件调用
+                event.preventDefault()。
+              </li>
+              <li>
+                将菜单项的 enabled 绑定到 sparkle.available，即可在非 macOS 平台安全保留菜单代码。
+              </li>
+            </ul>
+          </section>
+          <section class="faq">
+            <h2>常见问题</h2>
+            <details>
+              <summary>
+                为什么 available 是 false？
+                <svg
+                  aria-hidden="true"
+                  class="icon"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  stroke-width="1.8"
+                >
+                  <path d="m6 9 6 6 6-6" />
+                </svg>
+              </summary>
+              <p>
+                在 electron . 开发模式或其他操作系统中，原生桥默认不可用。请用安装后的 macOS
+                版本测试，确认构建时确实执行了打包钩子。
+              </p>
+            </details>
+            <details>
+              <summary>
+                安装更新时应用为什么不退出？
+                <svg
+                  aria-hidden="true"
+                  class="icon"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  stroke-width="1.8"
+                >
+                  <path d="m6 9 6 6 6-6" />
+                </svg>
+              </summary>
+              <p>
+                检查 before-quit 监听器是否取消了所有退出请求。允许安装器退出应用，在收到
+                will-install 事件时只做同步清理。
+              </p>
+            </details>
+            <details>
+              <summary>
+                每次升级 Electron 大版本都需要重新编译原生桥吗？
+                <svg
+                  aria-hidden="true"
+                  class="icon"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  stroke-width="1.8"
+                >
+                  <path d="m6 9 6 6 6-6" />
+                </svg>
+              </summary>
+              <p>
+                通常不需要。原生桥仅使用 C 层稳定的 Node-API（N-API v8），默认采用与 Electron
+                版本解耦的头文件策略，并在 CI 中持续验证 Electron 33 与 45。
+              </p>
+            </details>
+            <details>
+              <summary>
+                electron-release-kit/main 会给应用带来额外运行时依赖吗？
+                <svg
+                  aria-hidden="true"
+                  class="icon"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  stroke-width="1.8"
+                >
+                  <path d="m6 9 6 6 6-6" />
+                </svg>
+              </summary>
+              <p>
+                不会。主进程包装层零运行时依赖，在 Windows、Linux 与未打包开发环境均会自动静默降级。
+              </p>
+            </details>
+          </section>
+          <p class="refs">
+            <a href="https://github.com/PZRvm/electron-release-kit/blob/main/docs/api.md"
+              >项目文档 ↗</a
+            >
+            <a href="../quickstart/">快速接入</a> <a href="guide.md">Markdown ↗</a>
+            <a href="https://github.com/PZRvm/electron-release-kit-demo/releases/tag/v1.0.0"
+              >Demo v1.0.0 ↗</a
+            >
+            <a href="https://github.com/PZRvm/electron-release-kit-demo/releases/tag/v1.0.1"
+              >Demo v1.0.1 ↗</a
+            >
+            <a href="https://github.com/PZRvm/electron-release-kit-demo/actions/runs/48626829485"
+              >构建记录 ↗</a
+            >
+          </p>
+          <a class="more" href="../macos-auto-update-without-certificate/"
+            >Electron 在 macOS 上自动更新需要 Apple 开发者证书吗？
+            <svg
+              aria-hidden="true"
+              class="icon"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              stroke-width="1.8"
+            >
+              <path d="M5 12h14" />
+              <path d="m12 5 7 7-7 7" /></svg
+          ></a>
+        </article>
+      </div>
     </main>
-    <footer>
-      <strong>Electron Release Kit · MIT</strong>
-      <nav><a href="guide.md">Markdown</a><a href="../#start">快速接入</a></nav>
+    <footer class="footer wrap">
+      <div>
+        <strong>Electron Release Kit</strong> ·
+        <a href="https://www.npmjs.com/package/electron-release-kit">electron-release-kit</a> · MIT
+      </div>
+      <nav>
+        <a href="../quickstart/">快速接入</a
+        ><a href="https://www.npmjs.com/package/electron-release-kit">npm ↗</a
+        ><a href="https://github.com/PZRvm/electron-release-kit-demo">Demo ↗</a
+        ><a href="https://github.com/PZRvm/electron-release-kit">GitHub ↗</a>
+      </nav>
     </footer>
   </body>
 </html>

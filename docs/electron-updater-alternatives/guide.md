@@ -52,7 +52,7 @@ Yes. Set targets in release-kit.config.json without macOS targets, and the kit s
 macOS archives are verified by Sparkle via EdDSA, while Windows and Linux installers rely on SHA-512 in latest\*.yml and optional Windows code-signing certificates.
 
 - [Project documentation](https://github.com/PZRvm/electron-release-kit/blob/main/docs/en/how-it-works.md)
-- [Quickstart](https://pzrvm.github.io/electron-release-kit/#start)
+- [Quickstart](https://pzrvm.github.io/electron-release-kit/quickstart/)
 - [electron-updater](https://www.electron.build/docs/features/auto-update/)
 - [Sparkle](https://sparkle-project.org/documentation/)
 

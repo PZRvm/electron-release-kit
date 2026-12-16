@@ -53,7 +53,7 @@ app.whenReady().then(() => {
 不会。主进程包装层零运行时依赖，在 Windows、Linux 与未打包开发环境均会自动静默降级。
 
 - [项目文档](https://github.com/PZRvm/electron-release-kit/blob/main/docs/api.md)
-- [快速接入](https://pzrvm.github.io/electron-release-kit/zh-CN/#start)
+- [快速接入](https://pzrvm.github.io/electron-release-kit/zh-CN/quickstart/)
 - [示例应用版本 v1.0.0](https://github.com/PZRvm/electron-release-kit-demo/releases/tag/v1.0.0)
 - [示例应用版本 v1.0.1](https://github.com/PZRvm/electron-release-kit-demo/releases/tag/v1.0.1)
 - [发布记录](https://github.com/PZRvm/electron-release-kit-demo/actions/runs/48626829485)

@@ -46,7 +46,7 @@ No. EdDSA cryptographically proves that an update archive was signed by your pri
 Sparkle rejects the archive before installation and emits a cycle-finished event with signature: true instead of will-install.
 
 - [Project documentation](https://github.com/PZRvm/electron-release-kit/blob/main/docs/en/faq.md)
-- [Quickstart](https://pzrvm.github.io/electron-release-kit/#start)
+- [Quickstart](https://pzrvm.github.io/electron-release-kit/quickstart/)
 - [Demo releases v1.0.0](https://github.com/PZRvm/electron-release-kit-demo/releases/tag/v1.0.0)
 - [Demo releases v1.0.1](https://github.com/PZRvm/electron-release-kit-demo/releases/tag/v1.0.1)
 - [Successful build](https://github.com/PZRvm/electron-release-kit-demo/actions/runs/48626829485)

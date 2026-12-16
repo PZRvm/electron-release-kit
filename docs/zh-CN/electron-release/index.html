@@ -37,26 +37,32 @@
       type="text/markdown"
       href="https://pzrvm.github.io/electron-release-kit/zh-CN/electron-release/guide.md"
     />
-    <meta property="og:type" content="article" />
     <meta
       property="og:title"
       content="如何把 Electron 安装包发布到 GitHub Release | electron-release-kit"
     />
+    <meta property="og:type" content="article" />
+    <meta property="og:site_name" content="Electron Release Kit" />
+    <meta
+      property="og:url"
+      content="https://pzrvm.github.io/electron-release-kit/zh-CN/electron-release/"
+    />
+    <meta property="og:locale" content="zh_CN" />
     <meta
       property="og:description"
       content="Electron Release Kit 把同一版本的各平台产物汇总到一个 GitHub Release 草稿中。工作流按发布计划核对每个远端文件，全部通过后再公开。"
     />
     <meta
-      property="og:url"
-      content="https://pzrvm.github.io/electron-release-kit/zh-CN/electron-release/"
-    />
-    <meta
       property="og:image"
       content="https://pzrvm.github.io/electron-release-kit/site/share-zh-CN.png"
     />
+    <meta property="og:image:alt" content="Electron Release Kit · macOS / Windows / Linux" />
+    <meta property="og:image:width" content="1280" />
+    <meta property="og:image:height" content="640" />
     <meta name="twitter:card" content="summary_large_image" />
     <link rel="icon" href="../../site/stack.svg" />
-    <link rel="stylesheet" href="../../site/style.css" />
+    <link rel="stylesheet" href="../../site/base.css" />
+    <link rel="stylesheet" href="../../site/theme.css" />
     <script type="application/ld+json">
       {
         "@context": "https://schema.org",
@@ -69,8 +75,8 @@
             "inLanguage": "zh-CN",
             "url": "https://pzrvm.github.io/electron-release-kit/zh-CN/electron-release/",
             "image": "https://pzrvm.github.io/electron-release-kit/site/share-zh-CN.png",
-            "datePublished": "2026-12-15",
-            "dateModified": "2026-12-15",
+            "datePublished": "2026-12-16",
+            "dateModified": "2026-12-16",
             "author": {
               "@type": "Person",
               "name": "Zerui Pang",
@@ -91,7 +97,7 @@
             },
             "citation": [
               "https://github.com/PZRvm/electron-release-kit/blob/main/docs/how-it-works.md",
-              "https://pzrvm.github.io/electron-release-kit/zh-CN/#start",
+              "https://pzrvm.github.io/electron-release-kit/zh-CN/quickstart/",
               "https://github.com/PZRvm/electron-release-kit-demo/releases/tag/v1.0.0",
               "https://github.com/PZRvm/electron-release-kit-demo/releases/tag/v1.0.1",
               "https://github.com/PZRvm/electron-release-kit-demo/actions/runs/48626829485",
@@ -151,7 +157,7 @@
               {
                 "@type": "ListItem",
                 "position": 1,
-                "name": "快速接入",
+                "name": "首页",
                 "item": "https://pzrvm.github.io/electron-release-kit/zh-CN/"
               },
               {
@@ -171,173 +177,390 @@
         ]
       }
     </script>
+    <script defer src="../../site/ui.js"></script>
   </head>
-  <body>
-    <header>
-      <a class="brand" href="../"
-        ><img src="../../site/stack.svg" width="45" height="42" alt="" />Electron Release Kit</a
-      >
-      <nav>
-        <a
-          hreflang="en"
-          lang="en"
-          href="https://pzrvm.github.io/electron-release-kit/electron-release/"
-          >English</a
-        ><a
-          hreflang="zh-CN"
-          lang="zh-CN"
-          href="https://pzrvm.github.io/electron-release-kit/zh-CN/electron-release/"
-          aria-current="page"
-          >简体中文</a
-        ><a
-          hreflang="zh-TW"
-          lang="zh-TW"
-          href="https://pzrvm.github.io/electron-release-kit/zh-TW/electron-release/"
-          >繁體中文</a
-        ><a class="git" href="https://github.com/PZRvm/electron-release-kit">GitHub ↗</a>
-      </nav>
-    </header>
-    <main class="guide">
-      <a href="../#guides">← 发版指南</a>
-      <h1>如何把 Electron 安装包发布到 GitHub Release</h1>
-      <p>
-        Electron Release Kit 把同一版本的各平台产物汇总到一个 GitHub Release
-        草稿中。工作流按发布计划核对每个远端文件，全部通过后再公开。
-      </p>
-      <p>
-        跨平台 Electron 应用通常需要在不同的 CI
-        运行器上分别打包，一旦某个平台上传中断，很容易留下残缺版本或清单不一致的 Release。Electron
-        Release Kit 将只读的构建任务与具备写入权限的发布任务隔离，先上传到 GitHub Release
-        草稿并逐一核对大小与 SHA-256 摘要，全部通过后才公开发布，且绝不覆盖已公开的旧版本。
-      </p>
-      <h2>五阶段发布流水线</h2>
-      <div class="table-wrap">
-        <table>
-          <thead>
-            <tr>
-              <th>阶段</th>
-              <th>核心命令</th>
-              <th>校验与防护重点</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr>
-              <td>1. 版本门禁</td>
-              <td>erk version</td>
-              <td>
-                在 npm ci 之前仅用 Node 内置模块运行，核对版本号、锁文件、发布说明与纯文档跳过规则
-              </td>
-            </tr>
-            <tr>
-              <td>2. 多目标并行打包</td>
-              <td>erk build</td>
-              <td>按 targets 并行构建，自动设置 CSC_FOR_PULL_REQUEST=true 并保持仓库原始换行符</td>
-            </tr>
-            <tr>
-              <td>3. macOS 收尾校验</td>
-              <td>erk mac-artifacts</td>
-              <td>执行严格 codesign 校验、原生桥加载冒烟、EdDSA appcast 签名与 hdiutil verify</td>
-            </tr>
-            <tr>
-              <td>4. 跨平台汇总校验</td>
-              <td>erk collect</td>
-              <td>
-                核对 appcast 签名、latest*.yml 的 SHA-512、发布说明完整性，并合并 Windows 清单
-              </td>
-            </tr>
-            <tr>
-              <td>5. 原子公开发布</td>
-              <td>erk publish</td>
-              <td>上传全部产物与 SHA256SUMS.txt 到草稿 Release，远端核对大小与 SHA-256 后公开</td>
-            </tr>
-          </tbody>
-        </table>
+  <body class="topic">
+    <header class="site-header">
+      <div class="bar wrap">
+        <a class="brand" href="../"
+          ><img src="../../site/stack.svg" width="44" height="40" alt="" />Electron Release Kit</a
+        >
+        <nav class="nav">
+          <a href="../#workflow">发布流程</a><a href="../quickstart/">快速接入</a
+          ><a href="../#guides">发版指南</a><a href="../#faq">常见问题</a>
+        </nav>
+        <div class="utilities">
+          <details class="languages">
+            <summary aria-label="语言">
+              <svg
+                aria-hidden="true"
+                class="icon"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                stroke-width="1.8"
+              >
+                <circle cx="12" cy="12" r="10" />
+                <path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20" />
+                <path d="M2 12h20" /></svg
+              ><span>简体中文</span
+              ><svg
+                aria-hidden="true"
+                class="icon"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                stroke-width="1.8"
+              >
+                <path d="m6 9 6 6 6-6" />
+              </svg>
+            </summary>
+            <div>
+              <a hreflang="en" lang="en" href="../../electron-release/">English</a
+              ><a
+                hreflang="zh-CN"
+                lang="zh-CN"
+                href="../../zh-CN/electron-release/"
+                aria-current="page"
+                >简体中文</a
+              ><a hreflang="zh-TW" lang="zh-TW" href="../../zh-TW/electron-release/">繁體中文</a>
+            </div>
+          </details>
+          <a class="git" aria-label="GitHub" href="https://github.com/PZRvm/electron-release-kit"
+            ><svg aria-hidden="true" class="icon" viewBox="0 0 24 24" fill="currentColor">
+              <path
+                d="M12 .297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729 1.205.084 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.998.108-.776.417-1.305.76-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.31.465-2.38 1.235-3.22-.135-.303-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23.96-.267 1.98-.399 3-.405 1.02.006 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23.645 1.653.24 2.873.12 3.176.765.84 1.23 1.91 1.23 3.22 0 4.61-2.805 5.625-5.475 5.92.42.36.81 1.096.81 2.22 0 1.606-.015 2.896-.015 3.286 0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12"
+              /></svg
+          ></a>
+          <button class="hamburger" aria-controls="mobile" aria-expanded="false" aria-label="菜单">
+            <svg
+              aria-hidden="true"
+              class="icon"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              stroke-width="1.8"
+            >
+              <path d="M4 5h16" />
+              <path d="M4 12h16" />
+              <path d="M4 19h16" />
+            </svg>
+          </button>
+        </div>
+        <nav class="nav-mobile" id="mobile" hidden>
+          <a href="../#workflow">发布流程</a><a href="../quickstart/">快速接入</a
+          ><a href="../#guides">发版指南</a><a href="../#faq">常见问题</a>
+        </nav>
       </div>
-      <h2>先预览版本变更</h2>
-      <p>
-        在应用目录运行下面的命令，选择高于当前版本的稳定版本号。确认预览后，去掉 --print
-        再运行一次，保存版本号、锁文件和发布说明，并在发版 PR 中审核这些改动。
-      </p>
-      <pre><code class="language-bash">npx erk prepare-release --print</code></pre>
-      <h2>发版前自检清单</h2>
-      <ul class="checklist">
-        <li>
-          确认 package.json 为稳定的 X.Y.Z 版本，且通过 npm version 或 erk prepare-release
-          与锁文件保持一致。
-        </li>
-        <li>
-          确认 electron-builder 的首个 publish 配置或 package.json 的 repository 指向公开的 GitHub
-          仓库。
-        </li>
-        <li>
-          提交符合 changelogs/**/release-notes-v&lt;version&gt;.md 规则的发布说明（或在配置中将
-          releaseNotes.strict 设为 false）。
-        </li>
-        <li>保留 .github/workflows/release.yml 中检查 PR 已合并且来自同一仓库的安全条件。</li>
-      </ul>
-      <h2>合并后怎么验收？</h2>
-      <p>
-        对照 package.json 核对标签，按目标架构检查安装包和更新源。下载 SHA256SUMS.txt
-        和相应文件，逐项核对摘要。只看到 Windows 安装包还不够，已安装的客户端还需要 latest.yml。
-      </p>
-      <h2>为什么工作流跳过了发布？</h2>
-      <p>
-        先检查 PR
-        是否已合并、来源分支是否符合配置、版本检查是否通过。标签已有公开版本时可能跳过。先查看草稿和日志，再决定是否需要改版本。
-      </p>
-      <h2>上传到一半 CI 失败会覆盖线上版本吗？</h2>
-      <p>
-        不会。已发布的 Release 永远不会被覆盖。中断的附件会留在草稿 Release
-        中，重试工作流时会自动定位该草稿并仅补传缺失附件，校验通过后再公开。
-      </p>
-      <h2>只改文档的 PR 合并后会触发重新打包吗？</h2>
-      <p>
-        当当前版本号已经发布时不会触发。版本门禁在 npm ci 之前检查 git diff，若仅改动
-        Markdown、docs/**、.github/** 或 LICENSE，会自动跳过构建并直接通过。
-      </p>
-      <h2>Electron Release Kit 发布的是 Electron 本身吗？</h2>
-      <p>
-        它发布的是你的应用。以示例应用 v1.0.1 为例，这次只发布 macOS 版，共有 8
-        个文件。两种架构各有一个首次安装用的 DMG、一个更新用的 ZIP 和一个 Sparkle
-        更新源，另有共享的发布说明 release-notes-v1.0.1.md 和校验清单 SHA256SUMS.txt。
-      </p>
-      <ul class="refs">
-        <li>
-          <a href="https://github.com/PZRvm/electron-release-kit/blob/main/docs/how-it-works.md"
-            >项目文档</a
+    </header>
+    <main class="wrap">
+      <div class="crumb"><a href="../">首页</a> / 发版指南</div>
+      <div class="doc">
+        <aside class="toc">
+          <span class="kicker">发版指南</span
+          ><a href="../electron-release/" aria-current="page"
+            >如何把 Electron 安装包发布到 GitHub Release</a
+          ><a href="../electron-auto-update/">Electron 自动更新怎样找到正确的安装包？</a
+          ><a href="../electron-sparkle/">在 Electron 主进程接入 Sparkle 原生更新</a
+          ><a href="../electron-github-actions/">用 GitHub Actions 自动发布 Electron 应用</a
+          ><a href="../macos-auto-update-without-certificate/"
+            >Electron 在 macOS 上自动更新需要 Apple 开发者证书吗？</a
+          ><a href="../electron-builder-release/">electron-builder 如何发布带作用域的 npm 包？</a
+          ><a href="../electron-updater-alternatives/"
+            >Electron 自动更新选 Sparkle 还是 electron-updater？</a
+          ><a href="../electron-cross-platform-build/"
+            >按架构打包 Electron 的 macOS、Windows 和 Linux 版本</a
           >
-        </li>
-        <li><a href="https://pzrvm.github.io/electron-release-kit/zh-CN/#start">快速接入</a></li>
-        <li>
-          <a href="https://github.com/PZRvm/electron-release-kit-demo/releases/tag/v1.0.0"
-            >示例应用版本 v1.0.0</a
-          >
-        </li>
-        <li>
-          <a href="https://github.com/PZRvm/electron-release-kit-demo/releases/tag/v1.0.1"
-            >示例应用版本 v1.0.1</a
-          >
-        </li>
-        <li>
-          <a href="https://github.com/PZRvm/electron-release-kit-demo/actions/runs/48626829485"
-            >发布记录</a
-          >
-        </li>
-        <li>
-          <a
-            href="https://github.com/PZRvm/electron-release-kit-demo/blob/v1.0.1/.github/workflows/release.yml"
-            >v1.0.1 · release.yml</a
-          >
-        </li>
-      </ul>
-      <h2>相关指南</h2>
-      <a href="https://pzrvm.github.io/electron-release-kit/zh-CN/electron-github-actions/"
-        >用 GitHub Actions 自动发布 Electron 应用</a
-      >
+        </aside>
+        <article class="article">
+          <h1>如何把 Electron 安装包发布到 GitHub Release</h1>
+          <p class="lead">
+            Electron Release Kit 把同一版本的各平台产物汇总到一个 GitHub Release
+            草稿中。工作流按发布计划核对每个远端文件，全部通过后再公开。
+          </p>
+          <p>
+            跨平台 Electron 应用通常需要在不同的 CI
+            运行器上分别打包，一旦某个平台上传中断，很容易留下残缺版本或清单不一致的
+            Release。Electron Release Kit 将只读的构建任务与具备写入权限的发布任务隔离，先上传到
+            GitHub Release 草稿并逐一核对大小与 SHA-256
+            摘要，全部通过后才公开发布，且绝不覆盖已公开的旧版本。
+          </p>
+          <section>
+            <h2>五阶段发布流水线</h2>
+            <div class="table-wrap" tabindex="0">
+              <table>
+                <thead>
+                  <tr>
+                    <th>阶段</th>
+                    <th>核心命令</th>
+                    <th>校验与防护重点</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td>1. 版本门禁</td>
+                    <td>erk version</td>
+                    <td>
+                      在 npm ci 之前仅用 Node
+                      内置模块运行，核对版本号、锁文件、发布说明与纯文档跳过规则
+                    </td>
+                  </tr>
+                  <tr>
+                    <td>2. 多目标并行打包</td>
+                    <td>erk build</td>
+                    <td>
+                      按 targets 并行构建，自动设置 CSC_FOR_PULL_REQUEST=true 并保持仓库原始换行符
+                    </td>
+                  </tr>
+                  <tr>
+                    <td>3. macOS 收尾校验</td>
+                    <td>erk mac-artifacts</td>
+                    <td>
+                      执行严格 codesign 校验、原生桥加载冒烟、EdDSA appcast 签名与 hdiutil verify
+                    </td>
+                  </tr>
+                  <tr>
+                    <td>4. 跨平台汇总校验</td>
+                    <td>erk collect</td>
+                    <td>
+                      核对 appcast 签名、latest*.yml 的 SHA-512、发布说明完整性，并合并 Windows 清单
+                    </td>
+                  </tr>
+                  <tr>
+                    <td>5. 原子公开发布</td>
+                    <td>erk publish</td>
+                    <td>
+                      上传全部产物与 SHA256SUMS.txt 到草稿 Release，远端核对大小与 SHA-256 后公开
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </section>
+          <section>
+            <h2>先预览版本变更</h2>
+            <p>
+              在应用目录运行下面的命令，选择高于当前版本的稳定版本号。确认预览后，去掉 --print
+              再运行一次，保存版本号、锁文件和发布说明，并在发版 PR 中审核这些改动。
+            </p>
+            <div class="snippet">
+              <div class="toolbar">
+                <span
+                  ><svg
+                    aria-hidden="true"
+                    class="icon"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    stroke-width="1.8"
+                  >
+                    <path d="M12 19h8" />
+                    <path d="m4 17 6-6-6-6" />
+                  </svg>
+                  bash</span
+                ><button class="copy" aria-label="复制代码">
+                  <svg
+                    aria-hidden="true"
+                    class="icon"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    stroke-width="1.8"
+                  >
+                    <rect width="14" height="14" x="8" y="8" rx="2" ry="2" />
+                    <path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2" />
+                  </svg>
+                </button>
+              </div>
+              <pre tabindex="0"><code>npx erk prepare-release --print</code></pre>
+            </div>
+          </section>
+          <section>
+            <h2>发版前自检清单</h2>
+            <ul>
+              <li>
+                确认 package.json 为稳定的 X.Y.Z 版本，且通过 npm version 或 erk prepare-release
+                与锁文件保持一致。
+              </li>
+              <li>
+                确认 electron-builder 的首个 publish 配置或 package.json 的 repository 指向公开的
+                GitHub 仓库。
+              </li>
+              <li>
+                提交符合 changelogs/**/release-notes-v&lt;version&gt;.md
+                规则的发布说明（或在配置中将 releaseNotes.strict 设为 false）。
+              </li>
+              <li>保留 .github/workflows/release.yml 中检查 PR 已合并且来自同一仓库的安全条件。</li>
+            </ul>
+          </section>
+          <section class="faq">
+            <h2>常见问题</h2>
+            <details>
+              <summary>
+                合并后怎么验收？
+                <svg
+                  aria-hidden="true"
+                  class="icon"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  stroke-width="1.8"
+                >
+                  <path d="m6 9 6 6 6-6" />
+                </svg>
+              </summary>
+              <p>
+                对照 package.json 核对标签，按目标架构检查安装包和更新源。下载 SHA256SUMS.txt
+                和相应文件，逐项核对摘要。只看到 Windows 安装包还不够，已安装的客户端还需要
+                latest.yml。
+              </p>
+            </details>
+            <details>
+              <summary>
+                为什么工作流跳过了发布？
+                <svg
+                  aria-hidden="true"
+                  class="icon"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  stroke-width="1.8"
+                >
+                  <path d="m6 9 6 6 6-6" />
+                </svg>
+              </summary>
+              <p>
+                先检查 PR
+                是否已合并、来源分支是否符合配置、版本检查是否通过。标签已有公开版本时可能跳过。先查看草稿和日志，再决定是否需要改版本。
+              </p>
+            </details>
+            <details>
+              <summary>
+                上传到一半 CI 失败会覆盖线上版本吗？
+                <svg
+                  aria-hidden="true"
+                  class="icon"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  stroke-width="1.8"
+                >
+                  <path d="m6 9 6 6 6-6" />
+                </svg>
+              </summary>
+              <p>
+                不会。已发布的 Release 永远不会被覆盖。中断的附件会留在草稿 Release
+                中，重试工作流时会自动定位该草稿并仅补传缺失附件，校验通过后再公开。
+              </p>
+            </details>
+            <details>
+              <summary>
+                只改文档的 PR 合并后会触发重新打包吗？
+                <svg
+                  aria-hidden="true"
+                  class="icon"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  stroke-width="1.8"
+                >
+                  <path d="m6 9 6 6 6-6" />
+                </svg>
+              </summary>
+              <p>
+                当当前版本号已经发布时不会触发。版本门禁在 npm ci 之前检查 git diff，若仅改动
+                Markdown、docs/**、.github/** 或 LICENSE，会自动跳过构建并直接通过。
+              </p>
+            </details>
+            <details>
+              <summary>
+                Electron Release Kit 发布的是 Electron 本身吗？
+                <svg
+                  aria-hidden="true"
+                  class="icon"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  stroke-width="1.8"
+                >
+                  <path d="m6 9 6 6 6-6" />
+                </svg>
+              </summary>
+              <p>
+                它发布的是你的应用。以示例应用 v1.0.1 为例，这次只发布 macOS 版，共有 8
+                个文件。两种架构各有一个首次安装用的 DMG、一个更新用的 ZIP 和一个 Sparkle
+                更新源，另有共享的发布说明 release-notes-v1.0.1.md 和校验清单 SHA256SUMS.txt。
+              </p>
+            </details>
+          </section>
+          <p class="refs">
+            <a href="https://github.com/PZRvm/electron-release-kit/blob/main/docs/how-it-works.md"
+              >项目文档 ↗</a
+            >
+            <a href="../quickstart/">快速接入</a> <a href="guide.md">Markdown ↗</a>
+            <a href="https://github.com/PZRvm/electron-release-kit-demo/releases/tag/v1.0.0"
+              >Demo v1.0.0 ↗</a
+            >
+            <a href="https://github.com/PZRvm/electron-release-kit-demo/releases/tag/v1.0.1"
+              >Demo v1.0.1 ↗</a
+            >
+            <a href="https://github.com/PZRvm/electron-release-kit-demo/actions/runs/48626829485"
+              >构建记录 ↗</a
+            >
+            <a
+              href="https://github.com/PZRvm/electron-release-kit-demo/blob/v1.0.1/.github/workflows/release.yml"
+              >v1.0.1 release.yml ↗</a
+            >
+          </p>
+          <a class="more" href="../electron-github-actions/"
+            >用 GitHub Actions 自动发布 Electron 应用
+            <svg
+              aria-hidden="true"
+              class="icon"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              stroke-width="1.8"
+            >
+              <path d="M5 12h14" />
+              <path d="m12 5 7 7-7 7" /></svg
+          ></a>
+        </article>
+      </div>
     </main>
-    <footer>
-      <strong>Electron Release Kit · MIT</strong>
-      <nav><a href="guide.md">Markdown</a><a href="../#start">快速接入</a></nav>
+    <footer class="footer wrap">
+      <div>
+        <strong>Electron Release Kit</strong> ·
+        <a href="https://www.npmjs.com/package/electron-release-kit">electron-release-kit</a> · MIT
+      </div>
+      <nav>
+        <a href="../quickstart/">快速接入</a
+        ><a href="https://www.npmjs.com/package/electron-release-kit">npm ↗</a
+        ><a href="https://github.com/PZRvm/electron-release-kit-demo">Demo ↗</a
+        ><a href="https://github.com/PZRvm/electron-release-kit">GitHub ↗</a>
+      </nav>
     </footer>
   </body>
 </html>

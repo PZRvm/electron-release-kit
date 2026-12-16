@@ -37,26 +37,32 @@
       type="text/markdown"
       href="https://pzrvm.github.io/electron-release-kit/zh-TW/electron-cross-platform-build/guide.md"
     />
-    <meta property="og:type" content="article" />
     <meta
       property="og:title"
       content="按架構打包 Electron 的 macOS、Windows 和 Linux 版本 | electron-release-kit"
     />
+    <meta property="og:type" content="article" />
+    <meta property="og:site_name" content="Electron Release Kit" />
+    <meta
+      property="og:url"
+      content="https://pzrvm.github.io/electron-release-kit/zh-TW/electron-cross-platform-build/"
+    />
+    <meta property="og:locale" content="zh_TW" />
     <meta
       property="og:description"
       content="預設目標包括 macOS arm64、macOS x64 和 Windows x64。指定 targets 會替換預設清單，請列出應用程式實際支援的全部平台與架構。"
     />
     <meta
-      property="og:url"
-      content="https://pzrvm.github.io/electron-release-kit/zh-TW/electron-cross-platform-build/"
-    />
-    <meta
       property="og:image"
       content="https://pzrvm.github.io/electron-release-kit/site/share-zh-TW.png"
     />
+    <meta property="og:image:alt" content="Electron Release Kit · macOS / Windows / Linux" />
+    <meta property="og:image:width" content="1280" />
+    <meta property="og:image:height" content="640" />
     <meta name="twitter:card" content="summary_large_image" />
     <link rel="icon" href="../../site/stack.svg" />
-    <link rel="stylesheet" href="../../site/style.css" />
+    <link rel="stylesheet" href="../../site/base.css" />
+    <link rel="stylesheet" href="../../site/theme.css" />
     <script type="application/ld+json">
       {
         "@context": "https://schema.org",
@@ -69,8 +75,8 @@
             "inLanguage": "zh-TW",
             "url": "https://pzrvm.github.io/electron-release-kit/zh-TW/electron-cross-platform-build/",
             "image": "https://pzrvm.github.io/electron-release-kit/site/share-zh-TW.png",
-            "datePublished": "2026-12-15",
-            "dateModified": "2026-12-15",
+            "datePublished": "2026-12-16",
+            "dateModified": "2026-12-16",
             "author": {
               "@type": "Person",
               "name": "Zerui Pang",
@@ -91,7 +97,7 @@
             },
             "citation": [
               "https://github.com/PZRvm/electron-release-kit/blob/main/docs/zh-TW/configuration.md",
-              "https://pzrvm.github.io/electron-release-kit/zh-TW/#start"
+              "https://pzrvm.github.io/electron-release-kit/zh-TW/quickstart/"
             ]
           },
           {
@@ -139,7 +145,7 @@
               {
                 "@type": "ListItem",
                 "position": 1,
-                "name": "快速接入",
+                "name": "首頁",
                 "item": "https://pzrvm.github.io/electron-release-kit/zh-TW/"
               },
               {
@@ -159,146 +165,349 @@
         ]
       }
     </script>
+    <script defer src="../../site/ui.js"></script>
   </head>
-  <body>
-    <header>
-      <a class="brand" href="../"
-        ><img src="../../site/stack.svg" width="45" height="42" alt="" />Electron Release Kit</a
-      >
-      <nav>
-        <a
-          hreflang="en"
-          lang="en"
-          href="https://pzrvm.github.io/electron-release-kit/electron-cross-platform-build/"
-          >English</a
-        ><a
-          hreflang="zh-CN"
-          lang="zh-CN"
-          href="https://pzrvm.github.io/electron-release-kit/zh-CN/electron-cross-platform-build/"
-          >简体中文</a
-        ><a
-          hreflang="zh-TW"
-          lang="zh-TW"
-          href="https://pzrvm.github.io/electron-release-kit/zh-TW/electron-cross-platform-build/"
-          aria-current="page"
-          >繁體中文</a
-        ><a class="git" href="https://github.com/PZRvm/electron-release-kit">GitHub ↗</a>
-      </nav>
-    </header>
-    <main class="guide">
-      <a href="../#guides">← 發布指南</a>
-      <h1>按架構打包 Electron 的 macOS、Windows 和 Linux 版本</h1>
-      <p>
-        預設目標包括 macOS arm64、macOS x64 和 Windows x64。指定 targets
-        會替換預設清單，請列出應用程式實際支援的全部平台與架構。
-      </p>
-      <p>
-        桌面端專案往往不需要一刀切地全平台發布：有的團隊只發 Apple 晶片 Mac 和 Windows
-        x64，有的需要補充 Windows arm64 或 Linux AppImage。Electron Release Kit 允許在
-        release-kit.config.json 中自由組合 6
-        個目標中的任意非空子集，並在發布前攔截未宣告產物或意外停發的架構。
-      </p>
-      <h2>全部 6 個建置目標與相依要求</h2>
-      <div class="table-wrap">
-        <table>
-          <thead>
-            <tr>
-              <th>目標識別</th>
-              <th>預設狀態</th>
-              <th>產物與更新清單</th>
-              <th>特殊要求</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr>
-              <td>mac-arm64</td>
-              <td>預設啟用</td>
-              <td>*-mac-arm64.dmg, *.zip, appcast-arm64.xml</td>
-              <td>需設定 Sparkle EdDSA 公私鑰</td>
-            </tr>
-            <tr>
-              <td>mac-x64</td>
-              <td>預設啟用</td>
-              <td>*-mac-x64.dmg, *.zip, appcast-x64.xml</td>
-              <td>產生獨立的 Intel Mac 更新來源</td>
-            </tr>
-            <tr>
-              <td>win-x64</td>
-              <td>預設啟用</td>
-              <td>*-win-x64-setup.exe, latest.yml</td>
-              <td>使用 NSIS 與 electron-updater，可選配簽章憑證</td>
-            </tr>
-            <tr>
-              <td>win-arm64</td>
-              <td>按需啟用</td>
-              <td>*-win-arm64-setup.exe, 共用 latest.yml</td>
-              <td>要求應用程式安裝 electron-updater &gt;= 6.6.4</td>
-            </tr>
-            <tr>
-              <td>linux-x64</td>
-              <td>按需啟用</td>
-              <td>*-linux-x86_64.AppImage, latest-linux.yml</td>
-              <td>透過 electron-updater 更新，附帶 SHA-256 驗證</td>
-            </tr>
-            <tr>
-              <td>linux-arm64</td>
-              <td>按需啟用</td>
-              <td>*-linux-arm64.AppImage, latest-linux-arm64.yml</td>
-              <td>在 Linux ARM64 獨立打包並產生對應清單</td>
-            </tr>
-          </tbody>
-        </table>
+  <body class="topic">
+    <header class="site-header">
+      <div class="bar wrap">
+        <a class="brand" href="../"
+          ><img src="../../site/stack.svg" width="44" height="40" alt="" />Electron Release Kit</a
+        >
+        <nav class="nav">
+          <a href="../#workflow">發布流程</a><a href="../quickstart/">快速接入</a
+          ><a href="../#guides">發布指南</a><a href="../#faq">常見問題</a>
+        </nav>
+        <div class="utilities">
+          <details class="languages">
+            <summary aria-label="語言">
+              <svg
+                aria-hidden="true"
+                class="icon"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                stroke-width="1.8"
+              >
+                <circle cx="12" cy="12" r="10" />
+                <path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20" />
+                <path d="M2 12h20" /></svg
+              ><span>繁體中文</span
+              ><svg
+                aria-hidden="true"
+                class="icon"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                stroke-width="1.8"
+              >
+                <path d="m6 9 6 6 6-6" />
+              </svg>
+            </summary>
+            <div>
+              <a hreflang="en" lang="en" href="../../electron-cross-platform-build/">English</a
+              ><a hreflang="zh-CN" lang="zh-CN" href="../../zh-CN/electron-cross-platform-build/"
+                >简体中文</a
+              ><a
+                hreflang="zh-TW"
+                lang="zh-TW"
+                href="../../zh-TW/electron-cross-platform-build/"
+                aria-current="page"
+                >繁體中文</a
+              >
+            </div>
+          </details>
+          <a class="git" aria-label="GitHub" href="https://github.com/PZRvm/electron-release-kit"
+            ><svg aria-hidden="true" class="icon" viewBox="0 0 24 24" fill="currentColor">
+              <path
+                d="M12 .297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729 1.205.084 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.998.108-.776.417-1.305.76-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.31.465-2.38 1.235-3.22-.135-.303-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23.96-.267 1.98-.399 3-.405 1.02.006 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23.645 1.653.24 2.873.12 3.176.765.84 1.23 1.91 1.23 3.22 0 4.61-2.805 5.625-5.475 5.92.42.36.81 1.096.81 2.22 0 1.606-.015 2.896-.015 3.286 0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12"
+              /></svg
+          ></a>
+          <button class="hamburger" aria-controls="mobile" aria-expanded="false" aria-label="選單">
+            <svg
+              aria-hidden="true"
+              class="icon"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              stroke-width="1.8"
+            >
+              <path d="M4 5h16" />
+              <path d="M4 12h16" />
+              <path d="M4 19h16" />
+            </svg>
+          </button>
+        </div>
+        <nav class="nav-mobile" id="mobile" hidden>
+          <a href="../#workflow">發布流程</a><a href="../quickstart/">快速接入</a
+          ><a href="../#guides">發布指南</a><a href="../#faq">常見問題</a>
+        </nav>
       </div>
-      <h2>選擇建置矩陣</h2>
-      <p>
-        新應用程式可將以下 JSON 寫入 release-kit.config.json。它選擇 Apple 晶片、兩種 Windows
-        架構以及 Linux x64。需要 Intel Mac 時再加入 mac-x64。
-      </p>
-      <pre><code class="language-json">{ &quot;targets&quot;: [&quot;mac-arm64&quot;, &quot;win-x64&quot;, &quot;win-arm64&quot;, &quot;linux-x64&quot;] }</code></pre>
-      <h2>多架構建置核對清單</h2>
-      <ul class="checklist">
-        <li>targets 陣列必須至少保留一個目標，空陣列會在驗證階段直接失敗。</li>
-        <li>若 targets 中不包含任何 macOS 目標，可將 Sparkle 公私鑰留空。</li>
-        <li>啟用 win-arm64 前先確認應用程式相依套件中的 electron-updater &gt;= 6.6.4。</li>
-        <li>僅在確認舊架構使用者遷移方案後，才開啟 release.allowDroppedTargets。</li>
-      </ul>
-      <h2>為什麼 Windows ARM 需要新版更新器？</h2>
-      <p>
-        發布 win-arm64 時使用 electron-updater 6.6.4 或以上版本。較早的版本可能在 ARM 裝置上選錯 x64
-        安裝套件。請核對兩個安裝套件和共用的 latest.yml 條目。
-      </p>
-      <h2>以後能停發某個架構嗎？</h2>
-      <p>
-        工具包會比較上一公開版本，預設阻止意外停發。啟用 allowDroppedTargets
-        前先確認舊使用者和更新源的安排，並從最後一個支援該架構的版本測試升級。
-      </p>
-      <h2>支援只發 macOS 或只發 Windows 嗎？</h2>
-      <p>
-        支援。自 1.4.0 起支援任意單平台或單架構組合，例如只發 [&quot;mac-arm64&quot;] 或
-        [&quot;win-x64&quot;, &quot;win-arm64&quot;]。
-      </p>
-      <h2>推送到 CI 前如何在本地單獨打包某個目標？</h2>
-      <p>
-        在應用程式目錄執行 npx erk build --mac --arm64、npx erk build --win --x64 或 npx erk build
-        --linux --x64，即可複用同一套發布設定與鉤子。
-      </p>
-      <ul class="refs">
-        <li>
-          <a
-            href="https://github.com/PZRvm/electron-release-kit/blob/main/docs/zh-TW/configuration.md"
-            >專案文件</a
+    </header>
+    <main class="wrap">
+      <div class="crumb"><a href="../">首頁</a> / 發布指南</div>
+      <div class="doc">
+        <aside class="toc">
+          <span class="kicker">發布指南</span
+          ><a href="../electron-release/">如何把 Electron 安裝套件發布到 GitHub Release</a
+          ><a href="../electron-auto-update/">Electron 自動更新怎樣找到正確的安裝套件？</a
+          ><a href="../electron-sparkle/">在 Electron 主程序接入 Sparkle 原生更新</a
+          ><a href="../electron-github-actions/">用 GitHub Actions 自動發布 Electron 應用程式</a
+          ><a href="../macos-auto-update-without-certificate/"
+            >Electron 在 macOS 上自動更新需要 Apple 開發者憑證嗎？</a
+          ><a href="../electron-builder-release/">electron-builder 如何發布帶作用域的 npm 套件？</a
+          ><a href="../electron-updater-alternatives/"
+            >Electron 自動更新選 Sparkle 還是 electron-updater？</a
+          ><a href="../electron-cross-platform-build/" aria-current="page"
+            >按架構打包 Electron 的 macOS、Windows 和 Linux 版本</a
           >
-        </li>
-        <li><a href="https://pzrvm.github.io/electron-release-kit/zh-TW/#start">快速接入</a></li>
-      </ul>
-      <h2>相關指南</h2>
-      <a href="https://pzrvm.github.io/electron-release-kit/zh-TW/electron-builder-release/"
-        >electron-builder 如何發布帶作用域的 npm 套件？</a
-      >
+        </aside>
+        <article class="article">
+          <h1>按架構打包 Electron 的 macOS、Windows 和 Linux 版本</h1>
+          <p class="lead">
+            預設目標包括 macOS arm64、macOS x64 和 Windows x64。指定 targets
+            會替換預設清單，請列出應用程式實際支援的全部平台與架構。
+          </p>
+          <p>
+            桌面端專案往往不需要一刀切地全平台發布：有的團隊只發 Apple 晶片 Mac 和 Windows
+            x64，有的需要補充 Windows arm64 或 Linux AppImage。Electron Release Kit 允許在
+            release-kit.config.json 中自由組合 6
+            個目標中的任意非空子集，並在發布前攔截未宣告產物或意外停發的架構。
+          </p>
+          <section>
+            <h2>全部 6 個建置目標與相依要求</h2>
+            <div class="table-wrap" tabindex="0">
+              <table>
+                <thead>
+                  <tr>
+                    <th>目標識別</th>
+                    <th>預設狀態</th>
+                    <th>產物與更新清單</th>
+                    <th>特殊要求</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td>mac-arm64</td>
+                    <td>預設啟用</td>
+                    <td>*-mac-arm64.dmg, *.zip, appcast-arm64.xml</td>
+                    <td>需設定 Sparkle EdDSA 公私鑰</td>
+                  </tr>
+                  <tr>
+                    <td>mac-x64</td>
+                    <td>預設啟用</td>
+                    <td>*-mac-x64.dmg, *.zip, appcast-x64.xml</td>
+                    <td>產生獨立的 Intel Mac 更新來源</td>
+                  </tr>
+                  <tr>
+                    <td>win-x64</td>
+                    <td>預設啟用</td>
+                    <td>*-win-x64-setup.exe, latest.yml</td>
+                    <td>使用 NSIS 與 electron-updater，可選配簽章憑證</td>
+                  </tr>
+                  <tr>
+                    <td>win-arm64</td>
+                    <td>按需啟用</td>
+                    <td>*-win-arm64-setup.exe, 共用 latest.yml</td>
+                    <td>要求應用程式安裝 electron-updater &gt;= 6.6.4</td>
+                  </tr>
+                  <tr>
+                    <td>linux-x64</td>
+                    <td>按需啟用</td>
+                    <td>*-linux-x86_64.AppImage, latest-linux.yml</td>
+                    <td>透過 electron-updater 更新，附帶 SHA-256 驗證</td>
+                  </tr>
+                  <tr>
+                    <td>linux-arm64</td>
+                    <td>按需啟用</td>
+                    <td>*-linux-arm64.AppImage, latest-linux-arm64.yml</td>
+                    <td>在 Linux ARM64 獨立打包並產生對應清單</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </section>
+          <section>
+            <h2>選擇建置矩陣</h2>
+            <p>
+              新應用程式可將以下 JSON 寫入 release-kit.config.json。它選擇 Apple 晶片、兩種 Windows
+              架構以及 Linux x64。需要 Intel Mac 時再加入 mac-x64。
+            </p>
+            <div class="snippet">
+              <div class="toolbar">
+                <span
+                  ><svg
+                    aria-hidden="true"
+                    class="icon"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    stroke-width="1.8"
+                  >
+                    <path d="M12 19h8" />
+                    <path d="m4 17 6-6-6-6" />
+                  </svg>
+                  json</span
+                ><button class="copy" aria-label="複製程式碼">
+                  <svg
+                    aria-hidden="true"
+                    class="icon"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    stroke-width="1.8"
+                  >
+                    <rect width="14" height="14" x="8" y="8" rx="2" ry="2" />
+                    <path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2" />
+                  </svg>
+                </button>
+              </div>
+              <pre
+                tabindex="0"
+              ><code>{ &quot;targets&quot;: [&quot;mac-arm64&quot;, &quot;win-x64&quot;, &quot;win-arm64&quot;, &quot;linux-x64&quot;] }</code></pre>
+            </div>
+          </section>
+          <section>
+            <h2>多架構建置核對清單</h2>
+            <ul>
+              <li>targets 陣列必須至少保留一個目標，空陣列會在驗證階段直接失敗。</li>
+              <li>若 targets 中不包含任何 macOS 目標，可將 Sparkle 公私鑰留空。</li>
+              <li>啟用 win-arm64 前先確認應用程式相依套件中的 electron-updater &gt;= 6.6.4。</li>
+              <li>僅在確認舊架構使用者遷移方案後，才開啟 release.allowDroppedTargets。</li>
+            </ul>
+          </section>
+          <section class="faq">
+            <h2>常見問題</h2>
+            <details>
+              <summary>
+                為什麼 Windows ARM 需要新版更新器？
+                <svg
+                  aria-hidden="true"
+                  class="icon"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  stroke-width="1.8"
+                >
+                  <path d="m6 9 6 6 6-6" />
+                </svg>
+              </summary>
+              <p>
+                發布 win-arm64 時使用 electron-updater 6.6.4 或以上版本。較早的版本可能在 ARM
+                裝置上選錯 x64 安裝套件。請核對兩個安裝套件和共用的 latest.yml 條目。
+              </p>
+            </details>
+            <details>
+              <summary>
+                以後能停發某個架構嗎？
+                <svg
+                  aria-hidden="true"
+                  class="icon"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  stroke-width="1.8"
+                >
+                  <path d="m6 9 6 6 6-6" />
+                </svg>
+              </summary>
+              <p>
+                工具包會比較上一公開版本，預設阻止意外停發。啟用 allowDroppedTargets
+                前先確認舊使用者和更新源的安排，並從最後一個支援該架構的版本測試升級。
+              </p>
+            </details>
+            <details>
+              <summary>
+                支援只發 macOS 或只發 Windows 嗎？
+                <svg
+                  aria-hidden="true"
+                  class="icon"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  stroke-width="1.8"
+                >
+                  <path d="m6 9 6 6 6-6" />
+                </svg>
+              </summary>
+              <p>
+                支援。自 1.4.0 起支援任意單平台或單架構組合，例如只發 [&quot;mac-arm64&quot;] 或
+                [&quot;win-x64&quot;, &quot;win-arm64&quot;]。
+              </p>
+            </details>
+            <details>
+              <summary>
+                推送到 CI 前如何在本地單獨打包某個目標？
+                <svg
+                  aria-hidden="true"
+                  class="icon"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  stroke-width="1.8"
+                >
+                  <path d="m6 9 6 6 6-6" />
+                </svg>
+              </summary>
+              <p>
+                在應用程式目錄執行 npx erk build --mac --arm64、npx erk build --win --x64 或 npx erk
+                build --linux --x64，即可複用同一套發布設定與鉤子。
+              </p>
+            </details>
+          </section>
+          <p class="refs">
+            <a
+              href="https://github.com/PZRvm/electron-release-kit/blob/main/docs/zh-TW/configuration.md"
+              >專案文件 ↗</a
+            >
+            <a href="../quickstart/">快速接入</a> <a href="guide.md">Markdown ↗</a>
+          </p>
+          <a class="more" href="../electron-builder-release/"
+            >electron-builder 如何發布帶作用域的 npm 套件？
+            <svg
+              aria-hidden="true"
+              class="icon"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              stroke-width="1.8"
+            >
+              <path d="M5 12h14" />
+              <path d="m12 5 7 7-7 7" /></svg
+          ></a>
+        </article>
+      </div>
     </main>
-    <footer>
-      <strong>Electron Release Kit · MIT</strong>
-      <nav><a href="guide.md">Markdown</a><a href="../#start">快速接入</a></nav>
+    <footer class="footer wrap">
+      <div>
+        <strong>Electron Release Kit</strong> ·
+        <a href="https://www.npmjs.com/package/electron-release-kit">electron-release-kit</a> · MIT
+      </div>
+      <nav>
+        <a href="../quickstart/">快速接入</a
+        ><a href="https://www.npmjs.com/package/electron-release-kit">npm ↗</a
+        ><a href="https://github.com/PZRvm/electron-release-kit-demo">Demo ↗</a
+        ><a href="https://github.com/PZRvm/electron-release-kit">GitHub ↗</a>
+      </nav>
     </footer>
   </body>
 </html>

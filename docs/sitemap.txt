@@ -1,4 +1,5 @@
 https://pzrvm.github.io/electron-release-kit/
+https://pzrvm.github.io/electron-release-kit/quickstart/
 https://pzrvm.github.io/electron-release-kit/electron-release/
 https://pzrvm.github.io/electron-release-kit/electron-auto-update/
 https://pzrvm.github.io/electron-release-kit/electron-sparkle/
@@ -8,6 +9,7 @@ https://pzrvm.github.io/electron-release-kit/electron-builder-release/
 https://pzrvm.github.io/electron-release-kit/electron-updater-alternatives/
 https://pzrvm.github.io/electron-release-kit/electron-cross-platform-build/
 https://pzrvm.github.io/electron-release-kit/zh-CN/
+https://pzrvm.github.io/electron-release-kit/zh-CN/quickstart/
 https://pzrvm.github.io/electron-release-kit/zh-CN/electron-release/
 https://pzrvm.github.io/electron-release-kit/zh-CN/electron-auto-update/
 https://pzrvm.github.io/electron-release-kit/zh-CN/electron-sparkle/
@@ -17,6 +19,7 @@ https://pzrvm.github.io/electron-release-kit/zh-CN/electron-builder-release/
 https://pzrvm.github.io/electron-release-kit/zh-CN/electron-updater-alternatives/
 https://pzrvm.github.io/electron-release-kit/zh-CN/electron-cross-platform-build/
 https://pzrvm.github.io/electron-release-kit/zh-TW/
+https://pzrvm.github.io/electron-release-kit/zh-TW/quickstart/
 https://pzrvm.github.io/electron-release-kit/zh-TW/electron-release/
 https://pzrvm.github.io/electron-release-kit/zh-TW/electron-auto-update/
 https://pzrvm.github.io/electron-release-kit/zh-TW/electron-sparkle/

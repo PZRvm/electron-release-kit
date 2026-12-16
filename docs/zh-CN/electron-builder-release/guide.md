@@ -45,7 +45,7 @@
 可以。在 release-kit.config.json 中设置 release.displayName，只调整 GitHub Release 标题与正文名称，不影响安装包文件名。
 
 - [项目文档](https://github.com/PZRvm/electron-release-kit/blob/main/docs/configuration.md)
-- [快速接入](https://pzrvm.github.io/electron-release-kit/zh-CN/#start)
+- [快速接入](https://pzrvm.github.io/electron-release-kit/zh-CN/quickstart/)
 
 ## 相关指南
 

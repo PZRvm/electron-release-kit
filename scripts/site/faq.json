@@ -1,0 +1,71 @@
+{
+  "en": [
+    {
+      "id": "signing",
+      "q": "Do I need an Apple Developer certificate?",
+      "a": "Sparkle can verify EdDSA-signed updates without an Apple Developer certificate. Users still install the first version manually, and Gatekeeper may prompt at first launch.",
+      "url": "https://github.com/PZRvm/electron-release-kit/blob/main/docs/en/faq.md",
+      "label": "Signing and installation ↗"
+    },
+    {
+      "id": "configuration",
+      "q": "Can I release to just one platform?",
+      "a": "Yes. Choose the platforms and architectures in targets. Windows builds use NSIS and Linux builds use AppImage. Both use electron-updater.",
+      "url": "https://github.com/PZRvm/electron-release-kit/blob/main/docs/en/configuration.md",
+      "label": "Configure targets ↗"
+    },
+    {
+      "id": "how-it-works",
+      "q": "When does the release go public?",
+      "a": "The workflow uploads all selected packages to a draft GitHub Release. It checks file sizes and SHA-256 digests before publishing.",
+      "url": "https://github.com/PZRvm/electron-release-kit/blob/main/docs/en/how-it-works.md",
+      "label": "How publishing works ↗"
+    }
+  ],
+  "zh-CN": [
+    {
+      "id": "signing",
+      "q": "macOS 自动更新需要 Apple 开发者证书吗？",
+      "a": "Sparkle 可以通过 EdDSA 签名验证更新包，无需 Apple 开发者证书。用户仍需手动安装首个版本，首次启动时可能看到 Gatekeeper 安全提示。",
+      "url": "https://github.com/PZRvm/electron-release-kit/blob/main/docs/faq.md",
+      "label": "签名与安装说明 ↗"
+    },
+    {
+      "id": "configuration",
+      "q": "可以只发布一个平台吗？",
+      "a": "可以。在 targets 中选择平台和架构。Windows 使用 NSIS，Linux 使用 AppImage，两者均通过 electron-updater 更新。",
+      "url": "https://github.com/PZRvm/electron-release-kit/blob/main/docs/configuration.md",
+      "label": "配置发布目标 ↗"
+    },
+    {
+      "id": "how-it-works",
+      "q": "什么时候公开 GitHub Release？",
+      "a": "工作流先将选定平台的所有安装包上传到 GitHub Release 草稿，核对文件大小与 SHA-256 摘要，通过后才公开发布。",
+      "url": "https://github.com/PZRvm/electron-release-kit/blob/main/docs/how-it-works.md",
+      "label": "了解发布流程 ↗"
+    }
+  ],
+  "zh-TW": [
+    {
+      "id": "signing",
+      "q": "macOS 自動更新需要 Apple 開發者憑證嗎？",
+      "a": "Sparkle 可以透過 EdDSA 簽章驗證更新套件，無需 Apple 開發者憑證。使用者仍須手動安裝第一個版本，首次啟動時可能看到 Gatekeeper 安全提示。",
+      "url": "https://github.com/PZRvm/electron-release-kit/blob/main/docs/zh-TW/faq.md",
+      "label": "簽章與安裝說明 ↗"
+    },
+    {
+      "id": "configuration",
+      "q": "可以只發布一個平台嗎？",
+      "a": "可以。在 targets 中選擇平台和架構。Windows 使用 NSIS，Linux 使用 AppImage，兩者均透過 electron-updater 更新。",
+      "url": "https://github.com/PZRvm/electron-release-kit/blob/main/docs/zh-TW/configuration.md",
+      "label": "設定發布目標 ↗"
+    },
+    {
+      "id": "how-it-works",
+      "q": "何時公開 GitHub Release？",
+      "a": "工作流程先將所選平台的所有安裝套件上傳到 GitHub Release 草稿，核對檔案大小與 SHA-256 摘要，通過後才公開發布。",
+      "url": "https://github.com/PZRvm/electron-release-kit/blob/main/docs/zh-TW/how-it-works.md",
+      "label": "瞭解發布流程 ↗"
+    }
+  ]
+}

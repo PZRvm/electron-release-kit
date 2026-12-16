@@ -34,26 +34,32 @@
       type="text/markdown"
       href="https://pzrvm.github.io/electron-release-kit/electron-sparkle/guide.md"
     />
-    <meta property="og:type" content="article" />
     <meta
       property="og:title"
       content="Connect Sparkle to Electron Main Process | electron-release-kit"
     />
+    <meta property="og:type" content="article" />
+    <meta property="og:site_name" content="Electron Release Kit" />
+    <meta
+      property="og:url"
+      content="https://pzrvm.github.io/electron-release-kit/electron-sparkle/"
+    />
+    <meta property="og:locale" content="en_US" />
     <meta
       property="og:description"
       content="Electron Release Kit embeds the native Sparkle bridge while packaging a macOS app. Initialize it in the main process after Electron is ready."
     />
     <meta
-      property="og:url"
-      content="https://pzrvm.github.io/electron-release-kit/electron-sparkle/"
-    />
-    <meta
       property="og:image"
       content="https://pzrvm.github.io/electron-release-kit/site/share-en.png"
     />
+    <meta property="og:image:alt" content="Electron Release Kit · macOS / Windows / Linux" />
+    <meta property="og:image:width" content="1280" />
+    <meta property="og:image:height" content="640" />
     <meta name="twitter:card" content="summary_large_image" />
     <link rel="icon" href="../site/stack.svg" />
-    <link rel="stylesheet" href="../site/style.css" />
+    <link rel="stylesheet" href="../site/base.css" />
+    <link rel="stylesheet" href="../site/theme.css" />
     <script type="application/ld+json">
       {
         "@context": "https://schema.org",
@@ -66,8 +72,8 @@
             "inLanguage": "en",
             "url": "https://pzrvm.github.io/electron-release-kit/electron-sparkle/",
             "image": "https://pzrvm.github.io/electron-release-kit/site/share-en.png",
-            "datePublished": "2026-12-15",
-            "dateModified": "2026-12-15",
+            "datePublished": "2026-12-16",
+            "dateModified": "2026-12-16",
             "author": {
               "@type": "Person",
               "name": "Zerui Pang",
@@ -88,7 +94,7 @@
             },
             "citation": [
               "https://github.com/PZRvm/electron-release-kit/blob/main/docs/en/api.md",
-              "https://pzrvm.github.io/electron-release-kit/#start",
+              "https://pzrvm.github.io/electron-release-kit/quickstart/",
               "https://github.com/PZRvm/electron-release-kit-demo/releases/tag/v1.0.0",
               "https://github.com/PZRvm/electron-release-kit-demo/releases/tag/v1.0.1",
               "https://github.com/PZRvm/electron-release-kit-demo/actions/runs/48626829485"
@@ -139,7 +145,7 @@
               {
                 "@type": "ListItem",
                 "position": 1,
-                "name": "Quickstart",
+                "name": "Home",
                 "item": "https://pzrvm.github.io/electron-release-kit/"
               },
               {
@@ -159,184 +165,375 @@
         ]
       }
     </script>
+    <script defer src="../site/ui.js"></script>
   </head>
-  <body>
-    <header>
-      <a class="brand" href="../"
-        ><img src="../site/stack.svg" width="45" height="42" alt="" />Electron Release Kit</a
-      >
-      <nav>
-        <a
-          hreflang="en"
-          lang="en"
-          href="https://pzrvm.github.io/electron-release-kit/electron-sparkle/"
-          aria-current="page"
-          >English</a
-        ><a
-          hreflang="zh-CN"
-          lang="zh-CN"
-          href="https://pzrvm.github.io/electron-release-kit/zh-CN/electron-sparkle/"
-          >简体中文</a
-        ><a
-          hreflang="zh-TW"
-          lang="zh-TW"
-          href="https://pzrvm.github.io/electron-release-kit/zh-TW/electron-sparkle/"
-          >繁體中文</a
-        ><a class="git" href="https://github.com/PZRvm/electron-release-kit">GitHub ↗</a>
-      </nav>
-    </header>
-    <main class="guide">
-      <a href="../#guides">← Release guides</a>
-      <h1>Connect Sparkle to the Electron main process</h1>
-      <p>
-        Electron Release Kit embeds the native Sparkle bridge while packaging a macOS app.
-        Initialize it in the main process after Electron is ready.
-      </p>
-      <p>
-        Integrating Sparkle directly into Electron usually means maintaining native Objective-C
-        bindings, Xcode build tooling, and Electron header versions on your own. Electron Release
-        Kit compiles a Node-API (N-API v8) bridge against pinned Electron headers, embeds official
-        Sparkle.framework during afterPack, and exposes a zero-dependency JavaScript wrapper that
-        supports both ESM and CommonJS.
-      </p>
-      <h2>Main-process API and event lifecycle</h2>
-      <div class="table-wrap">
-        <table>
-          <thead>
-            <tr>
-              <th>API / Event</th>
-              <th>Type</th>
-              <th>Behavior &amp; Purpose</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr>
-              <td>initSparkle(options?)</td>
-              <td>Function</td>
-              <td>
-                Creates and initializes the Sparkle bridge after app.whenReady(); never throws in
-                dev mode or on Windows/Linux
-              </td>
-            </tr>
-            <tr>
-              <td>sparkle.available / reason</td>
-              <td>Boolean / String</td>
-              <td>
-                Returns true when loaded; otherwise sets reason (unsupported-platform,
-                bridge-missing, bridge-invalid, init-failed)
-              </td>
-            </tr>
-            <tr>
-              <td>sparkle.checkForUpdates()</td>
-              <td>Method</td>
-              <td>
-                Opens Sparkle's native macOS update window; safely returns false when unavailable or
-                already active
-              </td>
-            </tr>
-            <tr>
-              <td>found / not-found</td>
-              <td>Events</td>
-              <td>
-                Signals whether a newer version exists in appcast; not-found transitions to
-                cycle-finished
-              </td>
-            </tr>
-            <tr>
-              <td>downloaded</td>
-              <td>Event</td>
-              <td>Download completed; EdDSA signature is NOT verified until will-install fires</td>
-            </tr>
-            <tr>
-              <td>will-install</td>
-              <td>Event</td>
-              <td>
-                EdDSA signature succeeded and Sparkle is relaunching; run synchronous cleanup only
-              </td>
-            </tr>
-          </tbody>
-        </table>
+  <body class="topic">
+    <header class="site-header">
+      <div class="bar wrap">
+        <a class="brand" href="../"
+          ><img src="../site/stack.svg" width="44" height="40" alt="" />Electron Release Kit</a
+        >
+        <nav class="nav">
+          <a href="../#workflow">Workflow</a><a href="../quickstart/">Quickstart</a
+          ><a href="../#guides">Release guides</a><a href="../#faq">FAQ</a>
+        </nav>
+        <div class="utilities">
+          <details class="languages">
+            <summary aria-label="Language">
+              <svg
+                aria-hidden="true"
+                class="icon"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                stroke-width="1.8"
+              >
+                <circle cx="12" cy="12" r="10" />
+                <path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20" />
+                <path d="M2 12h20" /></svg
+              ><span>English</span
+              ><svg
+                aria-hidden="true"
+                class="icon"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                stroke-width="1.8"
+              >
+                <path d="m6 9 6 6 6-6" />
+              </svg>
+            </summary>
+            <div>
+              <a hreflang="en" lang="en" href="../electron-sparkle/" aria-current="page">English</a
+              ><a hreflang="zh-CN" lang="zh-CN" href="../zh-CN/electron-sparkle/">简体中文</a
+              ><a hreflang="zh-TW" lang="zh-TW" href="../zh-TW/electron-sparkle/">繁體中文</a>
+            </div>
+          </details>
+          <a class="git" aria-label="GitHub" href="https://github.com/PZRvm/electron-release-kit"
+            ><svg aria-hidden="true" class="icon" viewBox="0 0 24 24" fill="currentColor">
+              <path
+                d="M12 .297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729 1.205.084 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.998.108-.776.417-1.305.76-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.31.465-2.38 1.235-3.22-.135-.303-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23.96-.267 1.98-.399 3-.405 1.02.006 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23.645 1.653.24 2.873.12 3.176.765.84 1.23 1.91 1.23 3.22 0 4.61-2.805 5.625-5.475 5.92.42.36.81 1.096.81 2.22 0 1.606-.015 2.896-.015 3.286 0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12"
+              /></svg
+          ></a>
+          <button class="hamburger" aria-controls="mobile" aria-expanded="false" aria-label="Menu">
+            <svg
+              aria-hidden="true"
+              class="icon"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              stroke-width="1.8"
+            >
+              <path d="M4 5h16" />
+              <path d="M4 12h16" />
+              <path d="M4 19h16" />
+            </svg>
+          </button>
+        </div>
+        <nav class="nav-mobile" id="mobile" hidden>
+          <a href="../#workflow">Workflow</a><a href="../quickstart/">Quickstart</a
+          ><a href="../#guides">Release guides</a><a href="../#faq">FAQ</a>
+        </nav>
       </div>
-      <h2>Check once at startup</h2>
-      <p>
-        This small example triggers a manual check on startup. For a menu command, keep the returned
-        object and call checkForUpdates from the click handler. An unbundled main process needs the
-        kit in production dependencies.
-      </p>
-      <pre><code class="language-js">import { app } from 'electron'
+    </header>
+    <main class="wrap">
+      <div class="crumb"><a href="../">Home</a> / Release guides</div>
+      <div class="doc">
+        <aside class="toc">
+          <span class="kicker">Release guides</span
+          ><a href="../electron-release/">How to publish an Electron release on GitHub</a
+          ><a href="../electron-auto-update/">How Electron apps find updates on three platforms</a
+          ><a href="../electron-sparkle/" aria-current="page"
+            >Connect Sparkle to the Electron main process</a
+          ><a href="../electron-github-actions/">Automate Electron releases with GitHub Actions</a
+          ><a href="../macos-auto-update-without-certificate/"
+            >Can Electron update on macOS without an Apple Developer certificate?</a
+          ><a href="../electron-builder-release/">Publish a scoped electron-builder app</a
+          ><a href="../electron-updater-alternatives/">Sparkle or electron-updater for Electron?</a
+          ><a href="../electron-cross-platform-build/"
+            >Build Electron for macOS, Windows and Linux by architecture</a
+          >
+        </aside>
+        <article class="article">
+          <h1>Connect Sparkle to the Electron main process</h1>
+          <p class="lead">
+            Electron Release Kit embeds the native Sparkle bridge while packaging a macOS app.
+            Initialize it in the main process after Electron is ready.
+          </p>
+          <p>
+            Integrating Sparkle directly into Electron usually means maintaining native Objective-C
+            bindings, Xcode build tooling, and Electron header versions on your own. Electron
+            Release Kit compiles a Node-API (N-API v8) bridge against pinned Electron headers,
+            embeds official Sparkle.framework during afterPack, and exposes a zero-dependency
+            JavaScript wrapper that supports both ESM and CommonJS.
+          </p>
+          <section>
+            <h2>Main-process API and event lifecycle</h2>
+            <div class="table-wrap" tabindex="0">
+              <table>
+                <thead>
+                  <tr>
+                    <th>API / Event</th>
+                    <th>Type</th>
+                    <th>Behavior &amp; Purpose</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td>initSparkle(options?)</td>
+                    <td>Function</td>
+                    <td>
+                      Creates and initializes the Sparkle bridge after app.whenReady(); never throws
+                      in dev mode or on Windows/Linux
+                    </td>
+                  </tr>
+                  <tr>
+                    <td>sparkle.available / reason</td>
+                    <td>Boolean / String</td>
+                    <td>
+                      Returns true when loaded; otherwise sets reason (unsupported-platform,
+                      bridge-missing, bridge-invalid, init-failed)
+                    </td>
+                  </tr>
+                  <tr>
+                    <td>sparkle.checkForUpdates()</td>
+                    <td>Method</td>
+                    <td>
+                      Opens Sparkle's native macOS update window; safely returns false when
+                      unavailable or already active
+                    </td>
+                  </tr>
+                  <tr>
+                    <td>found / not-found</td>
+                    <td>Events</td>
+                    <td>
+                      Signals whether a newer version exists in appcast; not-found transitions to
+                      cycle-finished
+                    </td>
+                  </tr>
+                  <tr>
+                    <td>downloaded</td>
+                    <td>Event</td>
+                    <td>
+                      Download completed; EdDSA signature is NOT verified until will-install fires
+                    </td>
+                  </tr>
+                  <tr>
+                    <td>will-install</td>
+                    <td>Event</td>
+                    <td>
+                      EdDSA signature succeeded and Sparkle is relaunching; run synchronous cleanup
+                      only
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </section>
+          <section>
+            <h2>Check once at startup</h2>
+            <p>
+              This small example triggers a manual check on startup. For a menu command, keep the
+              returned object and call checkForUpdates from the click handler. An unbundled main
+              process needs the kit in production dependencies.
+            </p>
+            <div class="snippet">
+              <div class="toolbar">
+                <span
+                  ><svg
+                    aria-hidden="true"
+                    class="icon"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    stroke-width="1.8"
+                  >
+                    <path d="M12 19h8" />
+                    <path d="m4 17 6-6-6-6" />
+                  </svg>
+                  js</span
+                ><button class="copy" aria-label="Copy code">
+                  <svg
+                    aria-hidden="true"
+                    class="icon"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    stroke-width="1.8"
+                  >
+                    <rect width="14" height="14" x="8" y="8" rx="2" ry="2" />
+                    <path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2" />
+                  </svg>
+                </button>
+              </div>
+              <pre tabindex="0"><code>import { app } from 'electron'
 import { initSparkle } from 'electron-release-kit/main'
 
 app.whenReady().then(() =&gt; {
   const sparkle = initSparkle()
   if (sparkle.available) sparkle.checkForUpdates()
 })</code></pre>
-      <h2>Main-process integration checklist</h2>
-      <ul class="checklist">
-        <li>
-          If your main process is not bundled (Webpack, Vite, or esbuild), install
-          electron-release-kit in dependencies rather than devDependencies.
-        </li>
-        <li>Call initSparkle() only on the main thread after app.whenReady() resolves.</li>
-        <li>
-          Keep will-install handlers strictly synchronous and avoid unconditional preventDefault()
-          inside before-quit.
-        </li>
-        <li>
-          Use sparkle.available to enable or disable the Check for Updates menu item cleanly across
-          platforms.
-        </li>
-      </ul>
-      <h2>Why is available false?</h2>
-      <p>
-        In development with electron . or on a different OS, the bridge is unavailable by design.
-        Test the installed macOS build and confirm that the packaging hook ran.
-      </p>
-      <h2>Why does the app stay open during installation?</h2>
-      <p>
-        Inspect before-quit handlers that cancel every exit. Allow the installer to quit the app and
-        keep cleanup synchronous when the bridge emits will-install.
-      </p>
-      <h2>Do I need to recompile the native bridge on every Electron upgrade?</h2>
-      <p>
-        Usually no. The native bridge uses stable C-layer Node-API (N-API v8) and defaults to
-        sparkle.headers: 'kit', verified in CI across Electron 33 and Electron 45.
-      </p>
-      <h2>Does electron-release-kit/main add runtime dependencies to my app?</h2>
-      <p>
-        No. The main-process wrapper has zero runtime dependencies and degrades gracefully on
-        Windows, Linux, and unpackaged local builds.
-      </p>
-      <ul class="refs">
-        <li>
-          <a href="https://github.com/PZRvm/electron-release-kit/blob/main/docs/en/api.md"
-            >Project documentation</a
-          >
-        </li>
-        <li><a href="https://pzrvm.github.io/electron-release-kit/#start">Quickstart</a></li>
-        <li>
-          <a href="https://github.com/PZRvm/electron-release-kit-demo/releases/tag/v1.0.0"
-            >Demo releases v1.0.0</a
-          >
-        </li>
-        <li>
-          <a href="https://github.com/PZRvm/electron-release-kit-demo/releases/tag/v1.0.1"
-            >Demo releases v1.0.1</a
-          >
-        </li>
-        <li>
-          <a href="https://github.com/PZRvm/electron-release-kit-demo/actions/runs/48626829485"
-            >Successful build</a
-          >
-        </li>
-      </ul>
-      <h2>Related guide</h2>
-      <a href="https://pzrvm.github.io/electron-release-kit/macos-auto-update-without-certificate/"
-        >Can Electron update on macOS without an Apple Developer certificate?</a
-      >
+            </div>
+          </section>
+          <section>
+            <h2>Main-process integration checklist</h2>
+            <ul>
+              <li>
+                If your main process is not bundled (Webpack, Vite, or esbuild), install
+                electron-release-kit in dependencies rather than devDependencies.
+              </li>
+              <li>Call initSparkle() only on the main thread after app.whenReady() resolves.</li>
+              <li>
+                Keep will-install handlers strictly synchronous and avoid unconditional
+                preventDefault() inside before-quit.
+              </li>
+              <li>
+                Use sparkle.available to enable or disable the Check for Updates menu item cleanly
+                across platforms.
+              </li>
+            </ul>
+          </section>
+          <section class="faq">
+            <h2>Frequently asked questions</h2>
+            <details>
+              <summary>
+                Why is available false?
+                <svg
+                  aria-hidden="true"
+                  class="icon"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  stroke-width="1.8"
+                >
+                  <path d="m6 9 6 6 6-6" />
+                </svg>
+              </summary>
+              <p>
+                In development with electron . or on a different OS, the bridge is unavailable by
+                design. Test the installed macOS build and confirm that the packaging hook ran.
+              </p>
+            </details>
+            <details>
+              <summary>
+                Why does the app stay open during installation?
+                <svg
+                  aria-hidden="true"
+                  class="icon"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  stroke-width="1.8"
+                >
+                  <path d="m6 9 6 6 6-6" />
+                </svg>
+              </summary>
+              <p>
+                Inspect before-quit handlers that cancel every exit. Allow the installer to quit the
+                app and keep cleanup synchronous when the bridge emits will-install.
+              </p>
+            </details>
+            <details>
+              <summary>
+                Do I need to recompile the native bridge on every Electron upgrade?
+                <svg
+                  aria-hidden="true"
+                  class="icon"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  stroke-width="1.8"
+                >
+                  <path d="m6 9 6 6 6-6" />
+                </svg>
+              </summary>
+              <p>
+                Usually no. The native bridge uses stable C-layer Node-API (N-API v8) and defaults
+                to sparkle.headers: 'kit', verified in CI across Electron 33 and Electron 45.
+              </p>
+            </details>
+            <details>
+              <summary>
+                Does electron-release-kit/main add runtime dependencies to my app?
+                <svg
+                  aria-hidden="true"
+                  class="icon"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  stroke-width="1.8"
+                >
+                  <path d="m6 9 6 6 6-6" />
+                </svg>
+              </summary>
+              <p>
+                No. The main-process wrapper has zero runtime dependencies and degrades gracefully
+                on Windows, Linux, and unpackaged local builds.
+              </p>
+            </details>
+          </section>
+          <p class="refs">
+            <a href="https://github.com/PZRvm/electron-release-kit/blob/main/docs/en/api.md"
+              >Project documentation ↗</a
+            >
+            <a href="../quickstart/">Quickstart</a> <a href="guide.md">Markdown ↗</a>
+            <a href="https://github.com/PZRvm/electron-release-kit-demo/releases/tag/v1.0.0"
+              >Demo v1.0.0 ↗</a
+            >
+            <a href="https://github.com/PZRvm/electron-release-kit-demo/releases/tag/v1.0.1"
+              >Demo v1.0.1 ↗</a
+            >
+            <a href="https://github.com/PZRvm/electron-release-kit-demo/actions/runs/48626829485"
+              >Build log ↗</a
+            >
+          </p>
+          <a class="more" href="../macos-auto-update-without-certificate/"
+            >Can Electron update on macOS without an Apple Developer certificate?
+            <svg
+              aria-hidden="true"
+              class="icon"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              stroke-width="1.8"
+            >
+              <path d="M5 12h14" />
+              <path d="m12 5 7 7-7 7" /></svg
+          ></a>
+        </article>
+      </div>
     </main>
-    <footer>
-      <strong>Electron Release Kit · MIT</strong>
-      <nav><a href="guide.md">Markdown</a><a href="../#start">Quickstart</a></nav>
+    <footer class="footer wrap">
+      <div>
+        <strong>Electron Release Kit</strong> ·
+        <a href="https://www.npmjs.com/package/electron-release-kit">electron-release-kit</a> · MIT
+      </div>
+      <nav>
+        <a href="../quickstart/">Quickstart</a
+        ><a href="https://www.npmjs.com/package/electron-release-kit">npm ↗</a
+        ><a href="https://github.com/PZRvm/electron-release-kit-demo">Demo ↗</a
+        ><a href="https://github.com/PZRvm/electron-release-kit">GitHub ↗</a>
+      </nav>
     </footer>
   </body>
 </html>

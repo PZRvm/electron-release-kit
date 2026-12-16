@@ -1,0 +1,105 @@
+// Keep the natural document scroll. The diagram is the only sticky part of the story.
+if (window.gsap && window.ScrollTrigger) {
+  gsap.registerPlugin(ScrollTrigger)
+  const media = gsap.matchMedia()
+  media.add(
+    {
+      desktop: '(min-width:801px)',
+      mobile: '(max-width:800px)',
+      reduced: '(prefers-reduced-motion:reduce)'
+    },
+    ({ conditions }) => {
+      if (conditions.reduced) return
+      const { desktop } = conditions
+      const scene = gsap.timeline({
+        defaults: { ease: 'power2.inOut' },
+        scrollTrigger: {
+          trigger: desktop ? '.hero' : '.art',
+          start: desktop ? 'top 80px' : 'top 60%',
+          endTrigger: desktop ? '.workflow' : '.art',
+          end: desktop ? 'top 20%' : 'center 26%',
+          scrub: true
+        }
+      })
+      // Open the three builds, then bring them into one release and stamp the result.
+      scene
+        .to(
+          '.blueprint',
+          { scale: 1.15, svgOrigin: '350 300', opacity: 0.55, duration: 1, ease: 'none' },
+          0
+        )
+        .to('.cap', { y: -60, x: 74, duration: 0.34 }, 0)
+        .to('.lower', { y: 56, x: -74, duration: 0.34 }, 0)
+        .to('.assembly', { scale: 0.88, svgOrigin: '350 295', duration: 0.34 }, 0)
+        .to(
+          '.trace',
+          {
+            attr: { 'stroke-dashoffset': -1 },
+            ease: 'power1.inOut',
+            duration: 0.62,
+            stagger: 0.05
+          },
+          0.04
+        )
+        .to('.lower', { y: -62, x: 0, duration: 0.44, ease: 'power1.inOut' }, 0.34)
+        .to('.cap', { y: 62, x: 0, duration: 0.44, ease: 'power1.inOut' }, 0.36)
+        .to(
+          '.assembly',
+          { scale: 1.08, svgOrigin: '350 295', duration: 0.5, ease: 'power1.inOut' },
+          0.34
+        )
+        .to('.light', { x: 830, duration: 0.6, stagger: 0.05, ease: 'power1.inOut' }, 0.24)
+        .fromTo(
+          '.seal',
+          { scale: 0.45, y: 22, rotation: -12, opacity: 0, svgOrigin: '518 391' },
+          { scale: 1, y: 0, rotation: 0, opacity: 1, duration: 0.22, ease: 'back.out(1.45)' },
+          0.72
+        )
+        .fromTo(
+          '.seal-check',
+          { attr: { 'stroke-dashoffset': 1 } },
+          { attr: { 'stroke-dashoffset': 0 }, duration: 0.2, ease: 'power1.out' },
+          0.8
+        )
+
+      // Reveal sections once. All content stays visible when scripts are unavailable.
+      for (const target of [
+        '.workflow h2',
+        '.platforms',
+        '.start figure',
+        '.guide-list',
+        '.home .faq'
+      ]) {
+        const el = document.querySelector(target)
+        const rows = el.querySelectorAll(':scope > a, :scope > details')
+        const art = el.matches('figure')
+        const elements = rows.length && !art ? rows : el
+        ScrollTrigger.create({
+          trigger: el,
+          start: 'top 96%',
+          once: true,
+          onEnter: () => {
+            gsap.from(elements, {
+              duration: art ? 0.75 : 0.46,
+              stagger: 0.05,
+              ease: 'power3.out',
+              opacity: 0,
+              ...(art ? { scale: 0.95, clipPath: 'inset(0 0 55% 0 round 12px)' } : { y: 18 }),
+              clearProps: 'transform,opacity,clipPath'
+            })
+          }
+        })
+      }
+      // A short entrance is separate from the scroll timeline, including on history restore.
+      if (!location.hash && window.scrollY === 0) {
+        gsap.from('.stack-art', {
+          opacity: 0.3,
+          y: 18,
+          duration: 0.62,
+          ease: 'power3.out',
+          clearProps: 'transform,opacity'
+        })
+      }
+    }
+  )
+}

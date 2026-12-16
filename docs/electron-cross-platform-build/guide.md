@@ -47,7 +47,7 @@ Yes. Any single-platform or single-architecture subset (such as ["mac-arm64"] or
 Run npx erk build --mac --arm64, npx erk build --win --x64, or npx erk build --linux --x64 from your app directory to reuse the same release config and afterPack hook.
 
 - [Project documentation](https://github.com/PZRvm/electron-release-kit/blob/main/docs/en/configuration.md)
-- [Quickstart](https://pzrvm.github.io/electron-release-kit/#start)
+- [Quickstart](https://pzrvm.github.io/electron-release-kit/quickstart/)
 
 ## Related guide
 

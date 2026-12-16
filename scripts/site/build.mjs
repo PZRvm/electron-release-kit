@@ -1,14 +1,24 @@
-// Run node scripts/site/build.mjs from the repository root after editing topics.json.
-import { readFileSync, writeFileSync, mkdirSync } from 'node:fs'
+// Run node scripts/site/build.mjs from the repository root after editing topics.json, faq.json, or steps.mjs.
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { format, resolveConfig } from 'prettier'
+import { hero } from './hero.mjs'
+import { steps } from './steps.mjs'
 
-const { name, version, homepage } = JSON.parse(readFileSync('package.json', 'utf8'))
-const topics = JSON.parse(readFileSync(new URL('./topics.json', import.meta.url), 'utf8'))
-const config = await resolveConfig('docs/index.html')
+const fromRoot = (path) => new URL('../../' + path, import.meta.url)
+const fromHere = (path) => new URL(path, import.meta.url)
+const readJson = (path) => JSON.parse(readFileSync(path, 'utf8'))
+
+const { name, version, homepage } = readJson(fromRoot('package.json'))
+const topics = readJson(fromHere('./topics.json'))
+const questions = readJson(fromHere('./faq.json'))
+const icons = readJson(fromHere('./icons.json'))
+const prettierConfig = await resolveConfig(fromRoot('.prettierrc'))
+
 const site = homepage
 const repo = 'https://github.com/PZRvm/electron-release-kit'
 const demo = repo + '-demo'
-const UPDATED = '2026-12-15'
+const npm = 'https://www.npmjs.com/package/' + name
+const UPDATED = '2026-12-16'
 const AUTHOR = { '@type': 'Person', name: 'Zerui Pang', url: 'https://github.com/PZRvm' }
 
 const locales = [
@@ -16,55 +26,45 @@ const locales = [
     lang: 'en',
     dir: '',
     docs: 'en/',
+    ogLocale: 'en_US',
     name: 'English',
-    heading: 'Release guides',
-    source: 'Project documentation',
-    related: 'Related guide',
-    example: 'Demo releases',
-    run: 'Successful build',
-    home: 'Quickstart'
+    homeTitle: `${name} | Electron release automation with GitHub Actions`,
+    homeDesc:
+      'Electron Release Kit is an open-source CLI and reusable GitHub Actions workflow. Build with electron-builder, verify installers and publish updates for macOS, Windows and Linux.',
+    quickSeoTitle: 'Quickstart: 5 steps to release Electron apps'
   },
   {
     lang: 'zh-CN',
     dir: 'zh-CN/',
     docs: '',
+    ogLocale: 'zh_CN',
     name: '简体中文',
-    heading: '发版指南',
-    source: '项目文档',
-    related: '相关指南',
-    example: '示例应用版本',
-    run: '发布记录',
-    home: '快速接入'
+    homeTitle: `${name} | 用 GitHub Actions 自动发布 Electron 应用`,
+    homeDesc:
+      'Electron Release Kit 是开源命令行工具，提供可复用的 GitHub Actions 工作流。用 electron-builder 打包 macOS、Windows 和 Linux 应用，校验安装包并发布自动更新。',
+    quickSeoTitle: '五步快速接入 Electron 发版工作流'
   },
   {
     lang: 'zh-TW',
     dir: 'zh-TW/',
     docs: 'zh-TW/',
+    ogLocale: 'zh_TW',
     name: '繁體中文',
-    heading: '發布指南',
-    source: '專案文件',
-    related: '相關指南',
-    example: '範例應用程式版本',
-    run: '發布紀錄',
-    home: '快速接入'
+    homeTitle: `${name} | 用 GitHub Actions 自動發布 Electron 應用程式`,
+    homeDesc:
+      'Electron Release Kit 是開源命令列工具，提供可重複使用的 GitHub Actions 工作流程。用 electron-builder 打包 macOS、Windows 和 Linux 應用程式，驗證安裝檔並發布自動更新。',
+    quickSeoTitle: '五步快速接入 Electron 發布工作流程'
   }
 ]
 
-const urls = []
-const index = [
-  `# Electron Release Kit (${name})`,
-  '> Release automation for electron-builder apps using GitHub Actions. Sparkle on macOS, NSIS on Windows and AppImage on Linux.',
-  `- [Source](${repo})\n- [npm](https://www.npmjs.com/package/${name})\n- [Demo](${demo}/releases)`
-]
-
-const escape = (s) =>
+const esc = (s) =>
   s
     .replaceAll('&', '&amp;')
     .replaceAll('<', '&lt;')
     .replaceAll('>', '&gt;')
     .replaceAll('"', '&quot;')
 
-const unescape = (s) =>
+const unesc = (s) =>
   s
     .replaceAll('&quot;', '"')
     .replaceAll('&gt;', '>')
@@ -72,34 +72,25 @@ const unescape = (s) =>
     .replaceAll('&amp;', '&')
 
 const cleanText = (s) =>
-  unescape(
+  unesc(
     s
       .replace(/<[^>]+>/g, ' ')
       .replace(/\s+/g, ' ')
       .trim()
   )
 
-const link = ([label, url]) => `<a href="${url}">${escape(label)}</a>`
-const markdown = ([label, url]) => `[${label}](${url})`
+const num = (i) => String(i + 1).padStart(2, '0')
+const link = (href, label) => `<a href="${href}">${label}</a>`
+const mdLink = (label, url) => `[${label}](${url})`
 
-const renderTableHtml = ({ heading, headers, rows }) =>
-  `<h2>${escape(heading)}</h2><div class="table-wrap"><table><thead><tr>${headers.map((h) => `<th>${escape(h)}</th>`).join('')}</tr></thead><tbody>${rows.map((row) => `<tr>${row.map((cell) => `<td>${escape(cell)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`
-
-const renderTableMarkdown = ({ heading, headers, rows }) => {
-  const escCell = (c) => c.replaceAll('|', '\\|')
-  const headerLine = `| ${headers.map(escCell).join(' | ')} |`
-  const sepLine = `| ${headers.map(() => '---').join(' | ')} |`
-  const bodyLines = rows.map((row) => `| ${row.map(escCell).join(' | ')} |`)
-  return [`## ${heading}`, [headerLine, sepLine, ...bodyLines].join('\n')]
+function icon(key) {
+  const paint = ['apple', 'windows', 'linux', 'github'].includes(key)
+    ? 'fill="currentColor"'
+    : 'fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"'
+  return `<svg aria-hidden="true" class="icon" viewBox="0 0 24 24" ${paint}>${icons[key]}</svg>`
 }
 
-const renderChecklistHtml = ({ heading, items }) =>
-  `<h2>${escape(heading)}</h2><ul class="checklist">${items.map((item) => `<li>${escape(item)}</li>`).join('')}</ul>`
-
-const renderChecklistMarkdown = ({ heading, items }) => [
-  `## ${heading}`,
-  items.map((item) => `- ${item}`).join('\n')
-]
+const platform = (os) => icon(os === 'macOS' ? 'apple' : os.toLowerCase())
 
 const faqSchema = (url, lang, items) => ({
   '@type': 'FAQPage',
@@ -112,46 +103,85 @@ const faqSchema = (url, lang, items) => ({
   }))
 })
 
-const extractHomepageFaq = (html) => {
-  const faqSection = html.match(/<section id="faq">([\s\S]*?)<\/section>/)?.[1]
-  if (!faqSection) throw Error('Missing #faq section')
-  const articles = [...faqSection.matchAll(/<article[^>]*>([\s\S]*?)<\/article>/g)]
-  return articles.map(([, block]) => {
-    const q = cleanText(block.match(/<h3>([\s\S]*?)<\/h3>/)?.[1] || '')
-    const a = cleanText(block.match(/<p>([\s\S]*?)<\/p>/)?.[1] || '')
-    if (!q || !a) throw Error('Invalid FAQ article structure')
-    return { q, a }
-  })
+const renderTableMarkdown = ({ heading, headers, rows }) => {
+  const escCell = (c) => c.replaceAll('|', '\\|')
+  return [
+    `## ${heading}`,
+    [
+      `| ${headers.map(escCell).join(' | ')} |`,
+      `| ${headers.map(() => '---').join(' | ')} |`,
+      ...rows.map((row) => `| ${row.map(escCell).join(' | ')} |`)
+    ].join('\n')
+  ]
 }
 
-async function write(filepath, body) {
-  writeFileSync(filepath, await format(body, { ...config, filepath }))
+const renderChecklistMarkdown = ({ heading, items }) => [
+  `## ${heading}`,
+  items.map((item) => `- ${item}`).join('\n')
+]
+
+async function writeFormatted(pathFromRoot, body) {
+  const target = fromRoot(pathFromRoot)
+  writeFileSync(target, await format(body, { ...prettierConfig, filepath: target.pathname }))
 }
 
-for (const {
-  lang,
-  dir,
-  docs,
-  name: localeName,
-  heading,
-  source,
-  related,
-  example,
-  run,
-  home
-} of locales) {
+const urls = []
+const llms = [
+  `# Electron Release Kit (${name})`,
+  '> Release automation for electron-builder apps using GitHub Actions. Sparkle on macOS, NSIS on Windows and AppImage on Linux.',
+  `- [Source](${repo})\n- [npm](${npm})\n- [Demo](${demo}/releases)`
+]
+
+for (const locale of locales) {
+  const { lang, dir, docs, ogLocale, name: localeName, homeTitle, homeDesc, quickSeoTitle } = locale
+  const t = (...args) => args[locales.indexOf(locale)]
   const base = site + dir
   const root = 'docs/' + dir
-  const assets = dir ? '../../site/' : '../site/'
-  urls.push(base)
-  const lists = topics.map((t) => [t[lang].title, t.slug + '/'])
-  const catalog = `<section id="guides"><h2>${heading}</h2><ul>${lists.map((item) => '<li>' + link(item) + '</li>').join('')}</ul></section>`
-  const filename = root + 'index.html'
-  const html = readFileSync(filename, 'utf8')
-  const description = cleanText(
-    html.match(/<meta\s+name="description"\s+content="([\s\S]*?)"/)?.[1] || ''
+  const image = site + 'site/share-' + lang + '.png'
+
+  const workflow = t('Workflow', '发布流程', '發布流程')
+  const quick = t('Quickstart', '快速接入', '快速接入')
+  const guides = t('Release guides', '发版指南', '發布指南')
+  const faqLabel = t('Frequently asked questions', '常见问题', '常見問題')
+  const home = t('Home', '首页', '首頁')
+  const more = (href, label) => `<a class="more" href="${href}">${label} ${icon('arrow')}</a>`
+  const copy = `<button class="copy" aria-label="${t('Copy code', '复制代码', '複製程式碼')}">${icon('copy')}</button>`
+  const command = (cmd) => `<div class="command"><code>${esc(cmd)}</code>${copy}</div>`
+  const snippet = (code, language = 'bash') =>
+    `<div class="snippet"><div class="toolbar"><span>${icon('terminal')} ${language}</span>${copy}</div><pre tabindex="0"><code>${esc(code)}</code></pre></div>`
+  const faq = (items) =>
+    items
+      .map(
+        ({ q, a, id, url, label }) =>
+          `<details${id ? ' id="' + id + '"' : ''}><summary>${esc(q)} ${icon('down')}</summary><p>${esc(a)} ${url ? link(url, esc(label)) : ''}</p></details>`
+      )
+      .join('')
+
+  // 1. Homepage
+  const homeUrl = base
+  urls.push(homeUrl)
+  const homeDemo = repo + (lang === 'en' ? '#live-demo' : `/blob/main/README.${lang}.md#30-秒演示`)
+  const actions = `<div class="actions"><a class="primary" href="quickstart/">${t('Get started', '开始接入', '開始接入')} ${icon('arrow')}</a><a class="secondary" href="${homeDemo}">${t('Try the demo', '体验示例应用', '體驗範例程式')} ${icon('upRight')}</a></div>`
+  const intro = t(
+    'One GitHub Actions workflow to build, verify and publish your Electron app for macOS, Windows and Linux.',
+    '用一套 GitHub Actions 工作流，为 macOS、Windows 和 Linux 构建、校验并发布你的 Electron 应用。',
+    '用一套 GitHub Actions 工作流程，為 macOS、Windows 和 Linux 建置、驗證並發布你的 Electron 應用程式。'
   )
-  const homeFaq = extractHomepageFaq(html)
+  const homeSiteAssets = (dir ? '../' : '') + 'site/'
+  const homeDocsAssets = (dir ? '../' : '') + 'assets/'
+  const guideLinks = topics
+    .map((x, i) =>
+      link(x.slug + '/', `<span class="num">${num(i)}</span>${esc(x[lang].title)}${icon('arrow')}`)
+    )
+    .join('')
+  const cli = `<figure><img hidden width="960" height="700" loading="lazy" id="gif" data-src="${homeDocsAssets}${t('en/', '', 'zh-TW/')}quickstart-cli.gif" alt="${t('CLI setup demo', '命令行接入演示', '命令列接入示範')}"><figcaption>${t('CLI demo', '命令行演示', '命令列示範')}<button aria-controls="gif" data-show="${t('Show animation', '显示动图', '顯示動畫')}" data-hide="${t('Hide animation', '隐藏动图', '隱藏動畫')}"></button></figcaption></figure>`
+  const start = `<section class="start home-section wrap" id="start"><div><h2>${quick}</h2>
+    <p>${t('Start with a public GitHub repository, electron-builder 26.x and Node.js 20 or later. Run these commands in your app directory.', '准备公开的 GitHub 仓库、electron-builder 26.x 和 Node.js 20 或更高版本。在应用目录运行以下命令。', '準備公開的 GitHub 儲存庫、electron-builder 26.x 和 Node.js 20 或更新版本。在應用程式目錄執行以下指令。')}</p>
+    ${snippet('npm install -D electron-release-kit\nnpx erk init')}
+    <p>${t('If your main process runs without a bundler, omit <code>-D</code> to include the runtime in the packaged app.', '如果主进程代码未经打包器处理，请去掉 <code>-D</code>，确保安装包包含运行时依赖。', '若主程序未經打包工具處理，請移除 <code>-D</code>，確保安裝套件包含執行階段相依套件。')}</p>
+    ${more('quickstart/', t('Follow the five steps', '查看五步接入指南', '查看五步接入指南'))}</div>${cli}</section>`
+  const catalog = `<section id="guides" class="guides home-section wrap"><h2>${guides}</h2><div class="guide-list">${guideLinks}</div></section>`
+  const before = `<section id="faq" class="faq home-section wrap"><h2>${faqLabel}</h2>${faq(questions[lang])}</section>`
   const homeSchema = {
     '@context': 'https://schema.org',
     '@graph': [
@@ -160,45 +190,196 @@ for (const {
         '@id': `${site}#kit`,
         name: 'Electron Release Kit',
         alternateName: name,
-        url: base,
+        url: homeUrl,
         inLanguage: lang,
         softwareVersion: version,
         dateModified: UPDATED,
         author: AUTHOR,
-        description,
+        description: homeDesc,
         codeRepository: repo,
         license: `${repo}/blob/main/LICENSE`,
         programmingLanguage: 'JavaScript',
-        sameAs: [`https://www.npmjs.com/package/${name}`],
-        image: `${site}site/share-${lang}.png`
+        sameAs: [npm],
+        image
       },
-      faqSchema(base, lang, homeFaq)
+      faqSchema(homeUrl, lang, questions[lang])
     ]
   }
-  const updated = html
-    .replace(/<section id="guides">[\s\S]*?<\/section>\s*/, '')
-    .replace('<section id="faq">', catalog + '<section id="faq">')
-    .replace(
-      /<script type="application\/ld\+json">[\s\S]*?<\/script>/,
-      `<script type="application/ld+json">${JSON.stringify(homeSchema).replaceAll('<', '\\u003c')}</script>`
-    )
-  if (!updated.includes(catalog)) throw Error('Missing FAQ in ' + filename)
-  await write(filename, updated)
-  index.push(
-    '## ' + localeName,
-    `- [${home}](${base})\n` +
-      lists.map(([title, path]) => '- ' + markdown([title, base + path + 'guide.md'])).join('\n')
+  await writePage({
+    outputPath: root + 'index.html',
+    pagePath: '',
+    kind: 'home',
+    title: homeTitle,
+    description: homeDesc,
+    canonical: homeUrl,
+    ogType: 'website',
+    schema: homeSchema,
+    siteAssets: homeSiteAssets,
+    homeRel: './',
+    rootRel: dir ? '../' : '',
+    body: `<main>${hero({ t, version, icon, intro, actions, command, platform })}${start}${catalog}${before}</main>`
+  })
+
+  // 2. Quickstart
+  const quickUrl = base + 'quickstart/'
+  urls.push(quickUrl)
+  const setup = steps(t)
+  const stepTitle = t(
+    'Five steps to your first release',
+    '五步发布你的 Electron 应用',
+    '五步發布你的 Electron 應用程式'
   )
+  const prerequisites = t(
+    'Use a public GitHub repository, Node.js 20+ and electron-builder 26.x. Set a stable X.Y.Z version in package.json and declare your GitHub repository in repository or the builder’s publish settings. Check that your production build command works.',
+    '准备公开的 GitHub 仓库、Node.js 20+ 和 electron-builder 26.x。将 package.json 中的版本号设为稳定版 X.Y.Z，在 repository 或打包配置的 publish 中指定 GitHub 仓库，并确认生产构建命令可用。',
+    '準備公開的 GitHub 儲存庫、Node.js 20+ 和 electron-builder 26.x。將 package.json 的版本設為穩定版 X.Y.Z，在 repository 或打包設定的 publish 中指定 GitHub 儲存庫，並確認正式建置指令可用。'
+  )
+  const blocks = (items) =>
+    items
+      .map((x) =>
+        typeof x === 'string'
+          ? `<p>${x}</p>`
+          : x.note
+            ? `<p class="note">${x.note}</p>`
+            : x.language === 'bash'
+              ? command(x.code)
+              : snippet(x.code, x.language)
+      )
+      .join('')
+  const contents = setup
+    .map(
+      ({ title: sTitle, blocks: items }, i) =>
+        `<section id="step-${i + 1}"><h2><span class="num">${num(i)} / 05</span>${esc(sTitle)}</h2>${blocks(items)}</section>`
+    )
+    .join('')
+  const sidebar = setup
+    .map(({ title: sTitle }, i) =>
+      link('#step-' + (i + 1), `<span class="num">${num(i)}</span>${esc(sTitle)}`)
+    )
+    .join('')
+  const quickSchema = {
+    '@context': 'https://schema.org',
+    '@graph': [
+      {
+        '@type': 'TechArticle',
+        '@id': `${quickUrl}#article`,
+        headline: stepTitle,
+        description: prerequisites,
+        inLanguage: lang,
+        url: quickUrl,
+        image,
+        datePublished: UPDATED,
+        dateModified: UPDATED,
+        author: AUTHOR,
+        publisher: { '@type': 'Organization', name: 'Electron Release Kit', url: site },
+        about: {
+          '@type': 'SoftwareSourceCode',
+          '@id': `${site}#kit`,
+          name: 'Electron Release Kit',
+          alternateName: name,
+          codeRepository: repo,
+          sameAs: [npm]
+        }
+      },
+      {
+        '@type': 'HowTo',
+        '@id': `${quickUrl}#howto`,
+        name: stepTitle,
+        description: prerequisites,
+        inLanguage: lang,
+        step: setup.map(({ title: sTitle, blocks: items }, i) => ({
+          '@type': 'HowToStep',
+          position: i + 1,
+          name: sTitle,
+          url: `${quickUrl}#step-${i + 1}`,
+          text: items
+            .map((x) =>
+              typeof x === 'string' ? cleanText(x) : x.note ? cleanText(x.note) : x.code
+            )
+            .join(' ')
+        }))
+      },
+      {
+        '@type': 'BreadcrumbList',
+        itemListElement: [
+          { '@type': 'ListItem', position: 1, name: home, item: base },
+          { '@type': 'ListItem', position: 2, name: quick, item: quickUrl }
+        ]
+      }
+    ]
+  }
+  const subRootRel = dir ? '../../' : '../'
+  const subSiteAssets = subRootRel + 'site/'
+  mkdirSync(fromRoot(root + 'quickstart/'), { recursive: true })
+  await writePage({
+    outputPath: root + 'quickstart/index.html',
+    pagePath: 'quickstart/',
+    kind: 'quickstart',
+    title: `${quickSeoTitle} | ${name}`,
+    description: prerequisites,
+    canonical: quickUrl,
+    ogType: 'article',
+    schema: quickSchema,
+    siteAssets: subSiteAssets,
+    homeRel: '../',
+    rootRel: subRootRel,
+    body: article(
+      quick,
+      stepTitle,
+      prerequisites,
+      sidebar,
+      contents + more('../' + topics[0].slug + '/', esc(topics[0][lang].title))
+    )
+  })
+
+  llms.push(
+    '## ' + localeName,
+    `- [${home}](${base})\n- [${quick}](${quickUrl})\n` +
+      topics.map((x) => '- ' + mdLink(x[lang].title, base + x.slug + '/guide.md')).join('\n')
+  )
+
+  // 3. Topic pages
   for (const topic of topics) {
-    const { slug, syntax, code, doc, next } = topic
-    const { title, seoTitle, summary, overview, table, step, instructions, checklist, questions } =
-      topic[lang]
-    const path = slug + '/'
-    const url = base + path
-    urls.push(url)
-    const refs = [
-      [source, repo + '/blob/main/docs/' + docs + doc + '.md'],
-      [home, base + '#start']
+    const { slug, next, doc, syntax, code } = topic
+    const {
+      title,
+      seoTitle,
+      summary,
+      overview,
+      table,
+      step,
+      instructions,
+      checklist,
+      questions: items
+    } = topic[lang]
+    const topicPath = slug + '/'
+    const topicUrl = base + topicPath
+    urls.push(topicUrl)
+
+    const relatedTopic = topics.find((x) => x.slug === next)[lang]
+    const row = (cells, tag) =>
+      '<tr>' + cells.map((c) => `<${tag}>${esc(c)}</${tag}>`).join('') + '</tr>'
+    const toc = topics
+      .map(
+        (x) =>
+          `<a href="../${x.slug}/"${x === topic ? ' aria-current="page"' : ''}>${esc(x[lang].title)}</a>`
+      )
+      .join('')
+    const refSpecs = [
+      [
+        t('Project documentation', '项目文档', '專案文件'),
+        repo + '/blob/main/docs/' + docs + doc + '.md',
+        ' ↗'
+      ],
+      [quick, '../quickstart/', ''],
+      ['Markdown', 'guide.md', ' ↗']
+    ]
+    const mdRefSpecs = [
+      [
+        t('Project documentation', '项目文档', '專案文件'),
+        repo + '/blob/main/docs/' + docs + doc + '.md'
+      ],
+      [quick, base + 'quickstart/']
     ]
     if (
       [
@@ -208,94 +389,102 @@ for (const {
         'macos-auto-update-without-certificate'
       ].includes(slug)
     ) {
-      refs.push(
-        [example + ' v1.0.0', demo + '/releases/tag/v1.0.0'],
-        [example + ' v1.0.1', demo + '/releases/tag/v1.0.1'],
-        [run, demo + '/actions/runs/48626829485']
-      )
+      for (const v of ['v1.0.0', 'v1.0.1']) {
+        refSpecs.push(['Demo ' + v, demo + '/releases/tag/' + v, ' ↗'])
+        mdRefSpecs.push([
+          t('Demo releases', '示例应用版本', '範例應用程式版本') + ' ' + v,
+          demo + '/releases/tag/' + v
+        ])
+      }
+      refSpecs.push([
+        t('Build log', '构建记录', '建置紀錄'),
+        demo + '/actions/runs/48626829485',
+        ' ↗'
+      ])
+      mdRefSpecs.push([
+        t('Successful build', '发布记录', '發布紀錄'),
+        demo + '/actions/runs/48626829485'
+      ])
     }
-    if (slug === 'electron-release')
-      refs.push(['v1.0.1 · release.yml', demo + '/blob/v1.0.1/.github/workflows/release.yml'])
-    if (slug === 'electron-updater-alternatives')
-      refs.push(
+    if (slug === 'electron-release') {
+      const ymlUrl = demo + '/blob/v1.0.1/.github/workflows/release.yml'
+      refSpecs.push(['v1.0.1 release.yml', ymlUrl, ' ↗'])
+      mdRefSpecs.push(['v1.0.1 · release.yml', ymlUrl])
+    }
+    if (slug === 'electron-updater-alternatives') {
+      refSpecs.push(
+        ['electron-updater', 'https://www.electron.build/docs/features/auto-update/', ' ↗'],
+        ['Sparkle', 'https://sparkle-project.org/documentation/', ' ↗']
+      )
+      mdRefSpecs.push(
         ['electron-updater', 'https://www.electron.build/docs/features/auto-update/'],
         ['Sparkle', 'https://sparkle-project.org/documentation/']
       )
-    const other = topics.find((t) => t.slug === next)[lang]
-    const relatedLink = [other.title, base + next + '/']
-    const image = site + 'site/share-' + lang + '.png'
-    const schema = {
+    }
+
+    const topicSchema = {
       '@context': 'https://schema.org',
       '@graph': [
         {
           '@type': 'TechArticle',
-          '@id': `${url}#article`,
+          '@id': `${topicUrl}#article`,
           headline: title,
           description: summary,
           inLanguage: lang,
-          url,
+          url: topicUrl,
           image,
           datePublished: UPDATED,
           dateModified: UPDATED,
           author: AUTHOR,
-          publisher: {
-            '@type': 'Organization',
-            name: 'Electron Release Kit',
-            url: site
-          },
+          publisher: { '@type': 'Organization', name: 'Electron Release Kit', url: site },
           about: {
             '@type': 'SoftwareSourceCode',
             '@id': `${site}#kit`,
             name: 'Electron Release Kit',
             alternateName: name,
             codeRepository: repo,
-            sameAs: [`https://www.npmjs.com/package/${name}`]
+            sameAs: [npm]
           },
-          citation: refs.map(([, href]) => href)
+          citation: mdRefSpecs.map(([, href]) => href)
         },
-        faqSchema(url, lang, questions),
+        faqSchema(topicUrl, lang, items),
         {
           '@type': 'BreadcrumbList',
           itemListElement: [
             { '@type': 'ListItem', position: 1, name: home, item: base },
-            { '@type': 'ListItem', position: 2, name: heading, item: `${base}#guides` },
-            { '@type': 'ListItem', position: 3, name: title, item: url }
+            { '@type': 'ListItem', position: 2, name: guides, item: `${base}#guides` },
+            { '@type': 'ListItem', position: 3, name: title, item: topicUrl }
           ]
         }
       ]
     }
-    const pageTitle = escape(seoTitle || title) + ' | ' + name
-    mkdirSync(root + path, { recursive: true })
-    await write(
-      root + path + 'index.html',
-      `<!doctype html>
-  <html lang="${lang}"><head>
-  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>${pageTitle}</title><meta name="description" content="${escape(summary)}">
-  <link rel="canonical" href="${url}">
-  ${[...locales, { lang: 'x-default', dir: '' }].map((l) => `<link rel="alternate" hreflang="${l.lang}" href="${site + l.dir + path}">`).join('')}
-  <link rel="alternate" type="text/markdown" href="${url}guide.md">
-  <meta property="og:type" content="article"><meta property="og:title" content="${pageTitle}">
-  <meta property="og:description" content="${escape(summary)}"><meta property="og:url" content="${url}"><meta property="og:image" content="${image}">
-  <meta name="twitter:card" content="summary_large_image">
-  <link rel="icon" href="${assets}stack.svg"><link rel="stylesheet" href="${assets}style.css">
-  <script type="application/ld+json">${JSON.stringify(schema).replaceAll('<', '\\u003c')}</script>
-  </head><body><header><a class="brand" href="../"><img src="${assets}stack.svg" width="45" height="42" alt="">Electron Release Kit</a>
-  <nav>${locales.map((l) => `<a hreflang="${l.lang}" lang="${l.lang}" href="${site + l.dir + path}" ${lang === l.lang ? 'aria-current="page"' : ''}>${l.name}</a>`).join('')}<a class="git" href="${repo}">GitHub ↗</a></nav></header>
-  <main class="guide"><a href="../#guides">← ${heading}</a>
-  <h1>${escape(title)}</h1><p>${escape(summary)}</p><p>${escape(overview)}</p>
-  ${renderTableHtml(table)}
-  <h2>${escape(step)}</h2><p>${escape(instructions)}</p>
-  <pre><code class="language-${syntax}">${escape(code)}</code></pre>
-  ${renderChecklistHtml(checklist)}
-  ${questions.map(({ q, a }) => `<h2>${escape(q)}</h2><p>${escape(a)}</p>`).join('')}
-  <ul class="refs">${refs.map((ref) => '<li>' + link(ref) + '</li>').join('')}</ul>
-  <h2>${related}</h2>${link(relatedLink)}</main>
-  <footer><strong>Electron Release Kit · MIT</strong><nav><a href="guide.md">Markdown</a><a href="../#start">${home}</a></nav></footer>
-  </body></html>`
-    )
-    await write(
-      root + path + 'guide.md',
+
+    const body = `<p>${esc(overview)}</p><section><h2>${esc(table.heading)}</h2><div class="table-wrap" tabindex="0"><table><thead>${row(table.headers, 'th')}</thead><tbody>${table.rows.map((r) => row(r, 'td')).join('')}</tbody></table></div></section>
+    <section><h2>${esc(step)}</h2><p>${esc(instructions)}</p>${snippet(code, syntax)}</section>
+    <section><h2>${esc(checklist.heading)}</h2><ul>${checklist.items.map((item) => `<li>${esc(item)}</li>`).join('')}</ul></section>
+    <section class="faq"><h2>${faqLabel}</h2>${faq(items)}</section>
+    <p class="refs">${refSpecs.map(([label, href, suffix]) => link(href, esc(label) + suffix)).join(' ')}</p>
+    ${more('../' + next + '/', esc(relatedTopic.title))}`
+
+    mkdirSync(fromRoot(root + topicPath), { recursive: true })
+    await writePage({
+      outputPath: root + topicPath + 'index.html',
+      pagePath: topicPath,
+      kind: 'topic',
+      title: `${seoTitle || title} | ${name}`,
+      description: summary,
+      canonical: topicUrl,
+      ogType: 'article',
+      markdownAlternate: `${topicUrl}guide.md`,
+      schema: topicSchema,
+      siteAssets: subSiteAssets,
+      homeRel: '../',
+      rootRel: subRootRel,
+      body: article(guides, title, summary, toc, body)
+    })
+
+    await writeFormatted(
+      root + topicPath + 'guide.md',
       [
         '# ' + title,
         summary,
@@ -305,22 +494,84 @@ for (const {
         instructions,
         '```' + syntax + '\n' + code + '\n```',
         ...renderChecklistMarkdown(checklist),
-        ...questions.flatMap(({ q, a }) => ['## ' + q, a]),
-        refs.map((ref) => '- ' + markdown(ref)).join('\n'),
-        '## ' + related,
-        markdown(relatedLink),
-        markdown(['HTML', url])
+        ...items.flatMap(({ q, a }) => ['## ' + q, a]),
+        mdRefSpecs.map(([label, href]) => '- ' + mdLink(label, href)).join('\n'),
+        '## ' + t('Related guide', '相关指南', '相關指南'),
+        mdLink(relatedTopic.title, base + next + '/'),
+        mdLink('HTML', topicUrl)
       ].join('\n\n')
     )
   }
+
+  function article(label, title, lead, toc, body) {
+    return `<main class="wrap"><div class="crumb">${link('../', home)} / ${esc(label)}</div><div class="doc"><aside class="toc"><span class="kicker">${esc(label)}</span>${toc}</aside><article class="article"><h1>${esc(title)}</h1><p class="lead">${esc(lead)}</p>${body}</article></div></main>`
+  }
+
+  async function writePage({
+    outputPath,
+    pagePath,
+    kind,
+    title,
+    description,
+    canonical,
+    ogType,
+    markdownAlternate,
+    schema,
+    siteAssets,
+    homeRel,
+    rootRel,
+    body
+  }) {
+    const nav = `${link(homeRel + '#workflow', workflow)}<a href="${homeRel}quickstart/"${kind === 'quickstart' ? ' aria-current="page"' : ''}>${quick}</a>${link(homeRel + '#guides', guides)}${link(homeRel + '#faq', t('FAQ', '常见问题', '常見問題'))}`
+    const langs = locales
+      .map(
+        (l) =>
+          `<a hreflang="${l.lang}" lang="${l.lang}" href="${rootRel + l.dir + pagePath || './'}"${lang === l.lang ? ' aria-current="page"' : ''}>${l.name}</a>`
+      )
+      .join('')
+    const hreflangs = [...locales, { lang: 'x-default', dir: '' }]
+      .map((l) => `<link rel="alternate" hreflang="${l.lang}" href="${site + l.dir + pagePath}">`)
+      .join('')
+    const motion =
+      kind === 'home'
+        ? ['third_party/gsap.min.js', 'third_party/ScrollTrigger.min.js', 'motion.js']
+            .map((src) => `<script defer src="${siteAssets + src}"></script>`)
+            .join('')
+        : ''
+    const verification =
+      kind === 'home' && lang === 'en'
+        ? '<meta name="google-site-verification" content="5bCtyYo5eBRyRsKRqRnQHcaMBN4IggklqcvQvUNETHM">'
+        : ''
+    const sitemapLink =
+      kind === 'home' ? `<link rel="sitemap" type="application/xml" href="${site}sitemap.xml">` : ''
+    const mdAlt = markdownAlternate
+      ? `<link rel="alternate" type="text/markdown" href="${markdownAlternate}">`
+      : ''
+
+    const html = `<!doctype html><html lang="${lang}"><head><meta charset="utf-8">${verification}<meta name="viewport" content="width=device-width, initial-scale=1"><title>${esc(title)}</title><meta name="description" content="${esc(description)}">${sitemapLink}<link rel="canonical" href="${canonical}">${hreflangs}${mdAlt}<meta property="og:title" content="${esc(title)}"><meta property="og:type" content="${ogType}"><meta property="og:site_name" content="Electron Release Kit"><meta property="og:url" content="${canonical}"><meta property="og:locale" content="${ogLocale}"><meta property="og:description" content="${esc(description)}"><meta property="og:image" content="${image}"><meta property="og:image:alt" content="Electron Release Kit · macOS / Windows / Linux"><meta property="og:image:width" content="1280"><meta property="og:image:height" content="640"><meta name="twitter:card" content="summary_large_image"><link rel="icon" href="${siteAssets}stack.svg"><link rel="stylesheet" href="${siteAssets}base.css"><link rel="stylesheet" href="${siteAssets}theme.css"><script type="application/ld+json">${JSON.stringify(schema).replaceAll('<', '\\u003c')}</script><script defer src="${siteAssets}ui.js"></script>${motion}</head>
+    <body class="${kind}"><header class="site-header"><div class="bar wrap">
+      <a class="brand" href="${homeRel}"><img src="${siteAssets}stack.svg" width="44" height="40" alt="">Electron Release Kit</a>
+      <nav class="nav">${nav}</nav><div class="utilities">
+      <details class="languages"><summary aria-label="${t('Language', '语言', '語言')}">${icon('globe')}<span>${localeName}</span>${icon('down')}</summary><div>${langs}</div></details>
+      <a class="git" aria-label="GitHub" href="${repo}">${icon('github')}</a>
+      <button class="hamburger" aria-controls="mobile" aria-expanded="false" aria-label="${t('Menu', '菜单', '選單')}">${icon('menu')}</button></div>
+      <nav class="nav-mobile" id="mobile" hidden>${nav}</nav></div></header>
+      ${body}
+      <footer class="footer wrap"><div><strong>Electron Release Kit</strong> · <a href="${npm}">${name}</a> · MIT</div><nav>${link(homeRel + 'quickstart/', quick)}${link(npm, 'npm ↗')}${link(demo, 'Demo ↗')}${link(repo, 'GitHub ↗')}</nav></footer>
+    </body></html>`
+    await writeFormatted(outputPath, html)
+  }
 }
 
-writeFileSync('docs/llms.txt', index.join('\n\n') + '\n')
-writeFileSync('docs/sitemap.txt', urls.join('\n') + '\n')
+writeFileSync(fromRoot('docs/llms.txt'), llms.join('\n\n') + '\n')
+writeFileSync(fromRoot('docs/sitemap.txt'), urls.join('\n') + '\n')
 writeFileSync(
-  'docs/sitemap.xml',
+  fromRoot('docs/sitemap.xml'),
   '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' +
     urls.map((url) => '  <url><loc>' + url + '</loc></url>').join('\n') +
     '\n</urlset>\n'
 )
-writeFileSync('docs/robots.txt', `User-agent: *\nAllow: /\n\nSitemap: ${site}sitemap.xml\n`)
+writeFileSync(
+  fromRoot('docs/robots.txt'),
+  `User-agent: *\nAllow: /\n\nSitemap: ${site}sitemap.xml\n`
+)

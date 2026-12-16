@@ -47,7 +47,7 @@ Windows 的 NSIS 安裝套件使用 latest.yml。Linux x64 讀取 latest-linux.y
 支援。在設定中啟用 releaseNotes.translations 後，macOS 會產生 appcast-<arch>.<locale>.xml，Windows 的 latest.yml 也會包含按語言索引的 localizedReleaseNotes 欄位。
 
 - [專案文件](https://github.com/PZRvm/electron-release-kit/blob/main/docs/zh-TW/how-it-works.md)
-- [快速接入](https://pzrvm.github.io/electron-release-kit/zh-TW/#start)
+- [快速接入](https://pzrvm.github.io/electron-release-kit/zh-TW/quickstart/)
 - [範例應用程式版本 v1.0.0](https://github.com/PZRvm/electron-release-kit-demo/releases/tag/v1.0.0)
 - [範例應用程式版本 v1.0.1](https://github.com/PZRvm/electron-release-kit-demo/releases/tag/v1.0.1)
 - [發布紀錄](https://github.com/PZRvm/electron-release-kit-demo/actions/runs/48626829485)

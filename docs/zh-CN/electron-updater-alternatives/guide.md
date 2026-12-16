@@ -52,7 +52,7 @@ if (process.platform === 'darwin') {
 macOS 更新包由 Sparkle 使用 EdDSA 验签；Windows 和 Linux 依赖 latest\*.yml 中的 SHA-512 摘要与公开 GitHub Release 来源（Windows 可选配代码签名证书）。
 
 - [项目文档](https://github.com/PZRvm/electron-release-kit/blob/main/docs/how-it-works.md)
-- [快速接入](https://pzrvm.github.io/electron-release-kit/zh-CN/#start)
+- [快速接入](https://pzrvm.github.io/electron-release-kit/zh-CN/quickstart/)
 - [electron-updater](https://www.electron.build/docs/features/auto-update/)
 - [Sparkle](https://sparkle-project.org/documentation/)
 
