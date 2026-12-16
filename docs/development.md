@@ -77,6 +77,8 @@ node test/bench/speed.mjs 整条 7     # 只跑名称里含“整条”的阶段
 
 仓库的 [Kit self-test](../.github/workflows/selftest.yml) 工作流的分界线在 `dev` 与 `main` 之间：发往 `dev` 的 PR 只跑单元测试与静态检查（约 1 分钟）；全流程（打包演练、安装包冒烟、真实升级）只在推送到 `main`、目标为 `main` 的 PR（即 `dev`→`main` 发版 PR）或手动运行时触发，无需预先配置 Secrets。仅改文档、许可证或 Prettier 配置时，即使全流程也只跑单元测试和静态检查；按改动文件判断的逻辑在 [selftest-paths.yml](../.github/workflows/selftest-paths.yml)。手动运行始终执行全量自测。
 
+发布工作流在 GitHub Actions 上用英文显示任务名、步骤名、版本检查结果和已校验的附件列表。
+
 ![Kit self-test CI 流水线实景](./assets/github-actions-pipeline.png)
 
 1. **单元测试与静态检查**：运行 `npm test`、`npm run format:check` 与 `actionlint`。

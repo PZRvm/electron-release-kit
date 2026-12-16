@@ -77,6 +77,8 @@ It never contacts GitHub: it only measures local reads, validation, copies, and 
 
 [Kit self-test](../../.github/workflows/selftest.yml) draws the line at the `dev`/`main` boundary: pull requests into `dev` run only unit tests and static checks (about a minute); the full flow (packaging drills, installer smoke tests, real upgrades) runs on pushes to `main`, on pull requests targeting `main` (the `dev`→`main` release PR), and on manual dispatch, without pre-configured secrets. Changes limited to docs, the license, or Prettier configuration run only unit tests and static checks even in the full flow; [selftest-paths.yml](../../.github/workflows/selftest-paths.yml) makes that call based on the changed files. Manual runs always run the full suite.
 
+The release workflow shows job names, step names, version checks, and the list of verified assets in English on GitHub Actions.
+
 ![Kit self-test CI pipeline](../assets/en/github-actions-pipeline.png)
 
 1. **Unit tests & static checks**: Runs `npm test`, `npm run format:check`, and `actionlint`.

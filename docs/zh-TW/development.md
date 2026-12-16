@@ -77,6 +77,8 @@ node test/bench/speed.mjs 整條 7     # 只跑名稱裡含「整條」的階段
 
 儲存庫的 [Kit self-test](../../.github/workflows/selftest.yml) 工作流程以 `dev`/`main` 為分界：發往 `dev` 的 PR 只跑單元測試和靜態檢查（約 1 分鐘）；完整流程（打包演練、安裝包冒煙、真實升級）只在推送到 `main`、目標為 `main` 的 PR（即 `dev`→`main` 發版 PR）或手動執行時觸發，無需預先設定 Secrets。只改文件、授權條款或 Prettier 設定時，即使在完整流程中也只跑單元測試和靜態檢查；按改動檔案判斷的邏輯在 [selftest-paths.yml](../../.github/workflows/selftest-paths.yml)。手動執行一律跑完整自測。
 
+發布工作流程在 GitHub Actions 上以英文顯示工作名稱、步驟名稱、版本檢查結果與已驗證的附件清單。
+
 ![Kit self-test CI 流水線實景](../assets/zh-TW/github-actions-pipeline.png)
 
 1. **單元測試與靜態檢查**：執行 `npm test`、`npm run format:check` 與 `actionlint`。
