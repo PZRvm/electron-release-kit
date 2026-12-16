@@ -160,6 +160,7 @@ test('计划模式：执行发布的 kit 与生成计划的大版本不同时拒
     productName: 'Demo App',
     commit: 'e'.repeat(40),
     body: '说明',
+    targets: ['win-x64'],
     files
   }
   write(join(dir, 'plan.json'), JSON.stringify(plan))

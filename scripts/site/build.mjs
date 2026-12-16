@@ -1,4 +1,5 @@
 // Run node scripts/site/build.mjs from the repository root after editing topics.json.
+import { execFileSync } from 'node:child_process'
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs'
 import { format, resolveConfig } from 'prettier'
 
@@ -8,7 +9,8 @@ const config = await resolveConfig('docs/index.html')
 const site = homepage
 const repo = 'https://github.com/PZRvm/electron-release-kit'
 const demo = repo + '-demo'
-const UPDATED = '2026-12-15'
+// 页面里 JSON-LD 的日期取生成时最近一次提交的日期：内容更新后重跑生成器，日期跟着走。
+const UPDATED = execFileSync('git', ['log', '-1', '--format=%cs']).toString().trim()
 const AUTHOR = { '@type': 'Person', name: 'Zerui Pang', url: 'https://github.com/PZRvm' }
 
 const locales = [

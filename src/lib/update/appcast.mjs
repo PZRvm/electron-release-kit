@@ -164,9 +164,13 @@ process.exit(verify(null, readFileSync(file), key, Buffer.from(signature, 'base6
 
 /** 验更新 ZIP 的 EdDSA 签名；返回 false 或抛错都算验签失败。 */
 export function verifyArchiveSignature(file, signature, key) {
+  // 公钥在大小分支之前求值一次、两个分支共用：缺钥或非法是配置错误，两个分支都抛同一条
+  // 「缺少有效的 SPARKLE_PUBLIC_ED_KEY」。此前大文件分支的求值落在 try 里，抛错被吞成 false，
+  // 调用方把「少配了公钥」误报成「归档大小或签名不符」。
+  const archiveKey = publicKey(key)
   const size = statSync(file).size
   if (size <= VERIFY_INLINE_LIMIT) {
-    return verify(null, readFileSync(file), publicKey(key), Buffer.from(signature, 'base64'))
+    return verify(null, readFileSync(file), archiveKey, Buffer.from(signature, 'base64'))
   }
   try {
     execFileSync(
@@ -176,7 +180,7 @@ export function verifyArchiveSignature(file, signature, key) {
         VERIFY_CHILD_SCRIPT,
         file,
         signature,
-        publicKey(key).export({ type: 'spki', format: 'der' }).toString('base64')
+        archiveKey.export({ type: 'spki', format: 'der' }).toString('base64')
       ],
       { stdio: ['ignore', 'ignore', 'pipe'], env: envWithoutPrivateKey() }
     )
@@ -226,6 +230,12 @@ export function validateAppcastText(text, expected, { key } = {}) {
   const notesAttributes = content.match(
     /<sparkle:releaseNotesLink sparkle:edSignature="([A-Za-z0-9+/]{86}==)" length="([1-9]\d*)">/
   )
+  // 渲染规则与校验规则对称：发布说明的签名属性只在 signedFeed 打开时出现（renderAppcast 只在
+  // 那时渲染它们）。关闭时文本带着属性就不是 kit 的规范格式——放行会让被改过的属性原样流进
+  // 下一次发布的 appcast。
+  if (notesAttributes && !signedFeed) {
+    throw new Error(`appcast 格式、版本或 URL 不符：${file}`)
+  }
   const notesSignature = notesAttributes?.[1]
   const notesLength = notesAttributes?.[2]
   // 先做签名块的校验（与 Sparkle 应用端一致）：内容长度必须等于块里声明的 length，签名必须
@@ -396,6 +406,12 @@ export function parseAppcast(text, arch) {
   const inputs = items.map((item) => itemInputOf(item, arch))
   const productName = /<channel>\n {4}<title>([^<]*)<\/title>\n {4}<item>/.exec(text)?.[1]
   if (inputs.some((input) => !input) || productName === undefined) throw notCanonical()
+  // 与 validateAppcastText 对称：signedFeed 未打开（文本没有签名块）时，规范格式里没有
+  // 发布说明的签名属性，条目解析同样不收。
+  const signedFeedText = text.includes('<!-- sparkle-signatures:')
+  if (!signedFeedText && inputs.some((input) => input.notesSignature !== undefined)) {
+    throw notCanonical()
+  }
   for (let index = 1; index < inputs.length; index++) {
     if (compareVersions(inputs[index - 1].version, inputs[index].version) <= 0) throw notCanonical()
   }
@@ -593,7 +609,10 @@ export function generateAppcast(
       privateKey
     )
     const signedText = readFileSync(appcastPath, 'utf8')
-    const feedSignature = signedText.match(/edSignature: ([A-Za-z0-9+/]{86}==)/)?.[1]
+    // 签名从末尾的签名块里取（validateAppcastText 用的同一个解析器）：productName 来自消费方
+    // 配置且未经格式校验，含形如 `edSignature: <86位Base64>==` 的巧合文本时，全文首个匹配会
+    // 取到假签名，签发以误导性的「SDK 嵌入格式变了」失败。
+    const feedSignature = parseFeedSignatureBlock(signedText)?.signature
     if (
       !feedSignature ||
       signedText !==

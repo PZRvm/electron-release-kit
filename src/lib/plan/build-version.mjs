@@ -26,13 +26,26 @@ export function isBuildVersion(value) {
   return value.split('.').every((part) => BigInt(part) <= MAX_COMPONENT)
 }
 
+// 与 compareVersions 同一条纪律：传进来的也可能是清单或上一版 appcast 这类不受控来源。
+// 不是「以点分隔的非负整数」时报带原值的业务错误，不再把 BigInt 的 SyntaxError 裸露给用户。
+// 分量允许前导零：比较按数值（1.02 与 1.2 相等），与受控格式的检查（不收前导零）是两回事。
+const COMPARABLE_BUILD = /^\d+(\.\d+)*$/
+
+function comparableBuild(value) {
+  const text = String(value)
+  if (!COMPARABLE_BUILD.test(text)) {
+    throw new Error(`不能比较构建版本 "${text}"：应为以点分隔的非负整数（例如 7 或 1.2.3.7）`)
+  }
+  return text
+}
+
 /**
  * 与 Sparkle 2.10.1 的 SUStandardVersionComparator 对受控格式的结果一致：
  * 按点分开，逐个分量按整数比较，短的一侧后面补 0（1.2 与 1.2.0 相等）。返回 -1、0、1。
  */
 export function compareBuildVersions(a, b) {
-  const left = String(a).split('.')
-  const right = String(b).split('.')
+  const left = comparableBuild(a).split('.')
+  const right = comparableBuild(b).split('.')
   for (let index = 0; index < Math.max(left.length, right.length); index++) {
     const difference = BigInt(left[index] ?? 0) - BigInt(right[index] ?? 0)
     if (difference !== 0n) return difference > 0n ? 1 : -1
@@ -105,7 +118,8 @@ export function assertSupportedBuildNumber(builderConfig, env) {
  */
 export function recordedBuildVersion(cfBundleVersion, version) {
   // Info.plist 里没有这个键：按缺少产物处理，留给归档校验去报。
-  if (cfBundleVersion === null || cfBundleVersion === version) return undefined
+  // 读键失败时读函数可能返回 null 或 undefined，都算「没有这个键」。
+  if (cfBundleVersion == null || cfBundleVersion === version) return undefined
   if (!isBuildVersion(cfBundleVersion)) {
     throw new Error(
       `应用包的 CFBundleVersion 是 "${cfBundleVersion}"，与发布版本 ${version} 不同，且不是受支持的构建版本：${FORMAT}。` +

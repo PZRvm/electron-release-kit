@@ -1,5 +1,5 @@
 import { kitVersion } from '../shared/kit.mjs'
-import { compareVersions } from '../shared/versions.mjs'
+import { compareVersions, STABLE_VERSION } from '../shared/versions.mjs'
 
 // 这份 CLI 认识的工作流能力。可复用工作流声明它用到了哪些（以及各自从哪个版本开始有），
 // 项目安装的版本不认识其中任何一项，就说明它比工作流旧。
@@ -38,13 +38,18 @@ export function workflowCheckCommand() {
     .filter(Boolean)
   const unknown = required.filter((item) => !WORKFLOW_CAPABILITIES.has(item.split('@')[0]))
   if (unknown.length) {
+    // 版本段只接受 X.Y.Z：v1.2.0 这类写法不参与比较（compareVersions 只认数字），
+    // 与「不带版本」一样按未声明处理，走同一条友好报错，不让裸 SyntaxError 冒出来。
     const atLeast = unknown
       .map((item) => item.split('@')[1])
-      .filter(Boolean)
+      .filter((version) => version && STABLE_VERSION.test(version))
       .sort(compareVersions)
       .at(-1)
+    const names = unknown.map((item) => item.split('@')[0]).join('、')
     throw new Error(
-      `调用它的发布工作流需要 electron-release-kit ${atLeast} 起才有的能力（${unknown.map((item) => item.split('@')[0]).join('、')}），而项目安装的是 ${kitVersion}：请把依赖升到 ${atLeast} 或更高版本`
+      atLeast
+        ? `调用它的发布工作流需要 electron-release-kit ${atLeast} 起才有的能力（${names}），而项目安装的是 ${kitVersion}：请把依赖升到 ${atLeast} 或更高版本`
+        : `调用它的发布工作流需要的能力（${names}）未声明最低版本，而项目安装的是 ${kitVersion}：请升级到最新版 electron-release-kit`
     )
   }
   console.log(`[erk] 工作流 v${expected} 与 electron-release-kit ${kitVersion} 匹配`)

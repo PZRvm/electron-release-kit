@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { readdirSync, readFileSync } from 'node:fs'
+import { readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { test } from 'node:test'
 import {
@@ -10,7 +10,7 @@ import {
   resolvePlan,
   targetArtifacts
 } from '../../../src/lib/plan/plan.mjs'
-import { manifestPath, writeManifest } from '../../../src/lib/plan/manifest.mjs'
+import { manifestPath, readManifest, writeManifest } from '../../../src/lib/plan/manifest.mjs'
 import { defaultConfig } from '../../../src/lib/config/config.mjs'
 import { json, tempDir } from '../../helpers.mjs'
 
@@ -231,5 +231,29 @@ test('loadPlan：sparkleOnly 模式下 erk build 与发布命令不可用，并�
   await assert.rejects(
     loadPlan(undefined, projectDir),
     /sparkleOnly 模式下 kit 只负责在 afterPack 里嵌入 Sparkle.*afterPack: electron-release-kit\/after-pack/
+  )
+})
+
+// 03-A2：JSON 损坏时报带文件路径的错误，不再裸抛只有「position 2」的 SyntaxError。
+test('JSON 损坏时重抛带文件路径的业务错误', () => {
+  const dir = tempDir('erk-bad-json-')
+  writeFileSync(join(dir, 'package.json'), '{ oops')
+  assert.throws(
+    () => readPackage(dir),
+    (error) => {
+      assert.equal(error instanceof SyntaxError, false, '不该是原始 SyntaxError')
+      assert.ok(error.message.includes(join(dir, 'package.json')), error.message)
+      return true
+    }
+  )
+  const file = manifestPath(dir, 'darwin', 'arm64')
+  writeFileSync(file, '{ oops')
+  assert.throws(
+    () => readManifest(dir, 'darwin', 'arm64'),
+    (error) => {
+      assert.equal(error instanceof SyntaxError, false, '不该是原始 SyntaxError')
+      assert.ok(error.message.includes(file), error.message)
+      return true
+    }
   )
 })

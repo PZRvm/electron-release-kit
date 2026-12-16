@@ -69,6 +69,8 @@ export function buildIdOption(args, messages = DEFAULT_BUILD_MESSAGES) {
 }
 
 // --config / -c 与 --build-id 由 erk 消费，其余参数原样转给 electron-builder。
+// kit 的全局选项（--lang 及其值）也在这里摘掉：放进 electron-builder 的 argv 属未定义行为，
+// 它解析收紧或引入同名选项时会出错。
 export function splitArgs(args, messages = DEFAULT_BUILD_MESSAGES) {
   // --build-id 的提取与校验收敛在 parseBuildId。
   const { buildId, rest } = parseBuildId(args, messages)
@@ -86,6 +88,11 @@ export function splitArgs(args, messages = DEFAULT_BUILD_MESSAGES) {
       if (inline === undefined) i += 1
       continue
     }
+    if (rest[i] === '--lang') {
+      i += 1 // 值一并摘掉。
+      continue
+    }
+    if (rest[i].startsWith('--lang=')) continue
     forward.push(rest[i])
   }
   return { explicit, forward, buildId }

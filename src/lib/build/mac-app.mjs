@@ -212,28 +212,32 @@ export function embedSparkle(context, { kitConfig, arch, log = console.log, mani
     cacheDir(plan.projectDir),
     `bridge-${arch}-${randomBytes(6).toString('hex')}.node`
   )
-  buildBridge({
-    arch,
-    sdkRoot,
-    includeDir,
-    headersVersion: plan.headers.version,
-    deploymentTarget,
-    output: bridgeFile,
-    source: customBridge || undefined
-  })
-  log(
-    `[erk] 原生桥已编译：Electron ${electronVersion}，headers ${plan.headers.version}（${plan.headers.source === 'kit' ? 'kit 钉死' : '项目指定'}），Node-API ${sparklePin.napiVersion}，最低系统版本 ${deploymentTarget}${customBridge ? `，桥源码来自 ${kitConfig.sparkle.bridge}` : ''}`
-  )
-
-  rmSync(join(contents, 'Frameworks', 'Sparkle.framework'), { recursive: true, force: true })
-  cpSync(join(sdkRoot, 'Sparkle.framework'), join(contents, 'Frameworks', 'Sparkle.framework'), {
-    recursive: true,
-    verbatimSymlinks: true
-  })
   const resources = join(contents, 'Resources', 'sparkle')
-  mkdirSync(resources, { recursive: true })
-  copyFileSync(bridgeFile, join(resources, 'bridge.node'))
-  rmSync(bridgeFile, { force: true })
+  try {
+    buildBridge({
+      arch,
+      sdkRoot,
+      includeDir,
+      headersVersion: plan.headers.version,
+      deploymentTarget,
+      output: bridgeFile,
+      source: customBridge || undefined
+    })
+    log(
+      `[erk] 原生桥已编译：Electron ${electronVersion}，headers ${plan.headers.version}（${plan.headers.source === 'kit' ? 'kit 钉死' : '项目指定'}），Node-API ${sparklePin.napiVersion}，最低系统版本 ${deploymentTarget}${customBridge ? `，桥源码来自 ${kitConfig.sparkle.bridge}` : ''}`
+    )
+
+    rmSync(join(contents, 'Frameworks', 'Sparkle.framework'), { recursive: true, force: true })
+    cpSync(join(sdkRoot, 'Sparkle.framework'), join(contents, 'Frameworks', 'Sparkle.framework'), {
+      recursive: true,
+      verbatimSymlinks: true
+    })
+    mkdirSync(resources, { recursive: true })
+    copyFileSync(bridgeFile, join(resources, 'bridge.node'))
+  } finally {
+    // 编译成功之后、拷贝完成之前的任何一步失败，都不该把中间产物留在缓存目录。
+    rmSync(bridgeFile, { force: true })
+  }
   copyFileSync(join(sdkRoot, 'LICENSE'), join(resources, 'LICENSE'))
 
   // 桥的最低系统版本高于 Electron 默认值时抬高 LSMinimumSystemVersion，否则旧系统上无法加载桥。

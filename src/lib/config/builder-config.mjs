@@ -54,6 +54,18 @@ function moduleType(projectDir) {
   }
 }
 
+/** JS 配置的原始导出（不做 settle）：用于判断消费方配置是不是工厂函数。 */
+async function rawJsExport(file, projectDir) {
+  const esm = file.endsWith('.mjs') || (file.endsWith('.js') && moduleType(projectDir) === 'module')
+  if (esm) {
+    const imported = await import(pathToFileURL(file).href)
+    return imported.default !== undefined ? imported.default : imported
+  }
+  // JS 模块配置按 CommonJS 加载，与 electron-builder 对 .cjs 及非 ES 模块包里 .js 的处理一致。
+  const loaded = requireKit(file)
+  return loaded?.default !== undefined ? loaded.default : loaded
+}
+
 /**
  * 返回 { config, file, format }。format 为 yaml / json / json5 / toml / ts / js / package：
  * package 表示配置来自 package.json 的 build 字段。
@@ -69,9 +81,20 @@ export async function loadBuilderConfig(projectDir = process.cwd(), explicit) {
 }
 
 // --config 指向目录时（kit 对 --config 的扩展），取目录里第一个候选配置文件。
+// 目录存在但没有候选配置文件时明确报错：回退到自动发现会加载用户没有指名的另一份配置，
+// 与「--config 写了就必须有合法值」的设计原则不符（对齐 :163-165 缺失文件的处理）。
 function explicitConfigFile(projectDir, wanted) {
   const file = resolve(projectDir, wanted)
-  if (existsSync(file) && statSync(file).isDirectory()) return firstCandidate(file) ?? null
+  if (existsSync(file) && statSync(file).isDirectory()) {
+    const candidate = firstCandidate(file)
+    if (!candidate) {
+      throw new Error(
+        `--config 指向的目录（${file}）里没有 electron-builder 配置文件：` +
+          '请直接指定配置文件，或在该目录里放一份 electron-builder.yml'
+      )
+    }
+    return candidate
+  }
   return file
 }
 
@@ -115,7 +138,11 @@ async function loadViaAppBuilderLib(projectDir, explicit) {
   const file = effectiveConfigFile(projectDir, pkg, wanted)
   if (!file) return null
   const merged = await ebGetConfig.getConfig(projectDir, configPath, null)
-  return { config: merged, file, format: configFormat(file) }
+  // getConfig 返回的是 settle 后的对象，工厂函数本身的信息已经丢失。生成发布配置时要知道
+  // 原始导出是不是工厂：这里再读一次原始导出——electron-builder 刚加载过，模块缓存命中，不会重复执行。
+  const factory =
+    configFormat(file) === 'js' && typeof (await rawJsExport(file, projectDir)) === 'function'
+  return { config: merged, file, format: configFormat(file), factory, projectDir }
 }
 
 // 配置文件的格式名，决定后续生成发布配置时的内嵌方式。
@@ -156,7 +183,9 @@ async function loadBuiltin(projectDir, explicit) {
   const pkg = existsSync(pkgFile) ? JSON.parse(readFileSync(pkgFile, 'utf8')) : {}
   if (!file) {
     // electron-builder 先取 package.json 的 build 字段，只有它不存在时才找配置文件。
-    if (isPlainObject(pkg.build)) return { config: pkg.build, file: pkgFile, format: 'package' }
+    if (isPlainObject(pkg.build)) {
+      return { config: pkg.build, file: pkgFile, format: 'package', factory: false, projectDir }
+    }
     file = firstCandidate(projectDir)
   }
   if (!file) {
@@ -166,6 +195,7 @@ async function loadBuiltin(projectDir, explicit) {
   const extension = extname(file)
   let config
   let format
+  let factory = false
   if (extension === '.yml' || extension === '.yaml') {
     config = requireKit('js-yaml').load(readFileSync(file, 'utf8'))
     format = 'yaml'
@@ -173,16 +203,8 @@ async function loadBuiltin(projectDir, explicit) {
     config = JSON.parse(readFileSync(file, 'utf8'))
     format = 'json'
   } else if (['.mjs', '.js', '.cjs'].includes(extension)) {
-    const esm = extension === '.mjs' || (extension === '.js' && moduleType(projectDir) === 'module')
-    let loaded
-    if (esm) {
-      const imported = await import(pathToFileURL(file).href)
-      loaded = imported.default !== undefined ? imported.default : imported
-    } else {
-      // JS 模块配置按 CommonJS 加载，与 electron-builder 对 .cjs 及非 ES 模块包里 .js 的处理一致。
-      loaded = requireKit(file)
-      loaded = loaded?.default !== undefined ? loaded.default : loaded
-    }
+    const loaded = await rawJsExport(file, projectDir)
+    factory = typeof loaded === 'function'
     config = await settle(loaded, projectDir)
     format = 'js'
   } else {
@@ -201,5 +223,5 @@ async function loadBuiltin(projectDir, explicit) {
         '或把配置合并到一个文件里'
     )
   }
-  return { config, file, format }
+  return { config, file, format, factory, projectDir }
 }

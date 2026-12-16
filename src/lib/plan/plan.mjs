@@ -12,7 +12,15 @@ export const CHECKSUMS_FILE = 'SHA256SUMS.txt'
 export const ARTIFACT_PLATFORM = { darwin: 'mac', win32: 'win', linux: 'linux' }
 
 export function readPackage(projectDir = process.cwd()) {
-  const pkg = JSON.parse(readFileSync(resolve(projectDir, 'package.json'), 'utf8'))
+  const file = resolve(projectDir, 'package.json')
+  let pkg
+  try {
+    pkg = JSON.parse(readFileSync(file, 'utf8'))
+  } catch (error) {
+    // 读不到文件时让 ENOENT 照常带上 code 抛出；解析坏了才换成带路径的业务错误。
+    if (!(error instanceof SyntaxError)) throw error
+    throw new Error(`package.json 不是有效的 JSON（${file}）：${error.message}`)
+  }
   if (typeof pkg.version !== 'string' || !STABLE_VERSION.test(pkg.version)) {
     throw new Error(`发布需要稳定版本号（例如 1.0.2），当前 package.json 为 ${pkg.version}`)
   }
@@ -31,6 +39,9 @@ export function loadBuiltPlan(plan, platform, arch) {
     manifest,
     plan: {
       ...plan,
+      // baseName 一并跟随清单：版本覆盖时产物名来自 manifest.baseName，计划对象里留下的
+      // 也必须是同一个值，否则 baseName 与 artifacts 各说各话。
+      baseName: manifest.baseName,
       version: manifest.version,
       artifacts: artifactNames(manifest.baseName, manifest.version)
     }

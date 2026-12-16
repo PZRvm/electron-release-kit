@@ -9,7 +9,8 @@ import {
   releaseUrls,
   renderAppcast,
   signArchive,
-  validateAppcast
+  validateAppcast,
+  verifyArchiveSignature
 } from '../../../src/lib/update/appcast.mjs'
 import { privateKeyObject } from '../../../src/lib/macos/keys.mjs'
 import { takePrivateKey } from '../../../src/lib/build/mac-artifacts.mjs'
@@ -161,6 +162,24 @@ test('缺少公钥或归档时报错', () => {
     () => withKey(makeKeys().publicKey, () => validateAppcast(tempDir(), expected)),
     (error) => error.code === 'ENOENT'
   )
+})
+
+// 05-B4：公钥缺失/非法是配置错误，两个大小分支都要报同一条错。此前大文件（>16 MiB）走子进程，
+// 求值公钥的错被吞掉后返回 false，调用方把「少配了公钥」误报成「归档被改」。
+test('公钥缺失时大文件与小文件报同一条缺钥错误，不再报成签名不符', () => {
+  const dir = tempDir('erk-appcast-key-')
+  const small = join(dir, 'small.bin')
+  const big = join(dir, 'big.bin')
+  write(small, randomBytes(16))
+  write(big, randomBytes(17 * 1024 * 1024))
+  const signature = `${'A'.repeat(86)}==`
+  for (const file of [small, big]) {
+    assert.throws(
+      () => withKey(undefined, () => verifyArchiveSignature(file, signature, undefined)),
+      /缺少有效的 SPARKLE_PUBLIC_ED_KEY/,
+      file
+    )
+  }
 })
 
 // 隐患 19：只改 SPARKLE_FEED_URL 时，应用从本地拿到 appcast，却按里面的地址去 GitHub 下载一个并不存在的版本。

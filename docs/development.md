@@ -20,7 +20,7 @@
 electron-release-kit/
 ├── cli.mjs                  # erk / electron-release-kit 命令行入口
 ├── AGENTS.md                # 给自动化代理的说明：长期文档都在 docs/ 下，开工前先读哪些
-├── docs/                    # 三语文档；分支与合并的工作流在 docs/workflow/git-workflow.md
+├── docs/                    # 三语文档；docs/ 根目录 = 简中用户文档 + 英文站点页，docs/zh-CN/ = 简中站点页（scripts/site 生成）；分支与合并的工作流在 docs/workflow/git-workflow.md
 ├── sdk/sparkle.json         # 钉死的 Sparkle SDK 与默认 Electron headers 版本及 SHA-256
 ├── native/sparkle/bridge.m  # macOS Objective-C 原生桥源码（Node-API v8）
 ├── src/
@@ -55,6 +55,7 @@ electron-release-kit/
 | `npm run format`         | 使用 Prettier 格式化全部文件                                                                  |
 | `npm run format:check`   | 检查代码与文档格式是否符合 `.prettierrc`                                                      |
 | `npm run lint:workflows` | 使用 `actionlint` 静态检查 `.github/workflows/*.yml`                                          |
+| `npm run build:site`     | 编辑 `scripts/site/topics.json` 后重新生成官网静态页（`docs/` 下的专题页与 sitemap）          |
 
 测试按模块放在 `test/suites/`。例如，可用 `node --test test/suites/build/builder-schema.test.mjs` 单独校验生成的构建配置。
 

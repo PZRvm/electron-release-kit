@@ -73,6 +73,22 @@ test('未知键、类型错误、保留键和缺失的 SHA-256 都会报错', as
   }
 })
 
+// 06-B3：写 InfoPlist.strings 时不转义反斜杠，名字带 `\` 会写出引号配对被破坏、不可解析的 .strings。
+// 校验把它与双引号同待遇排除。
+test('localizedDisplayNames 的名字排除反斜杠', async () => {
+  for (const name of ['示例\\应用', 'a\\']) {
+    const dir = configDir('release-kit.config.json', {
+      sparkle: { localizedDisplayNames: { zh_CN: name } }
+    })
+    await assert.rejects(loadKitConfig(dir), /localizedDisplayNames 配置无效/)
+  }
+  // 引号与换行之外的一般字符照常。
+  const ok = configDir('release-kit.config.json', {
+    sparkle: { localizedDisplayNames: { zh_CN: '示例应用' } }
+  })
+  await loadKitConfig(ok)
+})
+
 test('targets 默认是原有三项；可选目标要显式声明，解析结果按固定顺序', async () => {
   assert.deepEqual(defaultConfig().targets, ['mac-arm64', 'mac-x64', 'win-x64'])
   const dir = configDir('release-kit.config.json', { targets: ['win-x64', 'mac-arm64'] })
@@ -179,6 +195,30 @@ test('resolveRepository：publish 优先，其次 package.json，最后 GITHUB_R
   )
   assert.equal(resolveRepository({ env: { GITHUB_REPOSITORY: 'e/f' } }).source, 'GITHUB_REPOSITORY')
   assert.throws(() => resolveRepository({ env: {} }), /无法确定 GitHub 仓库/)
+})
+
+// 02-B4：ssh 形式的 repository 只是文本解析出 owner/repo，发布仍走 gh 与令牌，不需要 ssh 密钥。
+test('resolveRepository：git+ssh:// 与 ssh:// 的 GitHub 地址被识别，非 GitHub 的 ssh 地址照旧拒绝', () => {
+  assert.deepEqual(
+    resolveRepository({ pkg: { repository: 'git+ssh://git@github.com/octo/app.git' }, env: {} }),
+    { owner: 'octo', repo: 'app', source: 'package.json#repository' }
+  )
+  assert.deepEqual(
+    resolveRepository({
+      pkg: { repository: { url: 'ssh://git@github.com/octo/app.git' } },
+      env: {}
+    }),
+    { owner: 'octo', repo: 'app', source: 'package.json#repository' }
+  )
+  // 别的 host 依旧不认：回退 GITHUB_REPOSITORY，也没有时照旧报「无法确定 GitHub 仓库」。
+  assert.throws(
+    () =>
+      resolveRepository({
+        pkg: { repository: 'ssh://git@gitlab.com/octo/app.git' },
+        env: {}
+      }),
+    /无法确定 GitHub 仓库/
+  )
 })
 
 test('resolveFeedUrl：默认指向 Latest Release，构建期可覆盖，非 HTTPS 需显式允许', () => {

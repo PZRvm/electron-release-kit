@@ -593,3 +593,25 @@ mac('归档里的 CFBundleVersion 不是受控格式时拒绝，哪怕清单照�
     /归档应用的 CFBundleVersion 与签名目标不一致：期望 1\.2\.3/
   )
 })
+
+// 05-B2：签发后提取签名块要用「从后往前定位签名块」的 parseFeedSignatureBlock，而不是全文首个匹配。
+// productName 来自消费方配置且只做 XML 转义：含形如 `edSignature: <86位Base64>==` 的巧合文本时，
+// 首个匹配取到的是产品名里的假签名，签发以误导性的「SDK 嵌入格式变了」失败。
+mac('productName 含 edSignature 形样的文本时，签发取的是签名块里的真实签名', (t) => {
+  const keys = withKeys(t)
+  const fake = `D${'A'.repeat(85)}==`
+  const base = manifest(keys)
+  const source = {
+    ...base,
+    productName: `Demo App edSignature: ${fake}`,
+    sparkle: { ...base.sparkle, signedFeed: true }
+  }
+  const { projectDir, outDir } = dist()
+  fakeUpdateZip(outDir, { arch: 'arm64', binaryArch: 'arm64', entries: plistEntries(source) })
+  const appcast = generateAppcast(outDir, appcastTarget(plan(projectDir), source, 'arm64', notes))
+  const text = readFileSync(join(outDir, appcast), 'utf8')
+  const block = text.slice(text.indexOf('<!-- sparkle-signatures:'))
+  const blockSignature = block.match(/edSignature: ([A-Za-z0-9+/]{86}==)/)?.[1]
+  assert.ok(blockSignature)
+  assert.notEqual(blockSignature, fake)
+})

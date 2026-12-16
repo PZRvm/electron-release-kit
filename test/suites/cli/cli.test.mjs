@@ -1,11 +1,13 @@
 // 命令行入口的退出码与参数解析：拼错命令不能返回成功，否则脚本会把失败当成已完成。
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
+import { readdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { test } from 'node:test'
-import { option, parseCommandLine } from '../../../src/lib/cli/cli-args.mjs'
+import { option, parseCommandLine, VALUE_OPTIONS } from '../../../src/lib/cli/cli-args.mjs'
 import { getCliMessages } from '../../../src/lib/cli/i18n.mjs'
 import { kitRoot } from '../../../src/lib/shared/kit.mjs'
+import { tempDir } from '../../helpers.mjs'
 
 function erk(...args) {
   const result = spawnSync(process.execPath, [join(kitRoot, 'cli.mjs'), ...args], {
@@ -14,6 +16,35 @@ function erk(...args) {
   })
   return { code: result.status, output: `${result.stdout}${result.stderr}` }
 }
+
+// erk build 的 --help 照旧透传给 electron-builder（裁决 6）；其余子命令带 --help / -h 时只打印帮助。
+test('子命令带 --help 或 -h 时打印顶层帮助，不执行命令也不产生文件', () => {
+  assert.equal(
+    erk('--help', 'init').output.includes('Usage: erk <command>'),
+    true,
+    ' erk --help init'
+  )
+  for (const args of [
+    ['init', '--help'],
+    ['init', '-h'],
+    ['--help', 'init']
+  ]) {
+    const dir = tempDir('erk-help-')
+    const result = spawnSync(process.execPath, [join(kitRoot, 'cli.mjs'), ...args], {
+      encoding: 'utf8',
+      cwd: dir,
+      env: { ...process.env, ERK_LANG: 'en' }
+    })
+    const output = `${result.stdout}${result.stderr}`
+    assert.equal(result.status, 0, `${args.join(' ')}: ${output}`)
+    assert.match(output, /Usage: erk <command>/, args.join(' '))
+    assert.deepEqual(readdirSync(dir), [], `${args.join(' ')} 不应在空目录里产生文件`)
+  }
+  // erk build 的 --help 保持现状：透传给 electron-builder（electron-builder 未安装时会报模块缺失，
+  // 而不是打印 erk 的帮助）。
+  const build = erk('build', '--help')
+  assert.ok(!/Usage: erk <command>/.test(build.output), build.output)
+})
 
 test('拼错子命令时非零退出并指出命令名，不再静默打印帮助', () => {
   for (const command of ['verison', 'pulbish', 'buildx', 'keies', 'artifact-lists']) {
@@ -121,4 +152,28 @@ test('三语的用法与 --config / --build-id 文案键齐全', () => {
     assert.match(messages.build.buildIdMissing(), /--build-id/)
     assert.match(messages.build.buildIdInvalid('con'), /--build-id/)
   }
+})
+
+// 02-B2 / 06-B4：-c 是带值选项，它的值不能被当成位置参数（否则配置文件名会被当成 arch 点名）。
+test('-c 的值不被当成位置参数', () => {
+  assert.ok(VALUE_OPTIONS.includes('-c'), 'VALUE_OPTIONS 应包含 -c')
+  // 配置文件名此前被当成 arch：报错点名 "unrecognized "electron-builder.json""。
+  const mac = erk('mac-artifacts', '-c', 'electron-builder.json')
+  assert.equal(mac.code, 1)
+  assert.match(mac.output, /Usage: erk mac-artifacts/)
+  assert.doesNotMatch(mac.output, /unrecognized "electron-builder\.json"/)
+  // 位置参数仍按顺序解析：arch 在前、-c 在后时照常通过 arch 校验（这里 arch 非法，看报错点名的是 arch）。
+  const badArch = erk('mac-artifacts', 'x86', '-c', 'electron-builder.json')
+  assert.match(badArch.output, /unrecognized "x86"/)
+})
+
+// 02-B3：keys 的子动词按第一个位置参数判断，全局选项写在动词前不再挤掉它。
+test('keys 的子动词用位置参数判断：--lang 写在 generate 前面也能执行', () => {
+  assert.deepEqual(parseCommandLine(['--lang=en', 'keys', 'generate', '--stdout']).command, 'keys')
+  const generated = erk('--lang', 'en', 'keys', 'generate', '--stdout')
+  assert.equal(generated.code, 0, generated.output)
+  assert.match(generated.output, /Public key/i)
+  // 子动词缺省时照旧报用法错误。
+  const missing = erk('--lang', 'en', 'keys')
+  assert.match(missing.output, /Usage: erk keys/)
 })

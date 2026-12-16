@@ -23,6 +23,7 @@ export const VALUE_OPTIONS = [
   '--electron',
   '--bridge',
   '--config',
+  '-c',
   '--plan',
   '--build-id',
   '--notes',

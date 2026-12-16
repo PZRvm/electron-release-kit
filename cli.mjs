@@ -40,6 +40,16 @@ async function main() {
   const argv = process.argv.slice(2)
   const { command, args } = parseCommandLine(argv)
   const lang = option(argv, '--lang')
+  // 子命令带上 --help / -h 时只打印帮助，不执行命令：求帮助不能触发写文件这类副作用。
+  // erk build 例外：它的 --help 照旧透传给 electron-builder（裁决 6）。
+  if (
+    command !== undefined &&
+    command !== 'build' &&
+    args.some((arg) => /^-{1,2}h(elp)?$/.test(arg))
+  ) {
+    process.stdout.write(cliMessages(lang).help(kitVersion))
+    return
+  }
   switch (command) {
     case 'init': {
       const { initCommand } = await import('./src/lib/cli/tools.mjs')
@@ -161,7 +171,9 @@ async function main() {
     }
     case 'keys': {
       const { keysCheckCommand, keysGenerateCommand } = await import('./src/lib/cli/tools.mjs')
-      if (args[0] === 'generate') {
+      // 子动词按第一个位置参数判断：全局选项（--lang 等）写在动词前后都不占位置。
+      const subcommand = positionals(args)[0]
+      if (subcommand === 'generate') {
         return keysGenerateCommand({
           out: option(args, '--out'),
           stdout: args.includes('--stdout'),
@@ -169,7 +181,7 @@ async function main() {
           lang
         })
       }
-      if (args[0] === 'check') return keysCheckCommand({ lang })
+      if (subcommand === 'check') return keysCheckCommand({ lang })
       throw new Error(cliMessages(lang).usage.keys())
     }
     case 'headers': {

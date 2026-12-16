@@ -102,6 +102,9 @@ test('非字符串的构建号配置直接报错，不猜它的意思', () => {
 test('recordedBuildVersion：与发布版本相同（或不带构建号）时不记，不同时必须是受控格式', () => {
   assert.equal(recordedBuildVersion('1.2.3', '1.2.3'), undefined)
   assert.equal(recordedBuildVersion(null, '1.2.3'), undefined)
+  // 03-A4：读 Info.plist 的键读不到时返回 undefined，与 null 同待遇（按缺少产物处理），
+  // 不该落进「不受支持的构建版本」分支报出 CFBundleVersion 是 "undefined"。
+  assert.equal(recordedBuildVersion(undefined, '1.2.3'), undefined)
   assert.equal(recordedBuildVersion('1.2.3.7', '1.2.3'), '1.2.3.7')
   assert.throws(
     () => recordedBuildVersion('1.2.3-beta.7', '1.2.3'),
@@ -280,6 +283,25 @@ test('前导零按数值比较（Sparkle 与 kit 一致）；kit 的格式检查
   assert.equal(sparkleCompare('1.02', '1.2'), 0)
   assert.equal(compareBuildVersions('1.02', '1.2'), 0)
   assert.equal(isBuildVersion('1.02'), false)
+})
+
+// 03-B1：清单或上一版 appcast 里的构建版本损坏时，报带原值的业务错误而不是裸 SyntaxError。
+test('非构建版本字符串传进 compareBuildVersions 时报带原值的业务错误', () => {
+  for (const bad of ['macOS 10.13', 'v1.2', '1.2.3-beta', '']) {
+    assert.throws(
+      () => compareBuildVersions(bad, '1.2.3'),
+      (error) => {
+        assert.ok(error instanceof Error, bad)
+        assert.doesNotMatch(error.message, /SyntaxError|BigInt/, bad)
+        assert.ok(error.message.includes(`"${bad}"`), `报错要带上原值 ${bad}：${error.message}`)
+        return true
+      },
+      bad
+    )
+  }
+  // 合法的输入照常：多段、单段与前导零。
+  assert.equal(compareBuildVersions('1.02', '1.2'), 0)
+  assert.equal(compareBuildVersions('7', '1.2.3'), 1)
 })
 
 // ---------------------------------------------------------------------------
