@@ -1,6 +1,6 @@
 import { mkdirSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
-import { join, resolve } from 'node:path'
+import { dirname, join, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { assertSerializableConfig } from '../config/builder-config.mjs'
 import { artifactTemplates } from '../plan/plan.mjs'
@@ -136,6 +136,16 @@ const overrideExpression = (base, release, output) =>
     '}'
   ].join('\n')
 
+// 生成文件里的 settle 规则与读取侧（config/builder-config.mjs 的 settle）完全一致：
+// 函数就调用并 await（传 projectDir），结果仍是函数就再调用一次，最后 Promise.resolve。
+const settleFunction = [
+  'async function settle(value, projectDir) {',
+  "  let config = typeof value === 'function' ? await value({ projectDir }) : value",
+  "  if (typeof config === 'function') config = await config({ projectDir })",
+  '  return await Promise.resolve(config)',
+  '}'
+].join('\n')
+
 // 消费方的 JS 配置通过 require / import 引入，保留其中的函数；
 // 其它格式（YAML、JSON、JSON5、TOML、TypeScript、package.json#build）内嵌委托加载器
 // 合并后的有效配置字面量——含 extends 合并结果。release 是补全后的 electron-builder 配置对象本身。
@@ -146,6 +156,34 @@ export function writeGeneratedConfig({ dir, loaded, release, output }) {
   const file = join(dir, `electron-builder.release.config.${esm ? 'mjs' : 'cjs'}`)
   rmSync(dir, { recursive: true, force: true })
   mkdirSync(dir, { recursive: true })
+  if (loaded.factory) {
+    // 消费方的 JS 配置导出的是工厂函数：直接展开它得到的是空对象，appId、files 等会全部丢失。
+    // 生成的配置文件因此导出一个函数——electron-builder 读到函数会以 request 调用并 await 结果
+    // （app-builder-lib out/util/config/load.js 的 readConfig），函数体里先按读取侧同样的规则
+    // settle 消费方配置，再展开、叠加 kit 的覆盖键。
+    const projectDir = JSON.stringify(loaded.projectDir ?? dirname(loaded.file))
+    if (esm) {
+      writeFileSync(
+        file,
+        `import consumerRaw from ${JSON.stringify(pathToFileURL(loaded.file).href)}\n` +
+          `${settleFunction}\n` +
+          `export default async () => {\n` +
+          `  const consumerConfig = await settle(consumerRaw, ${projectDir})\n` +
+          `  return ${overrideExpression('consumerConfig', release, output)}\n` +
+          `}\n`
+      )
+    } else {
+      writeFileSync(
+        file,
+        `'use strict'\n${settleFunction}\n` +
+          `module.exports = async () => {\n` +
+          `  const consumerConfig = await settle(require(${JSON.stringify(loaded.file)}), ${projectDir})\n` +
+          `  return ${overrideExpression('consumerConfig', release, output)}\n` +
+          `}\n`
+      )
+    }
+    return file
+  }
   if (esm) {
     const imported = `consumerConfig`
     writeFileSync(

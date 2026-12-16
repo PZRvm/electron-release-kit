@@ -69,7 +69,8 @@ Every field is optional and falls back to the defaults below. Unknown keys or mi
     "loadSmoke": "warn",
     "allowInsecureFeed": false,
     "signedFeed": false
-  }
+  },
+  "sparkleOnly": false
 }
 ```
 
@@ -152,7 +153,7 @@ collect preserves the default feeds and notes and adds assets such as release-no
 
 | Field                                     | Default | Description                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
 | ----------------------------------------- | ------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `hooks.afterPack`                         | `""`    | Chains your own `afterPack` hook only when invoking `electron-builder` directly; `erk build` chains it automatically                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| `hooks.afterPack`                         | `""`    | Chains your own `afterPack` hook only when invoking `electron-builder` directly; `erk build` chains it automatically. When an original electron-builder hook is configured as well, this one runs first                                                                                                                                                                                                                                                                                                                                        |
 | `release.bodyFooter`                      | `""`    | Custom GitHub Release body footer; supports `<version>`, `<commit>`, and `<repository>` placeholders                                                                                                                                                                                                                                                                                                                                                                                                                                           |
 | `release.allowDroppedTargets`             | `false` | Confirm dropping an architecture. Targets published in the previous release but missing from this one are rejected; when allowed, the kit carries the previous release's update source (macOS appcast and update ZIP) or installer and manifest entry (Windows / Linux) into this release after verifying digests, so old clients keep reading their own update source instead of getting 404s; every later release keeps carrying them, so leave this switch on                                                                               |
 | `release.allowRaisedMinimumSystemVersion` | `false` | Confirm raising the minimum macOS version. Rejected when higher than the previous release; when allowed, the kit carries every item of the previous appcast into the new one, so clients on old systems are offered the newest item they can install (Sparkle picks the highest compatible one) instead of an update they cannot install; raising it again in a later release works the same way. Cannot be combined with `sparkle.signedFeed` (inserting the item would require re-signing the feed, and the collect step has no private key) |
@@ -170,6 +171,12 @@ collect preserves the default feeds and notes and adds assets such as release-no
 | `loadSmoke`             | `"warn"` | Post-pack bridge load test on the built `.app`: `warn` \| `required` \| `off`                                                                                                                                                                                                                                                                       |
 | `allowInsecureFeed`     | `false`  | Allows non-HTTPS `SPARKLE_FEED_URL` (e.g. `http://127.0.0.1`) at build time; only for [Local Update Debugging](./faq.md#local-update-debugging-guide)                                                                                                                                                                                               |
 | `signedFeed`            | `false`  | Have the kit sign the appcast and release notes and write `SURequireSignedFeed` together with `SUVerifyUpdateBeforeExtraction` into the app (Sparkle requires the pair; without the latter the updater fails to start), so tampered feeds are rejected. Off by default; the macOS finish step needs the Sparkle private key (`SPARKLE_PRIVATE_KEY`) |
+
+### `sparkleOnly` · Sparkle Only
+
+| Field         | Default | Description                                                                                                                                                                                                                                                                                                        |
+| ------------- | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `sparkleOnly` | `false` | Turn it on when the project already has its own release pipeline and update server. The kit then does exactly one thing: embed Sparkle into the macOS app in afterPack. It does nothing on other platforms and writes neither release notes nor a build manifest. See recipe 11 under Common Configuration Recipes |
 
 ---
 
@@ -323,6 +330,42 @@ buildNumber: '7' # CFBundleVersion becomes "<version>.<buildNumber>": 1.2.3.7
 - **The format is constrained**: a build version consists of period-separated non-negative integers only — no leading zeros in a component and no component above `9223372036854775807` (Sparkle compares component by component as 64-bit integers). Examples: `7`, `1.2.3.7`, `20261207`. Values such as `1.2.3-rc.7` or `01` are rejected before `erk build` starts packaging; values passed on the command line (e.g. `-c.buildNumber=…`) are rejected in the afterPack hook, before the native bridge is compiled. Apple's convention for `CFBundleVersion` is one to three period-separated integers; the `buildNumber` form has four components (electron-builder's default, and the form the kit's real upgrade test covers) — use `buildVersion` or `mac.bundleVersion` if you need to follow the convention strictly.
 - **How the kit uses it**: the build manifest records the release version (`version`) and the app's actual `CFBundleVersion` (`buildVersion`) separately. The appcast's `sparkle:version` uses the latter, its `sparkle:shortVersionString` and title the former; archive validation checks that the app inside the update ZIP really carries the recorded build version; the release plan (`erk collect --plan`) records it per architecture in `buildVersions`, and publishing checks it against the shipped appcast once more.
 - **No regressions**: `erk collect` compares this release's build version with the previous public release's `sparkle:version`, architecture by architecture, and rejects anything not strictly greater. **There is no override**: Sparkle only offers an update when the value is greater, so a regressed build version would never reach users on the previous release. Common causes: a bare-counter `buildVersion` that is lower than or equal to the previous one (e.g. a value written once and forgotten), a reset counter on the build machine, or dropping the build number after a release that had one. The version-suffix form (`buildNumber`) cannot run into this.
+
+### 11. Existing Release Pipeline and Update Server: Borrow Sparkle Only
+
+Some projects keep their own release pipeline: their CI builds and publishes, and the update packages live on their own server (object storage, a CDN or a self-hosted site). They only want the kit's Sparkle integration so that macOS apps can update in place without an Apple Developer ID. In that case `publish` stays as it is and no release notes file is needed:
+
+1. Set `afterPack: electron-release-kit/after-pack` in the `electron-builder` config (same as recipe 3).
+2. Turn on `sparkleOnly` in `release-kit.config.json`; a hook you were chaining still goes in `hooks.afterPack`:
+
+   ```json
+   {
+     "sparkleOnly": true,
+     "hooks": { "afterPack": "./scripts/my-after-pack.cjs" }
+   }
+   ```
+
+3. Provide the public key and two addresses at build time: `SPARKLE_PUBLIC_ED_KEY`, `SPARKLE_FEED_URL` (the update manifest the app reads; `<arch>` is allowed) and `SPARKLE_DOWNLOAD_URL` (the root address of the directory that holds the update packages).
+
+With it on:
+
+- **Other platforms do nothing**: the Windows and Linux output directories get no kit files; only the hook you chained runs.
+- **macOS embeds Sparkle only**: no release notes and no build manifest, so the output directory holds nothing but electron-builder's own files.
+- **GitHub is not required**: as long as both the feed and the download base are given, `publish` may be any provider and no repository address is needed; when `GITHUB_REPOSITORY` or `package.json` yields one, it is still picked up. If either address is missing, the kit keeps its original GitHub rule.
+- **The package name no longer has to work as a file name**: scoped names such as `@scope/desktop` need no `artifacts.baseName`.
+- **Finish the pipeline with `erk appcast`**: no need to write your own script against the low-level functions to sign and render the appcast — one command runs "verify the update archive and the release notes → sign → generate the appcast → self-validate":
+
+  ```bash
+  SPARKLE_PRIVATE_KEY="$SPARKLE_PRIVATE_KEY" \
+  npx erk appcast dist/MyApp-1.2.3-mac-arm64.zip \
+    --notes changelogs/release-notes-1.2.3.md \
+    --base "$SPARKLE_DOWNLOAD_URL" \
+    --releases "https://example.com/releases" # optional: the "full release notes" link
+  ```
+
+  The archive URLs in the appcast use the real file names of the update package and the release notes (`<base>/v<version>/<file name>`): whatever your artifacts are called works, and no renamed copy has to be served separately; `--notes` must point at a Markdown file for this version. The command ends by listing the upload order: upload the update package and the release notes to `<base>/v<version>/` first, then replace the old file in the feed root with the new `appcast-<arch>.xml` — when to go live is still your pipeline's call. `erk appcast` does not require `sparkleOnly`; the validation checklist is in [API & CLI](./api.md#erk-appcast).
+
+- **`erk build` and the release commands are unavailable**: `erk build`, `erk mac-artifacts`, `erk artifact-list`, `erk collect`, `erk checksums` and `erk publish` all assume the attachments go to GitHub and say so in this mode; `erk keys generate` and `erk appcast` work as usual.
 
 ---
 

@@ -21,6 +21,7 @@ function defaultLoad(bridgePath) {
 
 // 原生桥是进程级单例：Sparkle 的更新器只能启动一次。先初始化成功的实例负责加载原生桥，
 // 之后指向同一个桥的实例共用它；原生桥发来的每条事件分发给所有实例，各实例再交给自己的回调与订阅者。
+// 分发时逐个监听器隔离：一个监听器抛出的异常被打印（见 dispatch），不影响其余监听器，也不冒泡回原生层。
 const dispatchers = new Set()
 let shared = null
 
@@ -44,9 +45,22 @@ function createSparkle(options = {}) {
       return
     }
     if (!event || typeof event.type !== 'string') return
-    onEvent(event)
-    if (initEvent && initEvent !== onEvent) initEvent(event)
-    for (const listener of listeners.get(event.type) || []) listener(event)
+    // 逐个监听器隔离：一个有 bug 的监听器抛异常时打印错误与堆栈，其余监听器照常执行。
+    // 不隔离的话，异常会沿调用栈冒泡回原生层（原生桥对回调异常按致命错误处理），同一轮
+    // 排在后面的监听器与其他实例全部收不到这条事件。
+    const deliver = (listener) => {
+      try {
+        listener(event)
+      } catch (error) {
+        console.error(
+          '[electron-release-kit] Sparkle 事件监听器抛出了异常：',
+          error?.stack || error
+        )
+      }
+    }
+    deliver(onEvent)
+    if (initEvent && initEvent !== onEvent) deliver(initEvent)
+    for (const listener of listeners.get(event.type) || []) deliver(listener)
   }
 
   // 记下不可用的原因并返回 false：更新框架出问题不应该拖垮应用启动。
@@ -91,7 +105,9 @@ function createSparkle(options = {}) {
           const loaded = load(file)
           if (shared && loaded === shared.native) {
             // 同一个桥文件、不同的 load：require 缓存返回的是同一份原生模块，共用已启动的更新器。
+            // 事件分发同样要登记：共用模块的实例不是只读的旁观者，也必须收到每条事件。
             native = shared.native
+            dispatchers.add(dispatch)
           } else if (
             typeof loaded?.init !== 'function' ||
             typeof loaded.checkForUpdates !== 'function' ||

@@ -38,9 +38,13 @@ export async function artifactListCommand(
   for (const file of files) {
     if (!statSync(join(built.outDir, file)).isFile()) throw new Error(`缺少构建产物：${file}`)
   }
-  // 工作区可能位于符号链接路径下（如 macOS 的 /var），按真实路径求相对路径。
+  // 工作区可能位于符号链接路径下（如 macOS 的 /var）：两边都按真实路径求相对路径。
+  // 只 realpath 根目录一侧时，产物一侧若带着符号链接写法（配置里的绝对路径、
+  // 逻辑形式的环境变量），相对路径会变成 ../../../var/... 这种指错方向的形式。
   const root = realpathSync(resolve(process.env.GITHUB_WORKSPACE || projectDir))
-  const output = `${files.map((file) => relative(root, join(built.outDir, file))).join('\n')}\n`
+  const output = `${files
+    .map((file) => relative(root, realpathSync(join(built.outDir, file))))
+    .join('\n')}\n`
   // 工作流里通过 GITHUB_OUTPUT 取值；本地运行时直接打印。
   if (process.env.GITHUB_OUTPUT) {
     appendFileSync(process.env.GITHUB_OUTPUT, `files<<ERK_ARTIFACTS\n${output}ERK_ARTIFACTS\n`)

@@ -23,8 +23,12 @@ export const VALUE_OPTIONS = [
   '--electron',
   '--bridge',
   '--config',
+  '-c',
   '--plan',
-  '--build-id'
+  '--build-id',
+  '--notes',
+  '--base',
+  '--releases'
 ]
 
 /** 命令是第一个既不是选项、也不是选项值的参数：全局选项可以写在命令前面。 */

@@ -12,7 +12,15 @@ export const CHECKSUMS_FILE = 'SHA256SUMS.txt'
 export const ARTIFACT_PLATFORM = { darwin: 'mac', win32: 'win', linux: 'linux' }
 
 export function readPackage(projectDir = process.cwd()) {
-  const pkg = JSON.parse(readFileSync(resolve(projectDir, 'package.json'), 'utf8'))
+  const file = resolve(projectDir, 'package.json')
+  let pkg
+  try {
+    pkg = JSON.parse(readFileSync(file, 'utf8'))
+  } catch (error) {
+    // 读不到文件时让 ENOENT 照常带上 code 抛出；解析坏了才换成带路径的业务错误。
+    if (!(error instanceof SyntaxError)) throw error
+    throw new Error(`package.json 不是有效的 JSON（${file}）：${error.message}`)
+  }
   if (typeof pkg.version !== 'string' || !STABLE_VERSION.test(pkg.version)) {
     throw new Error(`发布需要稳定版本号（例如 1.0.2），当前 package.json 为 ${pkg.version}`)
   }
@@ -31,6 +39,9 @@ export function loadBuiltPlan(plan, platform, arch) {
     manifest,
     plan: {
       ...plan,
+      // baseName 一并跟随清单：版本覆盖时产物名来自 manifest.baseName，计划对象里留下的
+      // 也必须是同一个值，否则 baseName 与 artifacts 各说各话。
+      baseName: manifest.baseName,
       version: manifest.version,
       artifacts: artifactNames(manifest.baseName, manifest.version)
     }
@@ -45,6 +56,13 @@ export function loadBuiltPlan(plan, platform, arch) {
  */
 export async function loadPlan(configPath, projectDir = process.cwd()) {
   const { config: kitConfig } = await loadKitConfig(projectDir)
+  // 只用 Sparkle 的项目有自己的发布流程：kit 只在 afterPack 里嵌入 Sparkle，
+  // 下面这些命令都假定附件发到 GitHub，对它没有意义。
+  if (kitConfig.sparkleOnly) {
+    throw new Error(
+      'sparkleOnly 模式下 kit 只负责在 afterPack 里嵌入 Sparkle，不提供 erk build 和发布命令。请直接运行 electron-builder，并在它的配置里设置 afterPack: electron-release-kit/after-pack'
+    )
+  }
   const pkg = readPackage(projectDir)
   const builder = await loadBuilderConfig(projectDir, configPath)
   return {
@@ -116,17 +134,31 @@ export function resolvePlan({
   pkg,
   kitConfig,
   projectDir = process.cwd(),
-  env = process.env
+  env = process.env,
+  sparkleOnly = false
 }) {
-  const baseName = resolveBaseName(kitConfig, pkg)
-  const repository = resolveRepository({ publish: builderConfig.publish, pkg, env })
+  // 只用 Sparkle（打包钩子的计划）：kit 不替这个项目发布附件，不拿包名去拼安装包文件名，
+  // 也不要求 publish 是 GitHub 或能确定仓库地址——只要更新源和下载基址都显式给出了。
+  const baseName = sparkleOnly
+    ? kitConfig.artifacts.baseName || pkg.name
+    : resolveBaseName(kitConfig, pkg)
+  const repository = resolveRepository({
+    publish: builderConfig.publish,
+    pkg,
+    env,
+    optional: sparkleOnly
+  })
   // electron-builder 的平台级 publish 会整体取代顶层配置：某个平台若指向别的仓库，
   // 那个平台的安装包就会去别处查更新。各平台解析出的仓库必须与这次发布的目标是同一个。
   for (const platform of ['mac', 'win', 'linux']) {
     const override = builderConfig[platform]?.publish
     if (override === undefined) continue
-    const resolved = resolveRepository({ publish: override, pkg, env })
-    if (resolved.owner !== repository.owner || resolved.repo !== repository.repo) {
+    const resolved = resolveRepository({ publish: override, pkg, env, optional: sparkleOnly })
+    if (
+      repository &&
+      resolved &&
+      (resolved.owner !== repository.owner || resolved.repo !== repository.repo)
+    ) {
       throw new Error(
         `${platform}.publish 指向 ${resolved.owner}/${resolved.repo}，与这次发布的 ${repository.owner}/${repository.repo} 不一致：该平台的安装包会去前者查更新。请改成同一个仓库，或去掉 ${platform}.publish`
       )

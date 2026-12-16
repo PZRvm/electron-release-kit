@@ -20,7 +20,7 @@
 electron-release-kit/
 ├── cli.mjs                  # erk / electron-release-kit 命令列入口
 ├── AGENTS.md                # 給自動化代理的說明：長期文件都在 docs/ 下，開工前先讀哪些
-├── docs/                    # 三語文件；分支與合併的工作流程在 docs/workflow/git-workflow.md
+├── docs/                    # 三語文件；docs/ 根目錄 = 簡中用戶文件 + 英文網站頁，docs/zh-CN/ = 簡中網站頁（scripts/site 產生）；分支與合併的工作流程在 docs/workflow/git-workflow.md
 ├── sdk/sparkle.json         # 釘死的 Sparkle SDK 與預設 Electron headers 版本及 SHA-256
 ├── native/sparkle/bridge.m  # macOS Objective-C 原生橋原始碼（Node-API v8）
 ├── src/
@@ -55,6 +55,7 @@ electron-release-kit/
 | `npm run format`         | 使用 Prettier 格式化全部檔案                                                                  |
 | `npm run format:check`   | 檢查程式碼與文件格式是否符合 `.prettierrc`                                                    |
 | `npm run lint:workflows` | 使用 `actionlint` 靜態檢查 `.github/workflows/*.yml`                                          |
+| `npm run build:site`     | 編輯 `scripts/site/topics.json` 後重新產生官網靜態頁（`docs/` 下的專題頁與 sitemap）          |
 
 測試依模組放在 `test/suites/`。例如，可以用 `node --test test/suites/build/builder-schema.test.mjs` 單獨驗證產生的建置設定。
 
@@ -76,6 +77,8 @@ node test/bench/speed.mjs 整條 7     # 只跑名稱裡含「整條」的階段
 ## CI 自測體系
 
 儲存庫的 [Kit self-test](../../.github/workflows/selftest.yml) 工作流程以 `dev`/`main` 為分界：發往 `dev` 的 PR 只跑單元測試和靜態檢查（約 1 分鐘）；完整流程（打包演練、安裝包冒煙、真實升級）只在推送到 `main`、目標為 `main` 的 PR（即 `dev`→`main` 發版 PR）或手動執行時觸發，無需預先設定 Secrets。只改文件、授權條款或 Prettier 設定時，即使在完整流程中也只跑單元測試和靜態檢查；按改動檔案判斷的邏輯在 [selftest-paths.yml](../../.github/workflows/selftest-paths.yml)。手動執行一律跑完整自測。
+
+發布工作流程在 GitHub Actions 上以英文顯示工作名稱、步驟名稱、版本檢查結果與已驗證的附件清單。
 
 ![Kit self-test CI 流水線實景](../assets/zh-TW/github-actions-pipeline.png)
 

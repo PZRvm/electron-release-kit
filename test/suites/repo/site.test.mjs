@@ -15,6 +15,14 @@ function readJsonLd(html, label) {
   return JSON.parse(match[1])
 }
 
+// 与 scripts/site/build.mjs 的 escape 同款：HTML 里的问题原文带实体转义。
+const escapeHtml = (s) =>
+  s
+    .replaceAll('&', '&amp;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;')
+    .replaceAll('"', '&quot;')
+
 test('官网两份站点地图与 robots.txt 覆盖所有语言和专题，网址无重复', () => {
   const expected = folders.map((folder) => homepage + folder).sort()
   assert.equal(new Set(expected).size, expected.length)
@@ -50,6 +58,11 @@ test('官网静态页面的包名、规范地址和结构化数据与 npm 元数
     if (homeFolders.includes(folder)) {
       const code = ld['@graph'].find((node) => node['@type'] === 'SoftwareSourceCode')
       assert.ok(code, folder + ' missing SoftwareSourceCode')
+      const hero = html.match(/<section class="hero">(.*?)<\/section>/)?.[1]
+      assert.ok(hero, folder + ' missing hero')
+      const heading = hero.match(/<h1>(.*?)<\/h1>/)?.[1]?.replace(/<[^>]+>/g, '')
+      assert.equal(heading, code.name, folder + ' product name')
+      assert.ok(hero.includes('href="electron-release/"'), folder + ' missing release guide')
       assert.equal(code.url, expectedUrl, folder + ' SoftwareSourceCode.url')
       assert.equal(code.softwareVersion, version, folder + ' SoftwareSourceCode.softwareVersion')
       assert.ok(code.dateModified, folder + ' SoftwareSourceCode.dateModified')
@@ -64,6 +77,28 @@ test('官网静态页面的包名、规范地址和结构化数据与 npm 元数
       assert.ok(faq.mainEntity.length >= 4, folder + ' FAQPage.mainEntity')
       const md = read('docs/' + folder + 'guide.md')
       assert.ok(md.includes('| ---'), folder + 'guide.md missing Markdown table')
+    }
+  }
+})
+
+// 01-B1：内容级断言。之前只查 URL 集合与结构标记，改了 topics.json 的正文却忘记重跑
+// 生成器时（sitemap 不变）全部测试仍然通过，旧内容会照常上线。每个专题页必须出现
+// topics.json 里对应语言的首个问题原文。
+test('每个专题页出现对应语言 topics.json 首个问题的原文', () => {
+  const langs = [
+    ['en', ''],
+    ['zh-CN', 'zh-CN/'],
+    ['zh-TW', 'zh-TW/']
+  ]
+  for (const topic of topics) {
+    for (const [lang, base] of langs) {
+      const question = topic[lang].questions[0].q
+      assert.ok(question, `${topic.slug} 的 ${lang} topics.json 没有问题条目`)
+      const html = read(`docs/${base}${topic.slug}/index.html`)
+      assert.ok(
+        html.includes(escapeHtml(question)),
+        `${base}${topic.slug}/index.html 缺少 ${lang} 的首个问题原文——topics.json 改动后忘了跑 npm run build:site？`
+      )
     }
   }
 })

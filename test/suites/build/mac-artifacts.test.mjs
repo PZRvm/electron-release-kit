@@ -294,6 +294,21 @@ mac(
   }
 )
 
+// 06-A1：两路都坏时把两条原因一起报出来，不能只见 ZIP 的错、把 DMG 损坏的真实原因吞掉。
+mac('erk mac-artifacts：两路同时失败时两条原因都出现', async (t) => {
+  if (!clangAvailable()) return skipWithoutClang(t)
+  const { app, log, run } = setup(t, { failVerify: true })
+  // 更新 ZIP 那一路也失败：输出目录里的应用被换掉。
+  write(join(app, 'Contents', 'MacOS', 'Demo App'), Buffer.alloc(8))
+  await assert.rejects(run(), (error) => {
+    assert.match(error.message, /更新 ZIP 里的主程序与输出目录里的应用不一致/)
+    assert.match(error.message, /DMG 镜像校验失败/, 'DMG 失败的原因不能被吞掉')
+    return true
+  })
+  // DMG 那一路已经收尾（verify 失败就停），没有还在后台的 hdiutil。
+  assert.deepEqual(hdiutilEvents(events(log)), ['verify-start', 'verify-fail'])
+})
+
 // 密钥不全或不配对时，以前要到签发 appcast 时才报错：归档核对、原生桥冒烟和 DMG 校验都白跑一遍。
 mac('erk mac-artifacts：密钥缺失或不配对时一开始就拒绝，不去做后面的校验', async (t) => {
   if (!clangAvailable()) return skipWithoutClang(t)

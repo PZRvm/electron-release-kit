@@ -1,6 +1,6 @@
 {
   "name": "electron-release-kit",
-  "version": "1.7.1",
+  "version": "1.7.2",
   "description": "Reusable release kit for electron-builder apps: Sparkle + EdDSA auto-update on macOS, NSIS + electron-updater on Windows, AppImage on Linux, and GitHub Actions multi-target packaging with atomic releases.",
   "license": "MIT",
   "author": "Zerui Pang",
@@ -79,7 +79,8 @@
     "test": "node test/run-tests.mjs",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "lint:workflows": "actionlint"
+    "lint:workflows": "actionlint",
+    "build:site": "node scripts/site/build.mjs"
   },
   "dependencies": {
     "js-yaml": "4.3.2"

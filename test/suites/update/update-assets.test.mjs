@@ -261,6 +261,20 @@ test('产物目录里出现意外文件时拒绝', async (t) => {
   await assert.rejects(prepare(fixture), /意外 artifact/)
 })
 
+// 03-B3：writeManifest 的临时文件在进程被杀时会残留在产物目录（.erk-manifest-*.tmp）。
+// 它不是产物，但也不该让之后每次 collect 都失败：意外 artifact 检查忽略它。
+test('清单原子写的临时文件残留时不算意外 artifact', async (t) => {
+  t.after(() => delete process.env.SPARKLE_PUBLIC_ED_KEY)
+  const fixture = buildFixture()
+  process.env.SPARKLE_PUBLIC_ED_KEY = fixture.keys.publicKey
+  write(
+    join(fixture.root, 'installer-win-x64', '.erk-manifest-win32-x64.1a2b3c4d5e6f.tmp'),
+    '{ 残留的半截 JSON'
+  )
+  const { assets } = await prepare(fixture)
+  assert.ok(assets.includes(X64_EXE))
+})
+
 test('汇总目录多出文件或与发布说明不一致时拒绝', async (t) => {
   t.after(() => delete process.env.SPARKLE_PUBLIC_ED_KEY)
   const fixture = buildFixture()

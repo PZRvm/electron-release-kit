@@ -75,7 +75,8 @@ export function defaultConfig() {
       loadSmoke: 'warn',
       allowInsecureFeed: false,
       signedFeed: false
-    }
+    },
+    sparkleOnly: false
   }
 }
 
@@ -188,7 +189,8 @@ function validate(config, projectDir) {
     throw new Error(`sparkle.deploymentTarget 应形如 13.0：${sparkle.deploymentTarget}`)
   }
   for (const [language, name] of Object.entries(sparkle.localizedDisplayNames)) {
-    if (!/^[A-Za-z]{2,3}([-_][A-Za-z0-9]+)*$/.test(language) || !/^[^"\r\n]+$/.test(name)) {
+    // 反斜杠与双引号同待遇：写 InfoPlist.strings 时不转义，带它们的名字会写出不可解析的 .strings。
+    if (!/^[A-Za-z]{2,3}([-_][A-Za-z0-9]+)*$/.test(language) || !/^[^"\\\r\n]+$/.test(name)) {
       throw new Error(`sparkle.localizedDisplayNames 配置无效：${language}`)
     }
   }
@@ -273,14 +275,27 @@ export function fill(template, values) {
 }
 
 /**
+ * 更新源（SPARKLE_FEED_URL）和下载基址（SPARKLE_DOWNLOAD_URL）都显式给出时，
+ * 应用不从 GitHub 取任何东西：更新清单和更新包都在项目自己的服务器上。
+ */
+export function hasCustomUpdateSource(env = process.env) {
+  return Boolean(env.SPARKLE_FEED_URL && env.SPARKLE_DOWNLOAD_URL)
+}
+
+/**
  * 确定发布到哪个 GitHub 仓库：electron-builder 配置的 publish 优先，其次 package.json 的 repository，
  * 最后回退到 GITHUB_REPOSITORY。
  *
  * electron-builder 会把解析后的第一个 publish provider 写进应用（Windows / Linux 的 app-update.yml），
  * 应用以后就去那里查更新。所以第一个 provider 必须就是这次发布要用的 GitHub 仓库，
  * 否则更新源与实际发布位置对不上；provider 配置里的 token / password 也会随之打进安装包，直接拒绝。
+ *
+ * optional 只给只用 Sparkle 的打包钩子用（见 release-kit.config 的 sparkleOnly）：kit 不替这个项目
+ * 发布，更新源和下载基址又都已显式给出，publish 就可以是任何 provider，也不需要仓库地址，
+ * 这时返回 null。其余命令仍要求仓库地址。
  */
-export function resolveRepository({ publish, pkg, env = process.env } = {}) {
+export function resolveRepository({ publish, pkg, env = process.env, optional = false } = {}) {
+  const selfHosted = optional && hasCustomUpdateSource(env)
   const fromPublish = () => {
     const list = Array.isArray(publish)
       ? publish
@@ -299,6 +314,7 @@ export function resolveRepository({ publish, pkg, env = process.env } = {}) {
     const provider = typeof first === 'string' ? first : first?.provider
     // "github" 不带 owner / repo 时，electron-builder 回退到 package.json 的 repository，与这里一致。
     if (provider !== 'github') {
+      if (selfHosted) return null
       throw new Error(
         `electron-builder 会把 publish 的第一个 provider（${provider ?? '未知'}）写进应用：kit 只支持它是以 GitHub 为目标的发布，否则应用读取的更新源与实际发布位置不一致。请把 github 放在 publish 的第一项，或去掉其它 provider`
       )
@@ -311,10 +327,12 @@ export function resolveRepository({ publish, pkg, env = process.env } = {}) {
   const fromPackage = () => {
     const repository = pkg?.repository
     const url = typeof repository === 'string' ? repository : repository?.url
+    // ssh 形式（git+ssh:// 与 ssh://）也按文本读出 owner/repo：发布走 gh 与令牌，不需要 ssh 密钥。
+    // 仍然只接受 github.com 的地址，别的 host 照旧不认。
     const match =
       typeof url === 'string' &&
       url.match(
-        /^(?:github:|git\+https:\/\/github\.com\/|https?:\/\/github\.com\/)([\w.-]+)\/([\w.-]+?)(?:\.git|\/)?$/
+        /^(?:github:|git\+https:\/\/github\.com\/|https?:\/\/github\.com\/|git\+ssh:\/\/git@github\.com\/|ssh:\/\/git@github\.com\/)([\w.-]+)\/([\w.-]+?)(?:\.git|\/)?$/
       )
     return match ? { owner: match[1], repo: match[2], source: 'package.json#repository' } : null
   }
@@ -328,6 +346,8 @@ export function resolveRepository({ publish, pkg, env = process.env } = {}) {
   }
   const repository = fromPublish() || fromPackage() || fromEnv()
   if (!repository) {
+    // 仓库地址只用来拼 GitHub 上的默认地址；更新源和下载基址都显式给出时用不到它。
+    if (selfHosted) return null
     throw new Error(
       '无法确定 GitHub 仓库：请在 electron-builder 配置里填写 publish.owner/repo，或 package.json 的 repository，或设置 GITHUB_REPOSITORY'
     )

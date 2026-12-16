@@ -26,7 +26,10 @@ export interface Sparkle {
   checkForUpdates(): boolean
   /** 更新器已就绪且可以发起新的检查，用于决定「检查更新」菜单是否置灰。 */
   canCheckForUpdates(): boolean
-  /** 订阅事件，返回取消订阅的函数。 */
+  /**
+   * 订阅事件，返回取消订阅的函数。
+   * 监听器抛出的异常会被打印（console.error），其余监听器照常执行，不会中断更新流程或应用。
+   */
   on<K extends SparkleEventType>(
     type: K,
     listener: (event: Extract<SparkleEvent, { type: K }>) => void
@@ -39,7 +42,10 @@ export interface Sparkle {
 }
 
 export interface SparkleOptions {
-  /** 每个更新事件都会调用；也可以之后用 sparkle.on 订阅。与 init 传入的回调互不替代，两个都会收到事件。 */
+  /**
+   * 每个更新事件都会调用；也可以之后用 sparkle.on 订阅。与 init 传入的回调互不替代，两个都会收到事件。
+   * 监听器抛出的异常会被打印（console.error），其余监听器照常执行，不会中断更新流程或应用。
+   */
   onEvent?: (event: SparkleEvent) => void
   /** 应用内桥文件的路径，默认 process.resourcesPath/sparkle/bridge.node。 */
   bridgePath?: () => string

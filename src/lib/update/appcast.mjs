@@ -49,6 +49,11 @@ function checkedNames(baseName, version, arch, buildVersion) {
  * buildVersion 是应用实际的 CFBundleVersion（带构建号时与发布版本不同）：Sparkle 按它比较新旧。
  * 不给出时与发布版本相同，渲染结果与不带构建号时逐字节一样。
  *
+ * releaseUrls / names 推导出的地址与文件名可以按条目覆盖（自托管发布用它把真实文件名写进 appcast）：
+ *   - releasesUrl：「完整更新说明」链接。缺省是 GitHub 的发布页；没有 repository 也没有它时不写这个元素。
+ *   - notesName / archiveName：发布说明与更新包的文件名。缺省是 kit 的约定命名。
+ * 附件地址始终是 <基址>/v<版本>/：downloadBase 给出时是它，否则由 repository 推出 GitHub Release。
+ *
  * sparkle.signedFeed 打开时还带三样（对照 Sparkle 2.10.1 的源码 common_cli/Signing.swift 与
  * Sparkle/SUAppcastItem.m）：
  *   - notesSignature / notesLength：发布说明的 EdDSA 签名与大小，写在 sparkle:releaseNotesLink 的
@@ -71,11 +76,23 @@ export function renderAppcast({
   notesSignature,
   notesLength,
   feedSignature,
-  carriedItem
+  carriedItem,
+  releasesUrl,
+  notesName,
+  archiveName
 }) {
   const names = checkedNames(baseName, version, arch, buildVersion)
-  const urls = releaseUrls(repository, { downloadBase })
-  const base = urls.download(version)
+  // 自托管发布没有 GitHub 仓库：附件地址用 downloadBase，「完整更新说明」只在显式给出时写。
+  const urls = repository ? releaseUrls(repository, { downloadBase }) : undefined
+  const base = downloadBase !== undefined ? `${downloadBase}/v${version}` : urls?.download(version)
+  if (base === undefined) {
+    throw new Error('appcast 缺少附件地址：需要 GitHub 仓库或下载基址（downloadBase）')
+  }
+  const releasesLink = releasesUrl ?? urls?.releases
+  const releasesLine =
+    releasesLink !== undefined
+      ? `      <sparkle:fullReleaseNotesLink>${xml(releasesLink)}</sparkle:fullReleaseNotesLink>\n`
+      : ''
   const notesAttributes =
     notesSignature !== undefined
       ? ` sparkle:edSignature="${notesSignature}" length="${notesLength}"`
@@ -94,9 +111,8 @@ ${carriedItem}`
       <sparkle:version>${xml(buildVersion ?? version)}</sparkle:version>
       <sparkle:shortVersionString>${xml(version)}</sparkle:shortVersionString>
       <sparkle:minimumSystemVersion>${xml(minimumSystemVersion)}</sparkle:minimumSystemVersion>
-      <sparkle:fullReleaseNotesLink>${xml(urls.releases)}</sparkle:fullReleaseNotesLink>
-      <sparkle:releaseNotesLink${notesAttributes}>${xml(`${base}/${names.notes}`)}</sparkle:releaseNotesLink>
-      <enclosure url="${xml(`${base}/${names.mac(arch).zip}`)}" length="${length}" type="application/octet-stream" sparkle:edSignature="${signature}" />
+${releasesLine}      <sparkle:releaseNotesLink${notesAttributes}>${xml(`${base}/${notesName ?? names.notes}`)}</sparkle:releaseNotesLink>
+      <enclosure url="${xml(`${base}/${archiveName ?? names.mac(arch).zip}`)}" length="${length}" type="application/octet-stream" sparkle:edSignature="${signature}" />
     </item>${carried}
   </channel>
 </rss>
@@ -112,7 +128,8 @@ ${carriedItem}`
  * appcast 必须与之一致的内容（renderAppcast 与 validateAppcast 的输入）。
  * identity 给出这次发布是谁（baseName、productName、version、repository）：收尾步骤用刚写出的构建清单，
  * 汇总用当前的发布计划；manifest 是该架构的构建清单，可以只带核对用到的几项（minimumSystemVersion、
- * builtAt、buildVersion）。附件地址不在这里：始终由 repository 推出的 GitHub Release 地址，不取自清单。
+ * builtAt、buildVersion）。附件地址不在这里：由 repository 推出 GitHub Release 地址，
+ * 本地联调或自托管时以 downloadBase 为准，不取自清单。
  */
 export function appcastExpectation(identity, arch, manifest = {}) {
   return {
@@ -147,9 +164,13 @@ process.exit(verify(null, readFileSync(file), key, Buffer.from(signature, 'base6
 
 /** 验更新 ZIP 的 EdDSA 签名；返回 false 或抛错都算验签失败。 */
 export function verifyArchiveSignature(file, signature, key) {
+  // 公钥在大小分支之前求值一次、两个分支共用：缺钥或非法是配置错误，两个分支都抛同一条
+  // 「缺少有效的 SPARKLE_PUBLIC_ED_KEY」。此前大文件分支的求值落在 try 里，抛错被吞成 false，
+  // 调用方把「少配了公钥」误报成「归档大小或签名不符」。
+  const archiveKey = publicKey(key)
   const size = statSync(file).size
   if (size <= VERIFY_INLINE_LIMIT) {
-    return verify(null, readFileSync(file), publicKey(key), Buffer.from(signature, 'base64'))
+    return verify(null, readFileSync(file), archiveKey, Buffer.from(signature, 'base64'))
   }
   try {
     execFileSync(
@@ -159,7 +180,7 @@ export function verifyArchiveSignature(file, signature, key) {
         VERIFY_CHILD_SCRIPT,
         file,
         signature,
-        publicKey(key).export({ type: 'spki', format: 'der' }).toString('base64')
+        archiveKey.export({ type: 'spki', format: 'der' }).toString('base64')
       ],
       { stdio: ['ignore', 'ignore', 'pipe'], env: envWithoutPrivateKey() }
     )
@@ -209,6 +230,12 @@ export function validateAppcastText(text, expected, { key } = {}) {
   const notesAttributes = content.match(
     /<sparkle:releaseNotesLink sparkle:edSignature="([A-Za-z0-9+/]{86}==)" length="([1-9]\d*)">/
   )
+  // 渲染规则与校验规则对称：发布说明的签名属性只在 signedFeed 打开时出现（renderAppcast 只在
+  // 那时渲染它们）。关闭时文本带着属性就不是 kit 的规范格式——放行会让被改过的属性原样流进
+  // 下一次发布的 appcast。
+  if (notesAttributes && !signedFeed) {
+    throw new Error(`appcast 格式、版本或 URL 不符：${file}`)
+  }
   const notesSignature = notesAttributes?.[1]
   const notesLength = notesAttributes?.[2]
   // 先做签名块的校验（与 Sparkle 应用端一致）：内容长度必须等于块里声明的 length，签名必须
@@ -379,6 +406,12 @@ export function parseAppcast(text, arch) {
   const inputs = items.map((item) => itemInputOf(item, arch))
   const productName = /<channel>\n {4}<title>([^<]*)<\/title>\n {4}<item>/.exec(text)?.[1]
   if (inputs.some((input) => !input) || productName === undefined) throw notCanonical()
+  // 与 validateAppcastText 对称：signedFeed 未打开（文本没有签名块）时，规范格式里没有
+  // 发布说明的签名属性，条目解析同样不收。
+  const signedFeedText = text.includes('<!-- sparkle-signatures:')
+  if (!signedFeedText && inputs.some((input) => input.notesSignature !== undefined)) {
+    throw notCanonical()
+  }
   for (let index = 1; index < inputs.length; index++) {
     if (compareVersions(inputs[index - 1].version, inputs[index].version) <= 0) throw notCanonical()
   }
@@ -576,7 +609,10 @@ export function generateAppcast(
       privateKey
     )
     const signedText = readFileSync(appcastPath, 'utf8')
-    const feedSignature = signedText.match(/edSignature: ([A-Za-z0-9+/]{86}==)/)?.[1]
+    // 签名从末尾的签名块里取（validateAppcastText 用的同一个解析器）：productName 来自消费方
+    // 配置且未经格式校验，含形如 `edSignature: <86位Base64>==` 的巧合文本时，全文首个匹配会
+    // 取到假签名，签发以误导性的「SDK 嵌入格式变了」失败。
+    const feedSignature = parseFeedSignatureBlock(signedText)?.signature
     if (
       !feedSignature ||
       signedText !==

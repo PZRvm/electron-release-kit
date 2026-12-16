@@ -1,4 +1,4 @@
-import { readdirSync, rmSync } from 'node:fs'
+import { rmSync } from 'node:fs'
 import { join } from 'node:path'
 import { validateSigningKeys } from '../macos/keys.mjs'
 import { loadBridgeSmoke, runAsNodeEnabled } from '../macos/native-bridge.mjs'
@@ -53,11 +53,16 @@ export function takePrivateKey(env = process.env) {
   return privateKey
 }
 
-/** electron-builder 的通用 mac 更新清单与 blockmap 不发布，Sparkle 只读 appcast。收尾时删掉。 */
-export function deleteMacGenericFiles(outDir) {
+/**
+ * electron-builder 的通用 mac 更新清单与 blockmap 不发布，Sparkle 只读 appcast。收尾时删掉。
+ * blockmap 按计划里的 mac 产物名精确推导：包名自带 -mac- 时（如 my-mac-tool），
+ * 按 -mac- 子串匹配会把其它平台的 blockmap 也误删。
+ */
+export function deleteMacGenericFiles(outDir, built, arch) {
   rmSync(join(outDir, 'latest-mac.yml'), { force: true })
-  for (const file of readdirSync(outDir)) {
-    if (file.endsWith('.blockmap') && file.includes('-mac-')) rmSync(join(outDir, file))
+  const mac = built.artifacts.mac(arch)
+  for (const file of [`${mac.zip}.blockmap`, `${mac.dmg}.blockmap`]) {
+    rmSync(join(outDir, file), { force: true })
   }
 }
 
@@ -110,10 +115,16 @@ export async function macArtifactsCommand(
       customBridge: kitConfig.sparkle.bridge
     })
     generateAppcast(built.outDir, target, { privateKey })
-    deleteMacGenericFiles(built.outDir)
+    deleteMacGenericFiles(built.outDir, built, arch)
   } catch (error) {
-    // ZIP 这一路失败：等 DMG 那一路收尾（子进程要结束、挂上的卷要卸载），再报这一路的错。
-    await dmgCheck.catch(() => {})
+    // ZIP 这一路失败：等 DMG 那一路收尾（子进程要结束、挂上的卷要卸载），再报错。
+    // 两路都坏时把两条原因一起报出来，不把 DMG 损坏的真实原因吞掉。
+    const [dmgOutcome] = await Promise.allSettled([dmgCheck])
+    if (dmgOutcome.status === 'rejected') {
+      const reason = dmgOutcome.reason
+      const detail = reason instanceof Error ? reason.message : String(reason)
+      throw new Error(`${error.message}\n另外，DMG 那一路也失败了：${detail}`)
+    }
     throw error
   }
   await dmgCheck

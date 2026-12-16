@@ -157,7 +157,7 @@ svg {
 svg use {
   stroke: var(--accent);
   stroke-dasharray: 22 410;
-  animation: flow 3s linear 1;
+  animation: flow 3s linear infinite;
 }
 circle {
   fill: var(--accent);

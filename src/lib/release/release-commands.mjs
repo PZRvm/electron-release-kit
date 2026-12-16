@@ -265,7 +265,7 @@ export async function collectCommand(input, output, { planFile, api = createApi(
   if (process.env.GITHUB_STEP_SUMMARY) {
     appendFileSync(
       process.env.GITHUB_STEP_SUMMARY,
-      `### 更新附件校验通过\n\n${assets.map((file) => `- \`${file}\``).join('\n')}\n`
+      `### Verified release assets\n\n${assets.map((file) => `- \`${file}\``).join('\n')}\n`
     )
   }
 }
@@ -317,6 +317,9 @@ export async function checksumsCommand(
   const output = resolve(directory)
   const planPath = planFile && resolve(planFile)
   const hasPlan = planPath && existsSync(planPath)
+  // 显式给出 --plan 而文件不存在、又没有产物目录可走全量校验：多半是路径拼错了。
+  // 直接报 readReleasePlan 那条「找不到发布计划」，而不是把新计划悄悄写到拼错的路径上。
+  if (planPath && !hasPlan && !artifactsDir) readReleasePlan(planPath)
   // collect 已经核对渠道清单与签名。仅给出已有计划时，演练与正式发布一样只认计划和附件。
   const context = artifactsDir || !hasPlan ? await preparePublish(output, artifactsDir, api) : null
   let planned = null

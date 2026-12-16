@@ -69,7 +69,8 @@
     "loadSmoke": "warn",
     "allowInsecureFeed": false,
     "signedFeed": false
-  }
+  },
+  "sparkleOnly": false
 }
 ```
 
@@ -152,7 +153,7 @@ collect 保留原有清单和默认日志，另生成 release-notes-v1.2.3.zh-CN
 
 | 字段                                      | 默认值  | 说明                                                                                                                                                                                                                                                                                                                  |
 | ----------------------------------------- | ------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `hooks.afterPack`                         | `""`    | 仅在直接运行 `electron-builder` 时用于串接项目原有的 `afterPack` 钩子；使用 `erk build` 时自动串接，无需填写                                                                                                                                                                                                          |
+| `hooks.afterPack`                         | `""`    | 仅在直接运行 `electron-builder` 时用于串接项目原有的 `afterPack` 钩子；使用 `erk build` 时自动串接，无需填写。与 electron-builder 原有的钩子同时配置时，本项先执行                                                                                                                                                    |
 | `release.bodyFooter`                      | `""`    | 自定义 GitHub Release 正文页脚，支持 `<version>`、`<commit>`、`<repository>` 占位符                                                                                                                                                                                                                                   |
 | `release.allowRaisedMinimumSystemVersion` | `false` | 确认提高 macOS 的最低系统版本。比上一版高时被拒绝；放行后 kit 把上一版 appcast 里的全部条目带进这次发布，旧系统上的客户端挑到的就是它装得上的那一条（Sparkle 在兼容条目里挑最高的），不会被推一个装不上的版本；之后再提高也照样成立。与 `sparkle.signedFeed` 不能同时使用（插入条目需要重签更新源，汇总步骤没有私钥） |
 | `release.allowDroppedTargets`             | `false` | 确认停发某个架构。上一版发布过、这次不再发布的目标会被拒绝；放行后 kit 把上一版该架构的更新源（macOS 的 appcast 与更新 ZIP）或安装包与清单条目（Windows / Linux）按摘要核对后原样带进这次 Release，老客户端照旧读到自己的更新源，不会再拿到 404；停发之后的每一次发布都会继续带着，这个开关要保持打开                 |
@@ -170,6 +171,12 @@ collect 保留原有清单和默认日志，另生成 release-notes-v1.2.3.zh-CN
 | `loadSmoke`             | `"warn"` | 打包后用成品 `.app` 加载 `bridge.node` 的冒烟策略：`warn` \| `required` \| `off`                                                                                                                                                                                                      |
 | `allowInsecureFeed`     | `false`  | 允许构建期通过 `SPARKLE_FEED_URL` 指定非 HTTPS（如 `http://127.0.0.1`）更新源，仅用于[本地联调更新](./faq.md#本地联调更新完整指南)                                                                                                                                                    |
 | `signedFeed`            | `false`  | 让 kit 签发 appcast 与发布说明，并把 `SURequireSignedFeed` 与 `SUVerifyUpdateBeforeExtraction` 写进应用（Sparkle 要求成对启用，缺了后者更新器起不来）：应用只认有 kit 签名的更新源，被篡改的更新源会被拒绝。默认关闭；需要 macOS 收尾步骤能取到 Sparkle 私钥（`SPARKLE_PRIVATE_KEY`） |
+
+### `sparkleOnly` · 只借用 Sparkle 能力
+
+| 字段          | 默认值  | 说明                                                                                                                                                                                  |
+| ------------- | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `sparkleOnly` | `false` | 项目已经有自己的发布流程和更新服务器时打开。kit 只做一件事：在 afterPack 里把 Sparkle 嵌进 macOS 应用；其他平台上什么都不做，也不写发布说明和构建清单。见「常见场景配置配方」第 11 条 |
 
 ---
 
@@ -323,6 +330,42 @@ buildNumber: '7' # CFBundleVersion 是「版本号.构建号」：1.2.3.7
 - **格式受控**：构建版本只能由以点分隔的非负整数组成，每个分量不带前导零、不超过 `9223372036854775807`（Sparkle 用 64 位整数逐段比较）。例如 `7`、`1.2.3.7`、`20261207`；`1.2.3-rc.7`、`01` 这类值在 `erk build` 打包之前就被拒绝，写在命令行上的（如 `-c.buildNumber=…`）在 afterPack 钩子里、编译原生桥之前拒绝。Apple 对 `CFBundleVersion` 的约定是一至三个以点分隔的整数；`buildNumber` 的写法是四个分量（electron-builder 的默认行为，kit 的真实升级测试覆盖的就是它），要严格符合约定就用 `buildVersion` 或 `mac.bundleVersion`。
 - **kit 怎么用它**：构建清单里分开记录发布版本（`version`）与应用实际的 `CFBundleVersion`（`buildVersion`）。appcast 的 `sparkle:version` 用后者，`sparkle:shortVersionString` 与标题用前者；归档校验核对更新 ZIP 里的应用确实写着清单记的构建版本；发布计划（`erk collect --plan`）在 `buildVersions` 里按架构记下它，发布时再与附件里的 appcast 核对一次。
 - **不许回退**：`erk collect` 把这次的构建版本与上一个公开版本 appcast 里的 `sparkle:version` 逐个架构比较，不高于上一版就拒绝，**没有放行开关**——Sparkle 只在它更大时才提示更新，回退的版本对上一版的用户等于不存在。常见原因：纯计数的 `buildVersion` 比上一版小或相等（例如配置写过一次忘了改）、构建机的计数被重置、上一版带构建号而这一版去掉了。接在版本号后面的写法（`buildNumber`）不会出现这个问题。
+
+### 11. 项目已有发布流程和更新服务器：只借用 Sparkle
+
+有的项目不走 kit 的发布流程：CI 自己打包、自己发布，更新包放在自己的服务器上（对象存储、CDN 或自建站点），只是想借 kit 的 Sparkle 解决 macOS 不买 Apple 证书也能应用内更新的问题。这时不用改 `publish`，也不用补发布说明文件：
+
+1. 在 `electron-builder` 配置里设置 `afterPack: electron-release-kit/after-pack`（与配方 3 相同）。
+2. 在 `release-kit.config.json` 里打开 `sparkleOnly`，原来串接的钩子照旧写在 `hooks.afterPack`：
+
+   ```json
+   {
+     "sparkleOnly": true,
+     "hooks": { "afterPack": "./scripts/my-after-pack.cjs" }
+   }
+   ```
+
+3. 打包时给出公钥和两个地址：`SPARKLE_PUBLIC_ED_KEY`、`SPARKLE_FEED_URL`（应用读取的更新清单，可用 `<arch>` 占位符）和 `SPARKLE_DOWNLOAD_URL`（更新包所在目录的根地址）。
+
+打开之后：
+
+- **其他平台什么都不做**：Windows、Linux 的输出目录里不会多出 kit 的文件，只执行你自己串接的钩子。
+- **macOS 只嵌入 Sparkle**：不写发布说明，也不写构建清单，输出目录里只有 electron-builder 自己的产物。
+- **不要求 GitHub**：只要更新源和下载基址都给出了，`publish` 可以是任何 provider，也不需要仓库地址；能从 `GITHUB_REPOSITORY` 或 `package.json` 得到仓库时照常带上。两个地址缺一个时，kit 仍按原来的规则要求 GitHub。
+- **包名不再受限于文件名**：带作用域的包名（如 `@scope/desktop`）不需要再设 `artifacts.baseName`。
+- **打包之后用 `erk appcast` 收尾**：签名与生成 appcast 不用自己写脚本调底层函数，一条命令完成「校验更新包与发布说明 → 签名 → 生成 appcast → 自校验」：
+
+  ```bash
+  SPARKLE_PRIVATE_KEY="$SPARKLE_PRIVATE_KEY" \
+  npx erk appcast dist/MyApp-1.2.3-mac-arm64.zip \
+    --notes changelogs/release-notes-1.2.3.md \
+    --base "$SPARKLE_DOWNLOAD_URL" \
+    --releases "https://example.com/releases" # 可选：「完整更新说明」链接
+  ```
+
+  appcast 里的附件地址用更新包与发布说明的真实文件名（`<基址>/v<版本>/<文件名>`）：产物叫什么名字都行，不用在服务器上另放一份改名的文件；`--notes` 必须给一个本版的 Markdown 说明文件。上传顺序由命令最后列出：先把更新包和发布说明传到 `<基址>/v<版本>/`，最后用新的 `appcast-<arch>.xml` 替换更新源根目录里的旧文件——切换时机仍由你的流程保证。`erk appcast` 不要求 `sparkleOnly`，验证清单见 [API 与命令行](./api.md#erk-appcast)。
+
+- **`erk build` 和发布命令不可用**：`erk build`、`erk mac-artifacts`、`erk artifact-list`、`erk collect`、`erk checksums`、`erk publish` 都假定附件发到 GitHub，这个模式下会直接说明原因；`erk keys generate` 与 `erk appcast` 照常可用。
 
 ---
 

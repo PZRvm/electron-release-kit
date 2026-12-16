@@ -12,6 +12,7 @@ import {
   collectCommand,
   publishCommand
 } from '../../../src/lib/release/release-commands.mjs'
+import { versionCommand } from '../../../src/lib/release/version-gate.mjs'
 import { prepareUpdateAssets } from '../../../src/lib/update/update-assets.mjs'
 import { renderAppcast } from '../../../src/lib/update/appcast.mjs'
 import { resolveTargets } from '../../../src/lib/config/config.mjs'
@@ -70,6 +71,25 @@ async function releaseProject(
   })
   return { dir, assets, artifacts: fixture.root, commit, keys: fixture.keys }
 }
+
+test('Actions 摘要用英文列出版本、提交与已校验的附件', async (t) => {
+  const { dir, artifacts, assets, commit } = await releaseProject(t, MAC_ONLY, { collect: false })
+  const summary = join(dir, 'summary.md')
+  const saved = process.env.GITHUB_STEP_SUMMARY
+  process.env.GITHUB_STEP_SUMMARY = summary
+  t.after(() => {
+    if (saved === undefined) delete process.env.GITHUB_STEP_SUMMARY
+    else process.env.GITHUB_STEP_SUMMARY = saved
+  })
+  await versionCommand({ dryRun: true })
+  await collectCommand(artifacts, assets, { api: fakeApi() })
+  const text = readFileSync(summary, 'utf8')
+  assert.ok(
+    text.startsWith(`Dry run for v1.2.3 from commit ${commit}.\n### Verified release assets\n`)
+  )
+  assert.match(text, /appcast-arm64\.xml/)
+  assert.match(text, /appcast-x64\.xml/)
+})
 
 // 不真的调用 GitHub：默认没有上一个 Release。releases 是 Release 列表，appcasts 是按附件 id 给出的内容。
 function fakeApi({ releases = [], appcasts = {} } = {}) {
@@ -509,6 +529,29 @@ test('演练模式回读 erk collect 写好的计划并核对附件；没有计�
     }),
     /找不到发布计划.*--plan/
   )
+})
+
+// 07-B4：--plan 显式给出、文件不存在、又没有产物目录可走全量校验时，此前会静默
+// 走全量流程并把新计划写到拼错的路径上。应当直接报「找不到发布计划」；
+// 给了产物目录的演练补写行为保持不变。
+test('checksums 显式给了 --plan 但文件不存在且没有产物目录时，报「找不到发布计划」不补写', async (t) => {
+  const { dir, assets, artifacts } = await releaseProject(t, WIN_ONLY)
+  const typo = join(dir, 'typo-plan.json')
+  await assert.rejects(
+    checksumsCommand(assets, undefined, { planFile: typo, api: fakeApi() }),
+    /找不到发布计划/
+  )
+  // 拼错的路径上没有静默生成新计划。
+  assert.equal(existsSync(typo), false)
+  // 给了产物目录的演练补写行为不变：计划在这里写出，之后 publish --plan 就能用。
+  const proper = join(dir, 'dist', 'release-plan.json')
+  await checksumsCommand(assets, artifacts, { planFile: proper, api: fakeApi() })
+  assert.ok(existsSync(proper))
+  await publishCommand(assets, undefined, {
+    planFile: proper,
+    publish: fakePublish([]),
+    api: fakeApi()
+  })
 })
 
 test('停发上一版发布过的架构时 collect 拒绝，并且不在输出目录留下半成品', async (t) => {

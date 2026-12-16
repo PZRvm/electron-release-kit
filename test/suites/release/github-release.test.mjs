@@ -43,6 +43,32 @@ test('分页列表接口按 tag_name 查找，草稿与 404 都能正确处理',
   )
 })
 
+// 07-B2：翻完 10 页上限还没命中时，此前静默返回 null——超大仓库里门禁会把已发布
+// 误判成补发。与 compatibility 的同类遍历对齐：返回值行为不变，但要警告一句。
+test('getReleaseByTag 翻到页数上限仍未命中时警告，列表在一页内结束时保持安静', () => {
+  const pages = Array.from({ length: 10 }, (_, page) =>
+    Array.from({ length: 100 }, (_, index) => ({ tag_name: `v0.${page}.${index}` }))
+  )
+  const api = { get: (path) => pages[Number(path.match(/[?&]page=(\d+)/)[1]) - 1] }
+  const quiet = console.warn
+  const warned = []
+  console.warn = (message) => warned.push(message)
+  try {
+    assert.equal(getReleaseByTag(api, 'repos/octo/app', 'v9.9.9'), null)
+    assert.equal(warned.length, 1, '翻满 10 页仍未命中应当警告')
+    assert.match(warned[0], /v9\.9\.9/)
+    // 列表没翻满就结束（空页或不满一页）不算截断，不该告警。
+    assert.equal(getReleaseByTag({ get: () => [] }, 'repos/octo/app', 'v9.9.9'), null)
+    assert.equal(
+      getReleaseByTag({ get: () => [{ tag_name: 'v0.0.1' }] }, 'repos/octo/app', 'v9'),
+      null
+    )
+    assert.equal(warned.length, 1)
+  } finally {
+    console.warn = quiet
+  }
+})
+
 test('collectAssets 生成 SHA256SUMS.txt 并把它自己也计入清单', async () => {
   const dir = tempDir('erk-release-')
   randomFile(join(dir, 'a.zip'), 100)
@@ -88,6 +114,33 @@ test('Release 正文由发布说明加默认页脚组成，页脚可自定义', 
   assert.match(body, /安装包：macOS Apple Silicon（arm64）、Windows x64。/)
   const custom = renderReleaseBody({ ...base, footer: '<version> / <commit> / <repository>' })
   assert.match(custom, /1\.2\.3 \/ abcdef1234567890 \/ octo\/app/)
+})
+
+// 07-B5：125,000 字符上限此前只查多语言分支，单语言正文超限会让 gh release create
+// 以 422 失败（非瞬态，不重试）。上限检查挪到单/多语言共用的出口。
+test('单语言发布正文超过 125000 字符时同样拒绝，多语言走同一条上限', () => {
+  const input = {
+    productName: 'Demo App',
+    version: '1.2.3',
+    repository: { owner: 'octo', repo: 'app' },
+    commit: COMMIT,
+    platforms: ['Windows x64']
+  }
+  assert.throws(
+    () => renderReleaseBody({ ...input, notes: 'x'.repeat(125001) }),
+    (error) => error instanceof Error && /发布正文过长/.test(error.message),
+    '单语言超长应当报错'
+  )
+  // 多语言分支报同一条错误（不再是只提“多语言”的措辞）。
+  assert.throws(
+    () =>
+      renderReleaseBody({
+        ...input,
+        notes: 'x'.repeat(125000),
+        translations: [{ locale: 'en', label: 'English', path: 'docs/en/release-notes.md' }]
+      }),
+    /发布正文过长/
+  )
 })
 
 // ---------------------------------------------------------------------------
@@ -472,6 +525,31 @@ test('建标签的请求超时但其实已经建成时，先看一眼远端再�
   } finally {
     console.log = quiet
   }
+})
+
+// 07-B1：POST refs 成功后紧接的 ref 回读若返回 null（GitHub 写后读短暂不一致），
+// 此前会裸抛 TypeError: Cannot read properties of null (reading 'object')，丢失全部上下文。
+test('建标签成功后回读 ref 为 null 时，报带标签名的可读错误而不是裸 TypeError', async () => {
+  // POST refs 成功，但这次回读仍然查不到标签。
+  const api = {
+    get(path) {
+      if (path.includes('/git/ref/tags/')) return null
+      if (path.endsWith('/releases/latest')) return null
+      if (path.includes('/releases?')) return []
+      throw new Error(`未预料的请求：${path}`)
+    },
+    asset: () => null,
+    removeAsset: () => ''
+  }
+  const run = async () => ''
+  await assert.rejects(
+    publishRelease({ ...assets(1), ...release, api, run }),
+    (error) =>
+      error instanceof Error &&
+      !(error instanceof TypeError) &&
+      /v1\.4\.0/.test(error.message) &&
+      /读取/.test(error.message)
+  )
 })
 
 test('makeLatestFor：没有 Release 或远端不更高时占据 Latest', () => {

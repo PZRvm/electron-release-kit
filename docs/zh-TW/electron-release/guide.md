@@ -45,11 +45,16 @@ npx erk prepare-release --print
 
 當目前版本號已經發布時不會觸發。版本門禁在 npm ci 之前檢查 git diff，若僅異動 Markdown、docs/**、.github/** 或 LICENSE，會自動跳過建置並直接通過。
 
+## Electron Release Kit 發布的是 Electron 本身嗎？
+
+它發布的是你的應用程式。以範例應用程式 v1.0.1 為例，這次只發布 macOS 版，共有 8 個檔案。兩種架構各有一個首次安裝用的 DMG、一個更新用的 ZIP 和一個 Sparkle 更新來源，另有共用的版本說明 release-notes-v1.0.1.md 和驗證清單 SHA256SUMS.txt。
+
 - [專案文件](https://github.com/PZRvm/electron-release-kit/blob/main/docs/zh-TW/how-it-works.md)
 - [快速接入](https://pzrvm.github.io/electron-release-kit/zh-TW/#start)
 - [範例應用程式版本 v1.0.0](https://github.com/PZRvm/electron-release-kit-demo/releases/tag/v1.0.0)
 - [範例應用程式版本 v1.0.1](https://github.com/PZRvm/electron-release-kit-demo/releases/tag/v1.0.1)
 - [發布紀錄](https://github.com/PZRvm/electron-release-kit-demo/actions/runs/48626829485)
+- [v1.0.1 · release.yml](https://github.com/PZRvm/electron-release-kit-demo/blob/v1.0.1/.github/workflows/release.yml)
 
 ## 相關指南
 

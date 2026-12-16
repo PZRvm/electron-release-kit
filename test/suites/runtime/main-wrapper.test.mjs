@@ -265,23 +265,69 @@ test('同一桥文件、不同 load 函数：require 缓存返回同一份模块
     initCalls += 1
     originalInit(callback, options)
   }
+  const firstEvents = []
   const first = createSparkle({
     platform: 'darwin',
     bridgePath: () => '/app/Resources/sparkle/bridge.node',
-    load: () => nativeModule
+    load: () => nativeModule,
+    onEvent: (event) => firstEvents.push(event.type)
   })
   assert.equal(first.init(), true)
+  const secondEvents = []
   const second = createSparkle({
     platform: 'darwin',
     bridgePath: () => '/app/Resources/sparkle/bridge.node',
-    load: () => nativeModule
+    load: () => nativeModule,
+    onEvent: (event) => secondEvents.push(event.type)
   })
   assert.equal(second.init(), true)
   assert.equal(second.available, true)
   assert.equal(second.reason, '')
   // 模块的 init 只被调用一次：第二个实例没有重复启动更新器。
   assert.equal(initCalls, 1)
+  // 共用模块的第二个实例不是聋的：事件要分发给所有实例（04-B1）。
+  state.emit('{"type":"found","version":"1.2.0"}')
+  assert.deepEqual(firstEvents, ['found'])
+  assert.deepEqual(secondEvents, ['found'])
   assert.deepEqual(errors, [])
+})
+
+test('一个监听器抛异常时其余监听器照常收到事件，异常被打印不冒泡（04-B3）', (t) => {
+  const original = console.error
+  const errors = []
+  console.error = (...args) => errors.push(args.join(' '))
+  t.after(() => {
+    console.error = original
+  })
+  const state = {}
+  const received = []
+  const sparkle = createSparkle({
+    platform: 'darwin',
+    bridgePath: () => '/app/Resources/sparkle/bridge.node',
+    load: () => fakeNative(state),
+    onEvent: (event) => {
+      received.push(`onEvent:${event.type}`)
+      if (event.type === 'found') throw new Error('boom')
+    }
+  })
+  assert.equal(sparkle.init(), true)
+  const unsubscribe = sparkle.on('found', (event) => received.push(`on:${event.type}`))
+  sparkle.on('not-found', () => received.push('on:not-found'))
+  // 不向外抛：异常在分发处被隔离，不会冒泡回原生层把主进程打进 uncaughtException。
+  state.emit('{"type":"found","version":"1.2.0"}')
+  assert.deepEqual(received, ['onEvent:found', 'on:found'])
+  assert.ok(
+    errors.some((line) => line.includes('boom')),
+    errors.join('\n')
+  )
+  // 后续事件的监听器照常执行。
+  state.emit('{"type":"not-found"}')
+  assert.deepEqual(received, ['onEvent:found', 'on:found', 'onEvent:not-found', 'on:not-found'])
+  unsubscribe()
+  state.emit('{"type":"found","version":"2.0.0"}')
+  assert.deepEqual(received[received.length - 1], 'onEvent:found')
+  // 撤掉本实例的分发：dispatchers 是模块级单例，带着会抛异常的监听器离场会污染后面的用例。
+  sparkle.dispose()
 })
 
 test('init 的同步调用栈里发来的事件不丢', () => {

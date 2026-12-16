@@ -5,6 +5,7 @@ import { checkCompatibility } from '../../../src/lib/release/compatibility.mjs'
 import { makeLatestFor } from '../../../src/lib/release/github-release.mjs'
 import { workflowCheckCommand } from '../../../src/lib/cli/workflow-check.mjs'
 import { kitVersion } from '../../../src/lib/shared/kit.mjs'
+import { compareVersions } from '../../../src/lib/shared/versions.mjs'
 
 // 2^53 + 1 是 Number 存不下的第一个整数：它与 2^53 在按浮点数比较时是相等的。
 const HUGE = '9007199254740993'
@@ -146,4 +147,26 @@ test('很大的版本号：比当前高的上一版不会被当成“没有上�
   })
   assert.equal(result.previous, `${FLOOR}.0.0`)
   assert.deepEqual(result.raised, [{ target: 'mac-arm64', from: '13.0', to: '14.0' }])
+})
+
+// 03-B1：上一版 appcast 抓出的 minimumSystemVersion、Info.plist 里的 LSMinimumSystemVersion
+// 都是不受控来源。它们不是版本号时报带原值的业务错误，而不是裸 SyntaxError。
+test('非版本字符串传进 compareVersions 时报带原值的业务错误，不再裸抛 SyntaxError', () => {
+  for (const bad of ['macOS 10.13', 'v1.2.0', '1.2.3-beta', '']) {
+    assert.throws(
+      () => compareVersions(bad, '1.2.3'),
+      (error) => {
+        assert.ok(error instanceof Error, bad)
+        assert.doesNotMatch(error.message, /SyntaxError|BigInt/, bad)
+        assert.ok(error.message.includes(`"${bad}"`), `报错要带上原值 ${bad}：${error.message}`)
+        return true
+      },
+      bad
+    )
+  }
+  // 合法输入照常：两段、三段、超大的分量与越短补 0。
+  assert.equal(compareVersions('10.13', '13.0'), -1)
+  assert.equal(compareVersions('1.2', '1.2.0'), 0)
+  assert.equal(compareVersions('13', '13.0.0'), 0)
+  assert.equal(compareVersions(`${HUGE}.0.0`, `${FLOOR}.0.0`), 1)
 })

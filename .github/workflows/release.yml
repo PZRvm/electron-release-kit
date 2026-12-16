@@ -112,7 +112,7 @@ concurrency:
 
 jobs:
   prepare:
-    name: 版本门禁
+    name: Check version
     # 发布只认本仓库的已合并 PR；演练模式跳过来源判断。
     # 被调用方自己也要判断“已合并”：不能只靠 erk init 生成的入口文件——直接调用这个工作流、
     # 又监听普通 PR 事件的仓库，没合并的代码会一路走到签名与发布。
@@ -254,7 +254,7 @@ jobs:
           NODE
 
   build:
-    name: 构建 ${{ matrix.platform }}-${{ matrix.arch }}
+    name: Build ${{ matrix.platform }}-${{ matrix.arch }}
     needs: prepare
     if: needs.prepare.outputs.publish == 'true' && needs.prepare.outputs.non-mac != 'none'
     strategy:
@@ -276,7 +276,7 @@ jobs:
           # 由版本门禁决定：补发时是标签所在的提交，否则是合并提交（演练时是最新提交）。
           ref: ${{ needs.prepare.outputs.ref }}
           persist-credentials: false
-      - name: 查找应用与工作区的依赖锁文件
+      - name: Find app and workspace lockfiles
         id: locks
         working-directory: ${{ inputs.working-directory }}
         env:
@@ -326,7 +326,7 @@ jobs:
       # 脚本体与 .github/scripts/electron-cache-dirs.mjs 逐字一致（test/suites/repo/invariants-workflow.test.mjs 守护）：
       # 这一步在 npm ci 之前运行，消费方仓库的磁盘上只有 node_modules 里已发布的 kit（包里没有 .github/），
       # 引用不到本仓库的共享脚本，只能内联一份；selftest-cache 复合动作则直接调用共享脚本。
-      - name: 设置演练的工具下载缓存目录
+      - name: Set up download caches for the dry run
         if: inputs.dry-run
         id: download-cache
         run: |
@@ -354,7 +354,7 @@ jobs:
             ].join('\n') + '\n'
           )
           NODE
-      - name: 缓存 Electron 与打包工具下载
+      - name: Cache Electron and packaging tools
         if: inputs.dry-run
         uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5
         with:
@@ -368,7 +368,7 @@ jobs:
         working-directory: ${{ inputs.working-directory }}
       # 缓存路径与 selftest-cache 复合动作的 SDK 缓存块保持一致（test/suites/repo/invariants-workflow.test.mjs 守护）；
       # key 不能照搬动作里的 hashFiles：这里读的是消费方 node_modules 里已安装 kit 的 sdk/sparkle.json。
-      - name: 缓存 Sparkle 和 Electron headers 的官方压缩包
+      - name: Cache Sparkle and Electron headers
         if: inputs.dry-run && runner.os == 'macOS' && matrix.platform == 'mac'
         uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5
         with:
@@ -382,7 +382,7 @@ jobs:
       # 所以工作流还要声明它用到的 CLI 能力（ERK_WORKFLOW_REQUIRES：名字@最低版本），由 CLI 判断认不认识。
       # 能力检查是后来才加的：更早的 CLI 不认识这个变量，不报错，也不确认。所以这里不把“没有报错”当成“配套”，
       # 而是要求 CLI 打印确认行；没有确认行就说明它太旧，在打包前停下。
-      - name: 校验 kit 与工作流版本一致
+      - name: Check kit and workflow compatibility
         run: |
           output=$(node node_modules/electron-release-kit/cli.mjs workflow-check 2>&1) || { printf '%s\n' "$output"; exit 1; }
           printf '%s\n' "$output"
@@ -398,24 +398,24 @@ jobs:
           ERK_WORKFLOW_MAJOR: ${{ needs.prepare.outputs.kit_major }}
           # 这份工作流用到的 CLI 能力，以及各自从哪个版本开始有。
           ERK_WORKFLOW_REQUIRES: release-plan@1.4.0,resume-release@1.4.0
-      - name: 检查
+      - name: Run checks
         if: inputs.lint-command != ''
         run: ${{ inputs.lint-command }}
         working-directory: ${{ inputs.working-directory }}
-      - name: 生产构建
+      - name: Build the app
         run: ${{ inputs.build-command }}
         working-directory: ${{ inputs.working-directory }}
       # 打包只需要公钥（写进应用）。给更新包签名的私钥要到收尾步骤才用到，不交给打包过程：
       # electron-builder、项目配置、afterPack 等钩子及其子进程都拿不到它。
       # 可选的代码签名证书只注入对应平台：留空时 macOS 做 ad-hoc 签名。
-      - name: 生成安装包（macOS）
+      - name: Package for macOS
         if: runner.os == 'macOS'
         run: node node_modules/electron-release-kit/cli.mjs build --${{ matrix.platform }} --${{ matrix.arch }} --publish never
         working-directory: ${{ inputs.working-directory }}
         env:
           CSC_LINK: ${{ secrets.macos-certificate }}
           CSC_KEY_PASSWORD: ${{ secrets.macos-certificate-password }}
-      - name: 生成安装包（Windows / Linux）
+      - name: Package for Windows or Linux
         if: runner.os != 'macOS'
         run: node node_modules/electron-release-kit/cli.mjs build --${{ matrix.platform }} --${{ matrix.arch }} --publish never
         working-directory: ${{ inputs.working-directory }}
@@ -424,7 +424,7 @@ jobs:
           WIN_CSC_KEY_PASSWORD: ${{ secrets.windows-certificate-password }}
       # 核对更新包、验签、加载冒烟、用官方 sign_update 生成 appcast、校验 DMG。
       # 私钥只出现在这一步：收尾命令把它从环境里取走后经标准输入交给签名工具，不再传给任何子进程。
-      - name: 校验 macOS 产物并生成 appcast
+      - name: Verify macOS packages and generate the appcast
         if: runner.os == 'macOS'
         run: node node_modules/electron-release-kit/cli.mjs mac-artifacts ${{ matrix.arch }}
         working-directory: ${{ inputs.working-directory }}
@@ -446,7 +446,7 @@ jobs:
 
   # 复用构建步骤。Windows / Linux 冒烟可以在 Mac 仍在打包时启动。
   build-mac:
-    name: 构建 ${{ matrix.platform }}-${{ matrix.arch }}
+    name: Build ${{ matrix.platform }}-${{ matrix.arch }}
     needs: prepare
     if: needs.prepare.outputs.publish == 'true' && needs.prepare.outputs.mac != 'none'
     strategy:
@@ -460,7 +460,7 @@ jobs:
   # 可选：把安装包下载到对应架构的机器上执行调用方给的命令，例如静默安装并启动一次。
   # 只依赖 Windows / Linux 构建；正式发布要等它通过。
   smoke:
-    name: 安装包冒烟（${{ matrix.platform }}-${{ matrix.arch }}）
+    name: Smoke test (${{ matrix.platform }}-${{ matrix.arch }})
     needs: [prepare, build]
     if: inputs.smoke-command != '' && needs.prepare.outputs.publish == 'true' && needs.prepare.outputs.smoke != 'none'
     strategy:
@@ -497,7 +497,7 @@ jobs:
             exit 1
           fi
           echo "path=${installer[0]}" >> "${GITHUB_OUTPUT}"
-      - name: 安装包冒烟
+      - name: Smoke test the installer
         working-directory: ${{ inputs.working-directory }}
         env:
           ERK_INSTALLER_PATH: ${{ steps.installer.outputs.path }}
@@ -507,7 +507,7 @@ jobs:
 
   # 合并并校验更新附件，并写出发布计划。只需要读权限：安装依赖、运行项目代码都在这个任务里。
   collect:
-    name: 合并并校验更新附件
+    name: Verify release assets
     needs: [prepare, build, build-mac]
     if: >-
       !cancelled() && needs.prepare.outputs.publish == 'true' &&
@@ -536,7 +536,7 @@ jobs:
           merge-multiple: false
       # download-artifact 按（带前缀的）产物名建目录；collect 只认 installer-<平台>-<架构> 的约定目录名，
       # 所以把前缀剥掉。默认前缀为空时目录名本来就符合约定，这一步整段跳过。
-      - name: 剥掉产物目录名里的前缀
+      - name: Remove artifact directory prefixes
         if: inputs.artifact-name-prefix != ''
         env:
           ERK_ARTIFACT_PREFIX: ${{ inputs.artifact-name-prefix }}
@@ -551,13 +551,13 @@ jobs:
         working-directory: ${{ inputs.working-directory }}
       # 汇总、校验、与上一个公开版本比较，再把“发布什么、发到哪里”写成发布计划。
       # 兼容性检查要读上一个版本的 Release：令牌只有读权限。
-      - name: 合并并校验更新附件
+      - name: Verify release assets
         run: node node_modules/electron-release-kit/cli.mjs collect "$ERK_OUTPUT_DIRECTORY/update-artifacts" "$ERK_OUTPUT_DIRECTORY/release-assets" --plan "$ERK_OUTPUT_DIRECTORY/release-plan.json"
         working-directory: ${{ inputs.working-directory }}
         env:
           GH_TOKEN: ${{ github.token }}
       # 演练模式：只生成校验和，并回读发布计划、核对附件——发布任务要做的核对在这里先走一遍。
-      - name: 演练模式：只生成校验和，不创建标签和 Release
+      - name: Generate checksums without publishing
         if: ${{ inputs.dry-run }}
         run: |
           cli=node_modules/electron-release-kit/cli.mjs
@@ -591,7 +591,7 @@ jobs:
   # 正式发布。这是唯一持有写权限的任务：它不检出消费方的仓库、不安装消费方的依赖，
   # 只运行与工作流同一个提交的 kit，按发布计划发布核对过的附件——有写权限的环境里不运行项目代码。
   publish:
-    name: 发布 GitHub Release
+    name: Publish release
     needs: [prepare, collect, smoke]
     # 冒烟失败时不发布；没有配置冒烟时冒烟任务被跳过，不影响发布。
     if: >-
@@ -599,7 +599,9 @@ jobs:
       needs.collect.result == 'success' &&
       (inputs.smoke-command == '' || needs.prepare.outputs.smoke == 'none' || needs.smoke.result == 'success')
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    # 单次上传超时 10 分钟 × 重试 3 次 ≈ 最长 30 分钟：任务时限要容得下整条重试链，
+    # 否则第一次上传耗尽时限后重试形同虚设，操作者看到的只是平台超时。
+    timeout-minutes: 40
     permissions:
       contents: write
     env:
@@ -619,7 +621,7 @@ jobs:
           name: ${{ inputs.artifact-name-prefix }}release-assets
           path: ${{ inputs.working-directory }}/${{ inputs.output-directory }}
       # 令牌只交给发布这一步，并且只在这里创建标签与 Release。
-      - name: 发布
+      - name: Publish
         run: node "$GITHUB_WORKSPACE/.release-kit-src/cli.mjs" publish "$ERK_OUTPUT_DIRECTORY/release-assets" --plan "$ERK_OUTPUT_DIRECTORY/release-plan.json"
         working-directory: ${{ inputs.working-directory }}
         env:

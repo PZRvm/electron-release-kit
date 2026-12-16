@@ -471,12 +471,14 @@ test('私钥只出现在 macOS 收尾这一步；可选的代码签名证书只�
   assert.deepEqual(stepsUsing('SPARKLE_PRIVATE_KEY'), ['build', 'build-mac'])
   assert.strictEqual(jobs.build.steps, jobs['build-mac'].steps)
   const build = jobs.build.steps
-  const package_ = build.filter((step) => step.name?.startsWith('生成安装包'))
+  const package_ = build.filter((step) => step.name?.startsWith('Package for'))
   assert.equal(package_.length, 2)
   for (const step of package_) {
     assert.equal(JSON.stringify(step.env).includes('SPARKLE_PRIVATE_KEY'), false)
   }
-  const finalize = build.find((step) => step.name === '校验 macOS 产物并生成 appcast')
+  const finalize = build.find(
+    (step) => step.name === 'Verify macOS packages and generate the appcast'
+  )
   assert.equal(finalize.if, "runner.os == 'macOS'")
   assert.equal(finalize.env.SPARKLE_PRIVATE_KEY, '\${{ secrets.SPARKLE_PRIVATE_KEY }}')
   // 证书都是可选的，并且只交给对应平台。
@@ -507,7 +509,9 @@ test('直接调用可复用工作流时，没合并的 PR 进不了正式发布�
   assert.match(guard, /^inputs\.dry-run \|\|/)
   assert.match(guard, /github\.event\.pull_request\.merged == true/)
   assert.match(guard, /github\.event\.pull_request\.head\.repo\.full_name == github\.repository/)
-  const check = parsed.jobs.build.steps.find((step) => step.name === '校验 kit 与工作流版本一致')
+  const check = parsed.jobs.build.steps.find(
+    (step) => step.name === 'Check kit and workflow compatibility'
+  )
   // 工作流用到的每一项 CLI 能力都登记在这份 CLI 里：名字写错的话，配套的 CLI 也会被当成太旧。
   const required = check.env.ERK_WORKFLOW_REQUIRES.split(',')
   assert.deepEqual(required, ['release-plan@1.4.0', 'resume-release@1.4.0'])
@@ -525,7 +529,7 @@ test(
   () => {
     const step = yaml
       .load(readFileSync(join('.github', 'workflows', 'release.yml'), 'utf8'))
-      .jobs.build.steps.find((step) => step.name === '校验 kit 与工作流版本一致')
+      .jobs.build.steps.find((step) => step.name === 'Check kit and workflow compatibility')
     const run = (cli) => {
       const project = tempDir('erk-workflow-check-')
       const kit = join(project, 'node_modules', 'electron-release-kit')
@@ -584,7 +588,7 @@ test('带写权限的发布任务不检出消费方的仓库、不运行项目�
   const tokenSteps = publish.steps.filter((step) => JSON.stringify(step).includes('github.token'))
   assert.deepEqual(
     tokenSteps.map((step) => step.name),
-    ['发布']
+    ['Publish']
   )
   assert.match(
     tokenSteps[0].run,
@@ -595,7 +599,7 @@ test('带写权限的发布任务不检出消费方的仓库、不运行项目�
   const collectToken = collect.steps.filter((step) => JSON.stringify(step).includes('github.token'))
   assert.deepEqual(
     collectToken.map((step) => step.name),
-    ['合并并校验更新附件', '演练模式：只生成校验和，不创建标签和 Release']
+    ['Verify release assets', 'Generate checksums without publishing']
   )
   // 任何 shell 命令都不直接拼接目录类输入（引号、命令替换会被 shell 执行）。
   for (const [name, job] of Object.entries(parsed.jobs)) {
@@ -609,7 +613,7 @@ test('带写权限的发布任务不检出消费方的仓库、不运行项目�
   assert.equal(collect.env.ERK_OUTPUT_DIRECTORY, '\${{ inputs.output-directory }}')
   assert.equal(publish.env.ERK_OUTPUT_DIRECTORY, '\${{ inputs.output-directory }}')
   assert.match(
-    collect.steps.find((step) => step.name === '合并并校验更新附件').run,
+    collect.steps.find((step) => step.name === 'Verify release assets').run,
     /collect "\$ERK_OUTPUT_DIRECTORY\/update-artifacts" "\$ERK_OUTPUT_DIRECTORY\/release-assets" --plan "\$ERK_OUTPUT_DIRECTORY\/release-plan\.json"/
   )
   // 正式发布在整个仓库内串行。
@@ -652,7 +656,7 @@ test('可复用工作流的阶段依赖：冒烟只等构建，汇总与冒烟�
   assert.match(jobs.smoke.if, /needs\.prepare\.outputs\.smoke != 'none'/)
   assert.equal(jobs.smoke.strategy['fail-fast'], false)
   // 冒烟命令通过环境变量拿到安装包路径和期望的进程架构，输入不直接拼进 shell 之外的求值位置。
-  const smokeStep = jobs.smoke.steps.find((step) => step.name === '安装包冒烟')
+  const smokeStep = jobs.smoke.steps.find((step) => step.name === 'Smoke test the installer')
   assert.equal(smokeStep.run, '${{ inputs.smoke-command }}')
   assert.equal(smokeStep.env.ERK_INSTALLER_PATH, '${{ steps.installer.outputs.path }}')
   assert.equal(smokeStep.env.ERK_EXPECT_ARCH, '${{ matrix.arch }}')
@@ -665,7 +669,7 @@ test('可复用工作流的阶段依赖：冒烟只等构建，汇总与冒烟�
     /inputs\.smoke-command == '' \|\| needs\.prepare\.outputs\.smoke == 'none' \|\| needs\.smoke\.result == 'success'/
   )
   // 演练不创建任何东西：发布任务不会运行，汇总任务只生成校验和。
-  const checksums = jobs.collect.steps.find((step) => step.name?.startsWith('演练模式'))
+  const checksums = jobs.collect.steps.find((step) => step.name?.startsWith('Generate checksums'))
   assert.equal(checksums.if, '${{ inputs.dry-run }}')
   assert.equal(checksums.env.ERK_WORKFLOW_REQUIRES, 'plan-only-checksums@1.6.1')
   assert.match(checksums.run, /checksums "\$assets" --plan "\$plan"/)

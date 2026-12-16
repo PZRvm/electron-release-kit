@@ -214,7 +214,14 @@ export async function versionCommand({ dryRun = false, api, repository } = {}) {
     )
   }
   console.log(result.reason)
-  if (process.env.GITHUB_STEP_SUMMARY)
-    appendFileSync(process.env.GITHUB_STEP_SUMMARY, `${result.reason}\n`)
+  if (process.env.GITHUB_STEP_SUMMARY) {
+    const tag = `v${result.version}`
+    const summary = !result.publish
+      ? `${tag} is already published. No build or release is needed.`
+      : result.ref
+        ? `Resume ${tag} from commit ${result.ref}.`
+        : `${dryRun ? 'Dry run for' : 'Release'} ${tag} from commit ${git(['rev-parse', 'HEAD'])}.`
+    appendFileSync(process.env.GITHUB_STEP_SUMMARY, `${summary}\n`)
+  }
   return result
 }

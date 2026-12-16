@@ -21,6 +21,8 @@ const VALID = {
   productName: 'Demo App',
   commit: 'a'.repeat(40),
   body: '说明',
+  targets: ['win-x64'],
+  compatibility: null,
   files: [{ name: 'release-notes-v1.2.3.md', size: 10, sha256: 'b'.repeat(64) }]
 }
 
@@ -57,6 +59,23 @@ test('发布计划的格式版本与字段逐项校验', () => {
       /附件记录无效/
     ],
     ['没有附件', { files: [] }, /没有附件/]
+  ]) {
+    const patched = { ...VALID, ...change }
+    assert.throws(() => parseReleasePlan(JSON.stringify(patched)), message, name)
+  }
+})
+
+// 07-A1：targets 与 compatibility 此前完全不校验，损坏或手工编辑的计划会在
+// assertPlannedBody 处以裸 TypeError 炸开，或渲染出 undefined 的平台标签。
+test('发布计划里的 targets 与 compatibility 必须合法', () => {
+  assert.deepEqual(parseReleasePlan(JSON.stringify(VALID)).targets, ['win-x64'])
+  assert.equal(parseReleasePlan(JSON.stringify(VALID)).compatibility, null)
+  for (const [name, change, message] of [
+    ['targets 缺省', { targets: undefined }, /发布目标/],
+    ['targets 是字符串', { targets: 'win-x64' }, /发布目标/],
+    ['targets 是空数组', { targets: [] }, /发布目标/],
+    ['targets 含未知目标 id', { targets: ['win-x64', 'dos-x64'] }, /发布目标/],
+    ['compatibility 是数字', { compatibility: 42 }, /兼容性结论/]
   ]) {
     const patched = { ...VALID, ...change }
     assert.throws(() => parseReleasePlan(JSON.stringify(patched)), message, name)

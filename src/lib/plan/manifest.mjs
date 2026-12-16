@@ -38,5 +38,11 @@ export function readManifest(outDir, platform, arch) {
       `缺少构建清单 ${file}：请通过 erk build 打包，或在 electron-builder 配置里设置 afterPack: electron-release-kit/after-pack`
     )
   }
-  return JSON.parse(readFileSync(file, 'utf8'))
+  const text = readFileSync(file, 'utf8')
+  try {
+    return JSON.parse(text)
+  } catch (error) {
+    // 只换掉解析错误：文件读不到时让上面的调用方看到原始的 IO 错误。
+    throw new Error(`构建清单 ${file} 不是有效的 JSON：${error.message}`)
+  }
 }
