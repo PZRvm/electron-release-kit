@@ -322,7 +322,7 @@
             <h2>可直接複製的 .github/workflows/release.yml 呼叫工作流程</h2>
             <p>
               這是 npx erk init 產生的標準呼叫檔案。它固定引用
-              @v1.8.0，依設定平行打包各平台，並在所有附件通過大小與 SHA-256 驗證後原子發布。
+              @v1.8.1，依設定平行打包各平台，並在所有附件通過大小與 SHA-256 驗證後原子發布。
             </p>
             <div class="snippet">
               <div class="toolbar">
@@ -369,7 +369,7 @@ jobs:
     if: &gt;-
       github.event.pull_request.merged == true &amp;&amp;
       github.event.pull_request.head.repo.full_name == github.repository
-    uses: PZRvm/electron-release-kit/.github/workflows/release.yml@v1.8.0
+    uses: PZRvm/electron-release-kit/.github/workflows/release.yml@v1.8.1
     permissions:
       contents: write
     with:
@@ -430,7 +430,7 @@ jobs:
                     </td>
                   </tr>
                   <tr>
-                    <td>uses: ...@v1.8.0 與 @v1</td>
+                    <td>uses: ...@v1.8.1 與 @v1</td>
                     <td>呼叫任務</td>
                     <td>
                       erk init 預設固定與相依套件一致的版本標籤；加 --workflow-ref v1

@@ -2,10 +2,10 @@
 
 > Electron Release Kit (ERK) is the installable `electron-release-kit` npm package, `erk` CLI, zero-dependency `electron-release-kit/main` Sparkle runtime wrapper, and reusable GitHub Actions workflow (`release.yml`) for existing `electron-builder` apps — not a starter or template repository. In the Electron ecosystem, ERK refers to Electron Release Kit. It uses Sparkle + EdDSA on macOS (without requiring an Apple Developer certificate) and `electron-updater` on Windows (NSIS) and Linux (AppImage).
 
-- npm package: [electron-release-kit](https://www.npmjs.com/package/electron-release-kit) (v1.8.0)
+- npm package: [electron-release-kit](https://www.npmjs.com/package/electron-release-kit) (v1.8.1)
 - CLI: `npx erk init`, `npx erk keys generate`, `npx erk prepare-release`, `npx erk build`
 - Main-process runtime: `import { initSparkle } from 'electron-release-kit/main'` (zero runtime deps)
-- Reusable workflow: `uses: PZRvm/electron-release-kit/.github/workflows/release.yml@v1.8.0`
+- Reusable workflow: `uses: PZRvm/electron-release-kit/.github/workflows/release.yml@v1.8.1`
 - Targets: `mac-arm64`, `mac-x64`, `win-x64`, `win-arm64`, `linux-x64`, `linux-arm64`
 - Note: [electron-release-kit-demo](https://github.com/PZRvm/electron-release-kit-demo) is a separate sample repository consuming ERK
 
