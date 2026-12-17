@@ -277,6 +277,62 @@ jobs:
           SPARKLE_PRIVATE_KEY: ${{ needs.keys.outputs.private }}
         run: bash "$GITHUB_WORKSPACE/test/fixtures/upgrade-macos.sh" test
 
+  # 只借用 Sparkle 的路径：项目不走 kit 的发布流程，electron-builder 直接挂 afterPack 钩子（sparkleOnly），
+  # 打包后用 erk appcast 签名并生成更新源。演练在本地 HTTP 服务上做，验证的是这条路径本身，
+  # 与更新包最终放在哪家对象存储无关。触发条件与 upgrade-macos 相同：只在全流程 gate 走。
+  # 两个架构各跑一遍：arm64 在 Apple 芯片 runner 上，x64 在 Intel runner 上（macos-15-intel，
+  # GitHub 提供的最后一个 Intel 镜像）。升级演练要真实启动应用，所以 x64 不能在 arm64 机器上交叉跑。
+  upgrade-macos-sparkle-only:
+    name: macOS ${{ matrix.arch }} 真实升级（只用 Sparkle + erk appcast，1.0.0 → 1.0.1）
+    needs: [paths, keys]
+    if: needs.paths.outputs.full == 'true'
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-15
+            arch: arm64
+          - os: macos-15-intel
+            arch: x64
+    env:
+      CSC_FOR_PULL_REQUEST: 'true'
+      ELECTRON_BUILDER_COMPRESSION_LEVEL: '1'
+      ERK_TARGET_ARCH: ${{ matrix.arch }}
+      SPARKLE_PUBLIC_ED_KEY: ${{ needs.keys.outputs.public }}
+      SPARKLE_FEED_URL: 'http://127.0.0.1:8787/appcast-<arch>.xml'
+      SPARKLE_DOWNLOAD_URL: 'http://127.0.0.1:8787'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            examples/plain/package-lock.json
+      - uses: ./.github/actions/selftest-cache
+        with:
+          sdk: 'true'
+      - name: 安装依赖
+        run: |
+          npm ci --no-audit --no-fund
+          npm ci --prefix examples/plain --no-audit --no-fund
+      - name: 构建旧版 1.0.0（sparkleOnly）
+        working-directory: examples/plain
+        run: bash "$GITHUB_WORKSPACE/test/fixtures/upgrade-macos-sparkle-only.sh" build-old
+      - name: 构建新版 1.0.1（sparkleOnly）
+        working-directory: examples/plain
+        run: bash "$GITHUB_WORKSPACE/test/fixtures/upgrade-macos-sparkle-only.sh" build-new
+      - name: erk appcast 签名、起服务并演练升级（私钥只在这一步）
+        working-directory: examples/plain
+        env:
+          SPARKLE_PRIVATE_KEY: ${{ needs.keys.outputs.private }}
+        run: bash "$GITHUB_WORKSPACE/test/fixtures/upgrade-macos-sparkle-only.sh" test
+
   # 两个架构的新旧包并行构建。每个升级任务下载自己的旧包和共同的两个新版包。
   upgrade-windows-build:
     name: Windows ${{ matrix.arch }} 升级测试安装包（${{ matrix.version }}）
