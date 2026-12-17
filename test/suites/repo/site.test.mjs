@@ -1,13 +1,16 @@
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { test } from 'node:test'
 
 const read = (path) => readFileSync(path, 'utf8')
 const { homepage, name, version } = JSON.parse(read('package.json'))
 const topics = JSON.parse(read('scripts/site/topics.json'))
 const homeFolders = ['', 'zh-CN/', 'zh-TW/']
+const quickstartFolders = homeFolders.map((base) => base + 'quickstart/')
+const docSlugs = ['docs', 'faq', 'configuration', 'how-it-works', 'api']
+const docFolders = homeFolders.flatMap((base) => docSlugs.map((slug) => base + slug + '/'))
 const topicFolders = homeFolders.flatMap((base) => topics.map(({ slug }) => base + slug + '/'))
-const folders = [...homeFolders, ...topicFolders]
+const folders = [...homeFolders, ...quickstartFolders, ...docFolders, ...topicFolders]
 
 function readJsonLd(html, label) {
   const match = html.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/)
@@ -15,15 +18,7 @@ function readJsonLd(html, label) {
   return JSON.parse(match[1])
 }
 
-// 与 scripts/site/build.mjs 的 escape 同款：HTML 里的问题原文带实体转义。
-const escapeHtml = (s) =>
-  s
-    .replaceAll('&', '&amp;')
-    .replaceAll('<', '&lt;')
-    .replaceAll('>', '&gt;')
-    .replaceAll('"', '&quot;')
-
-test('官网两份站点地图与 robots.txt 覆盖所有语言和专题，网址无重复', () => {
+test('官网两份站点地图与 robots.txt 覆盖所有语言、文档和专题，网址无重复', () => {
   const expected = folders.map((folder) => homepage + folder).sort()
   assert.equal(new Set(expected).size, expected.length)
   const xml = [...read('docs/sitemap.xml').matchAll(/<loc>(.*?)<\/loc>/g)].map((match) => match[1])
@@ -38,6 +33,7 @@ test('官网两份站点地图与 robots.txt 覆盖所有语言和专题，网�
 test('官网静态页面的包名、规范地址和结构化数据与 npm 元数据一致', () => {
   for (const folder of folders) {
     const rawHtml = read('docs/' + folder + 'index.html')
+    assert.ok(!rawHtml.includes('noindex'), folder + ' must not contain noindex')
     const html = rawHtml.replace(/\s+/g, ' ')
     const title = html.match(/<title>(.*?)<\/title>/s)?.[1]?.trim()
     assert.ok(title?.includes(name), folder + 'index.html')
@@ -52,10 +48,10 @@ test('官网静态页面的包名、规范地址和结构化数据与 npm 元数
 
     const ld = readJsonLd(rawHtml, folder)
     assert.ok(Array.isArray(ld['@graph']), folder + ' JSON-LD missing @graph')
-    const faq = ld['@graph'].find((node) => node['@type'] === 'FAQPage')
-    assert.ok(faq, folder + ' missing FAQPage')
 
     if (homeFolders.includes(folder)) {
+      const faq = ld['@graph'].find((node) => node['@type'] === 'FAQPage')
+      assert.ok(faq, folder + ' missing FAQPage')
       const code = ld['@graph'].find((node) => node['@type'] === 'SoftwareSourceCode')
       assert.ok(code, folder + ' missing SoftwareSourceCode')
       const hero = html.match(/<section class="hero">(.*?)<\/section>/)?.[1]
@@ -67,6 +63,30 @@ test('官网静态页面的包名、规范地址和结构化数据与 npm 元数
       assert.equal(code.softwareVersion, version, folder + ' SoftwareSourceCode.softwareVersion')
       assert.ok(code.dateModified, folder + ' SoftwareSourceCode.dateModified')
       assert.ok(faq.mainEntity.length >= 3, folder + ' FAQPage.mainEntity')
+    } else if (quickstartFolders.includes(folder)) {
+      assert.ok(title.length <= 75, `${folder} title too long (${title.length}): ${title}`)
+      const article = ld['@graph'].find((node) => node['@type'] === 'TechArticle')
+      assert.ok(article, folder + ' missing TechArticle')
+      assert.equal(article.url, expectedUrl, folder + ' TechArticle.url')
+      assert.ok(article.dateModified, folder + ' TechArticle.dateModified')
+      const howTo = ld['@graph'].find((node) => node['@type'] === 'HowTo')
+      assert.ok(howTo, folder + ' missing HowTo')
+      assert.equal(howTo.step?.length, 5, folder + ' HowTo should have 5 steps')
+      const breadcrumb = ld['@graph'].find((node) => node['@type'] === 'BreadcrumbList')
+      assert.ok(breadcrumb, folder + ' missing BreadcrumbList')
+    } else if (docFolders.includes(folder)) {
+      assert.ok(title.length <= 75, `${folder} title too long (${title.length}): ${title}`)
+      const article = ld['@graph'].find((node) => node['@type'] === 'TechArticle')
+      assert.ok(article, folder + ' missing TechArticle')
+      assert.equal(article.url, expectedUrl, folder + ' TechArticle.url')
+      assert.ok(article.dateModified, folder + ' TechArticle.dateModified')
+      const breadcrumb = ld['@graph'].find((node) => node['@type'] === 'BreadcrumbList')
+      assert.ok(breadcrumb, folder + ' missing BreadcrumbList')
+      if (folder.endsWith('faq/')) {
+        const faq = ld['@graph'].find((node) => node['@type'] === 'FAQPage')
+        assert.ok(faq, folder + ' missing FAQPage')
+        assert.ok(faq.mainEntity.length >= 10, folder + ' FAQPage.mainEntity')
+      }
     } else {
       assert.ok(title.length <= 75, `${folder} title too long (${title.length}): ${title}`)
       assert.ok(html.includes('<table>'), folder + ' missing comparison table')
@@ -74,12 +94,121 @@ test('官网静态页面的包名、规范地址和结构化数据与 npm 元数
       assert.ok(article, folder + ' missing TechArticle')
       assert.equal(article.url, expectedUrl, folder + ' TechArticle.url')
       assert.ok(article.dateModified, folder + ' TechArticle.dateModified')
+      const faq = ld['@graph'].find((node) => node['@type'] === 'FAQPage')
+      assert.ok(faq, folder + ' missing FAQPage')
       assert.ok(faq.mainEntity.length >= 4, folder + ' FAQPage.mainEntity')
+      const breadcrumb = ld['@graph'].find((node) => node['@type'] === 'BreadcrumbList')
+      assert.ok(breadcrumb, folder + ' missing BreadcrumbList')
       const md = read('docs/' + folder + 'guide.md')
       assert.ok(md.includes('| ---'), folder + 'guide.md missing Markdown table')
     }
   }
 })
+
+test('官网 FAQ 与文档链接指向站内独立网页而非 GitHub Markdown，且站内锚点与图片有效', () => {
+  for (const base of homeFolders) {
+    const homeHtml = read('docs/' + base + 'index.html')
+    assert.ok(
+      !homeHtml.includes('github.com/PZRvm/electron-release-kit/blob/main/docs/'),
+      base + ' must link to intra-site pages instead of GitHub docs'
+    )
+    const headerNav = homeHtml.match(/<nav class="nav">[\s\S]*?<\/nav>/)?.[0] || ''
+    assert.ok(headerNav.includes('href="./docs/"'), `${base} header nav missing ./docs/`)
+    const startSection = homeHtml.match(/<section class="start[\s\S]*?<\/section>/)?.[0] || ''
+    assert.ok(startSection.includes('href="quickstart/"'), `${base} #start missing quickstart/`)
+    assert.ok(startSection.includes('href="docs/"'), `${base} #start missing docs/`)
+    const footerNav = homeHtml.match(/<footer[\s\S]*?<\/footer>/)?.[0] || ''
+    assert.ok(footerNav.includes('href="./docs/"'), `${base} footer missing ./docs/`)
+    const faqSection = homeHtml.match(/<section id="faq"[\s\S]*?<\/section>/)?.[0] || ''
+    assert.ok(faqSection, base + ' missing #faq section')
+    for (const slug of ['faq/', 'configuration/', 'how-it-works/']) {
+      assert.ok(faqSection.includes(`href="${slug}"`), `${base} #faq missing ${slug}`)
+    }
+  }
+
+  for (const folder of topicFolders) {
+    const html = read('docs/' + folder + 'index.html')
+    const refs = html.match(/<p class="refs">[\s\S]*?<\/p>/)?.[0] || ''
+    assert.ok(
+      !refs.includes('github.com/PZRvm/electron-release-kit/blob/main/docs/'),
+      folder + ' .refs must link to intra-site doc page'
+    )
+  }
+
+  for (const folder of docFolders) {
+    const html = read('docs/' + folder + 'index.html')
+    const articleHtml = html.match(/<article class="article">[\s\S]*?<\/article>/)?.[0] || ''
+    assert.ok(articleHtml, folder + ' missing article')
+    assert.ok(
+      !html.includes('github.com/PZRvm/electron-release-kit/blob/main/docs/'),
+      folder + ' must not link directly to GitHub Markdown docs'
+    )
+    const tocDocs = html.match(/<div class="toc-docs">[\s\S]*?<\/div>/)?.[0] || ''
+    assert.ok(tocDocs.includes('href="../docs/"'), `${folder} .toc-docs missing ../docs/`)
+
+    for (const [, src] of articleHtml.matchAll(/<img[^>]+src="([^"]+)"/g)) {
+      const resolved = new URL(src, 'https://example.com/' + folder).pathname.slice(1)
+      assert.ok(
+        existsSync('docs/' + resolved),
+        `${folder} broken image: ${src} -> docs/${resolved}`
+      )
+    }
+
+    for (const [, href] of html.matchAll(/<a[^>]+href="([^"]+)"/g)) {
+      if (href.startsWith('http') || href.startsWith('mailto:')) continue
+      const [pathPart, hashPart] = href.split('#')
+      const targetFolder = pathPart
+        ? new URL(pathPart, 'https://example.com/' + folder).pathname.slice(1)
+        : folder
+      const targetFile = targetFolder.endsWith('.md')
+        ? 'docs/' + targetFolder
+        : 'docs/' + targetFolder + 'index.html'
+      assert.ok(existsSync(targetFile), `${folder} missing target page for ${href}`)
+      if (!hashPart) continue
+      const targetHtml = read(targetFile)
+      const decodedHash = decodeURIComponent(hashPart)
+      assert.ok(
+        targetHtml.includes(`id="${decodedHash}"`) || targetHtml.includes(`id="${hashPart}"`),
+        `${folder} broken anchor ${href} in ${targetFile}`
+      )
+    }
+  }
+})
+
+test('官网所需静态资源与脚本文件完整存在', () => {
+  for (const file of [
+    'base.css',
+    'theme.css',
+    'ui.js',
+    'motion.js',
+    'inter.woff2',
+    'stack.svg',
+    'third_party/gsap.min.js',
+    'third_party/ScrollTrigger.min.js'
+  ]) {
+    assert.ok(existsSync('docs/site/' + file), 'missing docs/site/' + file)
+  }
+})
+
+test('首页在 ScrollTrigger 测量前把根滚动切到即时并刷新样式', () => {
+  // 刷新页面后浏览器会恢复滚动位置。ScrollTrigger 测量前滚回顶部却读取缓存的滚动量，Chrome 只有在样式
+  // 已刷新时才同步应用这次滚动，否则每个触发区间的起止点都会偏移一个恢复的滚动量。
+  const motion = read('docs/site/motion.js')
+  const refreshInit = motion.indexOf("addEventListener('refreshInit'")
+  assert.ok(refreshInit > -1, 'motion.js 未监听 refreshInit')
+  const setInstant = motion.indexOf("style.scrollBehavior = 'auto'", refreshInit)
+  const flush = motion.indexOf('getComputedStyle(root).scrollBehavior', refreshInit)
+  assert.ok(setInstant > refreshInit, '应在 refreshInit 里把 scroll-behavior 切为 auto')
+  assert.ok(flush > setInstant, '切换后应读取一次计算样式')
+})
+
+// 与 scripts/site/build.mjs 的 escape 同款：HTML 里的问题原文带实体转义。
+const escapeHtml = (s) =>
+  s
+    .replaceAll('&', '&amp;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;')
+    .replaceAll('"', '&quot;')
 
 // 01-B1：内容级断言。之前只查 URL 集合与结构标记，改了 topics.json 的正文却忘记重跑
 // 生成器时（sitemap 不变）全部测试仍然通过，旧内容会照常上线。每个专题页必须出现

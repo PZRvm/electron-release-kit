@@ -1,0 +1,543 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Quickstart: 5 steps to release Electron apps | electron-release-kit</title>
+    <meta
+      name="description"
+      content="Use a public GitHub repository, Node.js 20+ and electron-builder 26.x. Set a stable X.Y.Z version in package.json and declare your GitHub repository in repository or the builder’s publish settings. Check that your production build command works."
+    />
+    <link rel="canonical" href="https://pzrvm.github.io/electron-release-kit/quickstart/" />
+    <link
+      rel="alternate"
+      hreflang="en"
+      href="https://pzrvm.github.io/electron-release-kit/quickstart/"
+    />
+    <link
+      rel="alternate"
+      hreflang="zh-CN"
+      href="https://pzrvm.github.io/electron-release-kit/zh-CN/quickstart/"
+    />
+    <link
+      rel="alternate"
+      hreflang="zh-TW"
+      href="https://pzrvm.github.io/electron-release-kit/zh-TW/quickstart/"
+    />
+    <link
+      rel="alternate"
+      hreflang="x-default"
+      href="https://pzrvm.github.io/electron-release-kit/quickstart/"
+    />
+    <meta
+      property="og:title"
+      content="Quickstart: 5 steps to release Electron apps | electron-release-kit"
+    />
+    <meta property="og:type" content="article" />
+    <meta property="og:site_name" content="Electron Release Kit" />
+    <meta property="og:url" content="https://pzrvm.github.io/electron-release-kit/quickstart/" />
+    <meta property="og:locale" content="en_US" />
+    <meta
+      property="og:description"
+      content="Use a public GitHub repository, Node.js 20+ and electron-builder 26.x. Set a stable X.Y.Z version in package.json and declare your GitHub repository in repository or the builder’s publish settings. Check that your production build command works."
+    />
+    <meta
+      property="og:image"
+      content="https://pzrvm.github.io/electron-release-kit/site/share-en.png"
+    />
+    <meta property="og:image:alt" content="Electron Release Kit · macOS / Windows / Linux" />
+    <meta property="og:image:width" content="1280" />
+    <meta property="og:image:height" content="640" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="icon" href="../site/stack.svg" />
+    <link rel="stylesheet" href="../site/base.css" />
+    <link rel="stylesheet" href="../site/theme.css" />
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@graph": [
+          {
+            "@type": "TechArticle",
+            "@id": "https://pzrvm.github.io/electron-release-kit/quickstart/#article",
+            "headline": "Five steps to your first release",
+            "description": "Use a public GitHub repository, Node.js 20+ and electron-builder 26.x. Set a stable X.Y.Z version in package.json and declare your GitHub repository in repository or the builder’s publish settings. Check that your production build command works.",
+            "inLanguage": "en",
+            "url": "https://pzrvm.github.io/electron-release-kit/quickstart/",
+            "image": "https://pzrvm.github.io/electron-release-kit/site/share-en.png",
+            "datePublished": "2026-12-16",
+            "dateModified": "2026-12-16",
+            "author": {
+              "@type": "Person",
+              "name": "Zerui Pang",
+              "url": "https://github.com/PZRvm"
+            },
+            "publisher": {
+              "@type": "Organization",
+              "name": "Electron Release Kit",
+              "url": "https://pzrvm.github.io/electron-release-kit/"
+            },
+            "about": {
+              "@type": "SoftwareSourceCode",
+              "@id": "https://pzrvm.github.io/electron-release-kit/#kit",
+              "name": "Electron Release Kit",
+              "alternateName": "electron-release-kit",
+              "codeRepository": "https://github.com/PZRvm/electron-release-kit",
+              "sameAs": ["https://www.npmjs.com/package/electron-release-kit"]
+            }
+          },
+          {
+            "@type": "HowTo",
+            "@id": "https://pzrvm.github.io/electron-release-kit/quickstart/#howto",
+            "name": "Five steps to your first release",
+            "description": "Use a public GitHub repository, Node.js 20+ and electron-builder 26.x. Set a stable X.Y.Z version in package.json and declare your GitHub repository in repository or the builder’s publish settings. Check that your production build command works.",
+            "inLanguage": "en",
+            "step": [
+              {
+                "@type": "HowToStep",
+                "position": 1,
+                "name": "Install the kit",
+                "url": "https://pzrvm.github.io/electron-release-kit/quickstart/#step-1",
+                "text": "Run one of these commands in the directory containing your app’s package.json . If you bundle the main process, install the kit as a development dependency. npm install -D electron-release-kit If Electron runs the main process source directly, use a runtime dependency so the packaged app includes electron-release-kit/main . npm install electron-release-kit"
+              },
+              {
+                "@type": "HowToStep",
+                "position": 2,
+                "name": "Create the workflow",
+                "url": "https://pzrvm.github.io/electron-release-kit/quickstart/#step-2",
+                "text": "Run this command at the repository root and choose a language. Add --print to preview the workflow without writing it. npx erk init Open .github/workflows/release.yml . Check that the release branch ( main ) and build command ( npm run build ) match your project. When you upgrade the kit, update the version tag in uses too. The default targets are mac-arm64 , mac-x64 and win-x64 . To change them, set targets in your app’s release-kit.config.json . For example, this builds only Windows and Linux on x64. { \"targets\": [\"win-x64\", \"linux-x64\"] }"
+              },
+              {
+                "@type": "HowToStep",
+                "position": 3,
+                "name": "Set up Sparkle keys",
+                "url": "https://pzrvm.github.io/electron-release-kit/quickstart/#step-3",
+                "text": "If your targets exclude macOS, leave both keys empty and skip to step 4. For your first macOS release, generate an EdDSA key pair in a private local terminal. Reuse the same pair for every update. npx erk keys generate --stdout In your GitHub repository, open Settings → Secrets and variables → Actions . Copy only the value under each key label. In Variables , save the public key as SPARKLE_PUBLIC_ED_KEY . In Secrets , save the private key as SPARKLE_PRIVATE_KEY . Back it up offline and keep it out of Git. Installed apps trust the public key embedded at build time."
+              },
+              {
+                "@type": "HowToStep",
+                "position": 4,
+                "name": "Connect updates",
+                "url": "https://pzrvm.github.io/electron-release-kit/quickstart/#step-4",
+                "text": "On Windows and Linux, keep using electron-updater . On macOS, initialize Sparkle in the main process after app.whenReady() . If your app already has a menu, add the update item to its existing template. import { app, Menu } from 'electron'\nimport { initSparkle } from 'electron-release-kit/main'\n\napp.whenReady().then(() => {\n  const sparkle = initSparkle()\n  if (!sparkle.available) return\n\n  const updates = {\n    label: 'Check for Updates',\n    click: () => sparkle.checkForUpdates()\n  }\n  Menu.setApplicationMenu(Menu.buildFromTemplate([\n    { role: 'appMenu' },\n    { label: 'Help', submenu: [updates] }\n  ]))\n}) Test with a packaged macOS build. In local development and on other platforms, sparkle.available returns false ."
+              },
+              {
+                "@type": "HowToStep",
+                "position": 5,
+                "name": "Merge and publish",
+                "url": "https://pzrvm.github.io/electron-release-kit/quickstart/#step-5",
+                "text": "Run the release wizard beside your app’s package.json . Select patch , minor or major , or enter a higher stable version. npx erk prepare-release By default, each version needs matching release notes, such as changelogs/release-notes-v1.2.0.md for 1.2.0 . The wizard reuses existing notes or lets you enter one change per line. End with a blank line and confirm to update the version and npm lockfile. Commit the workflow, app changes, version files and notes together. Merge a PR from a branch in the same repository into your release branch. Follow the build in Actions , then check Releases for the verified installers and update feeds."
+              }
+            ]
+          },
+          {
+            "@type": "BreadcrumbList",
+            "itemListElement": [
+              {
+                "@type": "ListItem",
+                "position": 1,
+                "name": "Home",
+                "item": "https://pzrvm.github.io/electron-release-kit/"
+              },
+              {
+                "@type": "ListItem",
+                "position": 2,
+                "name": "Quickstart",
+                "item": "https://pzrvm.github.io/electron-release-kit/quickstart/"
+              }
+            ]
+          }
+        ]
+      }
+    </script>
+    <script defer src="../site/ui.js"></script>
+  </head>
+  <body class="quickstart">
+    <header class="site-header">
+      <div class="bar wrap">
+        <a class="brand" href="../"
+          ><img src="../site/stack.svg" width="44" height="40" alt="" />Electron Release Kit</a
+        >
+        <nav class="nav">
+          <a href="../#workflow">Workflow</a
+          ><a href="../quickstart/" aria-current="page">Quickstart</a><a href="../docs/">Docs</a
+          ><a href="../#guides">Release guides</a><a href="../#faq">FAQ</a>
+        </nav>
+        <div class="utilities">
+          <details class="languages">
+            <summary aria-label="Language">
+              <svg
+                aria-hidden="true"
+                class="icon"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                stroke-width="1.8"
+              >
+                <circle cx="12" cy="12" r="10" />
+                <path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20" />
+                <path d="M2 12h20" /></svg
+              ><span>English</span
+              ><svg
+                aria-hidden="true"
+                class="icon"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                stroke-width="1.8"
+              >
+                <path d="m6 9 6 6 6-6" />
+              </svg>
+            </summary>
+            <div>
+              <a hreflang="en" lang="en" href="../quickstart/" aria-current="page">English</a
+              ><a hreflang="zh-CN" lang="zh-CN" href="../zh-CN/quickstart/">简体中文</a
+              ><a hreflang="zh-TW" lang="zh-TW" href="../zh-TW/quickstart/">繁體中文</a>
+            </div>
+          </details>
+          <a class="git" aria-label="GitHub" href="https://github.com/PZRvm/electron-release-kit"
+            ><svg aria-hidden="true" class="icon" viewBox="0 0 24 24" fill="currentColor">
+              <path
+                d="M12 .297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729 1.205.084 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.998.108-.776.417-1.305.76-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.31.465-2.38 1.235-3.22-.135-.303-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23.96-.267 1.98-.399 3-.405 1.02.006 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23.645 1.653.24 2.873.12 3.176.765.84 1.23 1.91 1.23 3.22 0 4.61-2.805 5.625-5.475 5.92.42.36.81 1.096.81 2.22 0 1.606-.015 2.896-.015 3.286 0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12"
+              /></svg
+          ></a>
+          <button class="hamburger" aria-controls="mobile" aria-expanded="false" aria-label="Menu">
+            <svg
+              aria-hidden="true"
+              class="icon"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              stroke-width="1.8"
+            >
+              <path d="M4 5h16" />
+              <path d="M4 12h16" />
+              <path d="M4 19h16" />
+            </svg>
+          </button>
+        </div>
+        <nav class="nav-mobile" id="mobile" hidden>
+          <a href="../#workflow">Workflow</a
+          ><a href="../quickstart/" aria-current="page">Quickstart</a><a href="../docs/">Docs</a
+          ><a href="../#guides">Release guides</a><a href="../#faq">FAQ</a>
+        </nav>
+      </div>
+    </header>
+    <main class="wrap">
+      <div class="crumb"><a href="../">Home</a> / Quickstart</div>
+      <div class="doc">
+        <aside class="toc">
+          <span class="kicker">Quickstart</span
+          ><a href="#step-1"><span class="num">01</span>Install the kit</a
+          ><a href="#step-2"><span class="num">02</span>Create the workflow</a
+          ><a href="#step-3"><span class="num">03</span>Set up Sparkle keys</a
+          ><a href="#step-4"><span class="num">04</span>Connect updates</a
+          ><a href="#step-5"><span class="num">05</span>Merge and publish</a>
+        </aside>
+        <article class="article">
+          <h1>Five steps to your first release</h1>
+          <p class="lead">
+            Use a public GitHub repository, Node.js 20+ and electron-builder 26.x. Set a stable
+            X.Y.Z version in package.json and declare your GitHub repository in repository or the
+            builder’s publish settings. Check that your production build command works.
+          </p>
+          <section id="step-1">
+            <h2><span class="num">01 / 05</span>Install the kit</h2>
+            <p>
+              Run one of these commands in the directory containing your app’s
+              <code>package.json</code>. If you bundle the main process, install the kit as a
+              development dependency.
+            </p>
+            <div class="command">
+              <code>npm install -D electron-release-kit</code
+              ><button class="copy" aria-label="Copy code">
+                <svg
+                  aria-hidden="true"
+                  class="icon"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  stroke-width="1.8"
+                >
+                  <rect width="14" height="14" x="8" y="8" rx="2" ry="2" />
+                  <path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2" />
+                </svg>
+              </button>
+            </div>
+            <p>
+              If Electron runs the main process source directly, use a runtime dependency so the
+              packaged app includes <code>electron-release-kit/main</code>.
+            </p>
+            <div class="command">
+              <code>npm install electron-release-kit</code
+              ><button class="copy" aria-label="Copy code">
+                <svg
+                  aria-hidden="true"
+                  class="icon"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  stroke-width="1.8"
+                >
+                  <rect width="14" height="14" x="8" y="8" rx="2" ry="2" />
+                  <path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2" />
+                </svg>
+              </button>
+            </div>
+          </section>
+          <section id="step-2">
+            <h2><span class="num">02 / 05</span>Create the workflow</h2>
+            <p>
+              Run this command at the repository root and choose a language. Add
+              <code>--print</code> to preview the workflow without writing it.
+            </p>
+            <div class="command">
+              <code>npx erk init</code
+              ><button class="copy" aria-label="Copy code">
+                <svg
+                  aria-hidden="true"
+                  class="icon"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  stroke-width="1.8"
+                >
+                  <rect width="14" height="14" x="8" y="8" rx="2" ry="2" />
+                  <path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2" />
+                </svg>
+              </button>
+            </div>
+            <p>
+              Open <code>.github/workflows/release.yml</code>. Check that the release branch
+              (<code>main</code>) and build command (<code>npm run build</code>) match your project.
+              When you upgrade the kit, update the version tag in <code>uses</code> too.
+            </p>
+            <p>
+              The default targets are <code>mac-arm64</code>, <code>mac-x64</code> and
+              <code>win-x64</code>. To change them, set <code>targets</code> in your app’s
+              <code>release-kit.config.json</code>. For example, this builds only Windows and Linux
+              on x64.
+            </p>
+            <div class="snippet">
+              <div class="toolbar">
+                <span
+                  ><svg
+                    aria-hidden="true"
+                    class="icon"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    stroke-width="1.8"
+                  >
+                    <path d="M12 19h8" />
+                    <path d="m4 17 6-6-6-6" />
+                  </svg>
+                  json</span
+                ><button class="copy" aria-label="Copy code">
+                  <svg
+                    aria-hidden="true"
+                    class="icon"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    stroke-width="1.8"
+                  >
+                    <rect width="14" height="14" x="8" y="8" rx="2" ry="2" />
+                    <path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2" />
+                  </svg>
+                </button>
+              </div>
+              <pre
+                tabindex="0"
+              ><code>{ &quot;targets&quot;: [&quot;win-x64&quot;, &quot;linux-x64&quot;] }</code></pre>
+            </div>
+          </section>
+          <section id="step-3">
+            <h2><span class="num">03 / 05</span>Set up Sparkle keys</h2>
+            <p class="note">
+              If your targets exclude macOS, leave both keys empty and skip to step 4.
+            </p>
+            <p>
+              For your first macOS release, generate an EdDSA key pair in a private local terminal.
+              Reuse the same pair for every update.
+            </p>
+            <div class="command">
+              <code>npx erk keys generate --stdout</code
+              ><button class="copy" aria-label="Copy code">
+                <svg
+                  aria-hidden="true"
+                  class="icon"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  stroke-width="1.8"
+                >
+                  <rect width="14" height="14" x="8" y="8" rx="2" ry="2" />
+                  <path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2" />
+                </svg>
+              </button>
+            </div>
+            <p>
+              In your GitHub repository, open
+              <strong>Settings → Secrets and variables → Actions</strong>. Copy only the value under
+              each key label.
+            </p>
+            <p>
+              In <strong>Variables</strong>, save the public key as
+              <code>SPARKLE_PUBLIC_ED_KEY</code>.
+            </p>
+            <p>
+              In <strong>Secrets</strong>, save the private key as <code>SPARKLE_PRIVATE_KEY</code>.
+              Back it up offline and keep it out of Git. Installed apps trust the public key
+              embedded at build time.
+            </p>
+          </section>
+          <section id="step-4">
+            <h2><span class="num">04 / 05</span>Connect updates</h2>
+            <p>
+              On Windows and Linux, keep using <code>electron-updater</code>. On macOS, initialize
+              Sparkle in the main process after <code>app.whenReady()</code>. If your app already
+              has a menu, add the update item to its existing template.
+            </p>
+            <div class="snippet">
+              <div class="toolbar">
+                <span
+                  ><svg
+                    aria-hidden="true"
+                    class="icon"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    stroke-width="1.8"
+                  >
+                    <path d="M12 19h8" />
+                    <path d="m4 17 6-6-6-6" />
+                  </svg>
+                  js</span
+                ><button class="copy" aria-label="Copy code">
+                  <svg
+                    aria-hidden="true"
+                    class="icon"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    stroke-width="1.8"
+                  >
+                    <rect width="14" height="14" x="8" y="8" rx="2" ry="2" />
+                    <path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2" />
+                  </svg>
+                </button>
+              </div>
+              <pre tabindex="0"><code>import { app, Menu } from 'electron'
+import { initSparkle } from 'electron-release-kit/main'
+
+app.whenReady().then(() =&gt; {
+  const sparkle = initSparkle()
+  if (!sparkle.available) return
+
+  const updates = {
+    label: 'Check for Updates',
+    click: () =&gt; sparkle.checkForUpdates()
+  }
+  Menu.setApplicationMenu(Menu.buildFromTemplate([
+    { role: 'appMenu' },
+    { label: 'Help', submenu: [updates] }
+  ]))
+})</code></pre>
+            </div>
+            <p>
+              Test with a packaged macOS build. In local development and on other platforms,
+              <code>sparkle.available</code> returns <code>false</code>.
+            </p>
+          </section>
+          <section id="step-5">
+            <h2><span class="num">05 / 05</span>Merge and publish</h2>
+            <p>
+              Run the release wizard beside your app’s <code>package.json</code>. Select
+              <code>patch</code>, <code>minor</code> or <code>major</code>, or enter a higher stable
+              version.
+            </p>
+            <div class="command">
+              <code>npx erk prepare-release</code
+              ><button class="copy" aria-label="Copy code">
+                <svg
+                  aria-hidden="true"
+                  class="icon"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  stroke-width="1.8"
+                >
+                  <rect width="14" height="14" x="8" y="8" rx="2" ry="2" />
+                  <path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2" />
+                </svg>
+              </button>
+            </div>
+            <p>
+              By default, each version needs matching release notes, such as
+              <code>changelogs/release-notes-v1.2.0.md</code> for <code>1.2.0</code>. The wizard
+              reuses existing notes or lets you enter one change per line. End with a blank line and
+              confirm to update the version and npm lockfile.
+            </p>
+            <p>
+              Commit the workflow, app changes, version files and notes together. Merge a PR from a
+              branch in the same repository into your release branch. Follow the build in
+              <strong>Actions</strong>, then check <strong>Releases</strong> for the verified
+              installers and update feeds.
+            </p>
+          </section>
+          <a class="more" href="../electron-release/"
+            >How to publish an Electron release on GitHub
+            <svg
+              aria-hidden="true"
+              class="icon"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              stroke-width="1.8"
+            >
+              <path d="M5 12h14" />
+              <path d="m12 5 7 7-7 7" /></svg
+          ></a>
+        </article>
+      </div>
+    </main>
+    <footer class="footer wrap">
+      <div>
+        <strong>Electron Release Kit</strong> ·
+        <a href="https://www.npmjs.com/package/electron-release-kit">electron-release-kit</a> · MIT
+      </div>
+      <nav>
+        <a href="../quickstart/">Quickstart</a><a href="../docs/">Docs</a
+        ><a href="https://www.npmjs.com/package/electron-release-kit">npm ↗</a
+        ><a href="https://github.com/PZRvm/electron-release-kit-demo">Demo ↗</a
+        ><a href="https://github.com/PZRvm/electron-release-kit">GitHub ↗</a>
+      </nav>
+    </footer>
+  </body>
+</html>

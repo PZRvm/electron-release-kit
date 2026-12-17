@@ -37,26 +37,32 @@
       type="text/markdown"
       href="https://pzrvm.github.io/electron-release-kit/zh-TW/electron-auto-update/guide.md"
     />
-    <meta property="og:type" content="article" />
     <meta
       property="og:title"
       content="Electron 自動更新怎樣找到正確的安裝套件？ | electron-release-kit"
     />
+    <meta property="og:type" content="article" />
+    <meta property="og:site_name" content="Electron Release Kit" />
+    <meta
+      property="og:url"
+      content="https://pzrvm.github.io/electron-release-kit/zh-TW/electron-auto-update/"
+    />
+    <meta property="og:locale" content="zh_TW" />
     <meta
       property="og:description"
       content="已安裝的應用程式需要相符的更新清單和可下載的更新套件。Electron Release Kit 在 macOS 產生 Sparkle 的 appcast，在 Windows 和 Linux 產生 electron-updater 所需的清單。"
     />
     <meta
-      property="og:url"
-      content="https://pzrvm.github.io/electron-release-kit/zh-TW/electron-auto-update/"
-    />
-    <meta
       property="og:image"
       content="https://pzrvm.github.io/electron-release-kit/site/share-zh-TW.png"
     />
+    <meta property="og:image:alt" content="Electron Release Kit · macOS / Windows / Linux" />
+    <meta property="og:image:width" content="1280" />
+    <meta property="og:image:height" content="640" />
     <meta name="twitter:card" content="summary_large_image" />
     <link rel="icon" href="../../site/stack.svg" />
-    <link rel="stylesheet" href="../../site/style.css" />
+    <link rel="stylesheet" href="../../site/base.css" />
+    <link rel="stylesheet" href="../../site/theme.css" />
     <script type="application/ld+json">
       {
         "@context": "https://schema.org",
@@ -69,8 +75,8 @@
             "inLanguage": "zh-TW",
             "url": "https://pzrvm.github.io/electron-release-kit/zh-TW/electron-auto-update/",
             "image": "https://pzrvm.github.io/electron-release-kit/site/share-zh-TW.png",
-            "datePublished": "2026-12-17",
-            "dateModified": "2026-12-17",
+            "datePublished": "2026-12-16",
+            "dateModified": "2026-12-16",
             "author": {
               "@type": "Person",
               "name": "Zerui Pang",
@@ -90,8 +96,8 @@
               "sameAs": ["https://www.npmjs.com/package/electron-release-kit"]
             },
             "citation": [
-              "https://github.com/PZRvm/electron-release-kit/blob/main/docs/zh-TW/how-it-works.md",
-              "https://pzrvm.github.io/electron-release-kit/zh-TW/#start",
+              "https://pzrvm.github.io/electron-release-kit/zh-TW/how-it-works/",
+              "https://pzrvm.github.io/electron-release-kit/zh-TW/quickstart/",
               "https://github.com/PZRvm/electron-release-kit-demo/releases/tag/v1.0.0",
               "https://github.com/PZRvm/electron-release-kit-demo/releases/tag/v1.0.1",
               "https://github.com/PZRvm/electron-release-kit-demo/actions/runs/48626829485"
@@ -142,7 +148,7 @@
               {
                 "@type": "ListItem",
                 "position": 1,
-                "name": "快速接入",
+                "name": "首頁",
                 "item": "https://pzrvm.github.io/electron-release-kit/zh-TW/"
               },
               {
@@ -162,171 +168,368 @@
         ]
       }
     </script>
+    <script defer src="../../site/ui.js"></script>
   </head>
-  <body>
-    <header>
-      <a class="brand" href="../"
-        ><img src="../../site/stack.svg" width="45" height="42" alt="" />Electron Release Kit</a
-      >
-      <nav>
-        <a
-          hreflang="en"
-          lang="en"
-          href="https://pzrvm.github.io/electron-release-kit/electron-auto-update/"
-          >English</a
-        ><a
-          hreflang="zh-CN"
-          lang="zh-CN"
-          href="https://pzrvm.github.io/electron-release-kit/zh-CN/electron-auto-update/"
-          >简体中文</a
-        ><a
-          hreflang="zh-TW"
-          lang="zh-TW"
-          href="https://pzrvm.github.io/electron-release-kit/zh-TW/electron-auto-update/"
-          aria-current="page"
-          >繁體中文</a
-        ><a class="git" href="https://github.com/PZRvm/electron-release-kit">GitHub ↗</a>
-      </nav>
-    </header>
-    <main class="guide">
-      <a href="../#guides">← 發布指南</a>
-      <h1>Electron 自動更新怎樣找到正確的安裝套件？</h1>
-      <p>
-        已安裝的應用程式需要相符的更新清單和可下載的更新套件。Electron Release Kit 在 macOS 產生
-        Sparkle 的 appcast，在 Windows 和 Linux 產生 electron-updater 所需的清單。
-      </p>
-      <p>
-        當各平台的檔名、架構後綴或更新來源清單出現偏差時，應用程式內更新往往會靜默失敗。Electron
-        Release Kit 按架構統一產物命名與清單格式，在 macOS 自動寫入對應架構的 Sparkle
-        訂閱網址，並在發布前驗證 Windows 與 Linux 成品套件內的 resources/app-update.yml
-        是否指向同一公開儲存庫。
-      </p>
-      <h2>各平台更新引擎與清單對照表</h2>
-      <div class="table-wrap">
-        <table>
-          <thead>
-            <tr>
-              <th>目標</th>
-              <th>安裝套件 / 更新套件</th>
-              <th>更新引擎</th>
-              <th>更新清單檔案</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr>
-              <td>mac-arm64</td>
-              <td>*-mac-arm64.dmg, *-mac-arm64.zip</td>
-              <td>Sparkle (EdDSA)</td>
-              <td>appcast-arm64.xml</td>
-            </tr>
-            <tr>
-              <td>mac-x64</td>
-              <td>*-mac-x64.dmg, *-mac-x64.zip</td>
-              <td>Sparkle (EdDSA)</td>
-              <td>appcast-x64.xml</td>
-            </tr>
-            <tr>
-              <td>win-x64</td>
-              <td>*-win-x64-setup.exe（含 .blockmap）</td>
-              <td>electron-updater (NSIS)</td>
-              <td>latest.yml</td>
-            </tr>
-            <tr>
-              <td>win-arm64</td>
-              <td>*-win-arm64-setup.exe（含 .blockmap）</td>
-              <td>electron-updater &gt;= 6.6.4</td>
-              <td>latest.yml（與 x64 共用）</td>
-            </tr>
-            <tr>
-              <td>linux-x64</td>
-              <td>*-linux-x86_64.AppImage</td>
-              <td>electron-updater (AppImage)</td>
-              <td>latest-linux.yml</td>
-            </tr>
-            <tr>
-              <td>linux-arm64</td>
-              <td>*-linux-arm64.AppImage</td>
-              <td>electron-updater (AppImage)</td>
-              <td>latest-linux-arm64.yml</td>
-            </tr>
-          </tbody>
-        </table>
+  <body class="topic">
+    <header class="site-header">
+      <div class="bar wrap">
+        <a class="brand" href="../"
+          ><img src="../../site/stack.svg" width="44" height="40" alt="" />Electron Release Kit</a
+        >
+        <nav class="nav">
+          <a href="../#workflow">發布流程</a><a href="../quickstart/">快速接入</a
+          ><a href="../docs/">文件</a><a href="../#guides">發布指南</a
+          ><a href="../#faq">常見問題</a>
+        </nav>
+        <div class="utilities">
+          <details class="languages">
+            <summary aria-label="語言">
+              <svg
+                aria-hidden="true"
+                class="icon"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                stroke-width="1.8"
+              >
+                <circle cx="12" cy="12" r="10" />
+                <path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20" />
+                <path d="M2 12h20" /></svg
+              ><span>繁體中文</span
+              ><svg
+                aria-hidden="true"
+                class="icon"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                stroke-width="1.8"
+              >
+                <path d="m6 9 6 6 6-6" />
+              </svg>
+            </summary>
+            <div>
+              <a hreflang="en" lang="en" href="../../electron-auto-update/">English</a
+              ><a hreflang="zh-CN" lang="zh-CN" href="../../zh-CN/electron-auto-update/">简体中文</a
+              ><a
+                hreflang="zh-TW"
+                lang="zh-TW"
+                href="../../zh-TW/electron-auto-update/"
+                aria-current="page"
+                >繁體中文</a
+              >
+            </div>
+          </details>
+          <a class="git" aria-label="GitHub" href="https://github.com/PZRvm/electron-release-kit"
+            ><svg aria-hidden="true" class="icon" viewBox="0 0 24 24" fill="currentColor">
+              <path
+                d="M12 .297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729 1.205.084 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.998.108-.776.417-1.305.76-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.31.465-2.38 1.235-3.22-.135-.303-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23.96-.267 1.98-.399 3-.405 1.02.006 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23.645 1.653.24 2.873.12 3.176.765.84 1.23 1.91 1.23 3.22 0 4.61-2.805 5.625-5.475 5.92.42.36.81 1.096.81 2.22 0 1.606-.015 2.896-.015 3.286 0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12"
+              /></svg
+          ></a>
+          <button class="hamburger" aria-controls="mobile" aria-expanded="false" aria-label="選單">
+            <svg
+              aria-hidden="true"
+              class="icon"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              stroke-width="1.8"
+            >
+              <path d="M4 5h16" />
+              <path d="M4 12h16" />
+              <path d="M4 19h16" />
+            </svg>
+          </button>
+        </div>
+        <nav class="nav-mobile" id="mobile" hidden>
+          <a href="../#workflow">發布流程</a><a href="../quickstart/">快速接入</a
+          ><a href="../docs/">文件</a><a href="../#guides">發布指南</a
+          ><a href="../#faq">常見問題</a>
+        </nav>
       </div>
-      <h2>檢查真實更新附件</h2>
-      <p>
-        用 GitHub CLI 列出範例專案的公開附件。這個範例只發 macOS。將 appcast-arm64.xml 對應到 ARM
-        更新 ZIP，將 appcast-x64.xml 對應到 Intel 更新 ZIP。DMG 用於安裝。
-      </p>
-      <pre><code class="language-bash">gh release view v1.0.1 --repo PZRvm/electron-release-kit-demo --json assets --jq '.assets[].name'</code></pre>
-      <h2>更新來源排查清單</h2>
-      <ul class="checklist">
-        <li>
-          保持 GitHub 儲存庫為公開狀態，因為私人儲存庫的 .../releases/latest/download/&lt;file&gt;
-          連結會回傳 404。
-        </li>
-        <li>
-          確認 electron-builder 的首個 publish 設定或 package.json 的 repository
-          與實際發布儲存庫完全一致。
-        </li>
-        <li>切勿在 publish 設定中寫入 token 或 password，避免憑證被打包進用戶端。</li>
-        <li>
-          結合 SHA256SUMS.txt 核對附件完整性，並在排查 Windows/Linux 找不到更新時檢查成品中的
-          app-update.yml。
-        </li>
-      </ul>
-      <h2>其他平台讀取哪一份清單？</h2>
-      <p>
-        Windows 的 NSIS 安裝套件使用 latest.yml。Linux x64 讀取 latest-linux.yml，Linux arm64 讀取
-        latest-linux-arm64.yml。在 Windows 或 Linux 成品中檢查 resources/app-update.yml
-        指向的儲存庫。
-      </p>
-      <h2>怎樣確認升級成功？</h2>
-      <p>
-        在測試機安裝上一個公開版本，觸發更新，重新啟動後核對應用程式版本。若沒有發現更新，先比對已安裝版本、更新來源網址和架構，再決定是否重新打包。
-      </p>
-      <h2>Apple 晶片與 Intel Mac 如何避免下載錯更新套件？</h2>
-      <p>
-        兩個架構會各自產生獨立的 appcast-arm64.xml 與 appcast-x64.xml，並寫入對應的 Info.plist
-        SUFeedURL；彙總階段還會按架構單獨驗證 CFBundleVersion（sparkle:version）單調遞增。
-      </p>
-      <h2>更新來源支援多語言發布說明嗎？</h2>
-      <p>
-        支援。在設定中啟用 releaseNotes.translations 後，macOS 會產生
-        appcast-&lt;arch&gt;.&lt;locale&gt;.xml，Windows 的 latest.yml 也會包含按語言索引的
-        localizedReleaseNotes 欄位。
-      </p>
-      <ul class="refs">
-        <li>
-          <a
-            href="https://github.com/PZRvm/electron-release-kit/blob/main/docs/zh-TW/how-it-works.md"
-            >專案文件</a
+    </header>
+    <main class="wrap">
+      <div class="crumb"><a href="../">首頁</a> / 發布指南</div>
+      <div class="doc">
+        <aside class="toc">
+          <span class="kicker">發布指南</span
+          ><a href="../electron-release/">如何把 Electron 安裝套件發布到 GitHub Release</a
+          ><a href="../electron-auto-update/" aria-current="page"
+            >Electron 自動更新怎樣找到正確的安裝套件？</a
+          ><a href="../electron-sparkle/">在 Electron 主程序接入 Sparkle 原生更新</a
+          ><a href="../electron-github-actions/">用 GitHub Actions 自動發布 Electron 應用程式</a
+          ><a href="../macos-auto-update-without-certificate/"
+            >Electron 在 macOS 上自動更新需要 Apple 開發者憑證嗎？</a
+          ><a href="../electron-builder-release/">electron-builder 如何發布帶作用域的 npm 套件？</a
+          ><a href="../electron-updater-alternatives/"
+            >Electron 自動更新選 Sparkle 還是 electron-updater？</a
+          ><a href="../electron-cross-platform-build/"
+            >按架構打包 Electron 的 macOS、Windows 和 Linux 版本</a
           >
-        </li>
-        <li><a href="https://pzrvm.github.io/electron-release-kit/zh-TW/#start">快速接入</a></li>
-        <li>
-          <a href="https://github.com/PZRvm/electron-release-kit-demo/releases/tag/v1.0.0"
-            >範例應用程式版本 v1.0.0</a
-          >
-        </li>
-        <li>
-          <a href="https://github.com/PZRvm/electron-release-kit-demo/releases/tag/v1.0.1"
-            >範例應用程式版本 v1.0.1</a
-          >
-        </li>
-        <li>
-          <a href="https://github.com/PZRvm/electron-release-kit-demo/actions/runs/48626829485"
-            >發布紀錄</a
-          >
-        </li>
-      </ul>
-      <h2>相關指南</h2>
-      <a href="https://pzrvm.github.io/electron-release-kit/zh-TW/electron-updater-alternatives/"
-        >Electron 自動更新選 Sparkle 還是 electron-updater？</a
-      >
+        </aside>
+        <article class="article">
+          <h1>Electron 自動更新怎樣找到正確的安裝套件？</h1>
+          <p class="lead">
+            已安裝的應用程式需要相符的更新清單和可下載的更新套件。Electron Release Kit 在 macOS 產生
+            Sparkle 的 appcast，在 Windows 和 Linux 產生 electron-updater 所需的清單。
+          </p>
+          <p>
+            當各平台的檔名、架構後綴或更新來源清單出現偏差時，應用程式內更新往往會靜默失敗。Electron
+            Release Kit 按架構統一產物命名與清單格式，在 macOS 自動寫入對應架構的 Sparkle
+            訂閱網址，並在發布前驗證 Windows 與 Linux 成品套件內的 resources/app-update.yml
+            是否指向同一公開儲存庫。
+          </p>
+          <section>
+            <h2>各平台更新引擎與清單對照表</h2>
+            <div class="table-wrap" tabindex="0">
+              <table>
+                <thead>
+                  <tr>
+                    <th>目標</th>
+                    <th>安裝套件 / 更新套件</th>
+                    <th>更新引擎</th>
+                    <th>更新清單檔案</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td>mac-arm64</td>
+                    <td>*-mac-arm64.dmg, *-mac-arm64.zip</td>
+                    <td>Sparkle (EdDSA)</td>
+                    <td>appcast-arm64.xml</td>
+                  </tr>
+                  <tr>
+                    <td>mac-x64</td>
+                    <td>*-mac-x64.dmg, *-mac-x64.zip</td>
+                    <td>Sparkle (EdDSA)</td>
+                    <td>appcast-x64.xml</td>
+                  </tr>
+                  <tr>
+                    <td>win-x64</td>
+                    <td>*-win-x64-setup.exe（含 .blockmap）</td>
+                    <td>electron-updater (NSIS)</td>
+                    <td>latest.yml</td>
+                  </tr>
+                  <tr>
+                    <td>win-arm64</td>
+                    <td>*-win-arm64-setup.exe（含 .blockmap）</td>
+                    <td>electron-updater &gt;= 6.6.4</td>
+                    <td>latest.yml（與 x64 共用）</td>
+                  </tr>
+                  <tr>
+                    <td>linux-x64</td>
+                    <td>*-linux-x86_64.AppImage</td>
+                    <td>electron-updater (AppImage)</td>
+                    <td>latest-linux.yml</td>
+                  </tr>
+                  <tr>
+                    <td>linux-arm64</td>
+                    <td>*-linux-arm64.AppImage</td>
+                    <td>electron-updater (AppImage)</td>
+                    <td>latest-linux-arm64.yml</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </section>
+          <section>
+            <h2>檢查真實更新附件</h2>
+            <p>
+              用 GitHub CLI 列出範例專案的公開附件。這個範例只發 macOS。將 appcast-arm64.xml 對應到
+              ARM 更新 ZIP，將 appcast-x64.xml 對應到 Intel 更新 ZIP。DMG 用於安裝。
+            </p>
+            <div class="snippet">
+              <div class="toolbar">
+                <span
+                  ><svg
+                    aria-hidden="true"
+                    class="icon"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    stroke-width="1.8"
+                  >
+                    <path d="M12 19h8" />
+                    <path d="m4 17 6-6-6-6" />
+                  </svg>
+                  bash</span
+                ><button class="copy" aria-label="複製程式碼">
+                  <svg
+                    aria-hidden="true"
+                    class="icon"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    stroke-width="1.8"
+                  >
+                    <rect width="14" height="14" x="8" y="8" rx="2" ry="2" />
+                    <path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2" />
+                  </svg>
+                </button>
+              </div>
+              <pre
+                tabindex="0"
+              ><code>gh release view v1.0.1 --repo PZRvm/electron-release-kit-demo --json assets --jq '.assets[].name'</code></pre>
+            </div>
+          </section>
+          <section>
+            <h2>更新來源排查清單</h2>
+            <ul>
+              <li>
+                保持 GitHub 儲存庫為公開狀態，因為私人儲存庫的
+                .../releases/latest/download/&lt;file&gt; 連結會回傳 404。
+              </li>
+              <li>
+                確認 electron-builder 的首個 publish 設定或 package.json 的 repository
+                與實際發布儲存庫完全一致。
+              </li>
+              <li>切勿在 publish 設定中寫入 token 或 password，避免憑證被打包進用戶端。</li>
+              <li>
+                結合 SHA256SUMS.txt 核對附件完整性，並在排查 Windows/Linux 找不到更新時檢查成品中的
+                app-update.yml。
+              </li>
+            </ul>
+          </section>
+          <section class="faq">
+            <h2>常見問題</h2>
+            <details>
+              <summary>
+                其他平台讀取哪一份清單？
+                <svg
+                  aria-hidden="true"
+                  class="icon"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  stroke-width="1.8"
+                >
+                  <path d="m6 9 6 6 6-6" />
+                </svg>
+              </summary>
+              <p>
+                Windows 的 NSIS 安裝套件使用 latest.yml。Linux x64 讀取 latest-linux.yml，Linux
+                arm64 讀取 latest-linux-arm64.yml。在 Windows 或 Linux 成品中檢查
+                resources/app-update.yml 指向的儲存庫。
+              </p>
+            </details>
+            <details>
+              <summary>
+                怎樣確認升級成功？
+                <svg
+                  aria-hidden="true"
+                  class="icon"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  stroke-width="1.8"
+                >
+                  <path d="m6 9 6 6 6-6" />
+                </svg>
+              </summary>
+              <p>
+                在測試機安裝上一個公開版本，觸發更新，重新啟動後核對應用程式版本。若沒有發現更新，先比對已安裝版本、更新來源網址和架構，再決定是否重新打包。
+              </p>
+            </details>
+            <details>
+              <summary>
+                Apple 晶片與 Intel Mac 如何避免下載錯更新套件？
+                <svg
+                  aria-hidden="true"
+                  class="icon"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  stroke-width="1.8"
+                >
+                  <path d="m6 9 6 6 6-6" />
+                </svg>
+              </summary>
+              <p>
+                兩個架構會各自產生獨立的 appcast-arm64.xml 與 appcast-x64.xml，並寫入對應的
+                Info.plist SUFeedURL；彙總階段還會按架構單獨驗證
+                CFBundleVersion（sparkle:version）單調遞增。
+              </p>
+            </details>
+            <details>
+              <summary>
+                更新來源支援多語言發布說明嗎？
+                <svg
+                  aria-hidden="true"
+                  class="icon"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  stroke-width="1.8"
+                >
+                  <path d="m6 9 6 6 6-6" />
+                </svg>
+              </summary>
+              <p>
+                支援。在設定中啟用 releaseNotes.translations 後，macOS 會產生
+                appcast-&lt;arch&gt;.&lt;locale&gt;.xml，Windows 的 latest.yml 也會包含按語言索引的
+                localizedReleaseNotes 欄位。
+              </p>
+            </details>
+          </section>
+          <p class="refs">
+            <a href="../how-it-works/">專案文件</a> <a href="../quickstart/">快速接入</a>
+            <a href="guide.md">Markdown ↗</a>
+            <a href="https://github.com/PZRvm/electron-release-kit-demo/releases/tag/v1.0.0"
+              >Demo v1.0.0 ↗</a
+            >
+            <a href="https://github.com/PZRvm/electron-release-kit-demo/releases/tag/v1.0.1"
+              >Demo v1.0.1 ↗</a
+            >
+            <a href="https://github.com/PZRvm/electron-release-kit-demo/actions/runs/48626829485"
+              >建置紀錄 ↗</a
+            >
+          </p>
+          <a class="more" href="../electron-updater-alternatives/"
+            >Electron 自動更新選 Sparkle 還是 electron-updater？
+            <svg
+              aria-hidden="true"
+              class="icon"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              stroke-width="1.8"
+            >
+              <path d="M5 12h14" />
+              <path d="m12 5 7 7-7 7" /></svg
+          ></a>
+        </article>
+      </div>
     </main>
-    <footer>
-      <strong>Electron Release Kit · MIT</strong>
-      <nav><a href="guide.md">Markdown</a><a href="../#start">快速接入</a></nav>
+    <footer class="footer wrap">
+      <div>
+        <strong>Electron Release Kit</strong> ·
+        <a href="https://www.npmjs.com/package/electron-release-kit">electron-release-kit</a> · MIT
+      </div>
+      <nav>
+        <a href="../quickstart/">快速接入</a><a href="../docs/">文件</a
+        ><a href="https://www.npmjs.com/package/electron-release-kit">npm ↗</a
+        ><a href="https://github.com/PZRvm/electron-release-kit-demo">Demo ↗</a
+        ><a href="https://github.com/PZRvm/electron-release-kit">GitHub ↗</a>
+      </nav>
     </footer>
   </body>
 </html>

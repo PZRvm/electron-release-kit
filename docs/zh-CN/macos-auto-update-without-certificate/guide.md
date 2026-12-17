@@ -45,8 +45,8 @@ npx erk keys check
 
 Sparkle 会在安装前拒绝该更新包，不会触发 will-install，而是发出带有 signature: true 的 cycle-finished 事件。
 
-- [项目文档](https://github.com/PZRvm/electron-release-kit/blob/main/docs/faq.md)
-- [快速接入](https://pzrvm.github.io/electron-release-kit/zh-CN/#start)
+- [项目文档](https://pzrvm.github.io/electron-release-kit/zh-CN/faq/)
+- [快速接入](https://pzrvm.github.io/electron-release-kit/zh-CN/quickstart/)
 - [示例应用版本 v1.0.0](https://github.com/PZRvm/electron-release-kit-demo/releases/tag/v1.0.0)
 - [示例应用版本 v1.0.1](https://github.com/PZRvm/electron-release-kit-demo/releases/tag/v1.0.1)
 - [发布记录](https://github.com/PZRvm/electron-release-kit-demo/actions/runs/48626829485)

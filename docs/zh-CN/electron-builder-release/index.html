@@ -37,26 +37,32 @@
       type="text/markdown"
       href="https://pzrvm.github.io/electron-release-kit/zh-CN/electron-builder-release/guide.md"
     />
-    <meta property="og:type" content="article" />
     <meta
       property="og:title"
       content="electron-builder 如何发布带作用域的 npm 包？ | electron-release-kit"
     />
+    <meta property="og:type" content="article" />
+    <meta property="og:site_name" content="Electron Release Kit" />
+    <meta
+      property="og:url"
+      content="https://pzrvm.github.io/electron-release-kit/zh-CN/electron-builder-release/"
+    />
+    <meta property="og:locale" content="zh_CN" />
     <meta
       property="og:description"
       content="保留 npm 包名，另给安装包指定文件名前缀。Electron Release Kit 从应用目录的 release-kit.config.json 读取 artifacts.baseName。"
     />
     <meta
-      property="og:url"
-      content="https://pzrvm.github.io/electron-release-kit/zh-CN/electron-builder-release/"
-    />
-    <meta
       property="og:image"
       content="https://pzrvm.github.io/electron-release-kit/site/share-zh-CN.png"
     />
+    <meta property="og:image:alt" content="Electron Release Kit · macOS / Windows / Linux" />
+    <meta property="og:image:width" content="1280" />
+    <meta property="og:image:height" content="640" />
     <meta name="twitter:card" content="summary_large_image" />
     <link rel="icon" href="../../site/stack.svg" />
-    <link rel="stylesheet" href="../../site/style.css" />
+    <link rel="stylesheet" href="../../site/base.css" />
+    <link rel="stylesheet" href="../../site/theme.css" />
     <script type="application/ld+json">
       {
         "@context": "https://schema.org",
@@ -69,8 +75,8 @@
             "inLanguage": "zh-CN",
             "url": "https://pzrvm.github.io/electron-release-kit/zh-CN/electron-builder-release/",
             "image": "https://pzrvm.github.io/electron-release-kit/site/share-zh-CN.png",
-            "datePublished": "2026-12-17",
-            "dateModified": "2026-12-17",
+            "datePublished": "2026-12-16",
+            "dateModified": "2026-12-16",
             "author": {
               "@type": "Person",
               "name": "Zerui Pang",
@@ -90,8 +96,8 @@
               "sameAs": ["https://www.npmjs.com/package/electron-release-kit"]
             },
             "citation": [
-              "https://github.com/PZRvm/electron-release-kit/blob/main/docs/configuration.md",
-              "https://pzrvm.github.io/electron-release-kit/zh-CN/#start"
+              "https://pzrvm.github.io/electron-release-kit/zh-CN/configuration/",
+              "https://pzrvm.github.io/electron-release-kit/zh-CN/quickstart/"
             ]
           },
           {
@@ -139,7 +145,7 @@
               {
                 "@type": "ListItem",
                 "position": 1,
-                "name": "快速接入",
+                "name": "首页",
                 "item": "https://pzrvm.github.io/electron-release-kit/zh-CN/"
               },
               {
@@ -159,129 +165,341 @@
         ]
       }
     </script>
+    <script defer src="../../site/ui.js"></script>
   </head>
-  <body>
-    <header>
-      <a class="brand" href="../"
-        ><img src="../../site/stack.svg" width="45" height="42" alt="" />Electron Release Kit</a
-      >
-      <nav>
-        <a
-          hreflang="en"
-          lang="en"
-          href="https://pzrvm.github.io/electron-release-kit/electron-builder-release/"
-          >English</a
-        ><a
-          hreflang="zh-CN"
-          lang="zh-CN"
-          href="https://pzrvm.github.io/electron-release-kit/zh-CN/electron-builder-release/"
-          aria-current="page"
-          >简体中文</a
-        ><a
-          hreflang="zh-TW"
-          lang="zh-TW"
-          href="https://pzrvm.github.io/electron-release-kit/zh-TW/electron-builder-release/"
-          >繁體中文</a
-        ><a class="git" href="https://github.com/PZRvm/electron-release-kit">GitHub ↗</a>
-      </nav>
-    </header>
-    <main class="guide">
-      <a href="../#guides">← 发版指南</a>
-      <h1>electron-builder 如何发布带作用域的 npm 包？</h1>
-      <p>
-        保留 npm 包名，另给安装包指定文件名前缀。Electron Release Kit 从应用目录的
-        release-kit.config.json 读取 artifacts.baseName。
-      </p>
-      <p>
-        当 package.json 使用 @acme/desktop
-        这类带作用域（scoped）的包名时，其中的斜杠不能直接作为跨平台安装包文件名或 GitHub Release
-        附件 URL。Electron Release Kit 不要求修改原有包名，只需通过 artifacts.baseName
-        指定合规的文件名前缀，同时完整保留你现有的 electron-builder 配置与 afterPack 钩子。
-      </p>
-      <h2>带作用域项目与现有构建配置说明</h2>
-      <div class="table-wrap">
-        <table>
-          <thead>
-            <tr>
-              <th>配置项 / 命令</th>
-              <th>配置位置</th>
-              <th>作用说明</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr>
-              <td>artifacts.baseName</td>
-              <td>release-kit.config.json</td>
-              <td>指定 DMG、ZIP、NSIS EXE 与 AppImage 的文件名前缀（仅限字母、数字、-、_、.）</td>
-            </tr>
-            <tr>
-              <td>publish / repository</td>
-              <td>electron-builder 配置或 package.json</td>
-              <td>首个 publish 目标必须与实际接收发布的公开 GitHub 仓库一致</td>
-            </tr>
-            <tr>
-              <td>hooks.afterPack</td>
-              <td>release-kit.config.json</td>
-              <td>直接调用 electron-builder 时，通过此项串接你原有的 afterPack 脚本</td>
-            </tr>
-            <tr>
-              <td>erk build --config &lt;file&gt;</td>
-              <td>CLI / 工作流输入</td>
-              <td>支持复用自定义 electron-builder 配置文件（yml、json5、ts、toml、extends）</td>
-            </tr>
-          </tbody>
-        </table>
+  <body class="topic">
+    <header class="site-header">
+      <div class="bar wrap">
+        <a class="brand" href="../"
+          ><img src="../../site/stack.svg" width="44" height="40" alt="" />Electron Release Kit</a
+        >
+        <nav class="nav">
+          <a href="../#workflow">发布流程</a><a href="../quickstart/">快速接入</a
+          ><a href="../docs/">文档</a><a href="../#guides">发版指南</a
+          ><a href="../#faq">常见问题</a>
+        </nav>
+        <div class="utilities">
+          <details class="languages">
+            <summary aria-label="语言">
+              <svg
+                aria-hidden="true"
+                class="icon"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                stroke-width="1.8"
+              >
+                <circle cx="12" cy="12" r="10" />
+                <path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20" />
+                <path d="M2 12h20" /></svg
+              ><span>简体中文</span
+              ><svg
+                aria-hidden="true"
+                class="icon"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                stroke-width="1.8"
+              >
+                <path d="m6 9 6 6 6-6" />
+              </svg>
+            </summary>
+            <div>
+              <a hreflang="en" lang="en" href="../../electron-builder-release/">English</a
+              ><a
+                hreflang="zh-CN"
+                lang="zh-CN"
+                href="../../zh-CN/electron-builder-release/"
+                aria-current="page"
+                >简体中文</a
+              ><a hreflang="zh-TW" lang="zh-TW" href="../../zh-TW/electron-builder-release/"
+                >繁體中文</a
+              >
+            </div>
+          </details>
+          <a class="git" aria-label="GitHub" href="https://github.com/PZRvm/electron-release-kit"
+            ><svg aria-hidden="true" class="icon" viewBox="0 0 24 24" fill="currentColor">
+              <path
+                d="M12 .297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729 1.205.084 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.998.108-.776.417-1.305.76-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.31.465-2.38 1.235-3.22-.135-.303-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23.96-.267 1.98-.399 3-.405 1.02.006 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23.645 1.653.24 2.873.12 3.176.765.84 1.23 1.91 1.23 3.22 0 4.61-2.805 5.625-5.475 5.92.42.36.81 1.096.81 2.22 0 1.606-.015 2.896-.015 3.286 0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12"
+              /></svg
+          ></a>
+          <button class="hamburger" aria-controls="mobile" aria-expanded="false" aria-label="菜单">
+            <svg
+              aria-hidden="true"
+              class="icon"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              stroke-width="1.8"
+            >
+              <path d="M4 5h16" />
+              <path d="M4 12h16" />
+              <path d="M4 19h16" />
+            </svg>
+          </button>
+        </div>
+        <nav class="nav-mobile" id="mobile" hidden>
+          <a href="../#workflow">发布流程</a><a href="../quickstart/">快速接入</a
+          ><a href="../docs/">文档</a><a href="../#guides">发版指南</a
+          ><a href="../#faq">常见问题</a>
+        </nav>
       </div>
-      <h2>给带作用域的包名指定文件名</h2>
-      <p>
-        假设包名为 @acme/desktop，将下面的 JSON 保存到 package.json 旁边的
-        release-kit.config.json。包名中的斜杠不能直接用于单个文件名。
-      </p>
-      <pre><code class="language-json">{ &quot;artifacts&quot;: { &quot;baseName&quot;: &quot;acme-desktop&quot; } }</code></pre>
-      <h2>带作用域包发版检查清单</h2>
-      <ul class="checklist">
-        <li>确认 artifacts.baseName 只包含字母、数字、连字符、下划线或点号，不含斜杠或空格。</li>
-        <li>如使用 .toml 格式的 electron-builder 配置，确保项目已安装 toml 依赖。</li>
-        <li>检查 publish 配置未内嵌访问令牌，且首个 GitHub 提供方与目标公开仓库一致。</li>
-        <li>使用 erk build 时会自动串接原有 afterPack，不要在同一配置中重复注册工具包钩子。</li>
-      </ul>
-      <h2>发布仓库应该在哪里配置？</h2>
-      <p>
-        检查 electron-builder 的 publish 配置或 package.json 的 repository
-        字段。应用内更新器必须指向接收发布产物的同一个公开仓库。
-      </p>
-      <h2>项目已有 afterPack 怎么办？</h2>
-      <p>
-        运行 erk build 时会自动串接原有钩子。直接调用 electron-builder 时，使用工具包的钩子，并在
-        hooks.afterPack 指向原脚本。避免重复注册同一钩子。
-      </p>
-      <h2>release-kit.config 支持 JS 模块吗？</h2>
-      <p>
-        支持。工具包按顺序查找 release-kit.config.mjs、release-kit.config.cjs 与
-        release-kit.config.json，并复用 electron-builder 加载器支持 extends、JSON5 与 TypeScript
-        配置。
-      </p>
-      <h2>可以单独设置 GitHub Release 页面上的展示名称吗？</h2>
-      <p>
-        可以。在 release-kit.config.json 中设置 release.displayName，只调整 GitHub Release
-        标题与正文名称，不影响安装包文件名。
-      </p>
-      <ul class="refs">
-        <li>
-          <a href="https://github.com/PZRvm/electron-release-kit/blob/main/docs/configuration.md"
-            >项目文档</a
+    </header>
+    <main class="wrap">
+      <div class="crumb"><a href="../">首页</a> / 发版指南</div>
+      <div class="doc">
+        <aside class="toc">
+          <span class="kicker">发版指南</span
+          ><a href="../electron-release/">如何把 Electron 安装包发布到 GitHub Release</a
+          ><a href="../electron-auto-update/">Electron 自动更新怎样找到正确的安装包？</a
+          ><a href="../electron-sparkle/">在 Electron 主进程接入 Sparkle 原生更新</a
+          ><a href="../electron-github-actions/">用 GitHub Actions 自动发布 Electron 应用</a
+          ><a href="../macos-auto-update-without-certificate/"
+            >Electron 在 macOS 上自动更新需要 Apple 开发者证书吗？</a
+          ><a href="../electron-builder-release/" aria-current="page"
+            >electron-builder 如何发布带作用域的 npm 包？</a
+          ><a href="../electron-updater-alternatives/"
+            >Electron 自动更新选 Sparkle 还是 electron-updater？</a
+          ><a href="../electron-cross-platform-build/"
+            >按架构打包 Electron 的 macOS、Windows 和 Linux 版本</a
           >
-        </li>
-        <li><a href="https://pzrvm.github.io/electron-release-kit/zh-CN/#start">快速接入</a></li>
-      </ul>
-      <h2>相关指南</h2>
-      <a href="https://pzrvm.github.io/electron-release-kit/zh-CN/electron-github-actions/"
-        >用 GitHub Actions 自动发布 Electron 应用</a
-      >
+        </aside>
+        <article class="article">
+          <h1>electron-builder 如何发布带作用域的 npm 包？</h1>
+          <p class="lead">
+            保留 npm 包名，另给安装包指定文件名前缀。Electron Release Kit 从应用目录的
+            release-kit.config.json 读取 artifacts.baseName。
+          </p>
+          <p>
+            当 package.json 使用 @acme/desktop
+            这类带作用域（scoped）的包名时，其中的斜杠不能直接作为跨平台安装包文件名或 GitHub
+            Release 附件 URL。Electron Release Kit 不要求修改原有包名，只需通过 artifacts.baseName
+            指定合规的文件名前缀，同时完整保留你现有的 electron-builder 配置与 afterPack 钩子。
+          </p>
+          <section>
+            <h2>带作用域项目与现有构建配置说明</h2>
+            <div class="table-wrap" tabindex="0">
+              <table>
+                <thead>
+                  <tr>
+                    <th>配置项 / 命令</th>
+                    <th>配置位置</th>
+                    <th>作用说明</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td>artifacts.baseName</td>
+                    <td>release-kit.config.json</td>
+                    <td>
+                      指定 DMG、ZIP、NSIS EXE 与 AppImage 的文件名前缀（仅限字母、数字、-、_、.）
+                    </td>
+                  </tr>
+                  <tr>
+                    <td>publish / repository</td>
+                    <td>electron-builder 配置或 package.json</td>
+                    <td>首个 publish 目标必须与实际接收发布的公开 GitHub 仓库一致</td>
+                  </tr>
+                  <tr>
+                    <td>hooks.afterPack</td>
+                    <td>release-kit.config.json</td>
+                    <td>直接调用 electron-builder 时，通过此项串接你原有的 afterPack 脚本</td>
+                  </tr>
+                  <tr>
+                    <td>erk build --config &lt;file&gt;</td>
+                    <td>CLI / 工作流输入</td>
+                    <td>
+                      支持复用自定义 electron-builder 配置文件（yml、json5、ts、toml、extends）
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </section>
+          <section>
+            <h2>给带作用域的包名指定文件名</h2>
+            <p>
+              假设包名为 @acme/desktop，将下面的 JSON 保存到 package.json 旁边的
+              release-kit.config.json。包名中的斜杠不能直接用于单个文件名。
+            </p>
+            <div class="snippet">
+              <div class="toolbar">
+                <span
+                  ><svg
+                    aria-hidden="true"
+                    class="icon"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    stroke-width="1.8"
+                  >
+                    <path d="M12 19h8" />
+                    <path d="m4 17 6-6-6-6" />
+                  </svg>
+                  json</span
+                ><button class="copy" aria-label="复制代码">
+                  <svg
+                    aria-hidden="true"
+                    class="icon"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    stroke-width="1.8"
+                  >
+                    <rect width="14" height="14" x="8" y="8" rx="2" ry="2" />
+                    <path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2" />
+                  </svg>
+                </button>
+              </div>
+              <pre
+                tabindex="0"
+              ><code>{ &quot;artifacts&quot;: { &quot;baseName&quot;: &quot;acme-desktop&quot; } }</code></pre>
+            </div>
+          </section>
+          <section>
+            <h2>带作用域包发版检查清单</h2>
+            <ul>
+              <li>
+                确认 artifacts.baseName 只包含字母、数字、连字符、下划线或点号，不含斜杠或空格。
+              </li>
+              <li>如使用 .toml 格式的 electron-builder 配置，确保项目已安装 toml 依赖。</li>
+              <li>检查 publish 配置未内嵌访问令牌，且首个 GitHub 提供方与目标公开仓库一致。</li>
+              <li>
+                使用 erk build 时会自动串接原有 afterPack，不要在同一配置中重复注册工具包钩子。
+              </li>
+            </ul>
+          </section>
+          <section class="faq">
+            <h2>常见问题</h2>
+            <details>
+              <summary>
+                发布仓库应该在哪里配置？
+                <svg
+                  aria-hidden="true"
+                  class="icon"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  stroke-width="1.8"
+                >
+                  <path d="m6 9 6 6 6-6" />
+                </svg>
+              </summary>
+              <p>
+                检查 electron-builder 的 publish 配置或 package.json 的 repository
+                字段。应用内更新器必须指向接收发布产物的同一个公开仓库。
+              </p>
+            </details>
+            <details>
+              <summary>
+                项目已有 afterPack 怎么办？
+                <svg
+                  aria-hidden="true"
+                  class="icon"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  stroke-width="1.8"
+                >
+                  <path d="m6 9 6 6 6-6" />
+                </svg>
+              </summary>
+              <p>
+                运行 erk build 时会自动串接原有钩子。直接调用 electron-builder
+                时，使用工具包的钩子，并在 hooks.afterPack 指向原脚本。避免重复注册同一钩子。
+              </p>
+            </details>
+            <details>
+              <summary>
+                release-kit.config 支持 JS 模块吗？
+                <svg
+                  aria-hidden="true"
+                  class="icon"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  stroke-width="1.8"
+                >
+                  <path d="m6 9 6 6 6-6" />
+                </svg>
+              </summary>
+              <p>
+                支持。工具包按顺序查找 release-kit.config.mjs、release-kit.config.cjs 与
+                release-kit.config.json，并复用 electron-builder 加载器支持 extends、JSON5 与
+                TypeScript 配置。
+              </p>
+            </details>
+            <details>
+              <summary>
+                可以单独设置 GitHub Release 页面上的展示名称吗？
+                <svg
+                  aria-hidden="true"
+                  class="icon"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  stroke-width="1.8"
+                >
+                  <path d="m6 9 6 6 6-6" />
+                </svg>
+              </summary>
+              <p>
+                可以。在 release-kit.config.json 中设置 release.displayName，只调整 GitHub Release
+                标题与正文名称，不影响安装包文件名。
+              </p>
+            </details>
+          </section>
+          <p class="refs">
+            <a href="../configuration/">项目文档</a> <a href="../quickstart/">快速接入</a>
+            <a href="guide.md">Markdown ↗</a>
+          </p>
+          <a class="more" href="../electron-github-actions/"
+            >用 GitHub Actions 自动发布 Electron 应用
+            <svg
+              aria-hidden="true"
+              class="icon"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              stroke-width="1.8"
+            >
+              <path d="M5 12h14" />
+              <path d="m12 5 7 7-7 7" /></svg
+          ></a>
+        </article>
+      </div>
     </main>
-    <footer>
-      <strong>Electron Release Kit · MIT</strong>
-      <nav><a href="guide.md">Markdown</a><a href="../#start">快速接入</a></nav>
+    <footer class="footer wrap">
+      <div>
+        <strong>Electron Release Kit</strong> ·
+        <a href="https://www.npmjs.com/package/electron-release-kit">electron-release-kit</a> · MIT
+      </div>
+      <nav>
+        <a href="../quickstart/">快速接入</a><a href="../docs/">文档</a
+        ><a href="https://www.npmjs.com/package/electron-release-kit">npm ↗</a
+        ><a href="https://github.com/PZRvm/electron-release-kit-demo">Demo ↗</a
+        ><a href="https://github.com/PZRvm/electron-release-kit">GitHub ↗</a>
+      </nav>
     </footer>
   </body>
 </html>

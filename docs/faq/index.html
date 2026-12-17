@@ -1,0 +1,959 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>FAQ &amp; Local Update Debugging | electron-release-kit</title>
+    <meta
+      name="description"
+      content="Answers on update behaviour, code signing, version gates, and a step-by-step local feed debugging guide."
+    />
+    <link rel="canonical" href="https://pzrvm.github.io/electron-release-kit/faq/" />
+    <link rel="alternate" hreflang="en" href="https://pzrvm.github.io/electron-release-kit/faq/" />
+    <link
+      rel="alternate"
+      hreflang="zh-CN"
+      href="https://pzrvm.github.io/electron-release-kit/zh-CN/faq/"
+    />
+    <link
+      rel="alternate"
+      hreflang="zh-TW"
+      href="https://pzrvm.github.io/electron-release-kit/zh-TW/faq/"
+    />
+    <link
+      rel="alternate"
+      hreflang="x-default"
+      href="https://pzrvm.github.io/electron-release-kit/faq/"
+    />
+    <meta property="og:title" content="FAQ &amp; Local Update Debugging | electron-release-kit" />
+    <meta property="og:type" content="article" />
+    <meta property="og:site_name" content="Electron Release Kit" />
+    <meta property="og:url" content="https://pzrvm.github.io/electron-release-kit/faq/" />
+    <meta property="og:locale" content="en_US" />
+    <meta
+      property="og:description"
+      content="Answers on update behaviour, code signing, version gates, and a step-by-step local feed debugging guide."
+    />
+    <meta
+      property="og:image"
+      content="https://pzrvm.github.io/electron-release-kit/site/share-en.png"
+    />
+    <meta property="og:image:alt" content="Electron Release Kit · macOS / Windows / Linux" />
+    <meta property="og:image:width" content="1280" />
+    <meta property="og:image:height" content="640" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="icon" href="../site/stack.svg" />
+    <link rel="stylesheet" href="../site/base.css" />
+    <link rel="stylesheet" href="../site/theme.css" />
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@graph": [
+          {
+            "@type": "TechArticle",
+            "@id": "https://pzrvm.github.io/electron-release-kit/faq/#article",
+            "headline": "FAQ & Local Debugging",
+            "description": "Answers on update behaviour, code signing, version gates, and a step-by-step local feed debugging guide.",
+            "inLanguage": "en",
+            "url": "https://pzrvm.github.io/electron-release-kit/faq/",
+            "image": "https://pzrvm.github.io/electron-release-kit/site/share-en.png",
+            "datePublished": "2026-12-16",
+            "dateModified": "2026-12-16",
+            "author": {
+              "@type": "Person",
+              "name": "Zerui Pang",
+              "url": "https://github.com/PZRvm"
+            },
+            "publisher": {
+              "@type": "Organization",
+              "name": "Electron Release Kit",
+              "url": "https://pzrvm.github.io/electron-release-kit/"
+            },
+            "about": {
+              "@type": "SoftwareSourceCode",
+              "@id": "https://pzrvm.github.io/electron-release-kit/#kit",
+              "name": "Electron Release Kit",
+              "alternateName": "electron-release-kit",
+              "codeRepository": "https://github.com/PZRvm/electron-release-kit",
+              "sameAs": ["https://www.npmjs.com/package/electron-release-kit"]
+            }
+          },
+          {
+            "@type": "BreadcrumbList",
+            "itemListElement": [
+              {
+                "@type": "ListItem",
+                "position": 1,
+                "name": "Home",
+                "item": "https://pzrvm.github.io/electron-release-kit/"
+              },
+              {
+                "@type": "ListItem",
+                "position": 2,
+                "name": "Documentation",
+                "item": "https://pzrvm.github.io/electron-release-kit/docs/"
+              },
+              {
+                "@type": "ListItem",
+                "position": 3,
+                "name": "FAQ & Local Debugging",
+                "item": "https://pzrvm.github.io/electron-release-kit/faq/"
+              }
+            ]
+          },
+          {
+            "@type": "FAQPage",
+            "@id": "https://pzrvm.github.io/electron-release-kit/faq/#faq",
+            "inLanguage": "en",
+            "mainEntity": [
+              {
+                "@type": "Question",
+                "name": "App refuses to quit when installing an update",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "Cause: Calling event.preventDefault() unconditionally inside Electron's before-quit handler (common in tray apps that hide on close) blocks Sparkle from relaunching the app. Fix: Never call preventDefault() unconditionally in before-quit. To persist state before relaunch, subscribe to sparkle.on('will-install', () => flushState()) and perform synchronous cleanup there. The built-in bridge is intentionally minimal and does not allow cancelling or deferring an installation once triggered. If you need custom pre-install prompts or deferral, use a Custom Native Bridge."
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "Why does the first Sparkle-enabled version still require manual installation?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "Cause: Sparkle's EdDSA signature verifies the authenticity of update archives, which does not bypass macOS Gatekeeper checks on the initial download of an un-notarized .dmg. Note: Once a user installs the first Sparkle-enabled build manually, every subsequent update arrives seamlessly through the app's update feed."
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "Clicking \"Check for Updates\" does nothing in electron . dev mode",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "Cause: In unpackaged local development mode, .app/Contents/Resources/sparkle/bridge.node does not exist, so initSparkle() degrades gracefully with sparkle.available === false and sparkle.reason === 'bridge-missing'. Fix: This is by design so local dev never crashes. To test the real Sparkle dialog and update flow, package locally following the Local Update Debugging Guide below."
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "I have an Apple Developer certificate—how do I use it?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "Fix: Configure mac.identity in your electron-builder config. For local builds, set the standard electron-builder certificate variables (CSC_LINK, CSC_KEY_PASSWORD). In GitHub Actions, repository Secrets do not become environment variables automatically: store the certificate (Base64 of the p12) and its password as repository Secrets and pass them when calling the reusable workflow via secrets.macos-certificate / secrets.macos-certificate-password; they are injected only into the macOS packaging step. Windows works the same way (windows-certificate / windows-certificate-password). The kit only defaults to mac.identity: \"-\" (ad-hoc signing) when no macOS signing credentials are present; a Windows-only certificate does not affect macOS."
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "macOS signature verification fails in CI",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "Cause: Usually caused by bypassing erk build and invoking electron-builder directly, or missing CSC_FOR_PULL_REQUEST=true on PR-triggered workflows. Fix: Ensure CI runs via .github/workflows/release.yml (or npx erk build locally), and double-check that the public key is in Variables (SPARKLE_PUBLIC_ED_KEY) and the private key is in Secrets (SPARKLE_PRIVATE_KEY)."
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "Error: 包名 \"@scope/app\" 不能用于安装包文件名",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "Cause: Scoped npm names (@scope/name) contain / and cannot be used directly in cross-platform installer filenames or URLs. Fix: Keep your package.json name unchanged and set artifacts.baseName in release-kit.config.json (letters, digits, -, _, . only):"
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "Can a self-signed certificate verify the signing pipeline?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "It exercises the code path; it cannot be shipped. A self-signed certificate runs the \"certificate configured\" path end to end: CSC_LINK imported into a keychain, codesign signing with that identity, Get-AuthenticodeSignature and electron-updater reading the publisher back. But it fails Gatekeeper (\"cannot verify the developer\") and SmartScreen (\"unknown publisher\"), so it is for self-tests and CI only. macOS: trust the certificate first. electron-builder only accepts \"valid\" identities (security find-identity -v). An untrusted self-signed certificate is filtered out and packaging skips signing instead of failing — the log says skipped macOS application code signing … 0 valid identities found. Run sudo security add-trusted-cert -d -r trustRoot -k /Library/Keychains/System.keychain cert.pem before building in CI. Windows: the publisher goes in two places. win.signtoolOptions.publisherName (the valid location in electron-builder 26; top-level win.publisherName fails schema validation) and publish.publisherName (an array). The latter decides whether app-update.yml carries a publisherName: app-builder-lib only writes the certificate's publisher automatically when win.forceCodeSigning is on, so set it explicitly. Without it electron-updater's verifySignature() returns null and the publisher is not verified at update time at all. Reference implementation: .github/workflows/selftest-signing.yml with examples/plain/signing-builder.yml (certificates generated on the fly, no private key in the repo). Note that electron-builder 26 always passes --timestamp when signing on macOS (@electron/osx-sign behaviour; mac.timestamp cannot turn it off), so every nested binary asks Apple's timestamp server once — that step can dominate a self-test run."
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "Customizing download mirrors (e.g. .npmrc)",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "Note: Sparkle and compile-time headers are fetched from GitHub Releases and Electron's official URLs (overridable via sparkle.headers.url). Dependency installation and Electron binary downloads honor your project's own .npmrc settings—the kit never overrides mirror environment variables."
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "Will merging a docs-only PR trigger a duplicate release?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "No, provided that version has already been published. If the tag for the current package.json version (e.g. v1.2.0) already exists, the version gate inspects git diff; if all changes fall under **/*.md, docs/, .github/, or LICENSE (customizable via releaseInputs), the gate then reads the state of that tag's Release on GitHub: Published: packaging and release are skipped and the workflow goes green. Tag only, or the Release is still a draft: the previous release was interrupted after the tag was created. The gate does not skip: the following jobs check out the tagged commit, rebuild, and resume the release. An existing draft only gets its missing assets uploaded before it is published. Reading the Release state requires read access to GitHub: the workflow hands a read-only token to the version gate step only. Running erk version by hand needs GH_TOKEN or a logged-in gh; to check the version number only, use erk version --dry-run. If the state cannot be read, the gate fails instead of treating it as \"skip\". The same applies when you call erk version in your own workflow: give that step a read-only GH_TOKEN (${{ github.token }} in GitHub Actions). When a docs-only PR is merged after the version has shipped, the gate needs it to read the Release state and skip. A dry run (--dry-run) never reaches this step, so the gap is easy to miss. If the tagged commit is not in the current branch's history, or its version number does not match the tag, the gate refuses to resume and asks you to delete the tag and run again."
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "Version gate error: package.json and package-lock.json versions mismatch",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "Fix: Avoid editing package.json by hand—run npm version --no-git-tag-version to bump both package.json and package-lock.json together."
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "Release rejected: the repository is private (or the update source in the built app differs from the plan)",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "Private repository: auto-update requires a public repository. The update sources of Sparkle and electron-updater are public download URLs (…/releases/latest/download/) that return 404 on private repositories, so installed clients would never receive an update; baking an access token into the update source would ship it inside every installer. erk collect queries the repository's visibility during collection (read access only) and fails on private repositories. Fix: publish to a public repository. Update source mismatch (Windows / Linux): erk artifact-list reads resources/app-update.yml from win-unpacked / linux-unpacked and compares it with the release plan; a mismatch or a missing file (electron-builder resolved no GitHub update source) fails the build job. Fix: check the electron-builder publish config (github must be the first entry with owner/repo), or point package.json's repository at GitHub, then rebuild."
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "Release rejected: the macOS build version (CFBundleVersion) is not higher than the previous release",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "This release's CFBundleVersion is not greater than the previous public release's. Sparkle only offers an update when the appcast's sparkle:version is greater than the installed app's, so this release would never reach users on the previous one — the kit therefore rejects it outright, with no override. Fix: raise the build number above the previous release (see recipe 10 of the configuration guide). Common causes: a bare-counter buildVersion that is lower than or equal to the previous one (e.g. a value written once and forgotten), a reset counter on the build machine, or dropping the build number after a release that had one. The version-suffix form (buildNumber, e.g. 1.2.3.7) cannot run into this."
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "How do I upgrade electron-release-kit? Why does the build job stop and say the installed kit is not paired with this workflow?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "The dependency and the workflow ref are two separate things; change both: the reusable workflow runs at the version named in uses:, while erk build and the other commands use the copy installed in the project. After upgrading the dependency (e.g. npm install -D electron-release-kit@^1.7.0), change uses: in .github/workflows/release.yml to the same version's tag (npm ls electron-release-kit shows the installed version). The build job stops before packaging because the workflow is newer than the installed CLI: this bites projects that reference @v. The tag moves with every kit release, so the workflow is already on the new version while the dependency is still on the old one. The stop is deliberate — the kit will not keep packaging with an old CLI. Fix: upgrade the kit in the project's dependencies, or change uses: back to the tag matching the installed version. Projects that reference an immutable version tag (e.g. @v1.7.0) upgrade the workflow and the dependency together and do not run into this. An upgrade needs a new release: upgrading the dependency changes package.json and the lockfile, which are packaging inputs. With the version unchanged, the version gate refuses and asks you to bump the version first. Prepare the new version and its release notes with npx erk prepare-release, then release as usual."
+                }
+              }
+            ]
+          }
+        ]
+      }
+    </script>
+    <script defer src="../site/ui.js"></script>
+  </head>
+  <body class="reference">
+    <header class="site-header">
+      <div class="bar wrap">
+        <a class="brand" href="../"
+          ><img src="../site/stack.svg" width="44" height="40" alt="" />Electron Release Kit</a
+        >
+        <nav class="nav">
+          <a href="../#workflow">Workflow</a><a href="../quickstart/">Quickstart</a
+          ><a href="../docs/" class="active">Docs</a><a href="../#guides">Release guides</a
+          ><a href="../#faq">FAQ</a>
+        </nav>
+        <div class="utilities">
+          <details class="languages">
+            <summary aria-label="Language">
+              <svg
+                aria-hidden="true"
+                class="icon"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                stroke-width="1.8"
+              >
+                <circle cx="12" cy="12" r="10" />
+                <path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20" />
+                <path d="M2 12h20" /></svg
+              ><span>English</span
+              ><svg
+                aria-hidden="true"
+                class="icon"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                stroke-width="1.8"
+              >
+                <path d="m6 9 6 6 6-6" />
+              </svg>
+            </summary>
+            <div>
+              <a hreflang="en" lang="en" href="../faq/" aria-current="page">English</a
+              ><a hreflang="zh-CN" lang="zh-CN" href="../zh-CN/faq/">简体中文</a
+              ><a hreflang="zh-TW" lang="zh-TW" href="../zh-TW/faq/">繁體中文</a>
+            </div>
+          </details>
+          <a class="git" aria-label="GitHub" href="https://github.com/PZRvm/electron-release-kit"
+            ><svg aria-hidden="true" class="icon" viewBox="0 0 24 24" fill="currentColor">
+              <path
+                d="M12 .297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729 1.205.084 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.998.108-.776.417-1.305.76-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.31.465-2.38 1.235-3.22-.135-.303-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23.96-.267 1.98-.399 3-.405 1.02.006 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23.645 1.653.24 2.873.12 3.176.765.84 1.23 1.91 1.23 3.22 0 4.61-2.805 5.625-5.475 5.92.42.36.81 1.096.81 2.22 0 1.606-.015 2.896-.015 3.286 0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12"
+              /></svg
+          ></a>
+          <button class="hamburger" aria-controls="mobile" aria-expanded="false" aria-label="Menu">
+            <svg
+              aria-hidden="true"
+              class="icon"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              stroke-width="1.8"
+            >
+              <path d="M4 5h16" />
+              <path d="M4 12h16" />
+              <path d="M4 19h16" />
+            </svg>
+          </button>
+        </div>
+        <nav class="nav-mobile" id="mobile" hidden>
+          <a href="../#workflow">Workflow</a><a href="../quickstart/">Quickstart</a
+          ><a href="../docs/" class="active">Docs</a><a href="../#guides">Release guides</a
+          ><a href="../#faq">FAQ</a>
+        </nav>
+      </div>
+    </header>
+    <main class="wrap">
+      <div class="crumb"><a href="../">Home</a> / <a href="../docs/">Documentation</a></div>
+      <div class="doc">
+        <aside class="toc">
+          <div class="toc-docs">
+            <span class="kicker">Documentation</span>
+            <nav aria-label="Documentation">
+              <a href="../docs/">Overview</a
+              ><a href="../faq/" aria-current="page">FAQ &amp; Debugging</a
+              ><a href="../configuration/">Configuration</a
+              ><a href="../how-it-works/">How It Works</a><a href="../api/">API &amp; CLI</a>
+            </nav>
+          </div>
+          <details class="toc-mobile" open>
+            <summary>
+              <span class="kicker">On this page</span
+              ><svg
+                aria-hidden="true"
+                class="icon"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                stroke-width="1.8"
+              >
+                <path d="m6 9 6 6 6-6" />
+              </svg>
+            </summary>
+            <nav class="toc-outline" aria-label="On this page">
+              <a href="#updates--installation-ux">Updates &amp; Installation UX</a
+              ><a href="#signing--package-naming">Signing &amp; Package Naming</a
+              ><a href="#networking--version-gate">Networking &amp; Version Gate</a
+              ><a href="#local-update-debugging-guide">Local Update Debugging Guide</a>
+            </nav>
+          </details>
+        </aside>
+        <article class="article">
+          <h1>FAQ &amp; Local Debugging</h1>
+          <p class="lead">
+            Answers on update behaviour, code signing, version gates, and a step-by-step local feed
+            debugging guide.
+          </p>
+          <section id="updates--installation-ux">
+            <h2>Updates &amp; Installation UX</h2>
+            <h3 id="1-app-refuses-to-quit-when-installing-an-update">
+              1. App refuses to quit when installing an update
+            </h3>
+            <ul>
+              <li>
+                <strong>Cause</strong>: Calling <code>event.preventDefault()</code> unconditionally
+                inside Electron's <code>before-quit</code> handler (common in tray apps that hide on
+                close) blocks Sparkle from relaunching the app.
+              </li>
+              <li>
+                <strong>Fix</strong>: Never call <code>preventDefault()</code> unconditionally in
+                <code>before-quit</code>. To persist state before relaunch, subscribe to
+                <code>sparkle.on('will-install', () =&gt; flushState())</code> and perform
+                synchronous cleanup there.
+              </li>
+            </ul>
+            <blockquote class="note">
+              <p>
+                The built-in bridge is intentionally minimal and does not allow cancelling or
+                deferring an installation once triggered. If you need custom pre-install prompts or
+                deferral, use a
+                <a href="../configuration/#4-using-a-custom-native-bridge">Custom Native Bridge</a>.
+              </p>
+            </blockquote>
+            <h3 id="2-why-does-the-first-sparkle-enabled-version-still-require-manual-installation">
+              2. Why does the first Sparkle-enabled version still require manual installation?
+            </h3>
+            <ul>
+              <li>
+                <strong>Cause</strong>: Sparkle's EdDSA signature verifies the
+                <strong>authenticity of update archives</strong>, which does not bypass macOS
+                Gatekeeper checks on the
+                <strong>initial download of an un-notarized <code>.dmg</code></strong
+                >.
+              </li>
+              <li>
+                <strong>Note</strong>: Once a user installs the first Sparkle-enabled build
+                manually, every subsequent update arrives seamlessly through the app's update feed.
+              </li>
+            </ul>
+            <h3 id="3-clicking-check-for-updates-does-nothing-in-electron--dev-mode">
+              3. Clicking &quot;Check for Updates&quot; does nothing in <code>electron .</code> dev
+              mode
+            </h3>
+            <ul>
+              <li>
+                <strong>Cause</strong>: In unpackaged local development mode,
+                <code>.app/Contents/Resources/sparkle/bridge.node</code> does not exist, so
+                <code>initSparkle()</code> degrades gracefully with
+                <code>sparkle.available === false</code> and
+                <code>sparkle.reason === 'bridge-missing'</code>.
+              </li>
+              <li>
+                <strong>Fix</strong>: This is by design so local dev never crashes. To test the real
+                Sparkle dialog and update flow, package locally following the
+                <a href="#local-update-debugging-guide">Local Update Debugging Guide</a> below.
+              </li>
+            </ul>
+          </section>
+          <section id="signing--package-naming">
+            <h2>Signing &amp; Package Naming</h2>
+            <h3 id="4-i-have-an-apple-developer-certificatehow-do-i-use-it">
+              4. I have an Apple Developer certificate—how do I use it?
+            </h3>
+            <ul>
+              <li>
+                <strong>Fix</strong>: Configure <code>mac.identity</code> in your
+                <code>electron-builder</code> config. For local builds, set the standard
+                <code>electron-builder</code> certificate variables (<code>CSC_LINK</code>,
+                <code>CSC_KEY_PASSWORD</code>). In GitHub Actions, repository Secrets do
+                <strong>not</strong> become environment variables automatically: store the
+                certificate (Base64 of the p12) and its password as repository Secrets and pass them
+                when calling the reusable workflow via <code>secrets.macos-certificate</code> /
+                <code>secrets.macos-certificate-password</code>; they are injected only into the
+                macOS packaging step. Windows works the same way (<code>windows-certificate</code> /
+                <code>windows-certificate-password</code>). The kit only defaults to
+                <code>mac.identity: &quot;-&quot;</code> (ad-hoc signing) when
+                <strong>no macOS signing credentials</strong> are present; a Windows-only
+                certificate does not affect macOS.
+              </li>
+            </ul>
+            <h3 id="5-macos-signature-verification-fails-in-ci">
+              5. macOS signature verification fails in CI
+            </h3>
+            <ul>
+              <li>
+                <strong>Cause</strong>: Usually caused by bypassing <code>erk build</code> and
+                invoking <code>electron-builder</code> directly, or missing
+                <code>CSC_FOR_PULL_REQUEST=true</code> on PR-triggered workflows.
+              </li>
+              <li>
+                <strong>Fix</strong>: Ensure CI runs via
+                <code>.github/workflows/release.yml</code> (or <code>npx erk build</code> locally),
+                and double-check that the public key is in
+                <strong>Variables</strong> (<code>SPARKLE_PUBLIC_ED_KEY</code>) and the private key
+                is in <strong>Secrets</strong> (<code>SPARKLE_PRIVATE_KEY</code>).
+              </li>
+            </ul>
+            <h3 id="6-error-包名-scopeapp-不能用于安装包文件名">
+              6. Error: <code>包名 &quot;@scope/app&quot; 不能用于安装包文件名</code>
+            </h3>
+            <ul>
+              <li>
+                <strong>Cause</strong>: Scoped npm names (<code>@scope/name</code>) contain
+                <code>/</code> and cannot be used directly in cross-platform installer filenames or
+                URLs.
+              </li>
+              <li>
+                <strong>Fix</strong>: Keep your <code>package.json</code>
+                <code>name</code> unchanged and set <code>artifacts.baseName</code> in
+                <code>release-kit.config.json</code> (letters, digits, <code>-</code>,
+                <code>_</code>, <code>.</code> only):
+              </li>
+            </ul>
+            <div class="snippet">
+              <div class="toolbar">
+                <span
+                  ><svg
+                    aria-hidden="true"
+                    class="icon"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    stroke-width="1.8"
+                  >
+                    <path d="M12 19h8" />
+                    <path d="m4 17 6-6-6-6" />
+                  </svg>
+                  json</span
+                ><button class="copy" aria-label="Copy code">
+                  <svg
+                    aria-hidden="true"
+                    class="icon"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    stroke-width="1.8"
+                  >
+                    <rect width="14" height="14" x="8" y="8" rx="2" ry="2" />
+                    <path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2" />
+                  </svg>
+                </button>
+              </div>
+              <pre tabindex="0"><code>{
+  &quot;artifacts&quot;: {
+    &quot;baseName&quot;: &quot;my-app&quot;
+  }
+}</code></pre>
+            </div>
+            <h3 id="7-can-a-self-signed-certificate-verify-the-signing-pipeline">
+              7. Can a self-signed certificate verify the signing pipeline?
+            </h3>
+            <ul>
+              <li>
+                <strong>It exercises the code path; it cannot be shipped.</strong> A self-signed
+                certificate runs the &quot;certificate configured&quot; path end to end:
+                <code>CSC_LINK</code> imported into a keychain, <code>codesign</code> signing with
+                that identity, <code>Get-AuthenticodeSignature</code> and electron-updater reading
+                the publisher back. But it fails Gatekeeper (&quot;cannot verify the
+                developer&quot;) and SmartScreen (&quot;unknown publisher&quot;), so it is for
+                self-tests and CI only.
+              </li>
+              <li>
+                <strong>macOS: trust the certificate first.</strong> electron-builder only accepts
+                &quot;valid&quot; identities (<code>security find-identity -v</code>). An untrusted
+                self-signed certificate is filtered out and packaging
+                <strong>skips signing instead of failing</strong> — the log says
+                <code>skipped macOS application code signing … 0 valid identities found</code>. Run
+                <code
+                  >sudo security add-trusted-cert -d -r trustRoot -k
+                  /Library/Keychains/System.keychain cert.pem</code
+                >
+                before building in CI.
+              </li>
+              <li>
+                <strong>Windows: the publisher goes in two places.</strong>
+                <code>win.signtoolOptions.publisherName</code> (the valid location in
+                electron-builder 26; top-level <code>win.publisherName</code> fails schema
+                validation) and <code>publish.publisherName</code> (<strong>an array</strong>). The
+                latter decides whether <code>app-update.yml</code> carries a
+                <code>publisherName</code>: app-builder-lib only writes the certificate's publisher
+                automatically when <code>win.forceCodeSigning</code> is on, so set it explicitly.
+                Without it electron-updater's <code>verifySignature()</code> returns
+                <code>null</code> and
+                <strong>the publisher is not verified at update time at all</strong>.
+              </li>
+            </ul>
+            <div class="snippet">
+              <div class="toolbar">
+                <span
+                  ><svg
+                    aria-hidden="true"
+                    class="icon"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    stroke-width="1.8"
+                  >
+                    <path d="M12 19h8" />
+                    <path d="m4 17 6-6-6-6" />
+                  </svg>
+                  yaml</span
+                ><button class="copy" aria-label="Copy code">
+                  <svg
+                    aria-hidden="true"
+                    class="icon"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    stroke-width="1.8"
+                  >
+                    <rect width="14" height="14" x="8" y="8" rx="2" ry="2" />
+                    <path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2" />
+                  </svg>
+                </button>
+              </div>
+              <pre tabindex="0"><code>win:
+  signtoolOptions:
+    publisherName: 'My Company Ltd'
+publish:
+  publisherName:
+    - 'My Company Ltd'</code></pre>
+            </div>
+            <ul>
+              <li>
+                <strong>Reference implementation</strong>:
+                <code>.github/workflows/selftest-signing.yml</code> with
+                <code>examples/plain/signing-builder.yml</code> (certificates generated on the fly,
+                no private key in the repo). Note that electron-builder 26 always passes
+                <code>--timestamp</code> when signing on macOS (<code>@electron/osx-sign</code>
+                behaviour; <code>mac.timestamp</code> cannot turn it off), so every nested binary
+                asks Apple's timestamp server once — that step can dominate a self-test run.
+              </li>
+            </ul>
+          </section>
+          <section id="networking--version-gate">
+            <h2>Networking &amp; Version Gate</h2>
+            <h3 id="8-customizing-download-mirrors-eg-npmrc">
+              8. Customizing download mirrors (e.g. <code>.npmrc</code>)
+            </h3>
+            <ul>
+              <li>
+                <strong>Note</strong>: Sparkle and compile-time headers are fetched from GitHub
+                Releases and Electron's official URLs (overridable via
+                <code>sparkle.headers.url</code>). Dependency installation and Electron binary
+                downloads honor your project's own <code>.npmrc</code> settings—the kit never
+                overrides mirror environment variables.
+              </li>
+            </ul>
+            <h3 id="9-will-merging-a-docs-only-pr-trigger-a-duplicate-release">
+              9. Will merging a docs-only PR trigger a duplicate release?
+            </h3>
+            <ul>
+              <li>
+                <strong>No</strong>, provided that version has already been published. If the tag
+                for the current <code>package.json</code> version (e.g. <code>v1.2.0</code>) already
+                exists, the version gate inspects <code>git diff</code>; if all changes fall under
+                <code>**/*.md</code>, <code>docs/**</code>, <code>.github/**</code>, or
+                <code>LICENSE</code> (customizable via <code>releaseInputs</code>), the gate then
+                reads the state of that tag's Release on GitHub:
+                <ul>
+                  <li>
+                    <strong>Published</strong>: packaging and release are skipped and the workflow
+                    goes green.
+                  </li>
+                  <li>
+                    <strong>Tag only, or the Release is still a draft</strong>: the previous release
+                    was interrupted after the tag was created. The gate does not skip: the following
+                    jobs check out the tagged commit, rebuild, and resume the release. An existing
+                    draft only gets its missing assets uploaded before it is published.
+                  </li>
+                </ul>
+              </li>
+              <li>
+                Reading the Release state requires read access to GitHub: the workflow hands a
+                read-only token to the version gate step only. Running <code>erk version</code> by
+                hand needs <code>GH_TOKEN</code> or a logged-in <code>gh</code>; to check the
+                version number only, use <code>erk version --dry-run</code>. If the state cannot be
+                read, the gate fails instead of treating it as &quot;skip&quot;.
+              </li>
+              <li>
+                The same applies when you call <code>erk version</code> in your own workflow: give
+                that step a read-only <code>GH_TOKEN</code> (<code>${{ github.token }}</code> in
+                GitHub Actions). When a docs-only PR is merged after the version has shipped, the
+                gate needs it to read the Release state and skip. A dry run (<code>--dry-run</code>)
+                never reaches this step, so the gap is easy to miss.
+              </li>
+              <li>
+                If the tagged commit is not in the current branch's history, or its version number
+                does not match the tag, the gate refuses to resume and asks you to delete the tag
+                and run again.
+              </li>
+            </ul>
+            <h3 id="10-version-gate-error-packagejson-and-package-lockjson-versions-mismatch">
+              10. Version gate error: <code>package.json</code> and
+              <code>package-lock.json</code> versions mismatch
+            </h3>
+            <ul>
+              <li>
+                <strong>Fix</strong>: Avoid editing <code>package.json</code> by hand—run
+                <code>npm version &lt;new-version&gt; --no-git-tag-version</code> to bump both
+                <code>package.json</code> and <code>package-lock.json</code> together.
+              </li>
+            </ul>
+            <h3
+              id="11-release-rejected-the-repository-is-private-or-the-update-source-in-the-built-app-differs-from-the-plan"
+            >
+              11. Release rejected: the repository is private (or the update source in the built app
+              differs from the plan)
+            </h3>
+            <ul>
+              <li>
+                <strong>Private repository</strong>: auto-update requires a public repository. The
+                update sources of Sparkle and electron-updater are public download URLs
+                (<code>…/releases/latest/download/&lt;file&gt;</code>) that return 404 on private
+                repositories, so installed clients would never receive an update; baking an access
+                token into the update source would ship it inside every installer.
+                <code>erk collect</code> queries the repository's visibility during collection (read
+                access only) and fails on private repositories. <strong>Fix</strong>: publish to a
+                public repository.
+              </li>
+              <li>
+                <strong>Update source mismatch (Windows / Linux)</strong>:
+                <code>erk artifact-list</code> reads <code>resources/app-update.yml</code> from
+                <code>win-unpacked</code> / <code>linux-unpacked</code> and compares it with the
+                release plan; a mismatch or a missing file (electron-builder resolved no GitHub
+                update source) fails the build job. <strong>Fix</strong>: check the electron-builder
+                <code>publish</code> config (github must be the first entry with owner/repo), or
+                point package.json's <code>repository</code> at GitHub, then rebuild.
+              </li>
+            </ul>
+            <h3
+              id="12-release-rejected-the-macos-build-version-cfbundleversion-is-not-higher-than-the-previous-release"
+            >
+              12. Release rejected: the macOS build version (<code>CFBundleVersion</code>) is not
+              higher than the previous release
+            </h3>
+            <p>
+              This release's <code>CFBundleVersion</code> is not greater than the previous public
+              release's. Sparkle only offers an update when the appcast's
+              <code>sparkle:version</code> is greater than the installed app's, so this release
+              would never reach users on the previous one — the kit therefore rejects it outright,
+              with no override. <strong>Fix</strong>: raise the build number above the previous
+              release (see
+              <a href="../configuration/#10-build-numbers-for-macos-packages"
+                >recipe 10 of the configuration guide</a
+              >). Common causes: a bare-counter <code>buildVersion</code> that is lower than or
+              equal to the previous one (e.g. a value written once and forgotten), a reset counter
+              on the build machine, or dropping the build number after a release that had one. The
+              version-suffix form (<code>buildNumber</code>, e.g. <code>1.2.3.7</code>) cannot run
+              into this.
+            </p>
+            <h3
+              id="13-how-do-i-upgrade-electron-release-kit-why-does-the-build-job-stop-and-say-the-installed-kit-is-not-paired-with-this-workflow"
+            >
+              13. How do I upgrade electron-release-kit? Why does the build job stop and say the
+              installed kit is not paired with this workflow?
+            </h3>
+            <ul>
+              <li>
+                <strong
+                  >The dependency and the workflow ref are two separate things; change both</strong
+                >: the reusable workflow runs at the version named in <code>uses:</code>, while
+                <code>erk build</code> and the other commands use the copy installed in the project.
+                After upgrading the dependency (e.g.
+                <code>npm install -D electron-release-kit@^1.7.0</code>), change
+                <code>uses:</code> in <code>.github/workflows/release.yml</code> to the same
+                version's tag (<code>npm ls electron-release-kit</code> shows the installed
+                version).
+              </li>
+              <li>
+                <strong
+                  >The build job stops before packaging because the workflow is newer than the
+                  installed CLI</strong
+                >: this bites projects that reference <code>@v&lt;major&gt;</code>. The tag moves
+                with every kit release, so the workflow is already on the new version while the
+                dependency is still on the old one. The stop is deliberate — the kit will not keep
+                packaging with an old CLI. <strong>Fix</strong>: upgrade the kit in the project's
+                dependencies, or change <code>uses:</code> back to the tag matching the installed
+                version. Projects that reference an immutable version tag (e.g.
+                <code>@v1.7.0</code>) upgrade the workflow and the dependency together and do not
+                run into this.
+              </li>
+              <li>
+                <strong>An upgrade needs a new release</strong>: upgrading the dependency changes
+                <code>package.json</code> and the lockfile, which are packaging inputs. With the
+                version unchanged, the version gate refuses and asks you to bump the version first.
+                Prepare the new version and its release notes with
+                <code>npx erk prepare-release</code>, then release as usual.
+              </li>
+            </ul>
+          </section>
+          <section id="local-update-debugging-guide">
+            <h2>Local Update Debugging Guide</h2>
+            <p>
+              You can test the entire update flow locally (&quot;old build discovers update →
+              downloads → verifies EdDSA → replaces &amp; relaunches&quot;) using a local HTTP
+              server:
+            </p>
+            <h3 id="step-1-create-a-trial-config--temporary-key-pair">
+              Step 1: Create a trial config &amp; temporary key pair
+            </h3>
+            <p>
+              Generate a test key pair outside your project and create
+              <code>release-kit.trial.json</code>:
+            </p>
+            <div class="snippet">
+              <div class="toolbar">
+                <span
+                  ><svg
+                    aria-hidden="true"
+                    class="icon"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    stroke-width="1.8"
+                  >
+                    <path d="M12 19h8" />
+                    <path d="m4 17 6-6-6-6" />
+                  </svg>
+                  json</span
+                ><button class="copy" aria-label="Copy code">
+                  <svg
+                    aria-hidden="true"
+                    class="icon"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    stroke-width="1.8"
+                  >
+                    <rect width="14" height="14" x="8" y="8" rx="2" ry="2" />
+                    <path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2" />
+                  </svg>
+                </button>
+              </div>
+              <pre tabindex="0"><code>{
+  &quot;artifacts&quot;: { &quot;allowVersionOverride&quot;: true },
+  &quot;sparkle&quot;: {
+    &quot;allowInsecureFeed&quot;: true,
+    &quot;infoPlist&quot;: { &quot;MSBSparkleTestBuild&quot;: true }
+  }
+}</code></pre>
+            </div>
+            <h3 id="step-2-build-old-and-new-versions-pointing-to-your-local-feed">
+              Step 2: Build old and new versions pointing to your local feed
+            </h3>
+            <p>
+              <code>SPARKLE_FEED_URL</code> (supports <code>&lt;arch&gt;</code>) makes the app read
+              the feed from your local server, <code>SPARKLE_DOWNLOAD_URL</code> points the asset
+              URLs inside the appcast (update archive and release notes) at the same server, and
+              <code>ERK_KIT_CONFIG</code> selects the trial config:
+            </p>
+            <div class="snippet">
+              <div class="toolbar">
+                <span
+                  ><svg
+                    aria-hidden="true"
+                    class="icon"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    stroke-width="1.8"
+                  >
+                    <path d="M12 19h8" />
+                    <path d="m4 17 6-6-6-6" />
+                  </svg>
+                  bash</span
+                ><button class="copy" aria-label="Copy code">
+                  <svg
+                    aria-hidden="true"
+                    class="icon"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    stroke-width="1.8"
+                  >
+                    <rect width="14" height="14" x="8" y="8" rx="2" ry="2" />
+                    <path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2" />
+                  </svg>
+                </button>
+              </div>
+              <pre tabindex="0"><code>export ERK_KIT_CONFIG=./release-kit.trial.json
+export SPARKLE_PUBLIC_ED_KEY=&quot;&lt;your-test-public-key&gt;&quot;
+export SPARKLE_PRIVATE_KEY=&quot;&lt;your-test-private-key&gt;&quot;
+export SPARKLE_FEED_URL=&quot;http://127.0.0.1:8787/appcast-&lt;arch&gt;.xml&quot;
+export SPARKLE_DOWNLOAD_URL=&quot;http://127.0.0.1:8787&quot;
+feed=$(mktemp -d)   # local server root; asset URLs in the appcast are &lt;SPARKLE_DOWNLOAD_URL&gt;/v&lt;version&gt;/…
+
+# Older version (e.g. 1.0.0): install it to rehearse &quot;update found → download → verify → replace &amp; relaunch&quot;
+npx erk build --mac --arm64 -c.extraMetadata.version=1.0.0
+npx erk mac-artifacts arm64
+
+# Newer version (e.g. 1.0.1): package, sign the appcast, then put its artifacts under the server root
+npx erk build --mac --arm64 -c.extraMetadata.version=1.0.1
+npx erk mac-artifacts arm64
+mkdir -p &quot;$feed/v1.0.1&quot;
+cp dist/appcast-arm64.xml &quot;$feed/&quot;
+cp dist/&lt;package-name&gt;-1.0.1-mac-arm64.zip dist/release-notes-v1.0.1.md &quot;$feed/v1.0.1/&quot;
+
+# Serve the directory on port 8787: its root is the base URL of every asset in the appcast
+python3 -m http.server 8787 --directory &quot;$feed&quot;</code></pre>
+            </div>
+            <p>
+              <code>SPARKLE_DOWNLOAD_URL</code> is not optional: with only
+              <code>SPARKLE_FEED_URL</code> changed, the app fetches the appcast locally but then
+              tries to download a version that does not exist from GitHub.
+            </p>
+            <p>
+              If your script patches binaries and needs to re-sign archives or regenerate
+              <code>appcast</code> files, use
+              <a href="../api/#low-level-helpers-for-trial-tooling-electron-release-kitsparkle"
+                ><code>electron-release-kit/sparkle</code></a
+              >.
+            </p>
+            <h3 id="step-3-example-app-test-switches-optional">
+              Step 3: Example app test switches (optional)
+            </h3>
+            <p>
+              The bundled <code>examples/plain</code> app supports five environment flags for
+              automated local testing:
+            </p>
+            <div class="table-wrap" tabindex="0">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Variable</th>
+                    <th>Effect</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td><code>ERK_EXAMPLE_CHECK=1</code></td>
+                    <td>Automatically calls <code>sparkle.checkForUpdates()</code> once ready</td>
+                  </tr>
+                  <tr>
+                    <td><code>ERK_EXAMPLE_HEADLESS=1</code></td>
+                    <td>
+                      Headless mode: every Sparkle prompt is answered with “Install” automatically
+                      and no dialog is shown; for scripted upgrade rehearsals (same path locally and
+                      in CI)
+                    </td>
+                  </tr>
+                  <tr>
+                    <td><code>ERK_EXAMPLE_EU_FEED=&lt;url&gt;</code></td>
+                    <td>
+                      Windows / Linux only: points the app's electron-updater at this update server,
+                      checks, downloads, then silently installs and relaunches. When unset,
+                      electron-updater is never loaded
+                    </td>
+                  </tr>
+                  <tr>
+                    <td><code>ERK_EXAMPLE_QUIT_ON=&lt;event&gt;</code></td>
+                    <td>
+                      Quits automatically upon receiving the named event (e.g.
+                      <code>downloaded</code>). Note: quitting discards the unconfirmed update and
+                      does not trigger installation — install via the standard dialog's “Install”
+                      button or the headless mode above
+                    </td>
+                  </tr>
+                  <tr>
+                    <td><code>ERK_EXAMPLE_EVENT_LOG=&lt;file&gt;</code></td>
+                    <td>
+                      Appends every Sparkle event synchronously to a file (stdout can be lost when
+                      Sparkle relaunches the process)
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </section>
+          <a class="more" href="../configuration/"
+            >Configuration
+            <svg
+              aria-hidden="true"
+              class="icon"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              stroke-width="1.8"
+            >
+              <path d="M5 12h14" />
+              <path d="m12 5 7 7-7 7" /></svg
+          ></a>
+        </article>
+      </div>
+    </main>
+    <footer class="footer wrap">
+      <div>
+        <strong>Electron Release Kit</strong> ·
+        <a href="https://www.npmjs.com/package/electron-release-kit">electron-release-kit</a> · MIT
+      </div>
+      <nav>
+        <a href="../quickstart/">Quickstart</a><a href="../docs/">Docs</a
+        ><a href="https://www.npmjs.com/package/electron-release-kit">npm ↗</a
+        ><a href="https://github.com/PZRvm/electron-release-kit-demo">Demo ↗</a
+        ><a href="https://github.com/PZRvm/electron-release-kit">GitHub ↗</a>
+      </nav>
+    </footer>
+  </body>
+</html>

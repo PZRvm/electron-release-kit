@@ -46,8 +46,8 @@ Each macOS architecture receives its own appcast-arm64.xml and appcast-x64.xml f
 
 Yes. Configuring releaseNotes.translations generates locale-specific macOS feeds (appcast-<arch>.<locale>.xml) and adds localizedReleaseNotes entries inside Windows latest.yml.
 
-- [Project documentation](https://github.com/PZRvm/electron-release-kit/blob/main/docs/en/how-it-works.md)
-- [Quickstart](https://pzrvm.github.io/electron-release-kit/#start)
+- [Project documentation](https://pzrvm.github.io/electron-release-kit/how-it-works/)
+- [Quickstart](https://pzrvm.github.io/electron-release-kit/quickstart/)
 - [Demo releases v1.0.0](https://github.com/PZRvm/electron-release-kit-demo/releases/tag/v1.0.0)
 - [Demo releases v1.0.1](https://github.com/PZRvm/electron-release-kit-demo/releases/tag/v1.0.1)
 - [Successful build](https://github.com/PZRvm/electron-release-kit-demo/actions/runs/48626829485)

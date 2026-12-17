@@ -44,8 +44,8 @@ Yes. The kit checks release-kit.config.mjs, release-kit.config.cjs, and release-
 
 Yes. Set release.displayName in release-kit.config.json to customize the Release title and body heading without altering installer filenames.
 
-- [Project documentation](https://github.com/PZRvm/electron-release-kit/blob/main/docs/en/configuration.md)
-- [Quickstart](https://pzrvm.github.io/electron-release-kit/#start)
+- [Project documentation](https://pzrvm.github.io/electron-release-kit/configuration/)
+- [Quickstart](https://pzrvm.github.io/electron-release-kit/quickstart/)
 
 ## Related guide
 

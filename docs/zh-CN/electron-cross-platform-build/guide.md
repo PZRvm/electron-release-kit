@@ -46,8 +46,8 @@
 
 在应用目录执行 npx erk build --mac --arm64、npx erk build --win --x64 或 npx erk build --linux --x64，即可复用同一套发布配置与钩子。
 
-- [项目文档](https://github.com/PZRvm/electron-release-kit/blob/main/docs/configuration.md)
-- [快速接入](https://pzrvm.github.io/electron-release-kit/zh-CN/#start)
+- [项目文档](https://pzrvm.github.io/electron-release-kit/zh-CN/configuration/)
+- [快速接入](https://pzrvm.github.io/electron-release-kit/zh-CN/quickstart/)
 
 ## 相关指南
 

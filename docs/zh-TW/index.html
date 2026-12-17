@@ -51,7 +51,8 @@
     <meta property="og:image:height" content="640" />
     <meta name="twitter:card" content="summary_large_image" />
     <link rel="icon" href="../site/stack.svg" />
-    <link rel="stylesheet" href="../site/style.css" />
+    <link rel="stylesheet" href="../site/base.css" />
+    <link rel="stylesheet" href="../site/theme.css" />
     <script type="application/ld+json">
       {
         "@context": "https://schema.org",
@@ -64,7 +65,7 @@
             "url": "https://pzrvm.github.io/electron-release-kit/zh-TW/",
             "inLanguage": "zh-TW",
             "softwareVersion": "1.8.0",
-            "dateModified": "2026-12-17",
+            "dateModified": "2026-12-16",
             "author": {
               "@type": "Person",
               "name": "Zerui Pang",
@@ -111,171 +112,950 @@
         ]
       }
     </script>
-    <script defer src="../site/lang.js"></script>
+    <script defer src="../site/ui.js"></script>
+    <script defer src="../site/third_party/gsap.min.js"></script>
+    <script defer src="../site/third_party/ScrollTrigger.min.js"></script>
+    <script defer src="../site/motion.js"></script>
   </head>
-  <body>
-    <header>
-      <a class="brand" href="./"
-        ><img src="../site/stack.svg" width="45" height="42" alt="" />Electron Release Kit</a
-      >
-      <nav>
-        <a lang="en" hreflang="en" href="../">English</a
-        ><a lang="zh-CN" hreflang="zh-CN" href="../zh-CN/">简体中文</a
-        ><a lang="zh-TW" hreflang="zh-TW" href="../zh-TW/" aria-current="page">繁體中文</a
-        ><a class="git" href="https://github.com/PZRvm/electron-release-kit">GitHub ↗</a>
-      </nav>
+  <body class="home">
+    <header class="site-header">
+      <div class="bar wrap">
+        <a class="brand" href="./"
+          ><img src="../site/stack.svg" width="44" height="40" alt="" />Electron Release Kit</a
+        >
+        <nav class="nav">
+          <a href="./#workflow">發布流程</a><a href="./quickstart/">快速接入</a
+          ><a href="./docs/">文件</a><a href="./#guides">發布指南</a><a href="./#faq">常見問題</a>
+        </nav>
+        <div class="utilities">
+          <details class="languages">
+            <summary aria-label="語言">
+              <svg
+                aria-hidden="true"
+                class="icon"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                stroke-width="1.8"
+              >
+                <circle cx="12" cy="12" r="10" />
+                <path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20" />
+                <path d="M2 12h20" /></svg
+              ><span>繁體中文</span
+              ><svg
+                aria-hidden="true"
+                class="icon"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                stroke-width="1.8"
+              >
+                <path d="m6 9 6 6 6-6" />
+              </svg>
+            </summary>
+            <div>
+              <a hreflang="en" lang="en" href="../">English</a
+              ><a hreflang="zh-CN" lang="zh-CN" href="../zh-CN/">简体中文</a
+              ><a hreflang="zh-TW" lang="zh-TW" href="../zh-TW/" aria-current="page">繁體中文</a>
+            </div>
+          </details>
+          <a class="git" aria-label="GitHub" href="https://github.com/PZRvm/electron-release-kit"
+            ><svg aria-hidden="true" class="icon" viewBox="0 0 24 24" fill="currentColor">
+              <path
+                d="M12 .297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729 1.205.084 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.998.108-.776.417-1.305.76-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.31.465-2.38 1.235-3.22-.135-.303-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23.96-.267 1.98-.399 3-.405 1.02.006 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23.645 1.653.24 2.873.12 3.176.765.84 1.23 1.91 1.23 3.22 0 4.61-2.805 5.625-5.475 5.92.42.36.81 1.096.81 2.22 0 1.606-.015 2.896-.015 3.286 0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12"
+              /></svg
+          ></a>
+          <button class="hamburger" aria-controls="mobile" aria-expanded="false" aria-label="選單">
+            <svg
+              aria-hidden="true"
+              class="icon"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              stroke-width="1.8"
+            >
+              <path d="M4 5h16" />
+              <path d="M4 12h16" />
+              <path d="M4 19h16" />
+            </svg>
+          </button>
+        </div>
+        <nav class="nav-mobile" id="mobile" hidden>
+          <a href="./#workflow">發布流程</a><a href="./quickstart/">快速接入</a
+          ><a href="./docs/">文件</a><a href="./#guides">發布指南</a><a href="./#faq">常見問題</a>
+        </nav>
+      </div>
     </header>
     <main>
       <section class="hero">
-        <h1>Electron <span>Release Kit</span></h1>
-        <p>
-          <a href="https://www.npmjs.com/package/electron-release-kit">electron-release-kit</a>
-          是開源命令列工具，提供可重複使用的 GitHub Actions 工作流程。用 electron-builder 打包
-          macOS、Windows 和 Linux 應用程式，自動驗證安裝檔並發布更新。<a href="electron-release/"
-            >查看Electron 應用程式發布流程</a
-          >
-        </p>
-        <div class="actions">
-          <a class="primary" href="#start">快速接入 ↓</a
-          ><a
-            href="https://github.com/PZRvm/electron-release-kit/blob/main/README.zh-TW.md#30-秒演示"
-            >體驗 macOS 自動更新 ↗</a
-          >
-        </div>
-        <div
-          class="pipeline"
-          role="img"
-          aria-label="macOS、Windows 和 Linux 的產物通過驗證後一起發布到同一個 GitHub Release。"
-        >
-          <div class="platforms">
-            <div><strong>macOS</strong><small>Sparkle + EdDSA</small></div>
-            <div><strong>Windows</strong><small>NSIS</small></div>
-            <div><strong>Linux</strong><small>AppImage</small></div>
+        <div class="wrap">
+          <div class="copy-area">
+            <a class="version" href="https://www.npmjs.com/package/electron-release-kit/v/1.8.0"
+              ><span>v1.8.0</span> 已發布至 npm
+              <svg
+                aria-hidden="true"
+                class="icon"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                stroke-width="1.8"
+              >
+                <path d="M7 7h10v10" />
+                <path d="M7 17 17 7" /></svg
+            ></a>
+            <h1>Electron <br /><span>Release Kit</span></h1>
+            <p>
+              用一套 GitHub Actions 工作流程，為 macOS、Windows 和 Linux 建置、驗證並發布你的
+              Electron 應用程式。
+            </p>
+            <div class="actions">
+              <a class="primary" href="quickstart/"
+                >開始接入
+                <svg
+                  aria-hidden="true"
+                  class="icon"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  stroke-width="1.8"
+                >
+                  <path d="M5 12h14" />
+                  <path d="m12 5 7 7-7 7" /></svg></a
+              ><a
+                class="secondary"
+                href="https://github.com/PZRvm/electron-release-kit/blob/main/README.zh-TW.md#30-秒演示"
+                >體驗範例程式
+                <svg
+                  aria-hidden="true"
+                  class="icon"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  stroke-width="1.8"
+                >
+                  <path d="M7 7h10v10" />
+                  <path d="M7 17 17 7" /></svg
+              ></a>
+            </div>
+            <div class="command">
+              <code>npm install -D electron-release-kit</code
+              ><button class="copy" aria-label="複製程式碼">
+                <svg
+                  aria-hidden="true"
+                  class="icon"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  stroke-width="1.8"
+                >
+                  <rect width="14" height="14" x="8" y="8" rx="2" ry="2" />
+                  <path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2" />
+                </svg>
+              </button>
+            </div>
           </div>
-          <svg viewBox="0 0 900 98" preserveAspectRatio="none" aria-hidden="true">
-            <path
-              id="tracks"
-              d="M150 5V20Q150 50 184 50H412Q450 50 450 90 M750 5V20Q750 50 716 50H488Q450 50 450 90 M450 5V95"
-            />
-            <use href="#tracks" />
-            <circle cx="150" cy="6" r="5" />
-            <circle cx="450" cy="6" r="5" />
-            <circle cx="750" cy="6" r="5" />
-          </svg>
-          <div class="release"><b>✓</b> GitHub Release</div>
+          <div class="art">
+            <svg class="stack-art" aria-hidden="true" viewBox="0 0 700 610" fill="none">
+              <defs>
+                <filter id="soft" x="-50%" y="-60%" width="200%" height="220%">
+                  <feGaussianBlur stdDeviation="16" />
+                </filter>
+                <path
+                  id="face"
+                  d="M113 182Q92 170 113 158L330 39Q350 28 370 39L587 158Q608 170 587 182L370 301Q350 312 330 301Z"
+                />
+                <linearGradient id="shine" x2="90%" y2="55%">
+                  <stop stop-color="#fcffff" stop-opacity=".55" />
+                  <stop offset=".46" stop-color="white" stop-opacity=".1" />
+                  <stop offset=".465" stop-color="white" stop-opacity=".02" />
+                  <stop offset=".8" stop-color="white" stop-opacity=".01" />
+                  <stop offset="1" stop-color="#ddffff" stop-opacity=".45" />
+                </linearGradient>
+                <clipPath id="facet"><use href="#face" /></clipPath>
+                <linearGradient id="reflection" x2="100%" y2="20%">
+                  <stop stop-color="white" stop-opacity="0" />
+                  <stop offset=".48" stop-color="white" stop-opacity=".25" />
+                  <stop offset=".5" stop-color="white" stop-opacity=".36" />
+                  <stop offset=".51" stop-color="white" stop-opacity=".12" />
+                  <stop offset="1" stop-color="white" stop-opacity="0" />
+                </linearGradient>
+                <pattern id="mesh" width="66" height="36" patternUnits="userSpaceOnUse">
+                  <path d="m0 0 66 36M66 0 0 36" stroke="#7566de" opacity=".2" stroke-width=".85" />
+                </pattern>
+                <radialGradient id="vignette">
+                  <stop offset=".5" stop-color="white" />
+                  <stop offset="1" stop-color="black" />
+                </radialGradient>
+                <mask id="fade">
+                  <rect x="-200" width="1100" height="660" fill="url(#vignette)" />
+                </mask>
+              </defs>
+              <g class="blueprint">
+                <rect mask="url(#fade)" x="-200" width="1100" height="670" fill="url(#mesh)" />
+                <g stroke="#7969ff" stroke-width="1.4" opacity=".65">
+                  <path d="M210 66 62 147V315L215 398" stroke-dasharray="5 6" />
+                  <path
+                    class="trace"
+                    d="M210 66 62 147V315L215 398"
+                    pathLength="1"
+                    stroke="#5042ea"
+                    stroke-width="3"
+                    stroke-dasharray=".26 1"
+                    stroke-dashoffset=".26"
+                    stroke-linecap="round"
+                  />
+                  <path d="M640 211V355L410 480" stroke-dasharray="5 6" />
+                  <path
+                    class="trace"
+                    d="M640 211V355L410 480"
+                    pathLength="1"
+                    stroke="#5042ea"
+                    stroke-width="3"
+                    stroke-dasharray=".26 1"
+                    stroke-dashoffset=".26"
+                    stroke-linecap="round"
+                  />
+                  <path d="M777 518H707L496 403" stroke-dasharray="5 6" />
+                  <path
+                    class="trace"
+                    d="M777 518H707L496 403"
+                    pathLength="1"
+                    stroke="#5042ea"
+                    stroke-width="3"
+                    stroke-dasharray=".26 1"
+                    stroke-dashoffset=".26"
+                    stroke-linecap="round"
+                  />
+                  <path d="M-50 486H50L175 418" stroke-dasharray="5 6" />
+                  <path
+                    class="trace"
+                    d="M-50 486H50L175 418"
+                    pathLength="1"
+                    stroke="#5042ea"
+                    stroke-width="3"
+                    stroke-dasharray=".26 1"
+                    stroke-dashoffset=".26"
+                    stroke-linecap="round"
+                  />
+                  <path d="M52 312l10 6 10-6M630 349l10 6 10-6M52 151l10-6 10 6M634 214l6-5 6 5" />
+                  <circle cx="62" cy="315" r="5" fill="#f4f6ff" />
+                  <circle cx="210" cy="66" r="5" fill="#f4f6ff" />
+                  <circle cx="640" cy="355" r="5" fill="#f4f6ff" />
+                  <circle cx="640" cy="211" r="5" fill="#f4f6ff" />
+                  <circle cx="50" cy="486" r="5" fill="#f4f6ff" />
+                  <circle cx="707" cy="518" r="5" fill="#f4f6ff" />
+                </g>
+              </g>
+              <g class="assembly">
+                <use
+                  href="#face"
+                  transform="translate(-28 274) scale(1.08)"
+                  fill="#7169c9"
+                  opacity=".18"
+                  filter="url(#soft)"
+                />
+                <g class="lower">
+                  <g transform="translate(0 208)">
+                    <g class="layer-0">
+                      <defs>
+                        <linearGradient id="top0" x2="100%" y2="80%">
+                          <stop offset="0%" stop-color="#bbfbff" />
+                          <stop offset="35%" stop-color="#64edd2" />
+                          <stop offset="74%" stop-color="#16baa6" />
+                          <stop offset="100%" stop-color="#adeafe" />
+                        </linearGradient>
+                        <linearGradient id="edge0" x2="100%" y2="0%">
+                          <stop offset="0%" stop-color="#c0fff9" />
+                          <stop offset="1%" stop-color="#52e8ca" />
+                          <stop offset="5%" stop-color="#008d90" />
+                          <stop offset="10%" stop-color="#64edd2" />
+                          <stop offset="34%" stop-color="#16baa6" />
+                          <stop offset="46%" stop-color="#008d90" />
+                          <stop offset="49%" stop-color="#52e8ca" />
+                          <stop offset="50%" stop-color="#c0fff9" />
+                          <stop offset="52%" stop-color="#52e8ca" />
+                          <stop offset="55%" stop-color="#008d90" />
+                          <stop offset="73%" stop-color="#16baa6" />
+                          <stop offset="90%" stop-color="#008d90" />
+                          <stop offset="98%" stop-color="#52e8ca" />
+                          <stop offset="100%" stop-color="#c0fff9" />
+                        </linearGradient>
+                      </defs>
+                      <use
+                        href="#face"
+                        transform="translate(0 36)"
+                        fill="#008d90"
+                        opacity=".32"
+                        filter="url(#soft)"
+                      />
+                      <path
+                        d="M102.5 170V198Q102.5 204 113 210L330 329Q350 340 370 329L587 210Q597.5 204 597.5 198V170Q597.5 176 587 182L370 301Q350 312 330 301L113 182Q102.5 176 102.5 170Z"
+                        fill="url(#edge0)"
+                        stroke="#008d90"
+                        stroke-width=".9"
+                      />
+                      <use href="#face" fill="url(#top0)" stroke="#c0fff9" stroke-width="2" />
+                      <use href="#face" fill="url(#shine)" />
+                      <use
+                        href="#face"
+                        transform="translate(28 13.6) scale(.92)"
+                        fill="none"
+                        stroke="white"
+                        opacity=".55"
+                      />
+                      <path
+                        d="M105 179Q106 183 114 187L330 306Q350 317 370 306L587 187Q594 183 595 179"
+                        fill="none"
+                        stroke="white"
+                        opacity=".48"
+                      />
+                      <path
+                        d="M402 297l72-39"
+                        stroke="#008d90"
+                        stroke-width="6"
+                        stroke-linecap="round"
+                      />
+                      <path
+                        d="M402 296l72-39"
+                        stroke="#c0fff9"
+                        stroke-width="2.8"
+                        stroke-linecap="round"
+                      />
+                      <g transform="matrix(1 .55 0 1 165 215)" fill="#132e61" color="#132e61">
+                        <svg
+                          width="17"
+                          height="17"
+                          aria-hidden="true"
+                          class="icon"
+                          viewBox="0 0 24 24"
+                          fill="currentColor"
+                        >
+                          <path
+                            d="M12.504 0c-.155 0-.315.008-.48.021-4.226.333-3.105 4.807-3.17 6.298-.076 1.092-.3 1.953-1.05 3.02-.885 1.051-2.127 2.75-2.716 4.521-.278.832-.41 1.684-.287 2.489a.424.424 0 00-.11.135c-.26.268-.45.6-.663.839-.199.199-.485.267-.797.4-.313.136-.658.269-.864.68-.09.189-.136.394-.132.602 0 .199.027.4.055.536.058.399.116.728.04.97-.249.68-.28 1.145-.106 1.484.174.334.535.47.94.601.81.2 1.91.135 2.774.6.926.466 1.866.67 2.616.47.526-.116.97-.464 1.208-.946.587-.003 1.23-.269 2.26-.334.699-.058 1.574.267 2.577.2.025.134.063.198.114.333l.003.003c.391.778 1.113 1.132 1.884 1.071.771-.06 1.592-.536 2.257-1.306.631-.765 1.683-1.084 2.378-1.503.348-.199.629-.469.649-.853.023-.4-.2-.811-.714-1.376v-.097l-.003-.003c-.17-.2-.25-.535-.338-.926-.085-.401-.182-.786-.492-1.046h-.003c-.059-.054-.123-.067-.188-.135a.357.357 0 00-.19-.064c.431-1.278.264-2.55-.173-3.694-.533-1.41-1.465-2.638-2.175-3.483-.796-1.005-1.576-1.957-1.56-3.368.026-2.152.236-6.133-3.544-6.139zm.529 3.405h.013c.213 0 .396.062.584.198.19.135.33.332.438.533.105.259.158.459.166.724 0-.02.006-.04.006-.06v.105a.086.086 0 01-.004-.021l-.004-.024a1.807 1.807 0 01-.15.706.953.953 0 01-.213.335.71.71 0 00-.088-.042c-.104-.045-.198-.064-.284-.133a1.312 1.312 0 00-.22-.066c.05-.06.146-.133.183-.198.053-.128.082-.264.088-.402v-.02a1.21 1.21 0 00-.061-.4c-.045-.134-.101-.2-.183-.333-.084-.066-.167-.132-.267-.132h-.016c-.093 0-.176.03-.262.132a.8.8 0 00-.205.334 1.18 1.18 0 00-.09.4v.019c.002.089.008.179.02.267-.193-.067-.438-.135-.607-.202a1.635 1.635 0 01-.018-.2v-.02a1.772 1.772 0 01.15-.768c.082-.22.232-.406.43-.533a.985.985 0 01.594-.2zm-2.962.059h.036c.142 0 .27.048.399.135.146.129.264.288.344.465.09.199.14.4.153.667v.004c.007.134.006.2-.002.266v.08c-.03.007-.056.018-.083.024-.152.055-.274.135-.393.2.012-.09.013-.18.003-.267v-.015c-.012-.133-.04-.2-.082-.333a.613.613 0 00-.166-.267.248.248 0 00-.183-.064h-.021c-.071.006-.13.04-.186.132a.552.552 0 00-.12.27.944.944 0 00-.023.33v.015c.012.135.037.2.08.334.046.134.098.2.166.268.01.009.02.018.034.024-.07.057-.117.07-.176.136a.304.304 0 01-.131.068 2.62 2.62 0 01-.275-.402 1.772 1.772 0 01-.155-.667 1.759 1.759 0 01.08-.668 1.43 1.43 0 01.283-.535c.128-.133.26-.2.418-.2zm1.37 1.706c.332 0 .733.065 1.216.399.293.2.523.269 1.052.468h.003c.255.136.405.266.478.399v-.131a.571.571 0 01.016.47c-.123.31-.516.643-1.063.842v.002c-.268.135-.501.333-.775.465-.276.135-.588.292-1.012.267a1.139 1.139 0 01-.448-.067 3.566 3.566 0 01-.322-.198c-.195-.135-.363-.332-.612-.465v-.005h-.005c-.4-.246-.616-.512-.686-.71-.07-.268-.005-.47.193-.6.224-.135.38-.271.483-.336.104-.074.143-.102.176-.131h.002v-.003c.169-.202.436-.47.839-.601.139-.036.294-.065.466-.065zm2.8 2.142c.358 1.417 1.196 3.475 1.735 4.473.286.534.855 1.659 1.102 3.024.156-.005.33.018.513.064.646-1.671-.546-3.467-1.089-3.966-.22-.2-.232-.335-.123-.335.59.534 1.365 1.572 1.646 2.757.13.535.16 1.104.021 1.67.067.028.135.06.205.067 1.032.534 1.413.938 1.23 1.537v-.043c-.06-.003-.12 0-.18 0h-.016c.151-.467-.182-.825-1.065-1.224-.915-.4-1.646-.336-1.77.465-.008.043-.013.066-.018.135-.068.023-.139.053-.209.064-.43.268-.662.669-.793 1.187-.13.533-.17 1.156-.205 1.869v.003c-.02.334-.17.838-.319 1.35-1.5 1.072-3.58 1.538-5.348.334a2.645 2.645 0 00-.402-.533 1.45 1.45 0 00-.275-.333c.182 0 .338-.03.465-.067a.615.615 0 00.314-.334c.108-.267 0-.697-.345-1.163-.345-.467-.931-.995-1.788-1.521-.63-.4-.986-.87-1.15-1.396-.165-.534-.143-1.085-.015-1.645.245-1.07.873-2.11 1.274-2.763.107-.065.037.135-.408.974-.396.751-1.14 2.497-.122 3.854a8.123 8.123 0 01.647-2.876c.564-1.278 1.743-3.504 1.836-5.268.048.036.217.135.289.202.218.133.38.333.59.465.21.201.477.335.876.335.039.003.075.006.11.006.412 0 .73-.134.997-.268.29-.134.52-.334.74-.4h.005c.467-.135.835-.402 1.044-.7zm2.185 8.958c.037.6.343 1.245.882 1.377.588.134 1.434-.333 1.791-.765l.211-.01c.315-.007.577.01.847.268l.003.003c.208.199.305.53.391.876.085.4.154.78.409 1.066.486.527.645.906.636 1.14l.003-.007v.018l-.003-.012c-.015.262-.185.396-.498.595-.63.401-1.746.712-2.457 1.57-.618.737-1.37 1.14-2.036 1.191-.664.053-1.237-.2-1.574-.898l-.005-.003c-.21-.4-.12-1.025.056-1.69.176-.668.428-1.344.463-1.897.037-.714.076-1.335.195-1.814.12-.465.308-.797.641-.984l.045-.022zm-10.814.049h.01c.053 0 .105.005.157.014.376.055.706.333 1.023.752l.91 1.664.003.003c.243.533.754 1.064 1.189 1.637.434.598.77 1.131.729 1.57v.006c-.057.744-.48 1.148-1.125 1.294-.645.135-1.52.002-2.395-.464-.968-.536-2.118-.469-2.857-.602-.369-.066-.61-.2-.723-.4-.11-.2-.113-.602.123-1.23v-.004l.002-.003c.117-.334.03-.752-.027-1.118-.055-.401-.083-.71.043-.94.16-.334.396-.4.69-.533.294-.135.64-.202.915-.47h.002v-.002c.256-.268.445-.601.668-.838.19-.201.38-.336.663-.336zm7.159-9.074c-.435.201-.945.535-1.488.535-.542 0-.97-.267-1.28-.466-.154-.134-.28-.268-.373-.335-.164-.134-.144-.333-.074-.333.109.016.129.134.199.2.096.066.215.2.36.333.292.2.68.467 1.167.467.485 0 1.053-.267 1.398-.466.195-.135.445-.334.648-.467.156-.136.149-.267.279-.267.128.016.034.134-.147.332a8.097 8.097 0 01-.69.468zm-1.082-1.583V5.64c-.006-.02.013-.042.029-.05.074-.043.18-.027.26.004.063 0 .16.067.15.135-.006.049-.085.066-.135.066-.055 0-.092-.043-.141-.068-.052-.018-.146-.008-.163-.065zm-.551 0c-.02.058-.113.049-.166.066-.047.025-.086.068-.14.068-.05 0-.13-.02-.136-.068-.01-.066.088-.133.15-.133.08-.031.184-.047.259-.005.019.009.036.03.03.05v.02h.003z"
+                          />
+                        </svg>
+                        <text x="25" y="14" font-size="15" font-weight="620">Linux</text>
+                      </g>
+                      <g clip-path="url(#facet)">
+                        <rect
+                          class="light"
+                          x="-185"
+                          y="0"
+                          width="230"
+                          height="330"
+                          fill="url(#reflection)"
+                        />
+                      </g>
+                    </g>
+                  </g>
+                </g>
+                <g class="middle">
+                  <g transform="translate(0 104)">
+                    <g class="layer-1">
+                      <defs>
+                        <linearGradient id="top1" x2="100%" y2="80%">
+                          <stop offset="0%" stop-color="#fafbff" />
+                          <stop offset="35%" stop-color="#cedaff" />
+                          <stop offset="74%" stop-color="#9aaeff" />
+                          <stop offset="100%" stop-color="#f5faff" />
+                        </linearGradient>
+                        <linearGradient id="edge1" x2="100%" y2="0%">
+                          <stop offset="0%" stop-color="#f6ffff" />
+                          <stop offset="1%" stop-color="#b9d6ff" />
+                          <stop offset="5%" stop-color="#8798ed" />
+                          <stop offset="10%" stop-color="#cedaff" />
+                          <stop offset="34%" stop-color="#9aaeff" />
+                          <stop offset="46%" stop-color="#8798ed" />
+                          <stop offset="49%" stop-color="#b9d6ff" />
+                          <stop offset="50%" stop-color="#f6ffff" />
+                          <stop offset="52%" stop-color="#b9d6ff" />
+                          <stop offset="55%" stop-color="#8798ed" />
+                          <stop offset="73%" stop-color="#9aaeff" />
+                          <stop offset="90%" stop-color="#8798ed" />
+                          <stop offset="98%" stop-color="#b9d6ff" />
+                          <stop offset="100%" stop-color="#f6ffff" />
+                        </linearGradient>
+                      </defs>
+                      <use
+                        href="#face"
+                        transform="translate(0 36)"
+                        fill="#8798ed"
+                        opacity=".32"
+                        filter="url(#soft)"
+                      />
+                      <path
+                        d="M102.5 170V198Q102.5 204 113 210L330 329Q350 340 370 329L587 210Q597.5 204 597.5 198V170Q597.5 176 587 182L370 301Q350 312 330 301L113 182Q102.5 176 102.5 170Z"
+                        fill="url(#edge1)"
+                        stroke="#8798ed"
+                        stroke-width=".9"
+                      />
+                      <use href="#face" fill="url(#top1)" stroke="#f6ffff" stroke-width="2" />
+                      <use href="#face" fill="url(#shine)" />
+                      <use
+                        href="#face"
+                        transform="translate(28 13.6) scale(.92)"
+                        fill="none"
+                        stroke="white"
+                        opacity=".55"
+                      />
+                      <path
+                        d="M105 179Q106 183 114 187L330 306Q350 317 370 306L587 187Q594 183 595 179"
+                        fill="none"
+                        stroke="white"
+                        opacity=".48"
+                      />
+                      <path
+                        d="M402 297l72-39"
+                        stroke="#8798ed"
+                        stroke-width="6"
+                        stroke-linecap="round"
+                      />
+                      <path
+                        d="M402 296l72-39"
+                        stroke="#f6ffff"
+                        stroke-width="2.8"
+                        stroke-linecap="round"
+                      />
+                      <g transform="matrix(1 .55 0 1 165 215)" fill="#132e61" color="#132e61">
+                        <svg
+                          width="17"
+                          height="17"
+                          aria-hidden="true"
+                          class="icon"
+                          viewBox="0 0 24 24"
+                          fill="currentColor"
+                        >
+                          <path d="M1 1h10v10H1zm12 0h10v10H13zM1 13h10v10H1zm12 0h10v10H13z" />
+                        </svg>
+                        <text x="25" y="14" font-size="15" font-weight="620">Windows</text>
+                      </g>
+                      <g clip-path="url(#facet)">
+                        <rect
+                          class="light"
+                          x="-185"
+                          y="0"
+                          width="230"
+                          height="330"
+                          fill="url(#reflection)"
+                        />
+                      </g>
+                    </g>
+                  </g>
+                </g>
+                <g class="cap">
+                  <g class="layer-2">
+                    <defs>
+                      <linearGradient id="top2" x2="100%" y2="80%">
+                        <stop offset="0%" stop-color="#96baff" />
+                        <stop offset="35%" stop-color="#5845fc" />
+                        <stop offset="74%" stop-color="#3523df" />
+                        <stop offset="100%" stop-color="#947afa" />
+                      </linearGradient>
+                      <linearGradient id="edge2" x2="100%" y2="0%">
+                        <stop offset="0%" stop-color="#dfecff" />
+                        <stop offset="1%" stop-color="#755bff" />
+                        <stop offset="5%" stop-color="#2e23b5" />
+                        <stop offset="10%" stop-color="#5845fc" />
+                        <stop offset="34%" stop-color="#3523df" />
+                        <stop offset="46%" stop-color="#2e23b5" />
+                        <stop offset="49%" stop-color="#755bff" />
+                        <stop offset="50%" stop-color="#dfecff" />
+                        <stop offset="52%" stop-color="#755bff" />
+                        <stop offset="55%" stop-color="#2e23b5" />
+                        <stop offset="73%" stop-color="#3523df" />
+                        <stop offset="90%" stop-color="#2e23b5" />
+                        <stop offset="98%" stop-color="#755bff" />
+                        <stop offset="100%" stop-color="#dfecff" />
+                      </linearGradient>
+                    </defs>
+                    <use
+                      href="#face"
+                      transform="translate(0 36)"
+                      fill="#2e23b5"
+                      opacity=".32"
+                      filter="url(#soft)"
+                    />
+                    <path
+                      d="M102.5 170V198Q102.5 204 113 210L330 329Q350 340 370 329L587 210Q597.5 204 597.5 198V170Q597.5 176 587 182L370 301Q350 312 330 301L113 182Q102.5 176 102.5 170Z"
+                      fill="url(#edge2)"
+                      stroke="#2e23b5"
+                      stroke-width=".9"
+                    />
+                    <use href="#face" fill="url(#top2)" stroke="#dfecff" stroke-width="2" />
+                    <use href="#face" fill="url(#shine)" />
+                    <use
+                      href="#face"
+                      transform="translate(28 13.6) scale(.92)"
+                      fill="none"
+                      stroke="white"
+                      opacity=".55"
+                    />
+                    <path
+                      d="M105 179Q106 183 114 187L330 306Q350 317 370 306L587 187Q594 183 595 179"
+                      fill="none"
+                      stroke="white"
+                      opacity=".48"
+                    />
+                    <path
+                      d="M402 297l72-39"
+                      stroke="#2e23b5"
+                      stroke-width="6"
+                      stroke-linecap="round"
+                    />
+                    <path
+                      d="M402 296l72-39"
+                      stroke="#dfecff"
+                      stroke-width="2.8"
+                      stroke-linecap="round"
+                    />
+                    <g transform="matrix(1 .55 0 1 165 215)" fill="white" color="white">
+                      <svg
+                        width="17"
+                        height="17"
+                        aria-hidden="true"
+                        class="icon"
+                        viewBox="0 0 24 24"
+                        fill="currentColor"
+                      >
+                        <path
+                          d="M12.152 6.896c-.948 0-2.415-1.078-3.96-1.04-2.04.027-3.91 1.183-4.961 3.014-2.117 3.675-.546 9.103 1.519 12.09 1.013 1.454 2.208 3.09 3.792 3.039 1.52-.065 2.09-.987 3.935-.987 1.831 0 2.35.987 3.96.948 1.637-.026 2.676-1.48 3.676-2.948 1.156-1.688 1.636-3.325 1.662-3.415-.039-.013-3.182-1.221-3.22-4.857-.026-3.04 2.48-4.494 2.597-4.559-1.429-2.09-3.623-2.324-4.39-2.376-2-.156-3.675 1.09-4.61 1.09zM15.53 3.83c.843-1.012 1.4-2.427 1.245-3.83-1.207.052-2.662.805-3.532 1.818-.78.896-1.454 2.338-1.273 3.714 1.338.104 2.715-.688 3.559-1.701"
+                        />
+                      </svg>
+                      <text x="25" y="14" font-size="15" font-weight="620">macOS</text>
+                    </g>
+                    <g clip-path="url(#facet)">
+                      <rect
+                        class="light"
+                        x="-185"
+                        y="0"
+                        width="230"
+                        height="330"
+                        fill="url(#reflection)"
+                      />
+                    </g>
+                  </g>
+                  <g transform="translate(350 170) scale(1 .55)" stroke="white" stroke-width="6">
+                    <ellipse rx="138" ry="52" />
+                    <ellipse rx="138" ry="52" transform="rotate(60)" />
+                    <ellipse rx="138" ry="52" transform="rotate(-60)" />
+                    <g fill="white" stroke="none">
+                      <circle r="14" />
+                      <circle cx="-134" cy="12" r="9" />
+                      <circle cx="73" cy="-110" r="9" />
+                      <circle cx="72" cy="111" r="9" />
+                    </g>
+                  </g>
+                </g>
+                <g class="seal" opacity="0">
+                  <circle
+                    cx="518"
+                    cy="408"
+                    r="73"
+                    fill="#172040"
+                    opacity=".28"
+                    filter="url(#soft)"
+                  />
+                  <circle cx="518" cy="397" r="70" fill="#0e856f" />
+                  <circle
+                    cx="518"
+                    cy="391"
+                    r="70"
+                    fill="url(#top0)"
+                    stroke="white"
+                    stroke-width="3"
+                  />
+                  <circle
+                    cx="518"
+                    cy="391"
+                    r="60"
+                    stroke="#fff"
+                    stroke-opacity=".6"
+                    stroke-width="1.5"
+                  />
+                  <path
+                    d="M488 391l21 21 40-43"
+                    stroke="#102f42"
+                    stroke-width="12"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                  />
+                </g>
+              </g>
+            </svg>
+          </div>
+          <section class="workflow" id="workflow">
+            <h2>三大平台，<br /><span>一次發布。</span></h2>
+            <p>
+              依需求選擇平台，由工作流程平行建置。所有安裝套件先上傳至草稿，逐一核對檔案大小和
+              SHA-256 摘要，再一起發布至 GitHub Releases。
+            </p>
+            <div class="platforms">
+              <a href="electron-sparkle/">
+                <svg aria-hidden="true" class="icon" viewBox="0 0 24 24" fill="currentColor">
+                  <path
+                    d="M12.152 6.896c-.948 0-2.415-1.078-3.96-1.04-2.04.027-3.91 1.183-4.961 3.014-2.117 3.675-.546 9.103 1.519 12.09 1.013 1.454 2.208 3.09 3.792 3.039 1.52-.065 2.09-.987 3.935-.987 1.831 0 2.35.987 3.96.948 1.637-.026 2.676-1.48 3.676-2.948 1.156-1.688 1.636-3.325 1.662-3.415-.039-.013-3.182-1.221-3.22-4.857-.026-3.04 2.48-4.494 2.597-4.559-1.429-2.09-3.623-2.324-4.39-2.376-2-.156-3.675 1.09-4.61 1.09zM15.53 3.83c.843-1.012 1.4-2.427 1.245-3.83-1.207.052-2.662.805-3.532 1.818-.78.896-1.454 2.338-1.273 3.714 1.338.104 2.715-.688 3.559-1.701"
+                  /></svg
+                ><strong>macOS</strong><small>Sparkle + EdDSA</small
+                ><svg
+                  aria-hidden="true"
+                  class="icon"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  stroke-width="1.8"
+                >
+                  <path d="M5 12h14" />
+                  <path d="m12 5 7 7-7 7" />
+                </svg> </a
+              ><a href="electron-auto-update/">
+                <svg aria-hidden="true" class="icon" viewBox="0 0 24 24" fill="currentColor">
+                  <path d="M1 1h10v10H1zm12 0h10v10H13zM1 13h10v10H1zm12 0h10v10H13z" /></svg
+                ><strong>Windows</strong><small>NSIS</small
+                ><svg
+                  aria-hidden="true"
+                  class="icon"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  stroke-width="1.8"
+                >
+                  <path d="M5 12h14" />
+                  <path d="m12 5 7 7-7 7" />
+                </svg> </a
+              ><a href="electron-cross-platform-build/">
+                <svg aria-hidden="true" class="icon" viewBox="0 0 24 24" fill="currentColor">
+                  <path
+                    d="M12.504 0c-.155 0-.315.008-.48.021-4.226.333-3.105 4.807-3.17 6.298-.076 1.092-.3 1.953-1.05 3.02-.885 1.051-2.127 2.75-2.716 4.521-.278.832-.41 1.684-.287 2.489a.424.424 0 00-.11.135c-.26.268-.45.6-.663.839-.199.199-.485.267-.797.4-.313.136-.658.269-.864.68-.09.189-.136.394-.132.602 0 .199.027.4.055.536.058.399.116.728.04.97-.249.68-.28 1.145-.106 1.484.174.334.535.47.94.601.81.2 1.91.135 2.774.6.926.466 1.866.67 2.616.47.526-.116.97-.464 1.208-.946.587-.003 1.23-.269 2.26-.334.699-.058 1.574.267 2.577.2.025.134.063.198.114.333l.003.003c.391.778 1.113 1.132 1.884 1.071.771-.06 1.592-.536 2.257-1.306.631-.765 1.683-1.084 2.378-1.503.348-.199.629-.469.649-.853.023-.4-.2-.811-.714-1.376v-.097l-.003-.003c-.17-.2-.25-.535-.338-.926-.085-.401-.182-.786-.492-1.046h-.003c-.059-.054-.123-.067-.188-.135a.357.357 0 00-.19-.064c.431-1.278.264-2.55-.173-3.694-.533-1.41-1.465-2.638-2.175-3.483-.796-1.005-1.576-1.957-1.56-3.368.026-2.152.236-6.133-3.544-6.139zm.529 3.405h.013c.213 0 .396.062.584.198.19.135.33.332.438.533.105.259.158.459.166.724 0-.02.006-.04.006-.06v.105a.086.086 0 01-.004-.021l-.004-.024a1.807 1.807 0 01-.15.706.953.953 0 01-.213.335.71.71 0 00-.088-.042c-.104-.045-.198-.064-.284-.133a1.312 1.312 0 00-.22-.066c.05-.06.146-.133.183-.198.053-.128.082-.264.088-.402v-.02a1.21 1.21 0 00-.061-.4c-.045-.134-.101-.2-.183-.333-.084-.066-.167-.132-.267-.132h-.016c-.093 0-.176.03-.262.132a.8.8 0 00-.205.334 1.18 1.18 0 00-.09.4v.019c.002.089.008.179.02.267-.193-.067-.438-.135-.607-.202a1.635 1.635 0 01-.018-.2v-.02a1.772 1.772 0 01.15-.768c.082-.22.232-.406.43-.533a.985.985 0 01.594-.2zm-2.962.059h.036c.142 0 .27.048.399.135.146.129.264.288.344.465.09.199.14.4.153.667v.004c.007.134.006.2-.002.266v.08c-.03.007-.056.018-.083.024-.152.055-.274.135-.393.2.012-.09.013-.18.003-.267v-.015c-.012-.133-.04-.2-.082-.333a.613.613 0 00-.166-.267.248.248 0 00-.183-.064h-.021c-.071.006-.13.04-.186.132a.552.552 0 00-.12.27.944.944 0 00-.023.33v.015c.012.135.037.2.08.334.046.134.098.2.166.268.01.009.02.018.034.024-.07.057-.117.07-.176.136a.304.304 0 01-.131.068 2.62 2.62 0 01-.275-.402 1.772 1.772 0 01-.155-.667 1.759 1.759 0 01.08-.668 1.43 1.43 0 01.283-.535c.128-.133.26-.2.418-.2zm1.37 1.706c.332 0 .733.065 1.216.399.293.2.523.269 1.052.468h.003c.255.136.405.266.478.399v-.131a.571.571 0 01.016.47c-.123.31-.516.643-1.063.842v.002c-.268.135-.501.333-.775.465-.276.135-.588.292-1.012.267a1.139 1.139 0 01-.448-.067 3.566 3.566 0 01-.322-.198c-.195-.135-.363-.332-.612-.465v-.005h-.005c-.4-.246-.616-.512-.686-.71-.07-.268-.005-.47.193-.6.224-.135.38-.271.483-.336.104-.074.143-.102.176-.131h.002v-.003c.169-.202.436-.47.839-.601.139-.036.294-.065.466-.065zm2.8 2.142c.358 1.417 1.196 3.475 1.735 4.473.286.534.855 1.659 1.102 3.024.156-.005.33.018.513.064.646-1.671-.546-3.467-1.089-3.966-.22-.2-.232-.335-.123-.335.59.534 1.365 1.572 1.646 2.757.13.535.16 1.104.021 1.67.067.028.135.06.205.067 1.032.534 1.413.938 1.23 1.537v-.043c-.06-.003-.12 0-.18 0h-.016c.151-.467-.182-.825-1.065-1.224-.915-.4-1.646-.336-1.77.465-.008.043-.013.066-.018.135-.068.023-.139.053-.209.064-.43.268-.662.669-.793 1.187-.13.533-.17 1.156-.205 1.869v.003c-.02.334-.17.838-.319 1.35-1.5 1.072-3.58 1.538-5.348.334a2.645 2.645 0 00-.402-.533 1.45 1.45 0 00-.275-.333c.182 0 .338-.03.465-.067a.615.615 0 00.314-.334c.108-.267 0-.697-.345-1.163-.345-.467-.931-.995-1.788-1.521-.63-.4-.986-.87-1.15-1.396-.165-.534-.143-1.085-.015-1.645.245-1.07.873-2.11 1.274-2.763.107-.065.037.135-.408.974-.396.751-1.14 2.497-.122 3.854a8.123 8.123 0 01.647-2.876c.564-1.278 1.743-3.504 1.836-5.268.048.036.217.135.289.202.218.133.38.333.59.465.21.201.477.335.876.335.039.003.075.006.11.006.412 0 .73-.134.997-.268.29-.134.52-.334.74-.4h.005c.467-.135.835-.402 1.044-.7zm2.185 8.958c.037.6.343 1.245.882 1.377.588.134 1.434-.333 1.791-.765l.211-.01c.315-.007.577.01.847.268l.003.003c.208.199.305.53.391.876.085.4.154.78.409 1.066.486.527.645.906.636 1.14l.003-.007v.018l-.003-.012c-.015.262-.185.396-.498.595-.63.401-1.746.712-2.457 1.57-.618.737-1.37 1.14-2.036 1.191-.664.053-1.237-.2-1.574-.898l-.005-.003c-.21-.4-.12-1.025.056-1.69.176-.668.428-1.344.463-1.897.037-.714.076-1.335.195-1.814.12-.465.308-.797.641-.984l.045-.022zm-10.814.049h.01c.053 0 .105.005.157.014.376.055.706.333 1.023.752l.91 1.664.003.003c.243.533.754 1.064 1.189 1.637.434.598.77 1.131.729 1.57v.006c-.057.744-.48 1.148-1.125 1.294-.645.135-1.52.002-2.395-.464-.968-.536-2.118-.469-2.857-.602-.369-.066-.61-.2-.723-.4-.11-.2-.113-.602.123-1.23v-.004l.002-.003c.117-.334.03-.752-.027-1.118-.055-.401-.083-.71.043-.94.16-.334.396-.4.69-.533.294-.135.64-.202.915-.47h.002v-.002c.256-.268.445-.601.668-.838.19-.201.38-.336.663-.336zm7.159-9.074c-.435.201-.945.535-1.488.535-.542 0-.97-.267-1.28-.466-.154-.134-.28-.268-.373-.335-.164-.134-.144-.333-.074-.333.109.016.129.134.199.2.096.066.215.2.36.333.292.2.68.467 1.167.467.485 0 1.053-.267 1.398-.466.195-.135.445-.334.648-.467.156-.136.149-.267.279-.267.128.016.034.134-.147.332a8.097 8.097 0 01-.69.468zm-1.082-1.583V5.64c-.006-.02.013-.042.029-.05.074-.043.18-.027.26.004.063 0 .16.067.15.135-.006.049-.085.066-.135.066-.055 0-.092-.043-.141-.068-.052-.018-.146-.008-.163-.065zm-.551 0c-.02.058-.113.049-.166.066-.047.025-.086.068-.14.068-.05 0-.13-.02-.136-.068-.01-.066.088-.133.15-.133.08-.031.184-.047.259-.005.019.009.036.03.03.05v.02h.003z"
+                  /></svg
+                ><strong>Linux</strong><small>AppImage</small
+                ><svg
+                  aria-hidden="true"
+                  class="icon"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  stroke-width="1.8"
+                >
+                  <path d="M5 12h14" />
+                  <path d="m12 5 7 7-7 7" />
+                </svg>
+              </a>
+            </div>
+            <a class="more" href="electron-release/"
+              >查看完整發布流程
+              <svg
+                aria-hidden="true"
+                class="icon"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                stroke-width="1.8"
+              >
+                <path d="M5 12h14" />
+                <path d="m12 5 7 7-7 7" /></svg
+            ></a>
+          </section>
         </div>
       </section>
-      <section id="start">
+      <section class="start home-section wrap" id="start">
         <div>
           <h2>快速接入</h2>
           <p>
-            準備一個公開的 GitHub 儲存庫、electron-builder 26.x 和 Node.js 20
-            或更新版本。在應用程式目錄中執行以下命令。
+            準備公開的 GitHub 儲存庫、electron-builder 26.x 和 Node.js 20
+            或更新版本。在應用程式目錄執行以下指令。
           </p>
-          <pre><code>npm install -D electron-release-kit
+          <div class="snippet">
+            <div class="toolbar">
+              <span
+                ><svg
+                  aria-hidden="true"
+                  class="icon"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  stroke-width="1.8"
+                >
+                  <path d="M12 19h8" />
+                  <path d="m4 17 6-6-6-6" />
+                </svg>
+                bash</span
+              ><button class="copy" aria-label="複製程式碼">
+                <svg
+                  aria-hidden="true"
+                  class="icon"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  stroke-width="1.8"
+                >
+                  <rect width="14" height="14" x="8" y="8" rx="2" ry="2" />
+                  <path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2" />
+                </svg>
+              </button>
+            </div>
+            <pre tabindex="0"><code>npm install -D electron-release-kit
 npx erk init</code></pre>
-          <p>若主程序未使用打包工具，請移除 -D，讓應用程式包含執行時期的相依套件。</p>
-          <a
-            href="https://github.com/PZRvm/electron-release-kit/blob/main/README.zh-TW.md#5-步快速接入"
-            >查看五步接入指南 ↗</a
-          >
+          </div>
+          <p>
+            若主程序未經打包工具處理，請移除 <code>-D</code>，確保安裝套件包含執行階段相依套件。
+          </p>
+          <div class="start-links">
+            <a class="more" href="quickstart/"
+              >查看五步接入指南
+              <svg
+                aria-hidden="true"
+                class="icon"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                stroke-width="1.8"
+              >
+                <path d="M5 12h14" />
+                <path d="m12 5 7 7-7 7" /></svg></a
+            ><a class="more more-muted" href="docs/"
+              >查看完整文件
+              <svg
+                aria-hidden="true"
+                class="icon"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                stroke-width="1.8"
+              >
+                <path d="M5 12h14" />
+                <path d="m12 5 7 7-7 7" /></svg
+            ></a>
+          </div>
         </div>
         <figure>
           <img
-            id="gif"
             width="960"
             height="700"
             loading="lazy"
             src="../assets/zh-TW/quickstart-cli.gif"
             alt="命令列接入示範"
           />
-          <figcaption>
-            命令列示範 · 安裝與初始化<button
-              hidden
-              aria-controls="gif"
-              data-hide="隱藏動畫"
-              data-show="顯示動畫"
-            >
-              隱藏動畫
-            </button>
-          </figcaption>
+          <figcaption>命令列示範</figcaption>
         </figure>
       </section>
-      <section id="guides">
+      <section id="guides" class="guides home-section wrap">
         <h2>發布指南</h2>
-        <ul>
-          <li><a href="electron-release/">如何把 Electron 安裝套件發布到 GitHub Release</a></li>
-          <li><a href="electron-auto-update/">Electron 自動更新怎樣找到正確的安裝套件？</a></li>
-          <li><a href="electron-sparkle/">在 Electron 主程序接入 Sparkle 原生更新</a></li>
-          <li>
-            <a href="electron-github-actions/">用 GitHub Actions 自動發布 Electron 應用程式</a>
-          </li>
-          <li>
-            <a href="macos-auto-update-without-certificate/"
-              >Electron 在 macOS 上自動更新需要 Apple 開發者憑證嗎？</a
+        <div class="guide-list">
+          <a href="electron-release/"
+            ><span class="num">01</span>如何把 Electron 安裝套件發布到 GitHub Release<svg
+              aria-hidden="true"
+              class="icon"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              stroke-width="1.8"
             >
-          </li>
-          <li>
-            <a href="electron-builder-release/">electron-builder 如何發布帶作用域的 npm 套件？</a>
-          </li>
-          <li>
-            <a href="electron-updater-alternatives/"
-              >Electron 自動更新選 Sparkle 還是 electron-updater？</a
+              <path d="M5 12h14" />
+              <path d="m12 5 7 7-7 7" /></svg></a
+          ><a href="electron-auto-update/"
+            ><span class="num">02</span>Electron 自動更新怎樣找到正確的安裝套件？<svg
+              aria-hidden="true"
+              class="icon"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              stroke-width="1.8"
             >
-          </li>
-          <li>
-            <a href="electron-cross-platform-build/"
-              >按架構打包 Electron 的 macOS、Windows 和 Linux 版本</a
+              <path d="M5 12h14" />
+              <path d="m12 5 7 7-7 7" /></svg></a
+          ><a href="electron-sparkle/"
+            ><span class="num">03</span>在 Electron 主程序接入 Sparkle 原生更新<svg
+              aria-hidden="true"
+              class="icon"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              stroke-width="1.8"
             >
-          </li>
-        </ul>
-      </section>
-      <section id="faq">
-        <h2>發布前常見問題</h2>
-        <div>
-          <article id="signing">
-            <h3>macOS 自動更新需要 Apple 開發者憑證嗎？</h3>
-            <p>
-              Sparkle 可以透過 EdDSA 簽章驗證更新套件，無需 Apple
-              開發者憑證。使用者仍須手動安裝第一個版本，首次啟動時可能看到 Gatekeeper 安全提示。
-            </p>
-            <a href="https://github.com/PZRvm/electron-release-kit/blob/main/docs/zh-TW/faq.md"
-              >簽章與安裝說明 ↗</a
+              <path d="M5 12h14" />
+              <path d="m12 5 7 7-7 7" /></svg></a
+          ><a href="electron-github-actions/"
+            ><span class="num">04</span>用 GitHub Actions 自動發布 Electron 應用程式<svg
+              aria-hidden="true"
+              class="icon"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              stroke-width="1.8"
             >
-          </article>
-          <article id="configuration">
-            <h3>可以只發布一個平台嗎？</h3>
-            <p>
-              可以。在 targets 中選擇平台和架構。Windows 使用 NSIS，Linux 使用 AppImage，兩者均透過
-              electron-updater 更新。
-            </p>
-            <a
-              href="https://github.com/PZRvm/electron-release-kit/blob/main/docs/zh-TW/configuration.md"
-              >設定發布目標 ↗</a
+              <path d="M5 12h14" />
+              <path d="m12 5 7 7-7 7" /></svg></a
+          ><a href="macos-auto-update-without-certificate/"
+            ><span class="num">05</span>Electron 在 macOS 上自動更新需要 Apple 開發者憑證嗎？<svg
+              aria-hidden="true"
+              class="icon"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              stroke-width="1.8"
             >
-          </article>
-          <article id="how-it-works">
-            <h3>何時公開 GitHub Release？</h3>
-            <p>
-              工作流程先將所選平台的所有安裝套件上傳到 GitHub Release 草稿，核對檔案大小與 SHA-256
-              摘要，通過後才公開發布。
-            </p>
-            <a
-              href="https://github.com/PZRvm/electron-release-kit/blob/main/docs/zh-TW/how-it-works.md"
-              >瞭解發布流程 ↗</a
+              <path d="M5 12h14" />
+              <path d="m12 5 7 7-7 7" /></svg></a
+          ><a href="electron-builder-release/"
+            ><span class="num">06</span>electron-builder 如何發布帶作用域的 npm 套件？<svg
+              aria-hidden="true"
+              class="icon"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              stroke-width="1.8"
             >
-          </article>
+              <path d="M5 12h14" />
+              <path d="m12 5 7 7-7 7" /></svg></a
+          ><a href="electron-updater-alternatives/"
+            ><span class="num">07</span>Electron 自動更新選 Sparkle 還是 electron-updater？<svg
+              aria-hidden="true"
+              class="icon"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              stroke-width="1.8"
+            >
+              <path d="M5 12h14" />
+              <path d="m12 5 7 7-7 7" /></svg></a
+          ><a href="electron-cross-platform-build/"
+            ><span class="num">08</span>按架構打包 Electron 的 macOS、Windows 和 Linux 版本<svg
+              aria-hidden="true"
+              class="icon"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              stroke-width="1.8"
+            >
+              <path d="M5 12h14" />
+              <path d="m12 5 7 7-7 7" /></svg
+          ></a>
         </div>
       </section>
+      <section id="faq" class="faq home-section wrap">
+        <h2>常見問題</h2>
+        <details id="signing">
+          <summary>
+            macOS 自動更新需要 Apple 開發者憑證嗎？
+            <svg
+              aria-hidden="true"
+              class="icon"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              stroke-width="1.8"
+            >
+              <path d="m6 9 6 6 6-6" />
+            </svg>
+          </summary>
+          <p>
+            Sparkle 可以透過 EdDSA 簽章驗證更新套件，無需 Apple
+            開發者憑證。使用者仍須手動安裝第一個版本，首次啟動時可能看到 Gatekeeper 安全提示。
+            <a href="faq/">簽章與安裝說明</a>
+          </p>
+        </details>
+        <details id="configuration">
+          <summary>
+            可以只發布一個平台嗎？
+            <svg
+              aria-hidden="true"
+              class="icon"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              stroke-width="1.8"
+            >
+              <path d="m6 9 6 6 6-6" />
+            </svg>
+          </summary>
+          <p>
+            可以。在 targets 中選擇平台和架構。Windows 使用 NSIS，Linux 使用 AppImage，兩者均透過
+            electron-updater 更新。 <a href="configuration/">設定發布目標</a>
+          </p>
+        </details>
+        <details id="how-it-works">
+          <summary>
+            何時公開 GitHub Release？
+            <svg
+              aria-hidden="true"
+              class="icon"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              stroke-width="1.8"
+            >
+              <path d="m6 9 6 6 6-6" />
+            </svg>
+          </summary>
+          <p>
+            工作流程先將所選平台的所有安裝套件上傳到 GitHub Release 草稿，核對檔案大小與 SHA-256
+            摘要，通過後才公開發布。 <a href="how-it-works/">瞭解發布流程</a>
+          </p>
+        </details>
+      </section>
     </main>
-    <footer>
-      <strong>Electron Release Kit · MIT</strong>
+    <footer class="footer wrap">
+      <div>
+        <strong>Electron Release Kit</strong> ·
+        <a href="https://www.npmjs.com/package/electron-release-kit">electron-release-kit</a> · MIT
+      </div>
       <nav>
-        <a
-          href="https://github.com/PZRvm/electron-release-kit/blob/main/README.zh-TW.md#5-步快速接入"
-          >接入指南</a
+        <a href="./quickstart/">快速接入</a><a href="./docs/">文件</a
         ><a href="https://www.npmjs.com/package/electron-release-kit">npm ↗</a
-        ><a href="https://github.com/PZRvm/electron-release-kit-demo">Demo ↗</a>
+        ><a href="https://github.com/PZRvm/electron-release-kit-demo">Demo ↗</a
+        ><a href="https://github.com/PZRvm/electron-release-kit">GitHub ↗</a>
       </nav>
     </footer>
   </body>
