@@ -19,13 +19,16 @@ if (window.gsap && window.ScrollTrigger) {
     ({ conditions }) => {
       if (conditions.reduced) return
       const { desktop } = conditions
+      // The art is sticky for only the first half of the hero, then scrolls away with it. Run the story until
+      // the hero's bottom edge nears the top, so the seal lands while it is still below the header instead of
+      // finishing early and leaving a long static fall.
       const scene = gsap.timeline({
         defaults: { ease: 'power2.inOut' },
         scrollTrigger: {
           trigger: desktop ? '.hero' : '.art',
           start: desktop ? 'top 80px' : 'top 60%',
-          endTrigger: desktop ? '.workflow' : '.art',
-          end: desktop ? 'top 20%' : 'center 26%',
+          endTrigger: desktop ? '.hero' : '.art',
+          end: desktop ? 'bottom 480px' : 'center 26%',
           scrub: true
         }
       })
