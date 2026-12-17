@@ -1,0 +1,5 @@
+{
+  "sparkleOnly": true,
+  "artifacts": { "allowVersionOverride": true },
+  "sparkle": { "allowInsecureFeed": true }
+}
