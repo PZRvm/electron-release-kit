@@ -1,5 +1,8 @@
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
+import { execFileSync } from 'node:child_process'
+import { mkdtempSync, readFileSync, rmSync, symlinkSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { test } from 'node:test'
 import { indexNow } from '../../../scripts/site/indexnow.mjs'
 
@@ -82,4 +85,15 @@ test('全部页面与线上一致后才允许显式提交，区分已收到、�
       ...(status ? ['https://api.indexnow.org/indexnow'] : [])
     ])
   }
+})
+
+test('通过目录链接运行 IndexNow 命令仍输出预览', (t) => {
+  const dir = mkdtempSync(join(tmpdir(), 'erk-indexnow-'))
+  t.after(() => rmSync(dir, { recursive: true, force: true }))
+  const repo = join(dir, 'repo')
+  symlinkSync(process.cwd(), repo, process.platform === 'win32' ? 'junction' : 'dir')
+  const output = execFileSync(process.execPath, [join(repo, 'scripts/site/indexnow.mjs'), './'], {
+    encoding: 'utf8'
+  })
+  assert.equal(JSON.parse(output).mode, 'preview')
 })

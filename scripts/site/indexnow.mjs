@@ -1,5 +1,5 @@
 // Run after Pages deployment. Only --submit sends a notification.
-import { readFileSync } from 'node:fs'
+import { readFileSync, realpathSync } from 'node:fs'
 import { pathToFileURL } from 'node:url'
 import { parseArgs } from 'node:util'
 
@@ -57,7 +57,7 @@ export async function indexNow(args, request = fetch) {
   return { status, result: status === 202 ? 'Key verification pending' : 'Received', urlList }
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+if (process.argv[1] && import.meta.url === pathToFileURL(realpathSync(process.argv[1])).href) {
   try {
     console.log(JSON.stringify(await indexNow(process.argv.slice(2)), null, 2))
   } catch (error) {
