@@ -1,0 +1,790 @@
+# Electron Release Kit (ERK) — Complete Reference (electron-release-kit v1.8.0)
+
+> Canonical definition: `electron-release-kit` (ERK) is an installable npm package providing the `erk` CLI, the zero-dependency `electron-release-kit/main` Sparkle wrapper, and the reusable GitHub Actions workflow `PZRvm/electron-release-kit/.github/workflows/release.yml` for existing `electron-builder` 26.x apps. It is NOT a starter/template repository (`electron-release-kit-demo` is a separate sample consumer repo).
+
+## Dependency & Platform Support Matrix
+
+- Node.js: >= 20 (workflow default: 22)
+- electron-builder: 26.x
+- Electron verified in CI: Electron 33 and Electron 45 (N-API v8 native bridge)
+- Sparkle SDK: pinned in sdk/sparkle.json (2.10.1, SHA-256 verified)
+- electron-updater: >= 6.6.4 required when publishing `win-arm64`
+- Supported targets: `mac-arm64`, `mac-x64`, `win-x64` (default 3) + optional `win-arm64`, `linux-x64`, `linux-arm64`
+- Scope & constraints: Public GitHub repository required; Windows uses NSIS, Linux uses AppImage; first manual un-notarized macOS DMG still triggers Gatekeeper once; EdDSA key pair must be preserved across app lifetime.
+
+## Copyable Minimal Setup
+
+### 1. `.github/workflows/release.yml`
+
+```yaml
+name: Release
+
+on:
+  pull_request:
+    branches: ["main"]
+    types: [closed]
+
+jobs:
+  release:
+    if: >-
+      github.event.pull_request.merged == true &&
+      github.event.pull_request.head.repo.full_name == github.repository
+    uses: PZRvm/electron-release-kit/.github/workflows/release.yml@v1.8.0
+    permissions:
+      contents: write
+    with:
+      build-command: "npm run build"
+      sparkle-public-ed-key: ${{ vars.SPARKLE_PUBLIC_ED_KEY }}
+    secrets:
+      SPARKLE_PRIVATE_KEY: ${{ secrets.SPARKLE_PRIVATE_KEY }}
+```
+
+### 2. `release-kit.config.json` (optional, customize targets or scoped package baseName)
+
+```json
+{
+  "targets": ["mac-arm64", "mac-x64", "win-x64", "linux-x64"],
+  "artifacts": { "baseName": "my-electron-app" }
+}
+```
+
+### 3. Main-process unified auto-update routing (ESM)
+
+```js
+import { app } from 'electron'
+import { initSparkle } from 'electron-release-kit/main'
+
+app.whenReady().then(async () => {
+  if (!app.isPackaged) return
+  if (process.platform === 'darwin') {
+    const sparkle = initSparkle()
+    if (sparkle.available) sparkle.checkForUpdates()
+  } else {
+    const { autoUpdater } = await import('electron-updater')
+    await autoUpdater.checkForUpdatesAndNotify()
+  }
+})
+```
+
+## Top Error-to-Solution Q&A
+
+- **`Could not get code signature for running application` (Squirrel.Mac / `electron-updater` on macOS)**: Squirrel.Mac rejects unsigned or ad-hoc signed apps without a paid Apple Developer certificate. ERK embeds Sparkle + EdDSA (Ed25519) so ad-hoc signed apps (`identity: "-"`) update natively without an Apple Developer certificate.
+- **`"App" is damaged and can't be opened` on first launch**: Un-notarized DMGs downloaded in a browser receive macOS quarantine once. Users Right-click -> Open (or run `xattr -cr /Applications/YourApp.app`) once; subsequent Sparkle EdDSA in-app updates do not re-trigger Gatekeeper.
+- **`Cannot find latest.yml` / `HttpError: 404`**: Ensure the GitHub repo is public and `publish[0].provider` is `github` matching `package.json`.
+- **`dlopen(): error loading libfuse.so.2` on Ubuntu 24.04 AppImage**: Set `toolsets: { appimage: "1.0.3" }` in `electron-builder` 26 config.
+- **Scoped npm name `@scope/app` filename error**: Set `artifacts.baseName` in `release-kit.config.json` using only `[A-Za-z0-9._-]`.
+- **Tray app stays open during Sparkle install**: Set an updating flag inside `sparkle.on('will-install', ...)` instead of unconditionally calling `event.preventDefault()` in `before-quit`.
+
+# How to publish an Electron app to GitHub Releases
+
+Build your Electron app with electron-builder and publish installers and update feeds to GitHub Releases with one GitHub Actions workflow.
+
+For your first Electron release, install electron-release-kit (ERK) in a public GitHub repository and run npx erk init at the repository root. Choose your targets and set up the Sparkle keys if you ship macOS builds. Prepare the app version and release notes, then merge a pull request from the same repository into your release branch. ERK checks every uploaded file in a draft before publishing.
+
+## Inspect a real Electron release with GitHub CLI
+
+The demo’s v1.0.1 release contains eight assets. Each Mac architecture has a DMG for installation, a ZIP for updates and a Sparkle appcast. Both share release notes and SHA256SUMS.txt. Run this read-only command to check the tag, draft status (false) and asset count (8).
+
+```bash
+gh release view v1.0.1 --repo PZRvm/electron-release-kit-demo \
+  --json tagName,isDraft,assets \
+  --jq '{tag: .tagName, draft: .isDraft, files: (.assets | length)}'
+```
+
+## Five-stage release pipeline
+
+| Stage | Command | What it verifies |
+| --- | --- | --- |
+| 1. Version Gate | erk version | Runs before npm ci with Node built-ins; checks semver, lockfile sync, release notes, and doc-only PR skips |
+| 2. Parallel Build | erk build | Builds each declared target in parallel with CSC_FOR_PULL_REQUEST=true and consistent line endings |
+| 3. macOS Finalization | erk mac-artifacts | Checks code signing and the DMG, tests the native bridge and signs the update ZIP with EdDSA |
+| 4. Collect & Cross-Check | erk collect | Checks the ZIP signature in the appcast, latest\*.yml hashes and release notes, then merges Windows manifests |
+| 5. Atomic Publish | erk publish | Uploads all files + SHA256SUMS.txt to a draft Release, verifies remote size and SHA-256, then publishes |
+
+## Preview a version change
+
+From the app directory, preview the release wizard below. Pick a stable version above the current one. Run again without --print to save the version, lockfile and release notes. Review those changes in the release PR.
+
+```bash
+npx erk prepare-release --print
+```
+
+## Pre-release verification checklist
+
+- Ensure package.json uses a stable X.Y.Z version and matches package-lock.json via npm version or erk prepare-release.
+- Point electron-builder publish (first provider) or package.json repository to a public GitHub repository.
+- Commit release notes matching changelogs/**/release-notes-v<version>.md (or set releaseNotes.strict to false).
+- Keep the merged-PR and same-repository guards intact in .github/workflows/release.yml.
+
+## What should I check after the merge?
+
+Compare the tag with package.json. Look for the installer and update feed for each selected architecture. Download SHA256SUMS.txt alongside the files and verify the downloads. A Windows installer alone does not provide the latest.yml used by existing clients.
+
+## Why did the job skip publication?
+
+Check the merged PR, the configured source branch and the version gate first. An already published tag can cause a skip. Inspect any existing draft and the workflow log before changing the version again.
+
+## What happens if CI fails mid-upload?
+
+Published releases stay intact. When ERK resumes the draft, it keeps matching files, uploads missing or mismatched files and removes assets outside the release plan. Check the draft for manual uploads before retrying.
+
+## Do documentation-only PRs trigger a full build?
+
+With the default releaseInputs, ERK skips rebuilding when the tag already has a public release and none of the packaging inputs changed. A tag with an unfinished draft can still trigger a recovery build.
+
+## Does Electron Release Kit publish Electron itself?
+
+ERK publishes your application. For example, your app can ship as v1.0.1 while using Electron 45. The app version in package.json determines the release tag. The Electron dependency determines the runtime packaged with the app.
+
+- [How It Works](https://pzrvm.github.io/electron-release-kit/how-it-works/)
+- [Quickstart](https://pzrvm.github.io/electron-release-kit/quickstart/)
+- [Configure electron-builder for GitHub Releases](https://pzrvm.github.io/electron-release-kit/electron-builder-release/)
+- [Build Electron for macOS, Windows and Linux by architecture](https://pzrvm.github.io/electron-release-kit/electron-cross-platform-build/)
+- [How to add in-app updates to Electron on macOS, Windows and Linux](https://pzrvm.github.io/electron-release-kit/electron-auto-update/)
+- [Demo releases v1.0.0](https://github.com/PZRvm/electron-release-kit-demo/releases/tag/v1.0.0)
+- [Demo releases v1.0.1](https://github.com/PZRvm/electron-release-kit-demo/releases/tag/v1.0.1)
+- [Successful build](https://github.com/PZRvm/electron-release-kit-demo/actions/runs/48626829485)
+- [v1.0.1 · release.yml](https://github.com/PZRvm/electron-release-kit-demo/blob/v1.0.1/.github/workflows/release.yml)
+
+## Related guide
+
+[Automate Electron releases with GitHub Actions](https://pzrvm.github.io/electron-release-kit/electron-github-actions/)
+
+[HTML](https://pzrvm.github.io/electron-release-kit/electron-release/)
+
+# How to add in-app updates to Electron on macOS, Windows and Linux
+
+For Electron in-app updates, use Sparkle on macOS and electron-updater on Windows and Linux. Electron Release Kit (ERK) publishes the packages and update feeds.
+
+Your app checks for new versions from the Electron main process. On macOS, call initSparkle() after app.whenReady(). On Windows and Linux, install electron-updater as a runtime dependency and call its autoUpdater.checkForUpdates(). ERK writes the macOS feed URL during packaging and checks the release repository in packaged Windows and Linux apps.
+
+## Check for updates at startup in the Electron main process
+
+Add this CommonJS snippet to your existing main process after setting up the release workflow. Test a packaged build. If you ship the main process without bundling, install electron-release-kit as a production dependency. On Windows and Linux, handle update-downloaded to tell users when they can restart.
+
+```js
+const { app } = require('electron')
+
+app.whenReady().then(async () => {
+  if (!app.isPackaged) return
+  if (process.platform === 'darwin') {
+    const { initSparkle } = require('electron-release-kit/main')
+    const sparkle = initSparkle()
+    if (sparkle.available) sparkle.checkForUpdates()
+  } else if (process.platform === 'win32' || process.platform === 'linux') {
+    const { autoUpdater } = require('electron-updater')
+    autoUpdater.on('error', console.error)
+    await autoUpdater.checkForUpdates()
+  }
+}).catch(console.error)
+```
+
+## Update files for a sample app called MyApp, version 1.2.3
+
+| Target | Installer / Archive | Update Engine | Feed / Manifest |
+| --- | --- | --- | --- |
+| mac-arm64 | MyApp-1.2.3-mac-arm64.dmg, MyApp-1.2.3-mac-arm64.zip | Sparkle (EdDSA) | appcast-arm64.xml |
+| mac-x64 | MyApp-1.2.3-mac-x64.dmg, MyApp-1.2.3-mac-x64.zip | Sparkle (EdDSA) | appcast-x64.xml |
+| win-x64 | MyApp-1.2.3-win-x64-setup.exe | electron-updater (NSIS) | latest.yml |
+| win-arm64 | MyApp-1.2.3-win-arm64-setup.exe | electron-updater >= 6.6.4 | latest.yml (shared) |
+| linux-x64 | MyApp-1.2.3-linux-x86_64.AppImage | electron-updater (AppImage) | latest-linux.yml |
+| linux-arm64 | MyApp-1.2.3-linux-arm64.AppImage | electron-updater (AppImage) | latest-linux-arm64.yml |
+
+## Trace a macOS update from v1.0.0 to v1.0.1
+
+Use GitHub CLI to list the files in the macOS demo release. For the arm64 build, open appcast-arm64.xml and follow the enclosure URL to the arm64 ZIP. The DMG is for the first installation. Repeat with appcast-x64.xml for the Intel build.
+
+```bash
+gh release view v1.0.1 --repo PZRvm/electron-release-kit-demo --json assets --jq '.assets[].name'
+```
+
+## What to check if an installed app cannot find an update
+
+- Confirm the new release is public. Open its update feed in a signed-out browser to check that users can download it without a token.
+- Check that the first electron-builder publish provider or the repository in package.json points to the GitHub repository hosting the release.
+- On macOS, check SUFeedURL in Info.plist. The appcast must match the installed architecture and offer a higher sparkle:version than the installed CFBundleVersion.
+- On Windows and Linux, check the repository in resources/app-update.yml. Open the manifest for the installed architecture and verify that its download URL works.
+
+## Does publishing a GitHub Release enable in-app updates for existing users?
+
+Only if the installed build already checks the feed. If v1.0.0 shipped without an updater, users need to install a build with one before they can receive future updates in the app.
+
+## How can I test an Electron auto-update?
+
+Install the v1.0.0 demo from the DMG on a test Mac. Check for updates, accept the upgrade and confirm the version after relaunch. If v1.0.1 is still the latest compatible release, the app should report 1.0.1.
+
+## Can Windows and Linux share latest.yml?
+
+Windows x64 and arm64 share latest.yml for NSIS installers. Windows arm64 requires electron-updater 6.6.4 or later. Linux AppImage builds use latest-linux.yml on x64 and latest-linux-arm64.yml on arm64.
+
+## How do users see release notes in their language?
+
+Configure releaseNotes.translations. Your app selects the matching macOS feed, such as appcast-arm64.zh-CN.xml, or reads localizedReleaseNotes from latest.yml on Windows. Fall back to the default notes if no translation is available.
+
+- [How It Works](https://pzrvm.github.io/electron-release-kit/how-it-works/)
+- [Quickstart](https://pzrvm.github.io/electron-release-kit/quickstart/)
+- [Connect Sparkle to the Electron main process](https://pzrvm.github.io/electron-release-kit/electron-sparkle/)
+- [Fix Electron Auto-Update Errors: Squirrel.Mac, Gatekeeper & latest.yml](https://pzrvm.github.io/electron-release-kit/electron-auto-update-troubleshooting/)
+- [Demo releases v1.0.0](https://github.com/PZRvm/electron-release-kit-demo/releases/tag/v1.0.0)
+- [Demo releases v1.0.1](https://github.com/PZRvm/electron-release-kit-demo/releases/tag/v1.0.1)
+- [Successful build](https://github.com/PZRvm/electron-release-kit-demo/actions/runs/48626829485)
+- [Main process API](https://pzrvm.github.io/electron-release-kit/api/)
+- [electron-updater](https://www.electron.build/docs/features/auto-update/)
+- [Sparkle](https://sparkle-project.org/documentation/)
+
+## Related guide
+
+[Sparkle or electron-updater for Electron?](https://pzrvm.github.io/electron-release-kit/electron-updater-alternatives/)
+
+[HTML](https://pzrvm.github.io/electron-release-kit/electron-auto-update/)
+
+# Connect Sparkle to the Electron main process
+
+Electron Release Kit embeds the native Sparkle bridge while packaging a macOS app. Initialize it in the main process after Electron is ready.
+
+Integrating Sparkle directly into Electron usually means maintaining native Objective-C bindings, Xcode build tooling, and Electron header versions on your own. Electron Release Kit (ERK) compiles a Node-API (N-API v8) bridge against pinned Electron headers, embeds official Sparkle.framework during afterPack, and exposes a zero-dependency JavaScript wrapper that supports both ESM and CommonJS.
+
+## Handle will-install for macOS tray or background apps
+
+Apps that intercept before-quit to stay in the menu bar will block Sparkle from replacing the bundle unless they allow the exit when will-install fires. Run only fast synchronous cleanup inside will-install.
+
+```js
+let isUpdating = false
+sparkle.on('will-install', () => {
+  isUpdating = true
+  flushDatabaseSync()
+})
+app.on('before-quit', (event) => {
+  if (!isUpdating) event.preventDefault() // keep tray app alive on normal close
+})
+```
+
+## Main-process API and event lifecycle
+
+| API / Event | Type | Behavior & Purpose |
+| --- | --- | --- |
+| initSparkle(options?) | Function | Creates and initializes the Sparkle bridge after app.whenReady(); never throws in dev mode or on Windows/Linux |
+| sparkle.available / reason | Boolean / String | Returns true when loaded; otherwise sets reason (unsupported-platform, bridge-missing, bridge-invalid, init-failed) |
+| sparkle.checkForUpdates() | Method | Opens Sparkle's native macOS update window; safely returns false when unavailable or already active |
+| found / not-found | Events | Signals whether a newer version exists in appcast; not-found transitions to cycle-finished |
+| downloaded | Event | Download completed; EdDSA signature is NOT verified until will-install fires |
+| will-install | Event | EdDSA signature succeeded and Sparkle is relaunching; run synchronous cleanup only |
+
+## Check once at startup
+
+This small example triggers a manual check on startup. For a menu command, keep the returned object and call checkForUpdates from the click handler. An unbundled main process needs the kit in production dependencies.
+
+```js
+import { app } from 'electron'
+import { initSparkle } from 'electron-release-kit/main'
+
+app.whenReady().then(() => {
+  const sparkle = initSparkle()
+  if (sparkle.available) sparkle.checkForUpdates()
+})
+```
+
+## Main-process integration checklist
+
+- If your main process is not bundled (Webpack, Vite, or esbuild), install electron-release-kit in dependencies rather than devDependencies.
+- Call initSparkle() only on the main thread after app.whenReady() resolves.
+- Keep will-install handlers strictly synchronous and avoid unconditional preventDefault() inside before-quit.
+- Use sparkle.available to enable or disable the Check for Updates menu item cleanly across platforms.
+
+## Why is available false?
+
+In development with electron . or on a different OS, the bridge is unavailable by design. Test the installed macOS build and confirm that the packaging hook ran.
+
+## Why does the app stay open during installation?
+
+Inspect before-quit handlers that cancel every exit. Allow the installer to quit the app and keep cleanup synchronous when the bridge emits will-install.
+
+## Do I need to recompile the native bridge on every Electron upgrade?
+
+Usually no. The native bridge uses stable C-layer Node-API (N-API v8) and defaults to sparkle.headers: 'kit', verified in CI across Electron 33 and Electron 45.
+
+## Does electron-release-kit/main add runtime dependencies to my app?
+
+No. The main-process wrapper has zero runtime dependencies and degrades gracefully on Windows, Linux, and unpackaged local builds.
+
+- [API & CLI](https://pzrvm.github.io/electron-release-kit/api/)
+- [Quickstart](https://pzrvm.github.io/electron-release-kit/quickstart/)
+- [How to add in-app updates to Electron on macOS, Windows and Linux](https://pzrvm.github.io/electron-release-kit/electron-auto-update/)
+- [Fix Electron Auto-Update Errors: Squirrel.Mac, Gatekeeper & latest.yml](https://pzrvm.github.io/electron-release-kit/electron-auto-update-troubleshooting/)
+- [Demo releases v1.0.0](https://github.com/PZRvm/electron-release-kit-demo/releases/tag/v1.0.0)
+- [Demo releases v1.0.1](https://github.com/PZRvm/electron-release-kit-demo/releases/tag/v1.0.1)
+- [Successful build](https://github.com/PZRvm/electron-release-kit-demo/actions/runs/48626829485)
+
+## Related guide
+
+[Can Electron update on macOS without an Apple Developer certificate?](https://pzrvm.github.io/electron-release-kit/macos-auto-update-without-certificate/)
+
+[HTML](https://pzrvm.github.io/electron-release-kit/electron-sparkle/)
+
+# Automate Electron releases with GitHub Actions
+
+Set up Electron release automation with GitHub Actions. Generate a workflow with npx erk init and test packaging with dry-run before publishing to GitHub Releases.
+
+In the workflow generated by Electron Release Kit (ERK), a merged pull request from the same repository triggers the release. Give the caller job contents: write. The reusable workflow runs each platform build with read access and reserves write access for the final publish job.
+
+## Copyable .github/workflows/release.yml caller workflow
+
+This is the standard caller workflow created by npx erk init. It pins the immutable tag @v1.8.0, builds selected platforms in parallel, and publishes only after every asset passes size and SHA-256 verification.
+
+```yaml
+name: Release
+
+on:
+  pull_request:
+    branches: ["main"]
+    types: [closed]
+
+jobs:
+  release:
+    if: >-
+      github.event.pull_request.merged == true &&
+      github.event.pull_request.head.repo.full_name == github.repository
+    uses: PZRvm/electron-release-kit/.github/workflows/release.yml@v1.8.0
+    permissions:
+      contents: write
+    with:
+      build-command: "npm run build"
+      sparkle-public-ed-key: ${{ vars.SPARKLE_PUBLIC_ED_KEY }}
+    secrets:
+      SPARKLE_PRIVATE_KEY: ${{ secrets.SPARKLE_PRIVATE_KEY }}
+```
+
+## Key workflow inputs, secrets, and references
+
+| Setting | Where configured | Purpose & default |
+| --- | --- | --- |
+| build-command | with: | Required production build command run before packaging (e.g. npm run build) |
+| sparkle-public-ed-key | GitHub Variables | Public EdDSA key baked into Info.plist; leave empty when targets has no macOS build |
+| SPARKLE_PRIVATE_KEY | GitHub Secrets | Signs the macOS update ZIP. Enable sparkle.signedFeed to also sign the appcast and release notes. |
+| working-directory | with: | App subdirectory in monorepos (default .); also determines where release-kit.config.json is read |
+| head-branch | with: | Optional source branch guard so only PRs merged from a specific branch (such as dev) release |
+| dry-run | with: | Builds, signs, and validates everything without creating a git tag or GitHub Release (default false) |
+| uses: ...@v1.8.0 vs @v1 | Caller job | erk init pins the installed immutable version tag by default; --workflow-ref v1 follows minor updates |
+
+## Preview a monorepo workflow
+
+Run the preview from the repository root. It targets apps/desktop and accepts merges from dev into main. For a root-level app omit --working-directory. Remove --print to create .github/workflows/release.yml.
+
+```bash
+npx erk init --print --branch main --head-branch dev \
+  --working-directory apps/desktop --build-command "npm run build"
+```
+
+## GitHub Actions setup checklist
+
+- Put SPARKLE_PUBLIC_ED_KEY in Repository Variables (not Secrets) and SPARKLE_PRIVATE_KEY in Repository Secrets.
+- Keep contents: write on the caller release job so the final publish step can create the git tag and Release.
+- Verify that workflow_call uses a ref matching your installed electron-release-kit version in package.json.
+- Run a PR with dry-run: true first if you want to validate monorepo paths and signing keys without publishing.
+
+## Can I test without publishing?
+
+Set dry-run to true in the caller job’s with block. The job builds and verifies assets without creating a tag or GitHub Release. Keep the merged-PR and same-repository guards intact.
+
+## What changes after an npm upgrade?
+
+Compare npm ls electron-release-kit with the version in uses. The generated workflow pins a release tag. Update the reference alongside the app dependency and check the build log for a capability mismatch.
+
+## Do I need Sparkle keys if I only ship Windows or Linux?
+
+No. Since version 1.4.0, when targets has no macOS entry, leave both sparkle-public-ed-key and SPARKLE_PRIVATE_KEY empty.
+
+## How do I pass an Apple or Windows code-signing certificate?
+
+Store the Base64-encoded p12/pfx and password in GitHub Secrets and pass them to the reusable workflow via secrets.macos-certificate / macos-certificate-password or windows-certificate / windows-certificate-password.
+
+- [Configuration](https://pzrvm.github.io/electron-release-kit/configuration/)
+- [Quickstart](https://pzrvm.github.io/electron-release-kit/quickstart/)
+- [Configure electron-builder for GitHub Releases](https://pzrvm.github.io/electron-release-kit/electron-builder-release/)
+- [Build Electron for macOS, Windows and Linux by architecture](https://pzrvm.github.io/electron-release-kit/electron-cross-platform-build/)
+
+## Related guide
+
+[How to publish an Electron app to GitHub Releases](https://pzrvm.github.io/electron-release-kit/electron-release/)
+
+[HTML](https://pzrvm.github.io/electron-release-kit/electron-github-actions/)
+
+# Can Electron update on macOS without an Apple Developer certificate?
+
+Yes, for an app that already embeds Sparkle and trusts your EdDSA public key. This verifies subsequent update archives. It does not provide Apple notarization or remove Gatekeeper checks.
+
+Electron's default macOS updater relies on Squirrel.Mac, which fails on ad-hoc signed apps with Could not get code signature for running application. By replacing Squirrel.Mac with the official Sparkle framework and EdDSA (Ed25519) signatures, Electron Release Kit (ERK) lets macOS apps with ad-hoc signing (identity: "-") verify and install updates automatically without paying for an Apple Developer ID certificate, while staying ready to adopt one later.
+
+## Generate EdDSA keys for ad-hoc signed macOS updates
+
+Run npx erk keys generate --stdout once on a trusted machine. ERK automatically selects ad-hoc signing (identity: "-") when no Apple certificate secret is passed, and embeds your EdDSA public key into Info.plist.
+
+```bash
+# 1. Generate an EdDSA (Ed25519) keypair once
+npx erk keys generate --stdout
+
+# 2. Store line 1 in GitHub Variable SPARKLE_PUBLIC_ED_KEY
+# 3. Store line 2 in GitHub Secret SPARKLE_PRIVATE_KEY
+# Without CSC_LINK, erk build uses mac.identity: "-" (ad-hoc) automatically
+```
+
+## Squirrel.Mac vs Sparkle EdDSA without an Apple certificate
+
+| Capability | Squirrel.Mac (electron-updater) | Sparkle + EdDSA (electron-release-kit) |
+| --- | --- | --- |
+| Apple Developer ID ($99/yr) | Required for macOS auto-updates | Optional (falls back to ad-hoc identity: "-") |
+| Update archive verification | Relies on Apple code signature | EdDSA (Ed25519) key pair verified by Sparkle |
+| First launch on user's Mac | Requires notarization for zero prompts | Requires manual first install + Gatekeeper allow once |
+| Subsequent app updates | Blocked if unsigned or ad-hoc signed | Downloads, verifies EdDSA, replaces, and relaunches |
+| Upgrading to Apple signing later | N/A | Pass macos-certificate secret without changing update code |
+
+## Check your signing setup
+
+On a trusted local Mac with SPARKLE_PUBLIC_ED_KEY and SPARKLE_PRIVATE_KEY already set, run the key check. In GitHub Actions store the public value as a variable and the private value as a secret. Keep an offline backup.
+
+```bash
+npx erk keys check
+```
+
+## EdDSA key and Gatekeeper safety checklist
+
+- Generate keys with npx erk keys generate and store SPARKLE_PRIVATE_KEY offline as a permanent backup.
+- Never lose or rotate the key pair casually: installed apps only trust the public key baked into Info.plist.
+- Document first-launch Gatekeeper allowance (Right-click -> Open or System Settings -> Privacy & Security) in your README for un-notarized builds.
+- If you ship an Apple Developer certificate later, pass secrets.macos-certificate without rewriting your updater.
+
+## What happens to existing installations?
+
+An older build with no Sparkle bridge cannot use this path on its own. Users must first install a compatible build manually. Keep the key pair stable so installed apps can verify future archives.
+
+## How can I verify the demo?
+
+Inspect the ZIP signature recorded in the appcast and the ZIP in v1.0.1. On a test Mac with the v1.0.0 demo installed, choose Check for Updates. Confirm the version after restart. Follow your organization’s first-install policy.
+
+## Does EdDSA replace Apple notarization?
+
+No. EdDSA cryptographically proves that an update archive was signed by your private key so Sparkle can install it safely, but only an Apple Developer ID signature and notarization remove first-launch Gatekeeper prompts.
+
+## What happens if an update archive is tampered with?
+
+Sparkle rejects the archive before installation and emits a cycle-finished event with signature: true instead of will-install.
+
+## How should users handle the first-launch "App is damaged" or Gatekeeper prompt?
+
+Un-notarized DMGs downloaded from a browser receive macOS quarantine on first install. Users can Right-click -> Open (or run xattr -cr /Applications/YourApp.app once). Subsequent Sparkle EdDSA in-app updates do not re-trigger Gatekeeper.
+
+- [FAQ & Debugging](https://pzrvm.github.io/electron-release-kit/faq/)
+- [Quickstart](https://pzrvm.github.io/electron-release-kit/quickstart/)
+- [Fix Electron Auto-Update Errors: Squirrel.Mac, Gatekeeper & latest.yml](https://pzrvm.github.io/electron-release-kit/electron-auto-update-troubleshooting/)
+- [Sparkle or electron-updater for Electron?](https://pzrvm.github.io/electron-release-kit/electron-updater-alternatives/)
+- [Demo releases v1.0.0](https://github.com/PZRvm/electron-release-kit-demo/releases/tag/v1.0.0)
+- [Demo releases v1.0.1](https://github.com/PZRvm/electron-release-kit-demo/releases/tag/v1.0.1)
+- [Successful build](https://github.com/PZRvm/electron-release-kit-demo/actions/runs/48626829485)
+
+## Related guide
+
+[Connect Sparkle to the Electron main process](https://pzrvm.github.io/electron-release-kit/electron-sparkle/)
+
+[HTML](https://pzrvm.github.io/electron-release-kit/macos-auto-update-without-certificate/)
+
+# Configure electron-builder for GitHub Releases
+
+Configure electron-builder publish for GitHub, name installers for scoped npm packages and keep your existing afterPack hook when using Electron Release Kit.
+
+Set the first publish provider to the public GitHub repository that will host your release. By default, erk build passes --publish never to electron-builder. The build creates installers and records the update source. ERK uploads the assets together after all builds pass verification.
+
+## Set the GitHub provider in electron-builder.yml
+
+Replace acme and desktop with your repository owner and name. Keep tokens out of the file. On Windows and Linux, inspect resources/app-update.yml in the packaged app to confirm the destination.
+
+```yaml
+publish:
+  provider: github
+  owner: acme
+  repo: desktop
+```
+
+## Configuration options for scoped and existing builds
+
+| Option / Command | Where set | Purpose |
+| --- | --- | --- |
+| artifacts.baseName | release-kit.config.json | Filename prefix for DMG, ZIP, NSIS EXE, and AppImage (letters, digits, -, _, . only) |
+| publish / repository | electron-builder config or package.json | First publish provider must match the public GitHub repo receiving the Release |
+| hooks.afterPack | release-kit.config.json | Chains your existing afterPack script when invoking electron-builder directly with kit hook |
+| erk build --config <file> | CLI | Forwards custom electron-builder config paths (yml, json5, ts, toml, extends) to packaging |
+
+## Map a scoped name to files
+
+For a package named @acme/desktop, save the JSON below in release-kit.config.json beside package.json. The slash belongs in the package name but cannot be part of a single filename.
+
+```json
+{ "artifacts": { "baseName": "acme-desktop" } }
+```
+
+## Scoped package release checklist
+
+- Ensure artifacts.baseName uses only letters, digits, hyphens, underscores, or dots without slashes.
+- Verify electron-builder config files use supported loaders (install toml if your config uses TOML).
+- Keep publish free of tokens and confirm the first GitHub provider points to the target public repo.
+- If using erk build locally, let it chain your existing afterPack automatically without double-registering.
+
+## Where should the publisher be configured?
+
+Check the publish section of electron-builder or the repository field of package.json. The shipped updater must point at the same public repository that receives the release.
+
+## What if my app already uses afterPack?
+
+When you run erk build, it chains the original hook. For direct electron-builder calls, use the kit hook and set hooks.afterPack for your existing script. Avoid registering the same hook twice.
+
+## Can release-kit.config use JavaScript or TypeScript?
+
+Use release-kit.config.mjs, release-kit.config.cjs or release-kit.config.json for ERK. TypeScript support applies to the separate electron-builder configuration, which ERK loads through the installed electron-builder package.
+
+## Can I override the product name shown on GitHub Releases?
+
+Yes. Set release.displayName in release-kit.config.json to customize the Release title and body heading without altering installer filenames.
+
+- [Configuration](https://pzrvm.github.io/electron-release-kit/configuration/)
+- [Quickstart](https://pzrvm.github.io/electron-release-kit/quickstart/)
+- [How to publish an Electron app to GitHub Releases](https://pzrvm.github.io/electron-release-kit/electron-release/)
+- [Build Electron for macOS, Windows and Linux by architecture](https://pzrvm.github.io/electron-release-kit/electron-cross-platform-build/)
+
+## Related guide
+
+[Automate Electron releases with GitHub Actions](https://pzrvm.github.io/electron-release-kit/electron-github-actions/)
+
+[HTML](https://pzrvm.github.io/electron-release-kit/electron-builder-release/)
+
+# Sparkle or electron-updater for Electron?
+
+Sparkle is a macOS updater. electron-updater supports multiple platforms. Electron Release Kit combines Sparkle on macOS with electron-updater on Windows and Linux and coordinates their release assets.
+
+Choosing between Sparkle and electron-updater does not have to be an all-or-nothing tradeoff. On macOS, Squirrel.Mac inside electron-updater requires an Apple Developer certificate, whereas Sparkle supports native macOS UI and EdDSA signatures even with ad-hoc signing. Electron Release Kit (ERK) pairs Sparkle on macOS with electron-updater on Windows and Linux—and compares cleanly against update-electron-app and Electron Forge.
+
+## ESM helper that keeps Windows and Linux on electron-updater
+
+Electron Release Kit works in ESM as well as CommonJS. Dynamically import electron-updater only outside macOS so macOS builds never touch Squirrel.Mac.
+
+```js
+import { initSparkle } from 'electron-release-kit/main'
+
+export async function checkAppUpdates() {
+  if (process.platform === 'darwin') {
+    const sparkle = initSparkle()
+    return sparkle.available ? sparkle.checkForUpdates() : false
+  }
+  const { autoUpdater } = await import('electron-updater')
+  await autoUpdater.checkForUpdatesAndNotify()
+  return true
+}
+```
+
+## Comparison: electron-updater, update-electron-app, Electron Forge & ERK
+
+| Criterion | electron-updater only | update-electron-app | Electron Forge | electron-release-kit (ERK) |
+| --- | --- | --- | --- | --- |
+| Supported platforms | macOS, Windows, Linux | macOS, Windows, Linux (deb/rpm) | macOS, Windows, Linux | macOS (Sparkle) + Windows/Linux (electron-updater) |
+| macOS updates without Apple cert | Blocked (Squirrel.Mac) | Blocked (Apple signing required) | Blocked (Squirrel.Mac) | Supported via EdDSA + ad-hoc signing |
+| macOS update UI | Custom renderer UI needed | System notification / dialog | Custom dialog | Native Sparkle dialog + event lifecycle |
+| Cross-platform CI validation | Separate manifests per OS | Public update.electronjs.org service | Per-maker upload via publisher-github | Single workflow validates appcast-\*.xml + latest\*.yml |
+| Runtime dependencies | electron-updater bundle | update-electron-app | Electron Forge runtime | Zero runtime deps in electron-release-kit/main |
+
+## Route checks by platform
+
+Run this CommonJS example in the packaged main process after app.whenReady(), with both dependencies installed. If your existing updater already schedules checks, remove the duplicate trigger.
+
+```js
+if (process.platform === 'darwin') {
+  const { initSparkle } = require('electron-release-kit/main')
+  const updater = initSparkle()
+  if (updater.available) updater.checkForUpdates()
+} else {
+  require('electron-updater').autoUpdater.checkForUpdatesAndNotify()
+}
+```
+
+## Migration and coexistence checklist
+
+- Keep electron-updater in dependencies for Windows and Linux while routing process.platform === 'darwin' to initSparkle().
+- Plan a transition release when migrating existing macOS users from Squirrel.Mac to Sparkle because feed formats differ.
+- For Windows arm64 targets, upgrade electron-updater to 6.6.4 or later so ARM devices pick the arm64 installer.
+- If your app ships Windows or Linux only, omit macOS from targets and no Sparkle bridge or keys are needed.
+
+## When should I keep electron-updater?
+
+If your signed macOS workflow and update feed already work, staying on one API can simplify maintenance. Choose Sparkle when you need its native macOS experience and EdDSA update verification.
+
+## Can I switch by changing the server feed?
+
+No. A Sparkle appcast and an electron-updater manifest are different formats. Plan a transition build that delivers the new client to existing users, or document a manual installation.
+
+## Can I use Electron Release Kit for Windows and Linux only?
+
+Yes. Set targets in release-kit.config.json without macOS targets, and the kit skips Sparkle completely while still handling atomic Releases and latest*.yml verification.
+
+## How does Electron Release Kit handle single-platform vs three-platform trust?
+
+macOS archives are verified by Sparkle via EdDSA, while Windows and Linux installers rely on SHA-512 in latest*.yml and optional Windows code-signing certificates.
+
+- [How It Works](https://pzrvm.github.io/electron-release-kit/how-it-works/)
+- [Quickstart](https://pzrvm.github.io/electron-release-kit/quickstart/)
+- [Can Electron update on macOS without an Apple Developer certificate?](https://pzrvm.github.io/electron-release-kit/macos-auto-update-without-certificate/)
+- [Fix Electron Auto-Update Errors: Squirrel.Mac, Gatekeeper & latest.yml](https://pzrvm.github.io/electron-release-kit/electron-auto-update-troubleshooting/)
+- [electron-updater](https://www.electron.build/docs/features/auto-update/)
+- [Sparkle](https://sparkle-project.org/documentation/)
+
+## Related guide
+
+[How to add in-app updates to Electron on macOS, Windows and Linux](https://pzrvm.github.io/electron-release-kit/electron-auto-update/)
+
+[HTML](https://pzrvm.github.io/electron-release-kit/electron-updater-alternatives/)
+
+# Build Electron for macOS, Windows and Linux by architecture
+
+The default targets are macOS arm64, macOS x64 and Windows x64. A targets array replaces those defaults. Select exactly the installer combinations your app supports.
+
+Desktop teams rarely want an all-or-nothing build matrix: some apps ship only macOS Apple Silicon and Windows x64, while others add Windows arm64 or Linux AppImage builds. Electron Release Kit (ERK) lets you declare any non-empty subset of six platform-architecture targets in release-kit.config.json and rejects unrequested outputs or accidental target drops before publication.
+
+## Avoid Ubuntu 24.04 AppImage FUSE2 errors in electron-builder.yml
+
+Ubuntu 24.04 drops libfuse2 by default. Setting toolsets.appimage to 1.0.3 in electron-builder 26 uses the static-linked runtime so Linux AppImage builds launch cleanly on modern distributions.
+
+```yaml
+# electron-builder.yml (optional AppImage runtime for Ubuntu 24.04 without libfuse2)
+appImage:
+  # or in release-kit: toolsets.appimage: "1.0.3" inside electron-builder config
+  artifactName: "${productName}-${version}-linux-${arch}.${ext}"
+toolsets:
+  appimage: "1.0.3"
+```
+
+## Supported build targets and requirements
+
+| Target ID | Default | Artifacts & Update Feed | Special Requirements |
+| --- | --- | --- | --- |
+| mac-arm64 | Included | \*-mac-arm64.dmg, \*.zip, appcast-arm64.xml | Requires Sparkle EdDSA keys unless macOS is omitted |
+| mac-x64 | Included | \*-mac-x64.dmg, \*.zip, appcast-x64.xml | Runs on Intel/macOS runner; separate appcast from arm64 |
+| win-x64 | Included | \*-win-x64-setup.exe, latest.yml | Uses NSIS + electron-updater; optional Windows certificate |
+| win-arm64 | Opt-in | \*-win-arm64-setup.exe, shared latest.yml | Requires electron-updater >= 6.6.4 in app dependencies |
+| linux-x64 | Opt-in | \*-linux-x86_64.AppImage, latest-linux.yml | Requires electron-updater; checksum-verified release asset |
+| linux-arm64 | Opt-in | \*-linux-arm64.AppImage, latest-linux-arm64.yml | Runs natively on Linux ARM64; independent update feed |
+
+## Choose a build matrix
+
+For a new app, place this JSON in release-kit.config.json. It selects Apple silicon, two Windows architectures and Linux x64. Add mac-x64 if you also ship an Intel Mac build.
+
+```json
+{ "targets": ["mac-arm64", "win-x64", "win-arm64", "linux-x64"] }
+```
+
+## Multi-target matrix checklist
+
+- Keep at least one target in the targets array; an empty array fails validation.
+- Leave sparkle-public-ed-key and SPARKLE_PRIVATE_KEY empty when targets excludes mac-arm64 and mac-x64.
+- Ensure electron-updater >= 6.6.4 is installed before adding win-arm64.
+- Check release.allowDroppedTargets only after confirming migration for users on a retired architecture.
+
+## Why does Windows ARM need a newer updater?
+
+Use electron-updater 6.6.4 or later with win-arm64. Older versions can select the x64 installer on ARM devices. Verify both installers and their entries in the shared latest.yml.
+
+## Can I drop an architecture later?
+
+The kit checks the previous public version and blocks an accidental removal. Review existing users and the update feed before enabling allowDroppedTargets. Test an upgrade from the last supported version.
+
+## Can I ship macOS only or Windows only?
+
+Yes. Any single-platform or single-architecture subset (such as ["mac-arm64"] or ["win-x64", "win-arm64"]) is supported since 1.4.0.
+
+## How do I test one target locally before pushing?
+
+Run npx erk build --mac --arm64, npx erk build --win --x64, or npx erk build --linux --x64 from your app directory to reuse the same release config and afterPack hook.
+
+- [Configuration](https://pzrvm.github.io/electron-release-kit/configuration/)
+- [Quickstart](https://pzrvm.github.io/electron-release-kit/quickstart/)
+- [Configure electron-builder for GitHub Releases](https://pzrvm.github.io/electron-release-kit/electron-builder-release/)
+- [How to add in-app updates to Electron on macOS, Windows and Linux](https://pzrvm.github.io/electron-release-kit/electron-auto-update/)
+
+## Related guide
+
+[Fix Electron Auto-Update Errors: Squirrel.Mac, Gatekeeper & latest.yml](https://pzrvm.github.io/electron-release-kit/electron-auto-update-troubleshooting/)
+
+[HTML](https://pzrvm.github.io/electron-release-kit/electron-cross-platform-build/)
+
+# Fix Electron Auto-Update Errors: Squirrel.Mac, Gatekeeper & latest.yml
+
+Diagnose common Electron auto-update and packaging errors across macOS, Windows, and Linux—including Squirrel.Mac code signature failures, Gatekeeper damaged prompts, 404 latest.yml feeds, and Ubuntu 24.04 AppImage FUSE2 errors.
+
+Most Electron auto-update failures trace back to four mismatches: Squirrel.Mac rejecting unsigned macOS apps, macOS Gatekeeper quarantining a first-time un-notarized DMG, private GitHub repos or mismatched publish feeds returning 404 on latest.yml, or Linux AppImage builds missing libfuse2 on Ubuntu 24.04. Electron Release Kit (ERK) prevents most CI and manifest mismatches during erk collect and replaces Squirrel.Mac with Sparkle + EdDSA.
+
+## Minimal release-kit.config.json verified by erk collect
+
+ERK validates artifacts.baseName, target outputs, latest*.yml update sources, and appcast signatures before publishing so broken update feeds never reach users.
+
+```json
+{
+  "targets": ["mac-arm64", "mac-x64", "win-x64", "linux-x64"],
+  "artifacts": { "baseName": "my-electron-app" },
+  "releaseNotes": { "strict": true }
+}
+```
+
+## Common Electron update & build errors and verified fixes
+
+| Error message / Symptom | Root cause | Verified fix |
+| --- | --- | --- |
+| Could not get code signature for running application | Squirrel.Mac (electron-updater) requires an Apple Developer ID signature on macOS | Use ERK with Sparkle + EdDSA so ad-hoc signed builds (identity: "-") update natively |
+| "App" is damaged and can't be opened / cannot verify developer | First manual install of an un-notarized macOS DMG carries com.apple.quarantine | Right-click -> Open once (or xattr -cr /Applications/App.app); later Sparkle updates skip this prompt |
+| Cannot find latest.yml / HttpError: 404 | Private GitHub repo, missing publish.provider: github, or incomplete CI upload | Publish from a public repo and ensure publish[0].provider is github matching package.json |
+| dlopen(): error loading libfuse.so.2 (Ubuntu 24.04) | Default AppImage type-2 runtime requires FUSE2, absent on Ubuntu 24.04+ | Set toolsets.appimage: "1.0.3" in electron-builder 26 config |
+| skipped macOS application code signing ... 0 valid identities | Self-signed or untrusted certificate in Keychain, or PR build missing CSC_FOR_PULL_REQUEST=true | Run builds through erk build (sets CSC_FOR_PULL_REQUEST=true) or trust cert in System.keychain |
+| App stays open and never restarts after Sparkle downloads update | A before-quit listener calls event.preventDefault() unconditionally (common in tray apps) | Set an updating flag inside sparkle.on('will-install', ...) and allow quit to proceed |
+
+## Verify keys, quarantine state, and live update feeds
+
+Run these commands to confirm your Sparkle key setup, inspect how users clear quarantine on a first un-notarized macOS install, and verify that GitHub Releases contains every expected manifest and archive.
+
+```bash
+# 1. Verify EdDSA keys & Info.plist settings
+npx erk keys check
+
+# 2. Strip quarantine once on un-notarized first-launch macOS DMG installs (user side)
+xattr -cr /Applications/YourApp.app
+
+# 3. Inspect published GitHub Release assets and update manifests
+gh release view v1.0.1 --repo owner/repo --json assets --jq '.assets[].name'
+```
+
+## Auto-update debugging checklist
+
+- Confirm the repository is public and unauthenticated curl gets HTTP 200 on appcast-arm64.xml and latest.yml.
+- Check resources/app-update.yml inside win-unpacked / linux-unpacked and SUFeedURL + SUPublicEDKey inside macOS Info.plist.
+- Ensure SPARKLE_PUBLIC_ED_KEY is stored in GitHub Variables (not Secrets) and SPARKLE_PRIVATE_KEY is in Secrets.
+- Verify macOS CFBundleVersion increases on every release so Sparkle detects sparkle:version > installed version.
+
+## Why does electron-updater fail with Could not get code signature for running application?
+
+electron-updater invokes Squirrel.Mac on macOS, which refuses to update unsigned or ad-hoc signed apps without a paid Apple Developer certificate. ERK replaces Squirrel.Mac with Sparkle and EdDSA signatures so ad-hoc signed apps update reliably.
+
+## Why does macOS say the app is damaged on first launch, and do updates trigger it again?
+
+Without Apple notarization, browsers attach com.apple.quarantine to the first downloaded DMG. After users open it once via Right-click -> Open or xattr -cr, subsequent in-app updates verified by Sparkle + EdDSA replace the bundle directly without re-triggering Gatekeeper.
+
+## Why does Ubuntu 24.04 fail to launch a Linux AppImage?
+
+Ubuntu 24.04 removed libfuse2 by default. Setting toolsets: { appimage: "1.0.3" } in your electron-builder 26 configuration switches to the static AppImage runtime that runs without installing libfuse2.
+
+## Why did Windows ARM64 download the x64 installer instead of arm64?
+
+Both Windows installers share latest.yml. Upgrade electron-updater to 6.6.4 or later in your app dependencies so ARM64 devices resolve the arm64 entry correctly.
+
+- [FAQ & Debugging](https://pzrvm.github.io/electron-release-kit/faq/)
+- [Quickstart](https://pzrvm.github.io/electron-release-kit/quickstart/)
+- [How to add in-app updates to Electron on macOS, Windows and Linux](https://pzrvm.github.io/electron-release-kit/electron-auto-update/)
+- [Connect Sparkle to the Electron main process](https://pzrvm.github.io/electron-release-kit/electron-sparkle/)
+
+## Related guide
+
+[Can Electron update on macOS without an Apple Developer certificate?](https://pzrvm.github.io/electron-release-kit/macos-auto-update-without-certificate/)
+
+[HTML](https://pzrvm.github.io/electron-release-kit/electron-auto-update-troubleshooting/)

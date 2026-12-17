@@ -1,56 +1,85 @@
-# Electron 自动更新怎样找到正确的安装包？
+# 如何在 macOS、Windows 和 Linux 上实现 Electron 应用内更新？
 
-已安装的应用需要匹配的更新清单和可下载的更新包。Electron Release Kit 在 macOS 生成 Sparkle 的 appcast，在 Windows 和 Linux 生成 electron-updater 所需的清单。
+实现 Electron 自动更新时，macOS 用 Sparkle，Windows 和 Linux 用 electron-updater。Electron Release Kit（ERK）负责发布更新包和清单，已安装的应用负责检查新版本。
 
-当各平台的文件名、架构后缀或更新源清单出现偏差时，应用内更新往往会静默失败。Electron Release Kit 按架构统一产物命名与清单格式，在 macOS 自动写入对应架构的 Sparkle 订阅地址，并在发布前校验 Windows 与 Linux 成品包内的 resources/app-update.yml 是否指向同一公开仓库。
+在 Electron 主进程中接入更新器。macOS 上等 app.whenReady() 完成后再调用 initSparkle()。Windows 和 Linux 上把 electron-updater 装为运行时依赖，调用它的 autoUpdater.checkForUpdates()。ERK 打包时会写入 macOS 的更新源地址，并在发布前核对 Windows 和 Linux 安装包中的仓库地址。
 
-## 各平台更新引擎与清单对照表
+## 在 Electron 主进程启动时检查更新
 
-| 目标        | 安装包 / 更新包                       | 更新引擎                    | 更新清单文件              |
-| ----------- | ------------------------------------- | --------------------------- | ------------------------- |
-| mac-arm64   | _-mac-arm64.dmg, _-mac-arm64.zip      | Sparkle (EdDSA)             | appcast-arm64.xml         |
-| mac-x64     | _-mac-x64.dmg, _-mac-x64.zip          | Sparkle (EdDSA)             | appcast-x64.xml           |
-| win-x64     | \*-win-x64-setup.exe (含 .blockmap)   | electron-updater (NSIS)     | latest.yml                |
-| win-arm64   | \*-win-arm64-setup.exe (含 .blockmap) | electron-updater >= 6.6.4   | latest.yml（与 x64 共用） |
-| linux-x64   | \*-linux-x86_64.AppImage              | electron-updater (AppImage) | latest-linux.yml          |
-| linux-arm64 | \*-linux-arm64.AppImage               | electron-updater (AppImage) | latest-linux-arm64.yml    |
+配置好发布工作流后，把这段 CommonJS 代码加到已有的主进程中，用打包后的应用测试。主进程未经打包器处理时，把 electron-release-kit 装为生产依赖。Windows 和 Linux 上可监听 update-downloaded 事件，提示用户重启应用。
 
-## 检查真实更新附件
+```js
+const { app } = require('electron')
 
-用 GitHub CLI 列出示例项目的公开附件。这个示例只发 macOS。将 appcast-arm64.xml 对应到 ARM 更新 ZIP，将 appcast-x64.xml 对应到 Intel 更新 ZIP。DMG 用于安装。
+app
+  .whenReady()
+  .then(async () => {
+    if (!app.isPackaged) return
+    if (process.platform === 'darwin') {
+      const { initSparkle } = require('electron-release-kit/main')
+      const sparkle = initSparkle()
+      if (sparkle.available) sparkle.checkForUpdates()
+    } else if (process.platform === 'win32' || process.platform === 'linux') {
+      const { autoUpdater } = require('electron-updater')
+      autoUpdater.on('error', console.error)
+      await autoUpdater.checkForUpdates()
+    }
+  })
+  .catch(console.error)
+```
+
+## 以 MyApp 1.2.3 为例查看各平台的更新文件
+
+| 目标        | 安装包 / 更新包                                      | 更新引擎                    | 更新清单文件              |
+| ----------- | ---------------------------------------------------- | --------------------------- | ------------------------- |
+| mac-arm64   | MyApp-1.2.3-mac-arm64.dmg, MyApp-1.2.3-mac-arm64.zip | Sparkle (EdDSA)             | appcast-arm64.xml         |
+| mac-x64     | MyApp-1.2.3-mac-x64.dmg, MyApp-1.2.3-mac-x64.zip     | Sparkle (EdDSA)             | appcast-x64.xml           |
+| win-x64     | MyApp-1.2.3-win-x64-setup.exe                        | electron-updater (NSIS)     | latest.yml                |
+| win-arm64   | MyApp-1.2.3-win-arm64-setup.exe                      | electron-updater >= 6.6.4   | latest.yml（与 x64 共用） |
+| linux-x64   | MyApp-1.2.3-linux-x86_64.AppImage                    | electron-updater (AppImage) | latest-linux.yml          |
+| linux-arm64 | MyApp-1.2.3-linux-arm64.AppImage                     | electron-updater (AppImage) | latest-linux-arm64.yml    |
+
+## 跟着 macOS 示例从 v1.0.0 升到 v1.0.1
+
+用 GitHub CLI 列出 macOS 示例应用的发布附件。以 arm64 版为例，打开 appcast-arm64.xml，其中 enclosure 的 URL 应指向 arm64 的 ZIP 更新包。DMG 用于首次安装。Intel 版可打开 appcast-x64.xml 核对。
 
 ```bash
 gh release view v1.0.1 --repo PZRvm/electron-release-kit-demo --json assets --jq '.assets[].name'
 ```
 
-## 更新源排查清单
+## 应用检查不到新版本时，先核对这四项
 
-- 保持 GitHub 仓库为公开状态，因为私有仓库的 .../releases/latest/download/<file> 链接会返回 404。
-- 确认 electron-builder 的首个 publish 配置或 package.json 的 repository 与实际发布仓库完全一致。
-- 切勿在 publish 配置中写入 token 或 password，避免凭据被打包进客户端。
-- 结合 SHA256SUMS.txt 核对附件完整性，并在排查 Windows/Linux 找不到更新时检查成品中的 app-update.yml。
+- 确认新版已公开发布。用未登录 GitHub 的浏览器打开更新清单，确认用户无需令牌即可下载。
+- 检查 electron-builder 的首个 publish 配置或 package.json 的 repository 是否指向实际发布版本的 GitHub 仓库。
+- 在 macOS 的 Info.plist 中检查 SUFeedURL。它指向的 appcast 要与已安装的应用架构一致，新版的 sparkle:version 必须高于当前的 CFBundleVersion。
+- 在 Windows 和 Linux 上检查 resources/app-update.yml 中的仓库地址。打开对应架构的更新清单，确认能从清单中的链接下载更新包。
 
-## 其他平台读取哪一份清单？
+## 发布 GitHub Release 后，老用户就能在应用内更新吗？
 
-Windows 的 NSIS 安装包使用 latest.yml。Linux x64 读取 latest-linux.yml，Linux arm64 读取 latest-linux-arm64.yml。在 Windows 或 Linux 成品中检查 resources/app-update.yml 指向的仓库。
+要看旧版是否已经接入更新器并检查这个更新源。如果 v1.0.0 没有更新功能，用户需要先手动安装一个带更新器的版本，之后才能在应用内升级。
 
-## 怎样确认升级成功？
+## 怎样验证 Electron 自动更新成功了？
 
-在测试机安装上一个公开版本，触发更新，重启后核对应用版本。若没有发现更新，先比对已安装版本、更新源地址和架构，再决定是否重新打包。
+在测试用的 Mac 上用 DMG 安装示例应用 v1.0.0。在应用内检查更新并确认升级，重启应用后查看版本号。如果最新的兼容版本仍是 v1.0.1，应用应显示 1.0.1。
 
-## Apple 芯片与 Intel Mac 如何避免下错更新包？
+## Windows 和 Linux 能共用 latest.yml 吗？
 
-两个架构会各自生成独立的 appcast-arm64.xml 与 appcast-x64.xml，并写入对应的 Info.plist SUFeedURL；汇总阶段还会按架构单独校验 CFBundleVersion（sparkle:version）单调递增。
+Windows x64 和 arm64 的 NSIS 安装包共用 latest.yml，arm64 要求 electron-updater 6.6.4 或更高版本。Linux AppImage 单独读取清单，x64 用 latest-linux.yml，arm64 用 latest-linux-arm64.yml。
 
-## 更新源支持多语言发布说明吗？
+## 如何按用户语言显示发布说明？
 
-支持。在配置中启用 releaseNotes.translations 后，macOS 会生成 appcast-<arch>.<locale>.xml，Windows 的 latest.yml 也会包含按语言索引的 localizedReleaseNotes 字段。
+配置 releaseNotes.translations 后，macOS 应用按语言选择更新源，例如 appcast-arm64.zh-CN.xml。Windows 应用读取 latest.yml 里的 localizedReleaseNotes。没有对应译文时，应用应显示默认说明。
 
-- [项目文档](https://github.com/PZRvm/electron-release-kit/blob/main/docs/how-it-works.md)
-- [快速接入](https://pzrvm.github.io/electron-release-kit/zh-CN/#start)
+- [工作原理](https://pzrvm.github.io/electron-release-kit/zh-CN/how-it-works/)
+- [快速接入](https://pzrvm.github.io/electron-release-kit/zh-CN/quickstart/)
+- [在 Electron 主进程接入 Sparkle 原生更新](https://pzrvm.github.io/electron-release-kit/zh-CN/electron-sparkle/)
+- [Electron 自动更新报错排查：macOS 签名、已损坏与 latest.yml](https://pzrvm.github.io/electron-release-kit/zh-CN/electron-auto-update-troubleshooting/)
 - [示例应用版本 v1.0.0](https://github.com/PZRvm/electron-release-kit-demo/releases/tag/v1.0.0)
 - [示例应用版本 v1.0.1](https://github.com/PZRvm/electron-release-kit-demo/releases/tag/v1.0.1)
 - [发布记录](https://github.com/PZRvm/electron-release-kit-demo/actions/runs/48626829485)
+- [主进程 API](https://pzrvm.github.io/electron-release-kit/zh-CN/api/)
+- [electron-updater](https://www.electron.build/docs/features/auto-update/)
+- [Sparkle](https://sparkle-project.org/documentation/)
 
 ## 相关指南
 

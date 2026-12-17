@@ -38,7 +38,7 @@ electron-release-kit/
 │       └── release/         # 发布阶段：版本门禁、汇总校验、原子发布
 ├── examples/plain/          # 无打包器最小 Electron 示例（同时用于 CI 全流程演练）
 ├── test/                    # test/suites/ 按模块组织的单元测试与回归测试，test/bench/ 性能基准
-└── .github/workflows/       # release.yml（可复用发布流）、selftest.yml、selftest-signing.yml、selftest-paths.yml、publish-npm.yml
+└── .github/workflows/       # release.yml（可复用发布流）、pages.yml、selftest.yml、selftest-signing.yml、selftest-paths.yml、publish-npm.yml
 ```
 
 代码放在哪里、目录之间怎么依赖、哪些约束不能破，见[代码架构](./architecture.md)。
@@ -55,9 +55,23 @@ electron-release-kit/
 | `npm run format`         | 使用 Prettier 格式化全部文件                                                                  |
 | `npm run format:check`   | 检查代码与文档格式是否符合 `.prettierrc`                                                      |
 | `npm run lint:workflows` | 使用 `actionlint` 静态检查 `.github/workflows/*.yml`                                          |
-| `npm run build:site`     | 编辑 `scripts/site/topics.json` 后重新生成官网静态页（`docs/` 下的专题页与 sitemap）          |
+| `npm run build:site`     | 重新生成三语首页、专题、文档、站点地图、`404.html`、`llms.txt` 与 `llms-full.txt`             |
 
 测试按模块放在 `test/suites/`。例如，可用 `node --test test/suites/build/builder-schema.test.mjs` 单独校验生成的构建配置。
+
+### 官网发布与搜索收录
+
+GitHub Pages 当前从 `gh-pages` 分支的 `/docs` 发布，仓库也提供了 [Deploy docs to GitHub Pages](../.github/workflows/pages.yml) 工作流（在仓库 Settings → Pages 将来源切为 **GitHub Actions** 后，`main` 分支的 `docs/**` 改动会自动部署，不再依赖 `gh-pages` 手动同步）。合入 `dev` 后仍需核对 Pages 部署记录。修改 `scripts/site/` 或官网引用的三语 Markdown 后，运行 `npm run build:site` 和 `node --test test/suites/repo/site.test.mjs`，将生成文件一起提交。正文实质更新时，在 `scripts/site/build.mjs` 的 `contentDates` 里记录相对路径和修改日期，首页路径为空字符串。只重新构建时保留原日期。
+
+1. 在 [Google Search Console](https://search.google.com/search-console/) 验证网址前缀 `https://pzrvm.github.io/electron-release-kit/`。可在 [Bing 网站管理员工具](https://www.bing.com/webmasters/) 从 Google 导入。两边都要核对 [sitemap.xml](https://pzrvm.github.io/electron-release-kit/sitemap.xml) 的处理结果。爬虫读取主机根目录的 `/robots.txt`，项目子目录的文件无法替代它。
+2. 上线后只为新增或更新的页面发送 [IndexNow](https://www.indexnow.org/documentation) 通知。以下以三语首页、发版指南和自动更新指南为例，依次预览、只读核对、提交。后两条命令都会检查项目路径下的公开密钥和线上 HTML，任何一页与本地不符即停止。HTTP 200 表示收到通知，202 表示密钥待验证。
+3. 分别用两家的网址检查工具确认抓取与索引状态。按页面跟踪 `electron-release-kit`、`Electron release`、`Electron 打包发布`、`Electron 自动发版`、`erk electron`、`Electron 应用内更新`、`Electron 自动更新` 和 `Electron in-app updates` 的展示与点击，在 Bing AI Performance 查看引用。通知成功不保证收录或排名。
+
+```bash
+npm run site:indexnow -- ./ zh-CN/ zh-TW/ electron-release/ zh-CN/electron-release/ zh-TW/electron-release/ electron-auto-update/ zh-CN/electron-auto-update/ zh-TW/electron-auto-update/ electron-auto-update-troubleshooting/ zh-CN/electron-auto-update-troubleshooting/ zh-TW/electron-auto-update-troubleshooting/
+npm run site:indexnow -- --check ./ zh-CN/ zh-TW/ electron-release/ zh-CN/electron-release/ zh-TW/electron-release/ electron-auto-update/ zh-CN/electron-auto-update/ zh-TW/electron-auto-update/ electron-auto-update-troubleshooting/ zh-CN/electron-auto-update-troubleshooting/ zh-TW/electron-auto-update-troubleshooting/
+npm run site:indexnow -- --submit ./ zh-CN/ zh-TW/ electron-release/ zh-CN/electron-release/ zh-TW/electron-release/ electron-auto-update/ zh-CN/electron-auto-update/ zh-TW/electron-auto-update/ electron-auto-update-troubleshooting/ zh-CN/electron-auto-update-troubleshooting/ zh-TW/electron-auto-update-troubleshooting/
+```
 
 ### 性能基准
 

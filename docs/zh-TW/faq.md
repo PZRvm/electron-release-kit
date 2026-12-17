@@ -107,9 +107,14 @@ publish:
 
 ### 13. 怎樣升級 electron-release-kit？建置工作提示「與這份工作流程不配套」是什麼原因？
 
-- **相依套件與工作流程引用是兩處，升級時一起改**：可重複使用的工作流程按 `uses:` 引用的版本執行，`erk build` 等命令用的是專案裡安裝的那一份。升級相依套件（如 `npm install -D electron-release-kit@^1.7.0`）之後，把 `.github/workflows/release.yml` 的 `uses:` 改成同一個版本的標籤（`npm ls electron-release-kit` 可查已安裝版本）。
-- **建置工作在打包前停下，提示專案安裝的 electron-release-kit「與這份工作流程不配套」**：工作流程比專案裡安裝的 CLI 新。引用 `@v<major>` 的專案容易遇到：這個標籤隨 kit 每次發版前移，工作流程已經是新版，相依套件卻還停在舊版。這是有意留的攔截，kit 不會帶著舊 CLI 繼續打包。**解決方法**：升級專案相依套件裡的 kit；或者把 `uses:` 改回與已安裝版本對應的標籤。引用不可變版本標籤（如 `@v1.7.0`）的專案，工作流程與相依套件一起升級，不會出現這種情況。
+- **相依套件與工作流程引用是兩處，升級時一起改**：可重複使用的工作流程按 `uses:` 引用的版本執行，`erk build` 等命令用的是專案裡安裝的那一份。升級相依套件（如 `npm install -D electron-release-kit@^1.8.0`）之後，把 `.github/workflows/release.yml` 的 `uses:` 改成同一個版本的標籤（`npm ls electron-release-kit` 可查已安裝版本）。
+- **建置工作在打包前停下，提示專案安裝的 electron-release-kit「與這份工作流程不配套」**：工作流程比專案裡安裝的 CLI 新。引用 `@v<major>` 的專案容易遇到：這個標籤隨 kit 每次發版前移，工作流程已經是新版，相依套件卻還停在舊版。這是有意留的攔截，kit 不會帶著舊 CLI 繼續打包。**解決方法**：升級專案相依套件裡的 kit；或者把 `uses:` 改回與已安裝版本對應的標籤。引用不可變版本標籤（如 `@v1.8.0`）的專案，工作流程與相依套件一起升級，不會出現這種情況。
 - **升級之後要發一個新版本**：相依套件升級改動了 `package.json` 與鎖檔案，屬於打包輸入。版本號不變時，版本門禁會報「已被使用且應用或打包檔案發生變化，請先更新版本號」。用 `npx erk prepare-release` 準備好新版本與發布說明，再按平常的流程發布。
+
+### 14. macOS 報錯 `Could not get code signature for running application` 與「已損壞，無法打開」提示如何處理？
+
+- **Squirrel.Mac 報錯（`Could not get code signature for running application` / `Code signature at URL ... did not pass validation`）**：`electron-updater` 在 macOS 上底層依賴 Squirrel.Mac，而 Squirrel.Mac 強制要求付費 Apple Developer ID 簽章，未簽章或僅做 ad-hoc 簽章的應用程式會直接更新失敗。**解決方法**：改用 `electron-release-kit`（ERK）內建的 Sparkle + EdDSA（Ed25519）方案，即使應用程式本體採用 ad-hoc 簽章（`identity: "-"`）也能完成原生應用程式內更新。
+- **首次打開 DMG 提示「已損壞，無法打開」或「無法驗證開發者」**：未經過 Apple 公證的應用程式首次從瀏覽器下載並拖入後，macOS 會為檔案加上隔離屬性（quarantine）。使用者只需在首次安裝時**右鍵 → 打開**（或到**系統設定 → 隱私權與安全性 → 仍要打開**，或執行 `xattr -cr /Applications/你的應用.app`）放行一次；之後透過 Sparkle + EdDSA 派發的應用程式內更新不會再次觸發 Gatekeeper 攔截。
 
 ---
 

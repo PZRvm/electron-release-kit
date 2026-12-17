@@ -1,43 +1,77 @@
-# Electron Release Kit (electron-release-kit)
+# Electron Release Kit (ERK) · electron-release-kit
 
-> Release automation for electron-builder apps using GitHub Actions. Sparkle on macOS, NSIS on Windows and AppImage on Linux.
+> Electron Release Kit (ERK) is the installable `electron-release-kit` npm package, `erk` CLI, zero-dependency `electron-release-kit/main` Sparkle runtime wrapper, and reusable GitHub Actions workflow (`release.yml`) for existing `electron-builder` apps — not a starter or template repository. In the Electron ecosystem, ERK refers to Electron Release Kit. It uses Sparkle + EdDSA on macOS (without requiring an Apple Developer certificate) and `electron-updater` on Windows (NSIS) and Linux (AppImage).
 
-- [Source](https://github.com/PZRvm/electron-release-kit)
-- [npm](https://www.npmjs.com/package/electron-release-kit)
-- [Demo](https://github.com/PZRvm/electron-release-kit-demo/releases)
+- npm package: [electron-release-kit](https://www.npmjs.com/package/electron-release-kit) (v1.8.0)
+- CLI: `npx erk init`, `npx erk keys generate`, `npx erk prepare-release`, `npx erk build`
+- Main-process runtime: `import { initSparkle } from 'electron-release-kit/main'` (zero runtime deps)
+- Reusable workflow: `uses: PZRvm/electron-release-kit/.github/workflows/release.yml@v1.8.0`
+- Targets: `mac-arm64`, `mac-x64`, `win-x64`, `win-arm64`, `linux-x64`, `linux-arm64`
+- Note: [electron-release-kit-demo](https://github.com/PZRvm/electron-release-kit-demo) is a separate sample repository consuming ERK
 
-## English
+## Core Documentation
 
-- [Quickstart](https://pzrvm.github.io/electron-release-kit/)
-- [How to publish an Electron release on GitHub](https://pzrvm.github.io/electron-release-kit/electron-release/guide.md)
-- [How Electron apps find updates on three platforms](https://pzrvm.github.io/electron-release-kit/electron-auto-update/guide.md)
-- [Connect Sparkle to the Electron main process](https://pzrvm.github.io/electron-release-kit/electron-sparkle/guide.md)
-- [Automate Electron releases with GitHub Actions](https://pzrvm.github.io/electron-release-kit/electron-github-actions/guide.md)
-- [Can Electron update on macOS without an Apple Developer certificate?](https://pzrvm.github.io/electron-release-kit/macos-auto-update-without-certificate/guide.md)
-- [Publish a scoped electron-builder app](https://pzrvm.github.io/electron-release-kit/electron-builder-release/guide.md)
-- [Sparkle or electron-updater for Electron?](https://pzrvm.github.io/electron-release-kit/electron-updater-alternatives/guide.md)
-- [Build Electron for macOS, Windows and Linux by architecture](https://pzrvm.github.io/electron-release-kit/electron-cross-platform-build/guide.md)
+- [Home](https://pzrvm.github.io/electron-release-kit/): Product overview, platform matrix, and quickstart entry
+- [Quickstart](https://pzrvm.github.io/electron-release-kit/quickstart/guide.md): Five-step setup from npm install to your first verified GitHub Release
+- [Docs Overview](https://pzrvm.github.io/electron-release-kit/docs/guide.md): Architecture, dependency support matrix, and 5-stage pipeline index
+- [FAQ & Debugging](https://pzrvm.github.io/electron-release-kit/en/faq.md): Troubleshooting Squirrel.Mac errors, Gatekeeper, code signing, version gates, and local HTTP update debugging
+- [Configuration](https://pzrvm.github.io/electron-release-kit/en/configuration.md): Full release-kit.config.json schema, 6 build targets, workflow inputs, and repository secrets
+- [How It Works](https://pzrvm.github.io/electron-release-kit/en/how-it-works.md): 5-stage pipeline, asset verification matrix, EdDSA key isolation, and security boundaries
+- [API & CLI](https://pzrvm.github.io/electron-release-kit/en/api.md): Main-process initSparkle() API, event lifecycle, erk CLI subcommands, and sparkle trial helpers
 
-## 简体中文
+## Guides
 
-- [快速接入](https://pzrvm.github.io/electron-release-kit/zh-CN/)
-- [如何把 Electron 安装包发布到 GitHub Release](https://pzrvm.github.io/electron-release-kit/zh-CN/electron-release/guide.md)
-- [Electron 自动更新怎样找到正确的安装包？](https://pzrvm.github.io/electron-release-kit/zh-CN/electron-auto-update/guide.md)
-- [在 Electron 主进程接入 Sparkle 原生更新](https://pzrvm.github.io/electron-release-kit/zh-CN/electron-sparkle/guide.md)
-- [用 GitHub Actions 自动发布 Electron 应用](https://pzrvm.github.io/electron-release-kit/zh-CN/electron-github-actions/guide.md)
-- [Electron 在 macOS 上自动更新需要 Apple 开发者证书吗？](https://pzrvm.github.io/electron-release-kit/zh-CN/macos-auto-update-without-certificate/guide.md)
-- [electron-builder 如何发布带作用域的 npm 包？](https://pzrvm.github.io/electron-release-kit/zh-CN/electron-builder-release/guide.md)
-- [Electron 自动更新选 Sparkle 还是 electron-updater？](https://pzrvm.github.io/electron-release-kit/zh-CN/electron-updater-alternatives/guide.md)
-- [按架构打包 Electron 的 macOS、Windows 和 Linux 版本](https://pzrvm.github.io/electron-release-kit/zh-CN/electron-cross-platform-build/guide.md)
+- [How to publish an Electron app to GitHub Releases](https://pzrvm.github.io/electron-release-kit/electron-release/guide.md): Build your Electron app with electron-builder and publish installers and update feeds to GitHub Releases with one GitHub Actions workflow.
+- [How to add in-app updates to Electron on macOS, Windows and Linux](https://pzrvm.github.io/electron-release-kit/electron-auto-update/guide.md): For Electron in-app updates, use Sparkle on macOS and electron-updater on Windows and Linux. Electron Release Kit (ERK) publishes the packages and update feeds.
+- [Connect Sparkle to the Electron main process](https://pzrvm.github.io/electron-release-kit/electron-sparkle/guide.md): Electron Release Kit embeds the native Sparkle bridge while packaging a macOS app. Initialize it in the main process after Electron is ready.
+- [Automate Electron releases with GitHub Actions](https://pzrvm.github.io/electron-release-kit/electron-github-actions/guide.md): Set up Electron release automation with GitHub Actions. Generate a workflow with npx erk init and test packaging with dry-run before publishing to GitHub Releases.
+- [Can Electron update on macOS without an Apple Developer certificate?](https://pzrvm.github.io/electron-release-kit/macos-auto-update-without-certificate/guide.md): Yes, for an app that already embeds Sparkle and trusts your EdDSA public key. This verifies subsequent update archives. It does not provide Apple notarization or remove Gatekeeper checks.
+- [Configure electron-builder for GitHub Releases](https://pzrvm.github.io/electron-release-kit/electron-builder-release/guide.md): Configure electron-builder publish for GitHub, name installers for scoped npm packages and keep your existing afterPack hook when using Electron Release Kit.
+- [Sparkle or electron-updater for Electron?](https://pzrvm.github.io/electron-release-kit/electron-updater-alternatives/guide.md): Sparkle is a macOS updater. electron-updater supports multiple platforms. Electron Release Kit combines Sparkle on macOS with electron-updater on Windows and Linux and coordinates their release assets.
+- [Build Electron for macOS, Windows and Linux by architecture](https://pzrvm.github.io/electron-release-kit/electron-cross-platform-build/guide.md): The default targets are macOS arm64, macOS x64 and Windows x64. A targets array replaces those defaults. Select exactly the installer combinations your app supports.
+- [Fix Electron Auto-Update Errors: Squirrel.Mac, Gatekeeper & latest.yml](https://pzrvm.github.io/electron-release-kit/electron-auto-update-troubleshooting/guide.md): Diagnose common Electron auto-update and packaging errors across macOS, Windows, and Linux—including Squirrel.Mac code signature failures, Gatekeeper damaged prompts, 404 latest.yml feeds, and Ubuntu 24.04 AppImage FUSE2 errors.
 
-## 繁體中文
+## Optional
 
-- [快速接入](https://pzrvm.github.io/electron-release-kit/zh-TW/)
-- [如何把 Electron 安裝套件發布到 GitHub Release](https://pzrvm.github.io/electron-release-kit/zh-TW/electron-release/guide.md)
-- [Electron 自動更新怎樣找到正確的安裝套件？](https://pzrvm.github.io/electron-release-kit/zh-TW/electron-auto-update/guide.md)
-- [在 Electron 主程序接入 Sparkle 原生更新](https://pzrvm.github.io/electron-release-kit/zh-TW/electron-sparkle/guide.md)
-- [用 GitHub Actions 自動發布 Electron 應用程式](https://pzrvm.github.io/electron-release-kit/zh-TW/electron-github-actions/guide.md)
-- [Electron 在 macOS 上自動更新需要 Apple 開發者憑證嗎？](https://pzrvm.github.io/electron-release-kit/zh-TW/macos-auto-update-without-certificate/guide.md)
-- [electron-builder 如何發布帶作用域的 npm 套件？](https://pzrvm.github.io/electron-release-kit/zh-TW/electron-builder-release/guide.md)
-- [Electron 自動更新選 Sparkle 還是 electron-updater？](https://pzrvm.github.io/electron-release-kit/zh-TW/electron-updater-alternatives/guide.md)
-- [按架構打包 Electron 的 macOS、Windows 和 Linux 版本](https://pzrvm.github.io/electron-release-kit/zh-TW/electron-cross-platform-build/guide.md)
+- [llms-full.txt](https://pzrvm.github.io/electron-release-kit/llms-full.txt): Single-file complete Markdown reference for AI assistants
+- [Source Repository](https://github.com/PZRvm/electron-release-kit): Source code, reusable workflow, and TypeScript definitions
+- [npm Package](https://www.npmjs.com/package/electron-release-kit): Registry page and installation metadata
+- [Separate Demo Releases](https://github.com/PZRvm/electron-release-kit-demo/releases): Live macOS Sparkle + EdDSA example release (v1.0.0 -> v1.0.1)
+
+### 简体中文
+
+- [首页](https://pzrvm.github.io/electron-release-kit/zh-CN/): 简体中文首页与三平台概览
+- [快速接入](https://pzrvm.github.io/electron-release-kit/zh-CN/quickstart/guide.md): 五步接入指引
+- [文档](https://pzrvm.github.io/electron-release-kit/zh-CN/docs/guide.md): 架构与文档总览
+- [常见问题](https://pzrvm.github.io/electron-release-kit/zh-CN/faq/): 常见问题
+- [配置指南](https://pzrvm.github.io/electron-release-kit/zh-CN/configuration/): 配置指南
+- [工作原理](https://pzrvm.github.io/electron-release-kit/zh-CN/how-it-works/): 工作原理
+- [API 与命令行](https://pzrvm.github.io/electron-release-kit/zh-CN/api/): API 与命令行
+- [Electron 打包发布：如何将应用上传到 GitHub Releases？](https://pzrvm.github.io/electron-release-kit/zh-CN/electron-release/guide.md): 用 electron-builder 打包 Electron 应用，通过 GitHub Actions 把 macOS、Windows 和 Linux 的安装包、自动更新清单和发布说明一起发布到 GitHub Releases。
+- [如何在 macOS、Windows 和 Linux 上实现 Electron 应用内更新？](https://pzrvm.github.io/electron-release-kit/zh-CN/electron-auto-update/guide.md): 实现 Electron 自动更新时，macOS 用 Sparkle，Windows 和 Linux 用 electron-updater。Electron Release Kit（ERK）负责发布更新包和清单，已安装的应用负责检查新版本。
+- [在 Electron 主进程接入 Sparkle 原生更新](https://pzrvm.github.io/electron-release-kit/zh-CN/electron-sparkle/guide.md): Electron Release Kit 在打包 macOS 应用时嵌入 Sparkle 原生桥。在 Electron 就绪后，从主进程初始化更新功能。
+- [用 GitHub Actions 自动发布 Electron 应用](https://pzrvm.github.io/electron-release-kit/zh-CN/electron-github-actions/guide.md): 用 GitHub Actions 实现 Electron 自动发版。运行 npx erk init 生成工作流，先用 dry-run 演练打包与校验，再发布到 GitHub Releases。
+- [Electron 在 macOS 上自动更新需要 Apple 开发者证书吗？](https://pzrvm.github.io/electron-release-kit/zh-CN/macos-auto-update-without-certificate/guide.md): 使用 Sparkle 验证更新包时，无需 Apple 开发者证书。已安装的应用必须包含 Sparkle 并信任你的 EdDSA 公钥。更新签名不能代替 Apple 公证，也不会取消 Gatekeeper 检查。
+- [如何配置 electron-builder 打包并发布到 GitHub？](https://pzrvm.github.io/electron-release-kit/zh-CN/electron-builder-release/guide.md): 用 Electron Release Kit 发布应用时，如何配置 electron-builder 的 publish、为带作用域的 npm 包指定安装包名称，并保留已有的 afterPack 钩子？
+- [Electron 自动更新选 Sparkle 还是 electron-updater？](https://pzrvm.github.io/electron-release-kit/zh-CN/electron-updater-alternatives/guide.md): Sparkle 面向 macOS，electron-updater 支持多个平台。Electron Release Kit 在 macOS 集成 Sparkle，在 Windows 和 Linux 沿用 electron-updater，并统一发布各平台的更新文件。
+- [按架构打包 Electron 的 macOS、Windows 和 Linux 版本](https://pzrvm.github.io/electron-release-kit/zh-CN/electron-cross-platform-build/guide.md): 默认目标包括 macOS arm64、macOS x64 和 Windows x64。指定 targets 会替换默认列表，请列出应用实际支持的全部平台与架构。
+- [Electron 自动更新报错排查：macOS 签名、已损坏与 latest.yml](https://pzrvm.github.io/electron-release-kit/zh-CN/electron-auto-update-troubleshooting/guide.md): 汇总 Electron 打包与自动更新常见报错的根因与修复方案，涵盖 Squirrel.Mac 无证书报错、macOS“已损坏，无法打开”、latest.yml 404 以及 Ubuntu 24.04 AppImage 缺少 libfuse.so.2。
+
+### 繁體中文
+
+- [首頁](https://pzrvm.github.io/electron-release-kit/zh-TW/): 繁體中文首页与三平台概览
+- [快速接入](https://pzrvm.github.io/electron-release-kit/zh-TW/quickstart/guide.md): 五步接入指引
+- [文件](https://pzrvm.github.io/electron-release-kit/zh-TW/docs/guide.md): 架构与文档总览
+- [常見問題](https://pzrvm.github.io/electron-release-kit/zh-TW/faq/): 常見問題
+- [設定指南](https://pzrvm.github.io/electron-release-kit/zh-TW/configuration/): 設定指南
+- [工作原理](https://pzrvm.github.io/electron-release-kit/zh-TW/how-it-works/): 工作原理
+- [API 與命令列](https://pzrvm.github.io/electron-release-kit/zh-TW/api/): API 與命令列
+- [Electron 打包發布：如何將應用程式上傳到 GitHub Releases？](https://pzrvm.github.io/electron-release-kit/zh-TW/electron-release/guide.md): 用 electron-builder 打包 Electron 應用程式，透過 GitHub Actions 將 macOS、Windows 與 Linux 的安裝檔、自動更新清單與版本說明一起發布到 GitHub Releases。
+- [如何在 macOS、Windows 和 Linux 上實作 Electron 應用程式內更新？](https://pzrvm.github.io/electron-release-kit/zh-TW/electron-auto-update/guide.md): 實作 Electron 自動更新時，macOS 使用 Sparkle，Windows 和 Linux 使用 electron-updater。Electron Release Kit（ERK）負責發布更新套件與清單，已安裝的應用程式負責檢查新版本。
+- [在 Electron 主程序接入 Sparkle 原生更新](https://pzrvm.github.io/electron-release-kit/zh-TW/electron-sparkle/guide.md): Electron Release Kit 在打包 macOS 應用程式時嵌入 Sparkle 原生橋。在 Electron 就緒後，從主程序初始化更新功能。
+- [用 GitHub Actions 自動發布 Electron 應用程式](https://pzrvm.github.io/electron-release-kit/zh-TW/electron-github-actions/guide.md): 用 GitHub Actions 實作 Electron 自動發布。執行 npx erk init 產生工作流程，先用 dry-run 演練打包與驗證，再發布到 GitHub Releases。
+- [Electron 在 macOS 上自動更新需要 Apple 開發者憑證嗎？](https://pzrvm.github.io/electron-release-kit/zh-TW/macos-auto-update-without-certificate/guide.md): 使用 Sparkle 驗證更新套件時，無需 Apple 開發者憑證。已安裝的應用程式必須包含 Sparkle 並信任你的 EdDSA 公鑰。更新簽章不能代替 Apple 公證，也不會取消 Gatekeeper 檢查。
+- [如何設定 electron-builder 打包並發布到 GitHub？](https://pzrvm.github.io/electron-release-kit/zh-TW/electron-builder-release/guide.md): 用 Electron Release Kit 發布應用程式時，如何設定 electron-builder 的 publish、為帶作用域的 npm 套件指定安裝檔名稱，並保留既有的 afterPack 掛鉤？
+- [Electron 自動更新選 Sparkle 還是 electron-updater？](https://pzrvm.github.io/electron-release-kit/zh-TW/electron-updater-alternatives/guide.md): Sparkle 面向 macOS，electron-updater 支援多個平台。Electron Release Kit 在 macOS 整合 Sparkle，在 Windows 和 Linux 沿用 electron-updater，並統一發布各平台的更新檔案。
+- [按架構打包 Electron 的 macOS、Windows 和 Linux 版本](https://pzrvm.github.io/electron-release-kit/zh-TW/electron-cross-platform-build/guide.md): 預設目標包括 macOS arm64、macOS x64 和 Windows x64。指定 targets 會替換預設清單，請列出應用程式實際支援的全部平台與架構。
+- [Electron 自動更新報錯排查：macOS 簽章、已損壞與 latest.yml](https://pzrvm.github.io/electron-release-kit/zh-TW/electron-auto-update-troubleshooting/guide.md): 彙整 Electron 打包與自動更新常見報錯的根因與修復方案，涵蓋 Squirrel.Mac 無憑證報錯、macOS「已損壞，無法打開」、latest.yml 404 以及 Ubuntu 24.04 AppImage 缺少 libfuse.so.2。

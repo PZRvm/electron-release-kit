@@ -2,17 +2,35 @@
 
 Sparkle is a macOS updater. electron-updater supports multiple platforms. Electron Release Kit combines Sparkle on macOS with electron-updater on Windows and Linux and coordinates their release assets.
 
-Choosing between Sparkle and electron-updater does not have to be an all-or-nothing tradeoff. On macOS, Squirrel.Mac inside electron-updater requires an Apple Developer certificate, whereas Sparkle supports native macOS UI and EdDSA signatures even with ad-hoc signing. Electron Release Kit pairs Sparkle on macOS with electron-updater on Windows and Linux inside a single coordinated GitHub Release.
+Choosing between Sparkle and electron-updater does not have to be an all-or-nothing tradeoff. On macOS, Squirrel.Mac inside electron-updater requires an Apple Developer certificate, whereas Sparkle supports native macOS UI and EdDSA signatures even with ad-hoc signing. Electron Release Kit (ERK) pairs Sparkle on macOS with electron-updater on Windows and Linux—and compares cleanly against update-electron-app and Electron Forge.
 
-## Comparison: electron-updater vs Sparkle vs Electron Release Kit
+## ESM helper that keeps Windows and Linux on electron-updater
 
-| Criterion                        | electron-updater only     | Sparkle bridge only       | electron-release-kit                                  |
-| -------------------------------- | ------------------------- | ------------------------- | ----------------------------------------------------- |
-| Supported platforms              | macOS, Windows, Linux     | macOS only                | macOS (Sparkle) + Windows/Linux (electron-updater)    |
-| macOS updates without Apple cert | Blocked by Squirrel.Mac   | Supported via EdDSA       | Supported out of the box via EdDSA + ad-hoc           |
-| macOS update UI                  | Custom renderer UI needed | Native Sparkle dialog     | Native Sparkle dialog + event lifecycle               |
-| Cross-platform CI validation     | Separate manifests per OS | No Windows/Linux handling | Single workflow validates appcast-_.xml + latest_.yml |
-| Runtime dependencies             | electron-updater bundle   | Varies by bridge package  | Zero runtime deps in electron-release-kit/main        |
+Electron Release Kit works in ESM as well as CommonJS. Dynamically import electron-updater only outside macOS so macOS builds never touch Squirrel.Mac.
+
+```js
+import { initSparkle } from 'electron-release-kit/main'
+
+export async function checkAppUpdates() {
+  if (process.platform === 'darwin') {
+    const sparkle = initSparkle()
+    return sparkle.available ? sparkle.checkForUpdates() : false
+  }
+  const { autoUpdater } = await import('electron-updater')
+  await autoUpdater.checkForUpdatesAndNotify()
+  return true
+}
+```
+
+## Comparison: electron-updater, update-electron-app, Electron Forge & ERK
+
+| Criterion                        | electron-updater only     | update-electron-app                  | Electron Forge                        | electron-release-kit (ERK)                              |
+| -------------------------------- | ------------------------- | ------------------------------------ | ------------------------------------- | ------------------------------------------------------- |
+| Supported platforms              | macOS, Windows, Linux     | macOS, Windows, Linux (deb/rpm)      | macOS, Windows, Linux                 | macOS (Sparkle) + Windows/Linux (electron-updater)      |
+| macOS updates without Apple cert | Blocked (Squirrel.Mac)    | Blocked (Apple signing required)     | Blocked (Squirrel.Mac)                | Supported via EdDSA + ad-hoc signing                    |
+| macOS update UI                  | Custom renderer UI needed | System notification / dialog         | Custom dialog                         | Native Sparkle dialog + event lifecycle                 |
+| Cross-platform CI validation     | Separate manifests per OS | Public update.electronjs.org service | Per-maker upload via publisher-github | Single workflow validates appcast-\*.xml + latest\*.yml |
+| Runtime dependencies             | electron-updater bundle   | update-electron-app                  | Electron Forge runtime                | Zero runtime deps in electron-release-kit/main          |
 
 ## Route checks by platform
 
@@ -51,13 +69,15 @@ Yes. Set targets in release-kit.config.json without macOS targets, and the kit s
 
 macOS archives are verified by Sparkle via EdDSA, while Windows and Linux installers rely on SHA-512 in latest\*.yml and optional Windows code-signing certificates.
 
-- [Project documentation](https://github.com/PZRvm/electron-release-kit/blob/main/docs/en/how-it-works.md)
-- [Quickstart](https://pzrvm.github.io/electron-release-kit/#start)
+- [How It Works](https://pzrvm.github.io/electron-release-kit/how-it-works/)
+- [Quickstart](https://pzrvm.github.io/electron-release-kit/quickstart/)
+- [Can Electron update on macOS without an Apple Developer certificate?](https://pzrvm.github.io/electron-release-kit/macos-auto-update-without-certificate/)
+- [Fix Electron Auto-Update Errors: Squirrel.Mac, Gatekeeper & latest.yml](https://pzrvm.github.io/electron-release-kit/electron-auto-update-troubleshooting/)
 - [electron-updater](https://www.electron.build/docs/features/auto-update/)
 - [Sparkle](https://sparkle-project.org/documentation/)
 
 ## Related guide
 
-[How Electron apps find updates on three platforms](https://pzrvm.github.io/electron-release-kit/electron-auto-update/)
+[How to add in-app updates to Electron on macOS, Windows and Linux](https://pzrvm.github.io/electron-release-kit/electron-auto-update/)
 
 [HTML](https://pzrvm.github.io/electron-release-kit/electron-updater-alternatives/)

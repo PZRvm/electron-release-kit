@@ -3,10 +3,11 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Electron Releases with GitHub Actions | electron-release-kit</title>
+    <meta name="robots" content="index, follow, max-image-preview:large" />
+    <title>Electron CI/CD with GitHub Actions | electron-release-kit</title>
     <meta
       name="description"
-      content="Use a small caller workflow in the app repository. It delegates builds and publication to the reusable Electron Release Kit workflow after a qualifying pull request merges."
+      content="Set up Electron release automation with GitHub Actions. Generate a workflow with npx erk init and test packaging with dry-run before publishing to GitHub Releases."
     />
     <link
       rel="canonical"
@@ -37,26 +38,38 @@
       type="text/markdown"
       href="https://pzrvm.github.io/electron-release-kit/electron-github-actions/guide.md"
     />
+    <link
+      rel="alternate"
+      type="text/plain"
+      href="https://pzrvm.github.io/electron-release-kit/llms.txt"
+      title="LLMs.txt"
+    />
+    <meta property="og:title" content="Electron CI/CD with GitHub Actions | electron-release-kit" />
     <meta property="og:type" content="article" />
-    <meta
-      property="og:title"
-      content="Electron Releases with GitHub Actions | electron-release-kit"
-    />
-    <meta
-      property="og:description"
-      content="Use a small caller workflow in the app repository. It delegates builds and publication to the reusable Electron Release Kit workflow after a qualifying pull request merges."
-    />
+    <meta property="og:site_name" content="Electron Release Kit" />
     <meta
       property="og:url"
       content="https://pzrvm.github.io/electron-release-kit/electron-github-actions/"
+    />
+    <meta property="og:locale" content="en_US" />
+    <meta property="og:locale:alternate" content="zh_CN" />
+    <meta property="og:locale:alternate" content="zh_TW" />
+    <meta
+      property="og:description"
+      content="Set up Electron release automation with GitHub Actions. Generate a workflow with npx erk init and test packaging with dry-run before publishing to GitHub Releases."
     />
     <meta
       property="og:image"
       content="https://pzrvm.github.io/electron-release-kit/site/share-en.png"
     />
+    <meta property="og:image:alt" content="Electron Release Kit · macOS / Windows / Linux" />
+    <meta property="og:image:width" content="1280" />
+    <meta property="og:image:height" content="640" />
     <meta name="twitter:card" content="summary_large_image" />
-    <link rel="icon" href="../site/stack.svg" />
-    <link rel="stylesheet" href="../site/style.css" />
+    <link rel="icon" type="image/svg+xml" href="../site/favicon.svg" />
+    <link rel="preload" as="font" type="font/woff2" href="../site/inter.woff2" crossorigin />
+    <link rel="stylesheet" href="../site/base.css" />
+    <link rel="stylesheet" href="../site/theme.css" />
     <script type="application/ld+json">
       {
         "@context": "https://schema.org",
@@ -65,12 +78,15 @@
             "@type": "TechArticle",
             "@id": "https://pzrvm.github.io/electron-release-kit/electron-github-actions/#article",
             "headline": "Automate Electron releases with GitHub Actions",
-            "description": "Use a small caller workflow in the app repository. It delegates builds and publication to the reusable Electron Release Kit workflow after a qualifying pull request merges.",
+            "description": "Set up Electron release automation with GitHub Actions. Generate a workflow with npx erk init and test packaging with dry-run before publishing to GitHub Releases.",
             "inLanguage": "en",
             "url": "https://pzrvm.github.io/electron-release-kit/electron-github-actions/",
+            "mainEntityOfPage": {
+              "@type": "WebPage",
+              "@id": "https://pzrvm.github.io/electron-release-kit/electron-github-actions/"
+            },
+            "datePublished": "2026-12-16",
             "image": "https://pzrvm.github.io/electron-release-kit/site/share-en.png",
-            "datePublished": "2026-12-17",
-            "dateModified": "2026-12-17",
             "author": {
               "@type": "Person",
               "name": "Zerui Pang",
@@ -79,20 +95,43 @@
             "publisher": {
               "@type": "Organization",
               "name": "Electron Release Kit",
-              "url": "https://pzrvm.github.io/electron-release-kit/"
+              "url": "https://pzrvm.github.io/electron-release-kit/",
+              "logo": {
+                "@type": "ImageObject",
+                "url": "https://pzrvm.github.io/electron-release-kit/site/share-en.png"
+              }
             },
             "about": {
               "@type": "SoftwareSourceCode",
               "@id": "https://pzrvm.github.io/electron-release-kit/#kit",
               "name": "Electron Release Kit",
-              "alternateName": "electron-release-kit",
+              "alternateName": ["electron-release-kit", "ERK"],
               "codeRepository": "https://github.com/PZRvm/electron-release-kit",
-              "sameAs": ["https://www.npmjs.com/package/electron-release-kit"]
+              "operatingSystem": ["macOS", "Windows", "Linux"],
+              "runtimePlatform": "Node.js >= 20, Electron, GitHub Actions",
+              "keywords": [
+                "electron-release-kit",
+                "ERK",
+                "electron release",
+                "electron auto update",
+                "electron-builder",
+                "GitHub Actions",
+                "Sparkle",
+                "EdDSA"
+              ],
+              "sameAs": [
+                "https://www.npmjs.com/package/electron-release-kit",
+                "https://github.com/PZRvm/electron-release-kit",
+                "https://github.com/PZRvm/electron-release-kit-demo"
+              ]
             },
             "citation": [
-              "https://github.com/PZRvm/electron-release-kit/blob/main/docs/en/configuration.md",
-              "https://pzrvm.github.io/electron-release-kit/#start"
-            ]
+              "https://pzrvm.github.io/electron-release-kit/configuration/",
+              "https://pzrvm.github.io/electron-release-kit/quickstart/",
+              "https://pzrvm.github.io/electron-release-kit/electron-builder-release/",
+              "https://pzrvm.github.io/electron-release-kit/electron-cross-platform-build/"
+            ],
+            "dateModified": "2026-12-17"
           },
           {
             "@type": "FAQPage",
@@ -139,14 +178,14 @@
               {
                 "@type": "ListItem",
                 "position": 1,
-                "name": "Quickstart",
+                "name": "Home",
                 "item": "https://pzrvm.github.io/electron-release-kit/"
               },
               {
                 "@type": "ListItem",
                 "position": 2,
                 "name": "Release guides",
-                "item": "https://pzrvm.github.io/electron-release-kit/#guides"
+                "item": "https://pzrvm.github.io/electron-release-kit/docs/"
               },
               {
                 "@type": "ListItem",
@@ -159,177 +198,449 @@
         ]
       }
     </script>
+    <script defer src="../site/ui.js"></script>
   </head>
-  <body>
-    <header>
-      <a class="brand" href="../"
-        ><img src="../site/stack.svg" width="45" height="42" alt="" />Electron Release Kit</a
-      >
-      <nav>
-        <a
-          hreflang="en"
-          lang="en"
-          href="https://pzrvm.github.io/electron-release-kit/electron-github-actions/"
-          aria-current="page"
-          >English</a
-        ><a
-          hreflang="zh-CN"
-          lang="zh-CN"
-          href="https://pzrvm.github.io/electron-release-kit/zh-CN/electron-github-actions/"
-          >简体中文</a
-        ><a
-          hreflang="zh-TW"
-          lang="zh-TW"
-          href="https://pzrvm.github.io/electron-release-kit/zh-TW/electron-github-actions/"
-          >繁體中文</a
-        ><a class="git" href="https://github.com/PZRvm/electron-release-kit">GitHub ↗</a>
-      </nav>
-    </header>
-    <main class="guide">
-      <a href="../#guides">← Release guides</a>
-      <h1>Automate Electron releases with GitHub Actions</h1>
-      <p>
-        Use a small caller workflow in the app repository. It delegates builds and publication to
-        the reusable Electron Release Kit workflow after a qualifying pull request merges.
-      </p>
-      <p>
-        Writing multi-OS GitHub Actions YAML by hand often duplicates build steps, leaks signing
-        secrets into build scripts, or publishes incomplete assets if one runner fails. With a short
-        caller workflow generated by erk init, all packaging runs in parallel read-only jobs and
-        only the isolated publish job holds contents: write permission.
-      </p>
-      <h2>Key workflow inputs, secrets, and references</h2>
-      <div class="table-wrap">
-        <table>
-          <thead>
-            <tr>
-              <th>Setting</th>
-              <th>Where configured</th>
-              <th>Purpose &amp; default</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr>
-              <td>build-command</td>
-              <td>with:</td>
-              <td>Required production build command run before packaging (e.g. npm run build)</td>
-            </tr>
-            <tr>
-              <td>sparkle-public-ed-key</td>
-              <td>GitHub Variables</td>
-              <td>
-                Public EdDSA key baked into Info.plist; leave empty when targets has no macOS build
-              </td>
-            </tr>
-            <tr>
-              <td>SPARKLE_PRIVATE_KEY</td>
-              <td>GitHub Secrets</td>
-              <td>
-                Private EdDSA key used only inside macOS finalization to sign appcasts; never
-                exposed elsewhere
-              </td>
-            </tr>
-            <tr>
-              <td>working-directory</td>
-              <td>with:</td>
-              <td>
-                App subdirectory in monorepos (default .); also determines where
-                release-kit.config.json is read
-              </td>
-            </tr>
-            <tr>
-              <td>head-branch</td>
-              <td>with:</td>
-              <td>
-                Optional source branch guard so only PRs merged from a specific branch (such as dev)
-                release
-              </td>
-            </tr>
-            <tr>
-              <td>dry-run</td>
-              <td>with:</td>
-              <td>
-                Builds, signs, and validates everything without creating a git tag or GitHub Release
-                (default false)
-              </td>
-            </tr>
-            <tr>
-              <td>uses: ...@v1.7.1 vs @v1</td>
-              <td>Caller job</td>
-              <td>
-                erk init pins the installed immutable version tag by default; --workflow-ref v1
-                follows minor updates
-              </td>
-            </tr>
-          </tbody>
-        </table>
+  <body class="topic">
+    <header class="site-header">
+      <div class="bar wrap">
+        <a class="brand" href="../"
+          ><img src="../site/stack.svg" width="44" height="40" alt="" />Electron Release Kit</a
+        >
+        <nav class="nav">
+          <a href="../#workflow">Workflow</a><a href="../quickstart/">Quickstart</a
+          ><a href="../docs/">Docs</a><a href="../#guides">Release guides</a
+          ><a href="../#faq">FAQ</a>
+        </nav>
+        <div class="utilities">
+          <details class="languages">
+            <summary aria-label="Language">
+              <svg
+                aria-hidden="true"
+                class="icon"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                stroke-width="1.8"
+              >
+                <circle cx="12" cy="12" r="10" />
+                <path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20" />
+                <path d="M2 12h20" /></svg
+              ><span>English</span
+              ><svg
+                aria-hidden="true"
+                class="icon"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                stroke-width="1.8"
+              >
+                <path d="m6 9 6 6 6-6" />
+              </svg>
+            </summary>
+            <div>
+              <a hreflang="en" lang="en" href="../electron-github-actions/" aria-current="page"
+                >English</a
+              ><a hreflang="zh-CN" lang="zh-CN" href="../zh-CN/electron-github-actions/">简体中文</a
+              ><a hreflang="zh-TW" lang="zh-TW" href="../zh-TW/electron-github-actions/"
+                >繁體中文</a
+              >
+            </div>
+          </details>
+          <a class="git" aria-label="GitHub" href="https://github.com/PZRvm/electron-release-kit"
+            ><svg aria-hidden="true" class="icon" viewBox="0 0 24 24" fill="currentColor">
+              <path
+                d="M12 .297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729 1.205.084 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.998.108-.776.417-1.305.76-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.31.465-2.38 1.235-3.22-.135-.303-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23.96-.267 1.98-.399 3-.405 1.02.006 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23.645 1.653.24 2.873.12 3.176.765.84 1.23 1.91 1.23 3.22 0 4.61-2.805 5.625-5.475 5.92.42.36.81 1.096.81 2.22 0 1.606-.015 2.896-.015 3.286 0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12"
+              /></svg
+          ></a>
+          <button class="hamburger" aria-controls="mobile" aria-expanded="false" aria-label="Menu">
+            <svg
+              aria-hidden="true"
+              class="icon"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              stroke-width="1.8"
+            >
+              <path d="M4 5h16" />
+              <path d="M4 12h16" />
+              <path d="M4 19h16" />
+            </svg>
+          </button>
+        </div>
+        <nav class="nav-mobile" id="mobile" hidden>
+          <a href="../#workflow">Workflow</a><a href="../quickstart/">Quickstart</a
+          ><a href="../docs/">Docs</a><a href="../#guides">Release guides</a
+          ><a href="../#faq">FAQ</a>
+        </nav>
       </div>
-      <h2>Preview a monorepo workflow</h2>
-      <p>
-        Install the kit first. This preview targets apps/desktop and accepts merges from dev into
-        main. For a root-level app omit --working-directory. Remove --print to create
-        .github/workflows/release.yml.
-      </p>
-      <pre><code class="language-bash">npx erk init --print --branch main --head-branch dev \
-  --working-directory apps/desktop --build-command &quot;npm run build&quot;</code></pre>
-      <h2>GitHub Actions setup checklist</h2>
-      <ul class="checklist">
-        <li>
-          Put SPARKLE_PUBLIC_ED_KEY in Repository Variables (not Secrets) and SPARKLE_PRIVATE_KEY in
-          Repository Secrets.
-        </li>
-        <li>
-          Keep contents: write on the caller release job so the final publish step can create the
-          git tag and Release.
-        </li>
-        <li>
-          Verify that workflow_call uses a ref matching your installed electron-release-kit version
-          in package.json.
-        </li>
-        <li>
-          Run a PR with dry-run: true first if you want to validate monorepo paths and signing keys
-          without publishing.
-        </li>
-      </ul>
-      <h2>Can I test without publishing?</h2>
-      <p>
-        Set dry-run to true in the caller job’s with block. The job builds and verifies assets
-        without creating a tag or GitHub Release. Keep the merged-PR and same-repository guards
-        intact.
-      </p>
-      <h2>What changes after an npm upgrade?</h2>
-      <p>
-        Compare npm ls electron-release-kit with the version in uses. The generated workflow pins a
-        release tag. Update the reference alongside the app dependency and check the build log for a
-        capability mismatch.
-      </p>
-      <h2>Do I need Sparkle keys if I only ship Windows or Linux?</h2>
-      <p>
-        No. Since version 1.4.0, when targets has no macOS entry, leave both sparkle-public-ed-key
-        and SPARKLE_PRIVATE_KEY empty.
-      </p>
-      <h2>How do I pass an Apple or Windows code-signing certificate?</h2>
-      <p>
-        Store the Base64-encoded p12/pfx and password in GitHub Secrets and pass them to the
-        reusable workflow via secrets.macos-certificate / macos-certificate-password or
-        windows-certificate / windows-certificate-password.
-      </p>
-      <ul class="refs">
-        <li>
-          <a href="https://github.com/PZRvm/electron-release-kit/blob/main/docs/en/configuration.md"
-            >Project documentation</a
+    </header>
+    <main class="wrap">
+      <div class="crumb"><a href="../">Home</a> / Release guides</div>
+      <div class="doc">
+        <aside class="toc">
+          <span class="kicker">Release guides</span
+          ><a href="../electron-release/">How to publish an Electron app to GitHub Releases</a
+          ><a href="../electron-auto-update/"
+            >How to add in-app updates to Electron on macOS, Windows and Linux</a
+          ><a href="../electron-sparkle/">Connect Sparkle to the Electron main process</a
+          ><a href="../electron-github-actions/" aria-current="page"
+            >Automate Electron releases with GitHub Actions</a
+          ><a href="../macos-auto-update-without-certificate/"
+            >Can Electron update on macOS without an Apple Developer certificate?</a
+          ><a href="../electron-builder-release/">Configure electron-builder for GitHub Releases</a
+          ><a href="../electron-updater-alternatives/">Sparkle or electron-updater for Electron?</a
+          ><a href="../electron-cross-platform-build/"
+            >Build Electron for macOS, Windows and Linux by architecture</a
+          ><a href="../electron-auto-update-troubleshooting/"
+            >Fix Electron Auto-Update Errors: Squirrel.Mac, Gatekeeper &amp; latest.yml</a
           >
-        </li>
-        <li><a href="https://pzrvm.github.io/electron-release-kit/#start">Quickstart</a></li>
-      </ul>
-      <h2>Related guide</h2>
-      <a href="https://pzrvm.github.io/electron-release-kit/electron-release/"
-        >How to publish an Electron release on GitHub</a
-      >
+        </aside>
+        <article class="article">
+          <h1>Automate Electron releases with GitHub Actions</h1>
+          <p class="lead">
+            Set up Electron release automation with GitHub Actions. Generate a workflow with npx erk
+            init and test packaging with dry-run before publishing to GitHub Releases.
+          </p>
+          <p>
+            In the workflow generated by Electron Release Kit (ERK), a merged pull request from the
+            same repository triggers the release. Give the caller job contents: write. The reusable
+            workflow runs each platform build with read access and reserves write access for the
+            final publish job.
+          </p>
+          <section id="workflow-yaml">
+            <h2>Copyable .github/workflows/release.yml caller workflow</h2>
+            <p>
+              This is the standard caller workflow created by npx erk init. It pins the immutable
+              tag @v1.8.0, builds selected platforms in parallel, and publishes only after every
+              asset passes size and SHA-256 verification.
+            </p>
+            <div class="snippet">
+              <div class="toolbar">
+                <span
+                  ><svg
+                    aria-hidden="true"
+                    class="icon"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    stroke-width="1.8"
+                  >
+                    <path d="M12 19h8" />
+                    <path d="m4 17 6-6-6-6" />
+                  </svg>
+                  yaml</span
+                ><button class="copy" aria-label="Copy code">
+                  <svg
+                    aria-hidden="true"
+                    class="icon"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    stroke-width="1.8"
+                  >
+                    <rect width="14" height="14" x="8" y="8" rx="2" ry="2" />
+                    <path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2" />
+                  </svg>
+                </button>
+              </div>
+              <pre tabindex="0"><code>name: Release
+
+on:
+  pull_request:
+    branches: [&quot;main&quot;]
+    types: [closed]
+
+jobs:
+  release:
+    if: &gt;-
+      github.event.pull_request.merged == true &amp;&amp;
+      github.event.pull_request.head.repo.full_name == github.repository
+    uses: PZRvm/electron-release-kit/.github/workflows/release.yml@v1.8.0
+    permissions:
+      contents: write
+    with:
+      build-command: &quot;npm run build&quot;
+      sparkle-public-ed-key: ${{ vars.SPARKLE_PUBLIC_ED_KEY }}
+    secrets:
+      SPARKLE_PRIVATE_KEY: ${{ secrets.SPARKLE_PRIVATE_KEY }}</code></pre>
+            </div>
+          </section>
+          <section>
+            <h2>Key workflow inputs, secrets, and references</h2>
+            <div class="table-wrap" tabindex="0">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Setting</th>
+                    <th>Where configured</th>
+                    <th>Purpose &amp; default</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td>build-command</td>
+                    <td>with:</td>
+                    <td>
+                      Required production build command run before packaging (e.g. npm run build)
+                    </td>
+                  </tr>
+                  <tr>
+                    <td>sparkle-public-ed-key</td>
+                    <td>GitHub Variables</td>
+                    <td>
+                      Public EdDSA key baked into Info.plist; leave empty when targets has no macOS
+                      build
+                    </td>
+                  </tr>
+                  <tr>
+                    <td>SPARKLE_PRIVATE_KEY</td>
+                    <td>GitHub Secrets</td>
+                    <td>
+                      Signs the macOS update ZIP. Enable sparkle.signedFeed to also sign the appcast
+                      and release notes.
+                    </td>
+                  </tr>
+                  <tr>
+                    <td>working-directory</td>
+                    <td>with:</td>
+                    <td>
+                      App subdirectory in monorepos (default .); also determines where
+                      release-kit.config.json is read
+                    </td>
+                  </tr>
+                  <tr>
+                    <td>head-branch</td>
+                    <td>with:</td>
+                    <td>
+                      Optional source branch guard so only PRs merged from a specific branch (such
+                      as dev) release
+                    </td>
+                  </tr>
+                  <tr>
+                    <td>dry-run</td>
+                    <td>with:</td>
+                    <td>
+                      Builds, signs, and validates everything without creating a git tag or GitHub
+                      Release (default false)
+                    </td>
+                  </tr>
+                  <tr>
+                    <td>uses: ...@v1.8.0 vs @v1</td>
+                    <td>Caller job</td>
+                    <td>
+                      erk init pins the installed immutable version tag by default; --workflow-ref
+                      v1 follows minor updates
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </section>
+          <section>
+            <h2>Preview a monorepo workflow</h2>
+            <p>
+              Run the preview from the repository root. It targets apps/desktop and accepts merges
+              from dev into main. For a root-level app omit --working-directory. Remove --print to
+              create .github/workflows/release.yml.
+            </p>
+            <div class="snippet">
+              <div class="toolbar">
+                <span
+                  ><svg
+                    aria-hidden="true"
+                    class="icon"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    stroke-width="1.8"
+                  >
+                    <path d="M12 19h8" />
+                    <path d="m4 17 6-6-6-6" />
+                  </svg>
+                  bash</span
+                ><button class="copy" aria-label="Copy code">
+                  <svg
+                    aria-hidden="true"
+                    class="icon"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    stroke-width="1.8"
+                  >
+                    <rect width="14" height="14" x="8" y="8" rx="2" ry="2" />
+                    <path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2" />
+                  </svg>
+                </button>
+              </div>
+              <pre tabindex="0"><code>npx erk init --print --branch main --head-branch dev \
+  --working-directory apps/desktop --build-command &quot;npm run build&quot;</code></pre>
+            </div>
+          </section>
+          <section>
+            <h2>GitHub Actions setup checklist</h2>
+            <ul>
+              <li>
+                Put SPARKLE_PUBLIC_ED_KEY in Repository Variables (not Secrets) and
+                SPARKLE_PRIVATE_KEY in Repository Secrets.
+              </li>
+              <li>
+                Keep contents: write on the caller release job so the final publish step can create
+                the git tag and Release.
+              </li>
+              <li>
+                Verify that workflow_call uses a ref matching your installed electron-release-kit
+                version in package.json.
+              </li>
+              <li>
+                Run a PR with dry-run: true first if you want to validate monorepo paths and signing
+                keys without publishing.
+              </li>
+            </ul>
+          </section>
+          <section class="faq">
+            <h2>Frequently asked questions</h2>
+            <details>
+              <summary>
+                Can I test without publishing?
+                <svg
+                  aria-hidden="true"
+                  class="icon"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  stroke-width="1.8"
+                >
+                  <path d="m6 9 6 6 6-6" />
+                </svg>
+              </summary>
+              <p>
+                Set dry-run to true in the caller job’s with block. The job builds and verifies
+                assets without creating a tag or GitHub Release. Keep the merged-PR and
+                same-repository guards intact.
+              </p>
+            </details>
+            <details>
+              <summary>
+                What changes after an npm upgrade?
+                <svg
+                  aria-hidden="true"
+                  class="icon"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  stroke-width="1.8"
+                >
+                  <path d="m6 9 6 6 6-6" />
+                </svg>
+              </summary>
+              <p>
+                Compare npm ls electron-release-kit with the version in uses. The generated workflow
+                pins a release tag. Update the reference alongside the app dependency and check the
+                build log for a capability mismatch.
+              </p>
+            </details>
+            <details>
+              <summary>
+                Do I need Sparkle keys if I only ship Windows or Linux?
+                <svg
+                  aria-hidden="true"
+                  class="icon"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  stroke-width="1.8"
+                >
+                  <path d="m6 9 6 6 6-6" />
+                </svg>
+              </summary>
+              <p>
+                No. Since version 1.4.0, when targets has no macOS entry, leave both
+                sparkle-public-ed-key and SPARKLE_PRIVATE_KEY empty.
+              </p>
+            </details>
+            <details>
+              <summary>
+                How do I pass an Apple or Windows code-signing certificate?
+                <svg
+                  aria-hidden="true"
+                  class="icon"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  stroke-width="1.8"
+                >
+                  <path d="m6 9 6 6 6-6" />
+                </svg>
+              </summary>
+              <p>
+                Store the Base64-encoded p12/pfx and password in GitHub Secrets and pass them to the
+                reusable workflow via secrets.macos-certificate / macos-certificate-password or
+                windows-certificate / windows-certificate-password.
+              </p>
+            </details>
+          </section>
+          <p class="refs">
+            <a href="../configuration/">Configuration</a> <a href="../quickstart/">Quickstart</a>
+            <a href="guide.md">Markdown ↗</a>
+            <a href="../electron-builder-release/"
+              >Configure electron-builder for GitHub Releases</a
+            >
+            <a href="../electron-cross-platform-build/"
+              >Build Electron for macOS, Windows and Linux by architecture</a
+            >
+          </p>
+          <a class="more" href="../electron-release/"
+            >How to publish an Electron app to GitHub Releases
+            <svg
+              aria-hidden="true"
+              class="icon"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              stroke-width="1.8"
+            >
+              <path d="M5 12h14" />
+              <path d="m12 5 7 7-7 7" /></svg
+          ></a>
+        </article>
+      </div>
     </main>
-    <footer>
-      <strong>Electron Release Kit · MIT</strong>
-      <nav><a href="guide.md">Markdown</a><a href="../#start">Quickstart</a></nav>
+    <footer class="footer wrap">
+      <div>
+        <strong>Electron Release Kit</strong> ·
+        <a href="https://www.npmjs.com/package/electron-release-kit">electron-release-kit</a> · MIT
+      </div>
+      <nav>
+        <a href="../quickstart/">Quickstart</a><a href="../docs/">Docs</a
+        ><a href="https://pzrvm.github.io/electron-release-kit/llms.txt">llms.txt</a
+        ><a href="https://www.npmjs.com/package/electron-release-kit">npm ↗</a
+        ><a href="https://github.com/PZRvm/electron-release-kit-demo">Demo ↗</a
+        ><a href="https://github.com/PZRvm/electron-release-kit">GitHub ↗</a>
+      </nav>
     </footer>
   </body>
 </html>

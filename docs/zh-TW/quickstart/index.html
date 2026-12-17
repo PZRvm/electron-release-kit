@@ -1,0 +1,634 @@
+<!doctype html>
+<html lang="zh-TW">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="index, follow, max-image-preview:large" />
+    <title>五步快速接入 Electron 發布工作流程 | electron-release-kit</title>
+    <meta
+      name="description"
+      content="五步接入 Electron Release Kit（ERK）：安裝 npm 套件、產生 GitHub Actions 發布工作流程、設定 Sparkle 金鑰、串接主程序更新並發布首個版本。"
+    />
+    <link rel="canonical" href="https://pzrvm.github.io/electron-release-kit/zh-TW/quickstart/" />
+    <link
+      rel="alternate"
+      hreflang="en"
+      href="https://pzrvm.github.io/electron-release-kit/quickstart/"
+    />
+    <link
+      rel="alternate"
+      hreflang="zh-CN"
+      href="https://pzrvm.github.io/electron-release-kit/zh-CN/quickstart/"
+    />
+    <link
+      rel="alternate"
+      hreflang="zh-TW"
+      href="https://pzrvm.github.io/electron-release-kit/zh-TW/quickstart/"
+    />
+    <link
+      rel="alternate"
+      hreflang="x-default"
+      href="https://pzrvm.github.io/electron-release-kit/quickstart/"
+    />
+    <link
+      rel="alternate"
+      type="text/markdown"
+      href="https://pzrvm.github.io/electron-release-kit/zh-TW/quickstart/guide.md"
+    />
+    <link
+      rel="alternate"
+      type="text/plain"
+      href="https://pzrvm.github.io/electron-release-kit/llms.txt"
+      title="LLMs.txt"
+    />
+    <meta property="og:title" content="五步快速接入 Electron 發布工作流程 | electron-release-kit" />
+    <meta property="og:type" content="article" />
+    <meta property="og:site_name" content="Electron Release Kit" />
+    <meta
+      property="og:url"
+      content="https://pzrvm.github.io/electron-release-kit/zh-TW/quickstart/"
+    />
+    <meta property="og:locale" content="zh_TW" />
+    <meta property="og:locale:alternate" content="en_US" />
+    <meta property="og:locale:alternate" content="zh_CN" />
+    <meta
+      property="og:description"
+      content="五步接入 Electron Release Kit（ERK）：安裝 npm 套件、產生 GitHub Actions 發布工作流程、設定 Sparkle 金鑰、串接主程序更新並發布首個版本。"
+    />
+    <meta
+      property="og:image"
+      content="https://pzrvm.github.io/electron-release-kit/site/share-zh-TW.png"
+    />
+    <meta property="og:image:alt" content="Electron Release Kit · macOS / Windows / Linux" />
+    <meta property="og:image:width" content="1280" />
+    <meta property="og:image:height" content="640" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="icon" type="image/svg+xml" href="../../site/favicon.svg" />
+    <link rel="preload" as="font" type="font/woff2" href="../../site/inter.woff2" crossorigin />
+    <link rel="stylesheet" href="../../site/base.css" />
+    <link rel="stylesheet" href="../../site/theme.css" />
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@graph": [
+          {
+            "@type": "TechArticle",
+            "@id": "https://pzrvm.github.io/electron-release-kit/zh-TW/quickstart/#article",
+            "headline": "五步發布你的 Electron 應用程式",
+            "description": "五步接入 Electron Release Kit（ERK）：安裝 npm 套件、產生 GitHub Actions 發布工作流程、設定 Sparkle 金鑰、串接主程序更新並發布首個版本。",
+            "inLanguage": "zh-TW",
+            "url": "https://pzrvm.github.io/electron-release-kit/zh-TW/quickstart/",
+            "mainEntityOfPage": {
+              "@type": "WebPage",
+              "@id": "https://pzrvm.github.io/electron-release-kit/zh-TW/quickstart/"
+            },
+            "datePublished": "2026-12-16",
+            "image": "https://pzrvm.github.io/electron-release-kit/site/share-zh-TW.png",
+            "author": {
+              "@type": "Person",
+              "name": "Zerui Pang",
+              "url": "https://github.com/PZRvm"
+            },
+            "publisher": {
+              "@type": "Organization",
+              "name": "Electron Release Kit",
+              "url": "https://pzrvm.github.io/electron-release-kit/",
+              "logo": {
+                "@type": "ImageObject",
+                "url": "https://pzrvm.github.io/electron-release-kit/site/share-en.png"
+              }
+            },
+            "about": {
+              "@type": "SoftwareSourceCode",
+              "@id": "https://pzrvm.github.io/electron-release-kit/#kit",
+              "name": "Electron Release Kit",
+              "alternateName": ["electron-release-kit", "ERK"],
+              "codeRepository": "https://github.com/PZRvm/electron-release-kit",
+              "operatingSystem": ["macOS", "Windows", "Linux"],
+              "runtimePlatform": "Node.js >= 20, Electron, GitHub Actions",
+              "keywords": [
+                "electron-release-kit",
+                "ERK",
+                "electron release",
+                "electron auto update",
+                "electron-builder",
+                "GitHub Actions",
+                "Sparkle",
+                "EdDSA"
+              ],
+              "sameAs": [
+                "https://www.npmjs.com/package/electron-release-kit",
+                "https://github.com/PZRvm/electron-release-kit",
+                "https://github.com/PZRvm/electron-release-kit-demo"
+              ]
+            },
+            "dateModified": "2026-12-17"
+          },
+          {
+            "@type": "HowTo",
+            "@id": "https://pzrvm.github.io/electron-release-kit/zh-TW/quickstart/#howto",
+            "name": "五步發布你的 Electron 應用程式",
+            "description": "準備公開的 GitHub 儲存庫、Node.js 20+ 和 electron-builder 26.x。將 package.json 的版本設為穩定版 X.Y.Z，在 repository 或打包設定的 publish 中指定 GitHub 儲存庫，並確認正式建置指令可用。",
+            "inLanguage": "zh-TW",
+            "step": [
+              {
+                "@type": "HowToStep",
+                "position": 1,
+                "name": "安裝套件",
+                "url": "https://pzrvm.github.io/electron-release-kit/zh-TW/quickstart/#step-1",
+                "text": "在應用程式的 package.json 所在目錄安裝 Electron Release Kit（ERK）。若使用打包工具處理主程序程式碼，請安裝為開發相依套件。 npm install -D electron-release-kit 若 Electron 直接執行主程序原始碼，請改用以下指令安裝為執行階段相依套件，確保安裝包包含 electron-release-kit/main 。 npm install electron-release-kit"
+              },
+              {
+                "@type": "HowToStep",
+                "position": 2,
+                "name": "產生發布工作流程",
+                "url": "https://pzrvm.github.io/electron-release-kit/zh-TW/quickstart/#step-2",
+                "text": "在儲存庫根目錄執行指令，依提示選擇語言。加上 --print 可先預覽工作流程，不寫入檔案。 npx erk init 開啟產生的 .github/workflows/release.yml ，確認發布分支（預設 main ）和建置指令（預設 npm run build ）符合專案設定。升級套件時，記得一併更新 uses 中的版本標籤。 name: Release\non:\n  pull_request:\n    branches: [\"main\"]\n    types: [closed]\njobs:\n  release:\n    if: github.event.pull_request.merged == true && github.event.pull_request.head.repo.full_name == github.repository\n    uses: PZRvm/electron-release-kit/.github/workflows/release.yml@v1.8.0\n    permissions:\n      contents: write\n    with:\n      build-command: \"npm run build\"\n      sparkle-public-ed-key: ${{ vars.SPARKLE_PUBLIC_ED_KEY }}\n    secrets:\n      SPARKLE_PRIVATE_KEY: ${{ secrets.SPARKLE_PRIVATE_KEY }} 預設建置 mac-arm64 、 mac-x64 和 win-x64 。若要調整，請在應用程式根目錄的 release-kit.config.json 中設定 targets 。以下範例只建置 x64 版 Windows 和 Linux 安裝包。 { \"targets\": [\"win-x64\", \"linux-x64\"] }"
+              },
+              {
+                "@type": "HowToStep",
+                "position": 3,
+                "name": "設定 Sparkle 金鑰",
+                "url": "https://pzrvm.github.io/electron-release-kit/zh-TW/quickstart/#step-3",
+                "text": "若發布目標不含 macOS，兩項金鑰都留空，直接前往第 4 步。 首次發布 macOS 版時，請在僅自己可見的本機終端機產生一對 EdDSA 金鑰。後續更新請沿用這對金鑰。 npx erk keys generate --stdout 在 GitHub 儲存庫開啟 Settings → Secrets and variables → Actions 。只複製終端機中各標籤下方的金鑰值。 在 Variables 中新增 SPARKLE_PUBLIC_ED_KEY ，填入公鑰。 在 Secrets 中新增 SPARKLE_PRIVATE_KEY ，填入私鑰。請離線備份私鑰，切勿提交至 Git。已安裝的應用程式只信任建置時寫入的公鑰。"
+              },
+              {
+                "@type": "HowToStep",
+                "position": 4,
+                "name": "串接應用程式更新",
+                "url": "https://pzrvm.github.io/electron-release-kit/zh-TW/quickstart/#step-4",
+                "text": "Windows 和 Linux 請繼續使用 electron-updater 。macOS 需在主程序的 app.whenReady() 完成後初始化 Sparkle。若應用程式已有選單，請將「檢查更新」項目加入現有範本。 import { app, Menu } from 'electron'\nimport { initSparkle } from 'electron-release-kit/main'\n\napp.whenReady().then(() => {\n  const sparkle = initSparkle()\n  if (!sparkle.available) return\n\n  const updates = {\n    label: '檢查更新',\n    click: () => sparkle.checkForUpdates()\n  }\n  Menu.setApplicationMenu(Menu.buildFromTemplate([\n    { role: 'appMenu' },\n    { label: '說明', submenu: [updates] }\n  ]))\n}) 請用打包後的 macOS 應用程式測試。在未打包的開發環境和其他平台上， sparkle.available 會回傳 false 。在 process.platform !== 'darwin' 的 Windows 與 Linux 上，繼續呼叫 electron-updater 的 autoUpdater.checkForUpdatesAndNotify() 。"
+              },
+              {
+                "@type": "HowToStep",
+                "position": 5,
+                "name": "合併 PR 並發布",
+                "url": "https://pzrvm.github.io/electron-release-kit/zh-TW/quickstart/#step-5",
+                "text": "在應用程式的 package.json 所在目錄執行發布精靈。選擇 patch 、 minor 、 major ，或輸入更高的穩定版本號。 npx erk prepare-release 預設每個版本都需要對應的發行說明，例如 1.2.0 對應 changelogs/release-notes-v1.2.0.md 。精靈會沿用現有說明。新增時每行寫一項變更，以空行結束。確認後，精靈會一併更新版本號和 npm 鎖定檔。 將工作流程、應用程式變更、版本檔案和發行說明一併提交。從同一儲存庫的分支發起 PR，合併至發布分支。在 Actions 查看建置進度，發布後到 Releases 核對已驗證的安裝包和更新清單。"
+              }
+            ]
+          },
+          {
+            "@type": "BreadcrumbList",
+            "itemListElement": [
+              {
+                "@type": "ListItem",
+                "position": 1,
+                "name": "首頁",
+                "item": "https://pzrvm.github.io/electron-release-kit/zh-TW/"
+              },
+              {
+                "@type": "ListItem",
+                "position": 2,
+                "name": "快速接入",
+                "item": "https://pzrvm.github.io/electron-release-kit/zh-TW/quickstart/"
+              }
+            ]
+          }
+        ]
+      }
+    </script>
+    <script defer src="../../site/ui.js"></script>
+  </head>
+  <body class="quickstart">
+    <header class="site-header">
+      <div class="bar wrap">
+        <a class="brand" href="../"
+          ><img src="../../site/stack.svg" width="44" height="40" alt="" />Electron Release Kit</a
+        >
+        <nav class="nav">
+          <a href="../#workflow">發布流程</a
+          ><a href="../quickstart/" aria-current="page">快速接入</a><a href="../docs/">文件</a
+          ><a href="../#guides">發布指南</a><a href="../#faq">常見問題</a>
+        </nav>
+        <div class="utilities">
+          <details class="languages">
+            <summary aria-label="語言">
+              <svg
+                aria-hidden="true"
+                class="icon"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                stroke-width="1.8"
+              >
+                <circle cx="12" cy="12" r="10" />
+                <path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20" />
+                <path d="M2 12h20" /></svg
+              ><span>繁體中文</span
+              ><svg
+                aria-hidden="true"
+                class="icon"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                stroke-width="1.8"
+              >
+                <path d="m6 9 6 6 6-6" />
+              </svg>
+            </summary>
+            <div>
+              <a hreflang="en" lang="en" href="../../quickstart/">English</a
+              ><a hreflang="zh-CN" lang="zh-CN" href="../../zh-CN/quickstart/">简体中文</a
+              ><a hreflang="zh-TW" lang="zh-TW" href="../../zh-TW/quickstart/" aria-current="page"
+                >繁體中文</a
+              >
+            </div>
+          </details>
+          <a class="git" aria-label="GitHub" href="https://github.com/PZRvm/electron-release-kit"
+            ><svg aria-hidden="true" class="icon" viewBox="0 0 24 24" fill="currentColor">
+              <path
+                d="M12 .297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729 1.205.084 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.998.108-.776.417-1.305.76-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.31.465-2.38 1.235-3.22-.135-.303-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23.96-.267 1.98-.399 3-.405 1.02.006 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23.645 1.653.24 2.873.12 3.176.765.84 1.23 1.91 1.23 3.22 0 4.61-2.805 5.625-5.475 5.92.42.36.81 1.096.81 2.22 0 1.606-.015 2.896-.015 3.286 0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12"
+              /></svg
+          ></a>
+          <button class="hamburger" aria-controls="mobile" aria-expanded="false" aria-label="選單">
+            <svg
+              aria-hidden="true"
+              class="icon"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              stroke-width="1.8"
+            >
+              <path d="M4 5h16" />
+              <path d="M4 12h16" />
+              <path d="M4 19h16" />
+            </svg>
+          </button>
+        </div>
+        <nav class="nav-mobile" id="mobile" hidden>
+          <a href="../#workflow">發布流程</a
+          ><a href="../quickstart/" aria-current="page">快速接入</a><a href="../docs/">文件</a
+          ><a href="../#guides">發布指南</a><a href="../#faq">常見問題</a>
+        </nav>
+      </div>
+    </header>
+    <main class="wrap">
+      <div class="crumb"><a href="../">首頁</a> / 快速接入</div>
+      <div class="doc">
+        <aside class="toc">
+          <span class="kicker">快速接入</span
+          ><a href="#step-1"><span class="num">01</span>安裝套件</a
+          ><a href="#step-2"><span class="num">02</span>產生發布工作流程</a
+          ><a href="#step-3"><span class="num">03</span>設定 Sparkle 金鑰</a
+          ><a href="#step-4"><span class="num">04</span>串接應用程式更新</a
+          ><a href="#step-5"><span class="num">05</span>合併 PR 並發布</a>
+        </aside>
+        <article class="article">
+          <h1>五步發布你的 Electron 應用程式</h1>
+          <p class="lead">
+            準備公開的 GitHub 儲存庫、Node.js 20+ 和 electron-builder 26.x。將 package.json
+            的版本設為穩定版 X.Y.Z，在 repository 或打包設定的 publish 中指定 GitHub
+            儲存庫，並確認正式建置指令可用。
+          </p>
+          <section id="step-1">
+            <h2><span class="num">01 / 05</span>安裝套件</h2>
+            <p>
+              在應用程式的 <code>package.json</code> 所在目錄安裝 Electron Release
+              Kit（ERK）。若使用打包工具處理主程序程式碼，請安裝為開發相依套件。
+            </p>
+            <div class="command">
+              <code>npm install -D electron-release-kit</code
+              ><button class="copy" aria-label="複製程式碼">
+                <svg
+                  aria-hidden="true"
+                  class="icon"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  stroke-width="1.8"
+                >
+                  <rect width="14" height="14" x="8" y="8" rx="2" ry="2" />
+                  <path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2" />
+                </svg>
+              </button>
+            </div>
+            <p>
+              若 Electron 直接執行主程序原始碼，請改用以下指令安裝為執行階段相依套件，確保安裝包包含
+              <code>electron-release-kit/main</code>。
+            </p>
+            <div class="command">
+              <code>npm install electron-release-kit</code
+              ><button class="copy" aria-label="複製程式碼">
+                <svg
+                  aria-hidden="true"
+                  class="icon"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  stroke-width="1.8"
+                >
+                  <rect width="14" height="14" x="8" y="8" rx="2" ry="2" />
+                  <path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2" />
+                </svg>
+              </button>
+            </div>
+          </section>
+          <section id="step-2">
+            <h2><span class="num">02 / 05</span>產生發布工作流程</h2>
+            <p>
+              在儲存庫根目錄執行指令，依提示選擇語言。加上
+              <code>--print</code> 可先預覽工作流程，不寫入檔案。
+            </p>
+            <div class="command">
+              <code>npx erk init</code
+              ><button class="copy" aria-label="複製程式碼">
+                <svg
+                  aria-hidden="true"
+                  class="icon"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  stroke-width="1.8"
+                >
+                  <rect width="14" height="14" x="8" y="8" rx="2" ry="2" />
+                  <path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2" />
+                </svg>
+              </button>
+            </div>
+            <p>
+              開啟產生的 <code>.github/workflows/release.yml</code>，確認發布分支（預設
+              <code>main</code>）和建置指令（預設
+              <code>npm run build</code>）符合專案設定。升級套件時，記得一併更新
+              <code>uses</code> 中的版本標籤。
+            </p>
+            <div class="snippet">
+              <div class="toolbar">
+                <span
+                  ><svg
+                    aria-hidden="true"
+                    class="icon"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    stroke-width="1.8"
+                  >
+                    <path d="M12 19h8" />
+                    <path d="m4 17 6-6-6-6" />
+                  </svg>
+                  yaml</span
+                ><button class="copy" aria-label="複製程式碼">
+                  <svg
+                    aria-hidden="true"
+                    class="icon"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    stroke-width="1.8"
+                  >
+                    <rect width="14" height="14" x="8" y="8" rx="2" ry="2" />
+                    <path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2" />
+                  </svg>
+                </button>
+              </div>
+              <pre tabindex="0"><code>name: Release
+on:
+  pull_request:
+    branches: [&quot;main&quot;]
+    types: [closed]
+jobs:
+  release:
+    if: github.event.pull_request.merged == true &amp;&amp; github.event.pull_request.head.repo.full_name == github.repository
+    uses: PZRvm/electron-release-kit/.github/workflows/release.yml@v1.8.0
+    permissions:
+      contents: write
+    with:
+      build-command: &quot;npm run build&quot;
+      sparkle-public-ed-key: ${{ vars.SPARKLE_PUBLIC_ED_KEY }}
+    secrets:
+      SPARKLE_PRIVATE_KEY: ${{ secrets.SPARKLE_PRIVATE_KEY }}</code></pre>
+            </div>
+            <p>
+              預設建置 <code>mac-arm64</code>、<code>mac-x64</code> 和
+              <code>win-x64</code>。若要調整，請在應用程式根目錄的
+              <code>release-kit.config.json</code> 中設定 <code>targets</code>。以下範例只建置 x64
+              版 Windows 和 Linux 安裝包。
+            </p>
+            <div class="snippet">
+              <div class="toolbar">
+                <span
+                  ><svg
+                    aria-hidden="true"
+                    class="icon"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    stroke-width="1.8"
+                  >
+                    <path d="M12 19h8" />
+                    <path d="m4 17 6-6-6-6" />
+                  </svg>
+                  json</span
+                ><button class="copy" aria-label="複製程式碼">
+                  <svg
+                    aria-hidden="true"
+                    class="icon"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    stroke-width="1.8"
+                  >
+                    <rect width="14" height="14" x="8" y="8" rx="2" ry="2" />
+                    <path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2" />
+                  </svg>
+                </button>
+              </div>
+              <pre
+                tabindex="0"
+              ><code>{ &quot;targets&quot;: [&quot;win-x64&quot;, &quot;linux-x64&quot;] }</code></pre>
+            </div>
+          </section>
+          <section id="step-3">
+            <h2><span class="num">03 / 05</span>設定 Sparkle 金鑰</h2>
+            <p class="note">若發布目標不含 macOS，兩項金鑰都留空，直接前往第 4 步。</p>
+            <p>
+              首次發布 macOS 版時，請在僅自己可見的本機終端機產生一對 EdDSA
+              金鑰。後續更新請沿用這對金鑰。
+            </p>
+            <div class="command">
+              <code>npx erk keys generate --stdout</code
+              ><button class="copy" aria-label="複製程式碼">
+                <svg
+                  aria-hidden="true"
+                  class="icon"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  stroke-width="1.8"
+                >
+                  <rect width="14" height="14" x="8" y="8" rx="2" ry="2" />
+                  <path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2" />
+                </svg>
+              </button>
+            </div>
+            <p>
+              在 GitHub 儲存庫開啟
+              <strong>Settings → Secrets and variables → Actions</strong
+              >。只複製終端機中各標籤下方的金鑰值。
+            </p>
+            <p>
+              在 <strong>Variables</strong> 中新增 <code>SPARKLE_PUBLIC_ED_KEY</code>，填入公鑰。
+            </p>
+            <p>
+              在 <strong>Secrets</strong> 中新增
+              <code>SPARKLE_PRIVATE_KEY</code>，填入私鑰。請離線備份私鑰，切勿提交至
+              Git。已安裝的應用程式只信任建置時寫入的公鑰。
+            </p>
+          </section>
+          <section id="step-4">
+            <h2><span class="num">04 / 05</span>串接應用程式更新</h2>
+            <p>
+              Windows 和 Linux 請繼續使用 <code>electron-updater</code>。macOS 需在主程序的
+              <code>app.whenReady()</code> 完成後初始化
+              Sparkle。若應用程式已有選單，請將「檢查更新」項目加入現有範本。
+            </p>
+            <div class="snippet">
+              <div class="toolbar">
+                <span
+                  ><svg
+                    aria-hidden="true"
+                    class="icon"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    stroke-width="1.8"
+                  >
+                    <path d="M12 19h8" />
+                    <path d="m4 17 6-6-6-6" />
+                  </svg>
+                  js</span
+                ><button class="copy" aria-label="複製程式碼">
+                  <svg
+                    aria-hidden="true"
+                    class="icon"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    stroke-width="1.8"
+                  >
+                    <rect width="14" height="14" x="8" y="8" rx="2" ry="2" />
+                    <path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2" />
+                  </svg>
+                </button>
+              </div>
+              <pre tabindex="0"><code>import { app, Menu } from 'electron'
+import { initSparkle } from 'electron-release-kit/main'
+
+app.whenReady().then(() =&gt; {
+  const sparkle = initSparkle()
+  if (!sparkle.available) return
+
+  const updates = {
+    label: '檢查更新',
+    click: () =&gt; sparkle.checkForUpdates()
+  }
+  Menu.setApplicationMenu(Menu.buildFromTemplate([
+    { role: 'appMenu' },
+    { label: '說明', submenu: [updates] }
+  ]))
+})</code></pre>
+            </div>
+            <p>
+              請用打包後的 macOS 應用程式測試。在未打包的開發環境和其他平台上，<code
+                >sparkle.available</code
+              >
+              會回傳 <code>false</code>。在 <code>process.platform !== 'darwin'</code> 的 Windows 與
+              Linux 上，繼續呼叫 <code>electron-updater</code> 的
+              <code>autoUpdater.checkForUpdatesAndNotify()</code>。
+            </p>
+          </section>
+          <section id="step-5">
+            <h2><span class="num">05 / 05</span>合併 PR 並發布</h2>
+            <p>
+              在應用程式的 <code>package.json</code> 所在目錄執行發布精靈。選擇
+              <code>patch</code>、<code>minor</code>、<code>major</code>，或輸入更高的穩定版本號。
+            </p>
+            <div class="command">
+              <code>npx erk prepare-release</code
+              ><button class="copy" aria-label="複製程式碼">
+                <svg
+                  aria-hidden="true"
+                  class="icon"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  stroke-width="1.8"
+                >
+                  <rect width="14" height="14" x="8" y="8" rx="2" ry="2" />
+                  <path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2" />
+                </svg>
+              </button>
+            </div>
+            <p>
+              預設每個版本都需要對應的發行說明，例如 <code>1.2.0</code> 對應
+              <code>changelogs/release-notes-v1.2.0.md</code
+              >。精靈會沿用現有說明。新增時每行寫一項變更，以空行結束。確認後，精靈會一併更新版本號和
+              npm 鎖定檔。
+            </p>
+            <p>
+              將工作流程、應用程式變更、版本檔案和發行說明一併提交。從同一儲存庫的分支發起
+              PR，合併至發布分支。在 <strong>Actions</strong> 查看建置進度，發布後到
+              <strong>Releases</strong> 核對已驗證的安裝包和更新清單。
+            </p>
+          </section>
+          <a class="more" href="../electron-release/"
+            >Electron 打包發布：如何將應用程式上傳到 GitHub Releases？
+            <svg
+              aria-hidden="true"
+              class="icon"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              stroke-width="1.8"
+            >
+              <path d="M5 12h14" />
+              <path d="m12 5 7 7-7 7" /></svg
+          ></a>
+        </article>
+      </div>
+    </main>
+    <footer class="footer wrap">
+      <div>
+        <strong>Electron Release Kit</strong> ·
+        <a href="https://www.npmjs.com/package/electron-release-kit">electron-release-kit</a> · MIT
+      </div>
+      <nav>
+        <a href="../quickstart/">快速接入</a><a href="../docs/">文件</a
+        ><a href="https://pzrvm.github.io/electron-release-kit/llms.txt">llms.txt</a
+        ><a href="https://www.npmjs.com/package/electron-release-kit">npm ↗</a
+        ><a href="https://github.com/PZRvm/electron-release-kit-demo">Demo ↗</a
+        ><a href="https://github.com/PZRvm/electron-release-kit">GitHub ↗</a>
+      </nav>
+    </footer>
+  </body>
+</html>

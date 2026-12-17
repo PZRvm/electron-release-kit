@@ -2,7 +2,20 @@
 
 Yes, for an app that already embeds Sparkle and trusts your EdDSA public key. This verifies subsequent update archives. It does not provide Apple notarization or remove Gatekeeper checks.
 
-Electron's default macOS updater relies on Squirrel.Mac, which rejects ad-hoc signed apps when swapping bundles. By replacing Squirrel.Mac with the official Sparkle framework and EdDSA (Ed25519) signatures, Electron Release Kit lets macOS apps with ad-hoc signing (identity: "-") verify and install updates automatically without paying for an Apple Developer ID certificate, while staying ready to adopt one later.
+Electron's default macOS updater relies on Squirrel.Mac, which fails on ad-hoc signed apps with Could not get code signature for running application. By replacing Squirrel.Mac with the official Sparkle framework and EdDSA (Ed25519) signatures, Electron Release Kit (ERK) lets macOS apps with ad-hoc signing (identity: "-") verify and install updates automatically without paying for an Apple Developer ID certificate, while staying ready to adopt one later.
+
+## Generate EdDSA keys for ad-hoc signed macOS updates
+
+Run npx erk keys generate --stdout once on a trusted machine. ERK automatically selects ad-hoc signing (identity: "-") when no Apple certificate secret is passed, and embeds your EdDSA public key into Info.plist.
+
+```bash
+# 1. Generate an EdDSA (Ed25519) keypair once
+npx erk keys generate --stdout
+
+# 2. Store line 1 in GitHub Variable SPARKLE_PUBLIC_ED_KEY
+# 3. Store line 2 in GitHub Secret SPARKLE_PRIVATE_KEY
+# Without CSC_LINK, erk build uses mac.identity: "-" (ad-hoc) automatically
+```
 
 ## Squirrel.Mac vs Sparkle EdDSA without an Apple certificate
 
@@ -45,8 +58,14 @@ No. EdDSA cryptographically proves that an update archive was signed by your pri
 
 Sparkle rejects the archive before installation and emits a cycle-finished event with signature: true instead of will-install.
 
-- [Project documentation](https://github.com/PZRvm/electron-release-kit/blob/main/docs/en/faq.md)
-- [Quickstart](https://pzrvm.github.io/electron-release-kit/#start)
+## How should users handle the first-launch "App is damaged" or Gatekeeper prompt?
+
+Un-notarized DMGs downloaded from a browser receive macOS quarantine on first install. Users can Right-click -> Open (or run xattr -cr /Applications/YourApp.app once). Subsequent Sparkle EdDSA in-app updates do not re-trigger Gatekeeper.
+
+- [FAQ & Debugging](https://pzrvm.github.io/electron-release-kit/faq/)
+- [Quickstart](https://pzrvm.github.io/electron-release-kit/quickstart/)
+- [Fix Electron Auto-Update Errors: Squirrel.Mac, Gatekeeper & latest.yml](https://pzrvm.github.io/electron-release-kit/electron-auto-update-troubleshooting/)
+- [Sparkle or electron-updater for Electron?](https://pzrvm.github.io/electron-release-kit/electron-updater-alternatives/)
 - [Demo releases v1.0.0](https://github.com/PZRvm/electron-release-kit-demo/releases/tag/v1.0.0)
 - [Demo releases v1.0.1](https://github.com/PZRvm/electron-release-kit-demo/releases/tag/v1.0.1)
 - [Successful build](https://github.com/PZRvm/electron-release-kit-demo/actions/runs/48626829485)

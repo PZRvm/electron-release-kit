@@ -1,8 +1,35 @@
 # 用 GitHub Actions 自動發布 Electron 應用程式
 
-在應用程式儲存庫中保留一份簡短的入口工作流程。符合條件的 PR 合併後，它呼叫 Electron Release Kit 的可重複使用工作流程，完成打包與發布。
+用 GitHub Actions 實作 Electron 自動發布。執行 npx erk init 產生工作流程，先用 dry-run 演練打包與驗證，再發布到 GitHub Releases。
 
-手寫多平台 GitHub Actions YAML 往往導致各系統重複腳本、簽章機密暴露給建置腳本，或在單個執行器失敗時發布殘缺產物。使用 erk init 產生簡短入口工作流程後，所有打包都在唯讀任務中平行執行，只有最後的隔離發布任務才持有 contents: write 權限。
+在 Electron Release Kit（ERK）產生的工作流程中，同一儲存庫的 PR 合併至發布分支後觸發發布。入口工作需要 contents: write。可重複使用的工作流程為各平台的打包工作分配唯讀權限，只有最後的發布工作可以寫入儲存庫。
+
+## 可直接複製的 .github/workflows/release.yml 呼叫工作流程
+
+這是 npx erk init 產生的標準呼叫檔案。它固定引用 @v1.8.0，依設定平行打包各平台，並在所有附件通過大小與 SHA-256 驗證後原子發布。
+
+```yaml
+name: Release
+
+on:
+  pull_request:
+    branches: ['main']
+    types: [closed]
+
+jobs:
+  release:
+    if: >-
+      github.event.pull_request.merged == true &&
+      github.event.pull_request.head.repo.full_name == github.repository
+    uses: PZRvm/electron-release-kit/.github/workflows/release.yml@v1.8.0
+    permissions:
+      contents: write
+    with:
+      build-command: 'npm run build'
+      sparkle-public-ed-key: ${{ vars.SPARKLE_PUBLIC_ED_KEY }}
+    secrets:
+      SPARKLE_PRIVATE_KEY: ${{ secrets.SPARKLE_PRIVATE_KEY }}
+```
 
 ## 核心工作流程輸入、機密與版本引用
 
@@ -10,15 +37,15 @@
 | ----------------------- | ---------------- | ------------------------------------------------------------------------------------ |
 | build-command           | with:            | 必填，打包前執行的正式建置指令（如 npm run build）                                   |
 | sparkle-public-ed-key   | GitHub Variables | 寫入 Info.plist 的 EdDSA 公鑰；當 targets 不包含 macOS 時可留空                      |
-| SPARKLE_PRIVATE_KEY     | GitHub Secrets   | 僅注入 macOS 收尾階段用於簽章 appcast 的私鑰，其他任務不可見                         |
+| SPARKLE_PRIVATE_KEY     | GitHub Secrets   | 用於簽署 macOS 更新 ZIP。啟用 sparkle.signedFeed 後也會簽署 appcast 和版本說明。     |
 | working-directory       | with:            | Monorepo 中應用程式所在目錄（預設 .），也是讀取 release-kit.config.json 的目錄       |
 | head-branch             | with:            | 可選的來源分支過濾，只發布從指定分支（如 dev）合併的 PR                              |
 | dry-run                 | with:            | 設為 true 時完整執行打包、簽章和驗證，但不打 tag 也不建立 Release（預設 false）      |
-| uses: ...@v1.7.1 與 @v1 | 呼叫任務         | erk init 預設固定與相依套件一致的版本標籤；加 --workflow-ref v1 可跟隨小版本自動前移 |
+| uses: ...@v1.8.0 與 @v1 | 呼叫任務         | erk init 預設固定與相依套件一致的版本標籤；加 --workflow-ref v1 可跟隨小版本自動前移 |
 
 ## 預覽多專案儲存庫的工作流程
 
-先安裝工具包。範例指定應用程式目錄 apps/desktop，只接受從 dev 合併到 main 的 PR。應用程式在根目錄時省略 --working-directory。去掉 --print 可產生 .github/workflows/release.yml。
+在儲存庫根目錄預覽工作流程。範例應用程式位於 apps/desktop，只有從 dev 合併至 main 才觸發發布。應用程式在根目錄時省略 --working-directory。移除 --print 後執行即可產生 .github/workflows/release.yml。
 
 ```bash
 npx erk init --print --branch main --head-branch dev \
@@ -48,11 +75,13 @@ npx erk init --print --branch main --head-branch dev \
 
 將 Base64 編碼的憑證和密碼存入儲存庫 Secrets，並在呼叫工作流程時透過 macos-certificate / macos-certificate-password 或 windows-certificate / windows-certificate-password 傳入。
 
-- [專案文件](https://github.com/PZRvm/electron-release-kit/blob/main/docs/zh-TW/configuration.md)
-- [快速接入](https://pzrvm.github.io/electron-release-kit/zh-TW/#start)
+- [設定指南](https://pzrvm.github.io/electron-release-kit/zh-TW/configuration/)
+- [快速接入](https://pzrvm.github.io/electron-release-kit/zh-TW/quickstart/)
+- [如何設定 electron-builder 打包並發布到 GitHub？](https://pzrvm.github.io/electron-release-kit/zh-TW/electron-builder-release/)
+- [按架構打包 Electron 的 macOS、Windows 和 Linux 版本](https://pzrvm.github.io/electron-release-kit/zh-TW/electron-cross-platform-build/)
 
 ## 相關指南
 
-[如何把 Electron 安裝套件發布到 GitHub Release](https://pzrvm.github.io/electron-release-kit/zh-TW/electron-release/)
+[Electron 打包發布：如何將應用程式上傳到 GitHub Releases？](https://pzrvm.github.io/electron-release-kit/zh-TW/electron-release/)
 
 [HTML](https://pzrvm.github.io/electron-release-kit/zh-TW/electron-github-actions/)
