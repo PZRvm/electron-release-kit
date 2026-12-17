@@ -1,6 +1,6 @@
 # Can Electron update on macOS without an Apple Developer certificate?
 
-Yes, for an app that already embeds Sparkle and trusts your EdDSA public key. This verifies subsequent update archives. It does not provide Apple notarization or remove Gatekeeper checks.
+Yes—an app embedding Sparkle that trusts your EdDSA public key verifies update archives. It does not provide Apple notarization or remove Gatekeeper checks.
 
 Electron's default macOS updater relies on Squirrel.Mac, which fails on ad-hoc signed apps with Could not get code signature for running application. By replacing Squirrel.Mac with the official Sparkle framework and EdDSA (Ed25519) signatures, Electron Release Kit (ERK) lets macOS apps with ad-hoc signing (identity: "-") verify and install updates automatically without paying for an Apple Developer ID certificate, while staying ready to adopt one later.
 

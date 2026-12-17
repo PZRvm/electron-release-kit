@@ -1,6 +1,6 @@
 # Documentation & Usage Guide
 
-Complete usage guide for Electron Release Kit (ERK): architecture, 5-stage GitHub Actions pipeline, main-process Sparkle integration, multi-target config, and CLI.
+Complete usage guide for Electron Release Kit (ERK): architecture, 5-stage GitHub Actions pipeline, Sparkle integration, multi-target config, and CLI.
 
 - [FAQ & Debugging](https://pzrvm.github.io/electron-release-kit/en/faq.md): Answers on Electron update behaviour, Squirrel.Mac errors, code signing, version gates, and local HTTP feed debugging.
 
