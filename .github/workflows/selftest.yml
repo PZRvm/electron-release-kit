@@ -280,15 +280,26 @@ jobs:
   # 只借用 Sparkle 的路径：项目不走 kit 的发布流程，electron-builder 直接挂 afterPack 钩子（sparkleOnly），
   # 打包后用 erk appcast 签名并生成更新源。演练在本地 HTTP 服务上做，验证的是这条路径本身，
   # 与更新包最终放在哪家对象存储无关。触发条件与 upgrade-macos 相同：只在全流程 gate 走。
+  # 两个架构各跑一遍：arm64 在 Apple 芯片 runner 上，x64 在 Intel runner 上（macos-15-intel，
+  # GitHub 提供的最后一个 Intel 镜像）。升级演练要真实启动应用，所以 x64 不能在 arm64 机器上交叉跑。
   upgrade-macos-sparkle-only:
-    name: macOS 真实升级（只用 Sparkle + erk appcast，1.0.0 → 1.0.1）
+    name: macOS ${{ matrix.arch }} 真实升级（只用 Sparkle + erk appcast，1.0.0 → 1.0.1）
     needs: [paths, keys]
     if: needs.paths.outputs.full == 'true'
-    runs-on: macos-15
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-15
+            arch: arm64
+          - os: macos-15-intel
+            arch: x64
     env:
       CSC_FOR_PULL_REQUEST: 'true'
       ELECTRON_BUILDER_COMPRESSION_LEVEL: '1'
+      ERK_TARGET_ARCH: ${{ matrix.arch }}
       SPARKLE_PUBLIC_ED_KEY: ${{ needs.keys.outputs.public }}
       SPARKLE_FEED_URL: 'http://127.0.0.1:8787/appcast-<arch>.xml'
       SPARKLE_DOWNLOAD_URL: 'http://127.0.0.1:8787'

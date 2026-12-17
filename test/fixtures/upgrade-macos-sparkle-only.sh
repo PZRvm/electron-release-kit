@@ -11,11 +11,27 @@
 # 用法：bash test/fixtures/upgrade-macos-sparkle-only.sh build-old | build-new | test
 # 前置：仓库与 examples/plain 都已 npm ci；SPARKLE_PUBLIC_ED_KEY、SPARKLE_FEED_URL、
 #       SPARKLE_DOWNLOAD_URL、CSC_FOR_PULL_REQUEST=true 已在环境里；test 阶段还需要 SPARKLE_PRIVATE_KEY。
+# 架构：ERK_TARGET_ARCH=arm64（默认）或 x64，必须与所在机器一致——升级演练要真实启动应用，不能交叉跑。
 # macOS 自带的 bash 是 3.2：变量后面紧跟中文会被并进变量名，所以一律写 ${变量}。
 set -euo pipefail
 APP="${GITHUB_WORKSPACE}/examples/plain"
 WORK="${RUNNER_TEMP}/upgrade-sparkle-only"
 PHASE="${1:-}"
+# 环境变量名与 electron-updater 的升级测试（upgrade-electron-updater.mjs）共用。
+ARCH="${ERK_TARGET_ARCH:-arm64}"
+MACHINE="$(uname -m)"
+case "${ARCH}:${MACHINE}" in
+  arm64:arm64 | x64:x86_64) ;;
+  *)
+    echo "!!! ERK_TARGET_ARCH=${ARCH} 与本机架构 ${MACHINE} 不匹配：arm64 要在 Apple 芯片上跑，x64 要在 Intel 上跑"
+    exit 2
+    ;;
+esac
+# 应用主程序里应有的架构切片。
+SLICE="${ARCH}"
+[[ "${ARCH}" == x64 ]] && SLICE=x86_64
+# erk appcast 按更新包的架构给 appcast 命名，与 SPARKLE_FEED_URL 里 <arch> 占位符的取值一致。
+APPCAST_NAME="appcast-${ARCH}.xml"
 OLD_VERSION=1.0.0
 NEW_VERSION=1.0.1
 NAME=erk-example-plain
@@ -42,6 +58,16 @@ export ERK_KIT_CONFIG="${KIT_CONFIG}"
 
 version() {
   plutil -extract CFBundleShortVersionString raw "${1}/Contents/Info.plist"
+}
+
+# 断言 ${1} 指向的应用主程序是目标架构的切片：x64 的任务不能靠 arm64 的包蒙混过去。
+assert_arch() {
+  local got
+  got="$(lipo -archs "${1}")"
+  if [[ "${got}" != "${SLICE}" ]]; then
+    echo "!!! ${1} 的架构是 ${got}，应为 ${SLICE}"
+    exit 1
+  fi
 }
 
 # 第一个匹配所在的行号；没有匹配时输出空。
@@ -81,7 +107,7 @@ start_server() {
   echo -n 'appcast 可达性（应 200）：'
   local code=000
   for _ in $(seq 1 15); do
-    code=$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8787/appcast-arm64.xml || true)
+    code=$(curl -s -o /dev/null -w '%{http_code}' "http://127.0.0.1:8787/${APPCAST_NAME}" || true)
     if [[ "${code}" == 200 ]]; then break; fi
     sleep 1
   done
@@ -107,12 +133,12 @@ launch_old() {
   echo $!
 }
 
-# 直接调 electron-builder：不走 erk build。只出 arm64 的更新 ZIP，输出目录按参数隔离。
+# 直接调 electron-builder：不走 erk build。只出目标架构（与所在机器一致）的更新 ZIP，输出目录按参数隔离。
 build_with_hook() {
   local output="${1}" build_version="${2}"
   node node_modules/electron-builder/cli.js --config "${BUILDER_CONFIG}" \
     --config.electronVersion=45.3.0 --config.directories.output="${output}" \
-    --mac zip --arm64 "-c.extraMetadata.version=${build_version}" --publish never
+    --mac zip "--${ARCH}" "-c.extraMetadata.version=${build_version}" --publish never
 }
 
 case "${PHASE}" in
@@ -126,6 +152,7 @@ case "${PHASE}" in
     ditto -x -k "old/${OLD_ZIP}" "${WORK}/old-app-backup"
     codesign --verify --deep --strict "${WORK}/old-app-backup/${BUNDLE}"
     [[ "$(version "${WORK}/old-app-backup/${BUNDLE}")" == "${OLD_VERSION}" ]]
+    assert_arch "${WORK}/old-app-backup/${MAIN}"
     # 只借用 Sparkle：输出目录里只有 electron-builder 自己的产物，没有 kit 的构建清单与发布说明。
     if ls old/erk-manifest-*.json >/dev/null 2>&1 || ls old/release-notes-*.md >/dev/null 2>&1; then
       echo '!!! sparkleOnly 模式下 kit 不该往输出目录写构建清单或发布说明'
@@ -147,7 +174,7 @@ case "${PHASE}" in
     [[ -f "new/${ZIP}" ]] || { echo "!!! 没找到更新包 new/${ZIP}"; exit 1; }
     node node_modules/electron-release-kit/cli.mjs appcast "new/${ZIP}" \
       --notes "${NOTES}" --base "${SPARKLE_DOWNLOAD_URL}"
-    APPCAST="new/appcast-arm64.xml"
+    APPCAST="new/${APPCAST_NAME}"
     [[ -f "${APPCAST}" ]]
     echo 'appcast 的版本字段与附件地址：'
     grep -o -E '<sparkle:(version|shortVersionString)>[^<]*</sparkle:[a-zA-Z]+>' "${APPCAST}"
@@ -168,7 +195,7 @@ case "${PHASE}" in
     ditto -x -k "new/${ZIP}" "${WORK}/tampered/unpacked"
     echo 'tampered' > "${WORK}/tampered/unpacked/${BUNDLE}/Contents/Resources/tampered.txt"
     (cd "${WORK}/tampered/unpacked" && ditto -c -k --keepParent "${BUNDLE}" "${WORK}/tampered/${ZIP}")
-    rm -f "${WORK}/tampered/appcast-arm64.xml"
+    rm -f "${WORK}/tampered/${APPCAST_NAME}"
     set +e
     node node_modules/electron-release-kit/cli.mjs appcast "${WORK}/tampered/${ZIP}" \
       --notes "${NOTES}" --base "${SPARKLE_DOWNLOAD_URL}" >"${WORK}/logs/tampered.log" 2>&1
@@ -181,7 +208,7 @@ case "${PHASE}" in
     fi
     cat "${WORK}/logs/tampered.log"
     grep -q '签名校验失败' "${WORK}/logs/tampered.log" || { echo '!!! 拒绝原因不是签名校验失败'; exit 1; }
-    if [[ -e "${WORK}/tampered/appcast-arm64.xml" ]]; then
+    if [[ -e "${WORK}/tampered/${APPCAST_NAME}" ]]; then
       echo '!!! 被拒绝的更新包旁边不该留下 appcast'
       exit 1
     fi
@@ -191,7 +218,7 @@ case "${PHASE}" in
     mkdir -p "${WORK}/wrong-notes"
     echo "## 9.9.9" > "${WORK}/wrong-notes/release-notes-v9.9.9.md"
     cp "new/${ZIP}" "${WORK}/wrong-notes/${ZIP}"
-    rm -f "${WORK}/wrong-notes/appcast-arm64.xml"
+    rm -f "${WORK}/wrong-notes/${APPCAST_NAME}"
     set +e
     node node_modules/electron-release-kit/cli.mjs appcast "${WORK}/wrong-notes/${ZIP}" \
       --notes "${WORK}/wrong-notes/release-notes-v9.9.9.md" --base "${SPARKLE_DOWNLOAD_URL}" \
@@ -204,7 +231,7 @@ case "${PHASE}" in
       exit 1
     fi
     grep -q '版本' "${WORK}/logs/wrong-notes.log" || { echo '!!! 拒绝原因不是版本对不上'; cat "${WORK}/logs/wrong-notes.log"; exit 1; }
-    if [[ -e "${WORK}/wrong-notes/appcast-arm64.xml" ]]; then
+    if [[ -e "${WORK}/wrong-notes/${APPCAST_NAME}" ]]; then
       echo '!!! 被拒绝的发布说明旁边不该留下 appcast'
       exit 1
     fi
@@ -213,7 +240,7 @@ case "${PHASE}" in
     # ---- 布置本地更新源（模拟自托管服务器）----
     rm -rf "${WORK}/feed"
     mkdir -p "${WORK}/feed/v${NEW_VERSION}"
-    cp "${APPCAST}" "${WORK}/feed/appcast-arm64.xml"
+    cp "${APPCAST}" "${WORK}/feed/${APPCAST_NAME}"
     cp "new/${ZIP}" "${NOTES}" "${WORK}/feed/v${NEW_VERSION}/"
     start_server
 
@@ -242,6 +269,7 @@ case "${PHASE}" in
       echo '!!! 升级正例失败：进程重启了，但安装目录里不是新版本'
       exit 1
     fi
+    assert_arch "${MAIN_EXE}"
     L_FOUND=$(line_of '"type":"found"' "${WORK}/logs/upgrade.log")
     L_DOWNLOADED=$(line_of '"type":"downloaded"' "${WORK}/logs/upgrade.log")
     L_WILL_INSTALL=$(line_of '"type":"will-install"' "${WORK}/logs/upgrade.log")
