@@ -8,8 +8,8 @@ Desktop teams rarely want an all-or-nothing build matrix: some apps ship only ma
 
 | Target ID   | Default  | Artifacts & Update Feed                         | Special Requirements                                       |
 | ----------- | -------- | ----------------------------------------------- | ---------------------------------------------------------- |
-| mac-arm64   | Included | _-mac-arm64.dmg, _.zip, appcast-arm64.xml       | Requires Sparkle EdDSA keys unless macOS is omitted        |
-| mac-x64     | Included | _-mac-x64.dmg, _.zip, appcast-x64.xml           | Runs on Intel/macOS runner; separate appcast from arm64    |
+| mac-arm64   | Included | \*-mac-arm64.dmg, \*.zip, appcast-arm64.xml     | Requires Sparkle EdDSA keys unless macOS is omitted        |
+| mac-x64     | Included | \*-mac-x64.dmg, \*.zip, appcast-x64.xml         | Runs on Intel/macOS runner; separate appcast from arm64    |
 | win-x64     | Included | \*-win-x64-setup.exe, latest.yml                | Uses NSIS + electron-updater; optional Windows certificate |
 | win-arm64   | Opt-in   | \*-win-arm64-setup.exe, shared latest.yml       | Requires electron-updater >= 6.6.4 in app dependencies     |
 | linux-x64   | Opt-in   | \*-linux-x86_64.AppImage, latest-linux.yml      | Requires electron-updater; checksum-verified release asset |

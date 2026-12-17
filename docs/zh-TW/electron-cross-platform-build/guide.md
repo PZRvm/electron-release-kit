@@ -8,8 +8,8 @@
 
 | 目標識別    | 預設狀態 | 產物與更新清單                                  | 特殊要求                                      |
 | ----------- | -------- | ----------------------------------------------- | --------------------------------------------- |
-| mac-arm64   | 預設啟用 | _-mac-arm64.dmg, _.zip, appcast-arm64.xml       | 需設定 Sparkle EdDSA 公私鑰                   |
-| mac-x64     | 預設啟用 | _-mac-x64.dmg, _.zip, appcast-x64.xml           | 產生獨立的 Intel Mac 更新來源                 |
+| mac-arm64   | 預設啟用 | \*-mac-arm64.dmg, \*.zip, appcast-arm64.xml     | 需設定 Sparkle EdDSA 公私鑰                   |
+| mac-x64     | 預設啟用 | \*-mac-x64.dmg, \*.zip, appcast-x64.xml         | 產生獨立的 Intel Mac 更新來源                 |
 | win-x64     | 預設啟用 | \*-win-x64-setup.exe, latest.yml                | 使用 NSIS 與 electron-updater，可選配簽章憑證 |
 | win-arm64   | 按需啟用 | \*-win-arm64-setup.exe, 共用 latest.yml         | 要求應用程式安裝 electron-updater >= 6.6.4    |
 | linux-x64   | 按需啟用 | \*-linux-x86_64.AppImage, latest-linux.yml      | 透過 electron-updater 更新，附帶 SHA-256 驗證 |

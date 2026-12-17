@@ -11,7 +11,7 @@ Sparkle 面向 macOS，electron-updater 支援多個平台。Electron Release Ki
 | 平台涵蓋                       | macOS、Windows、Linux       | 僅限 macOS            | macOS（Sparkle）+ Windows/Linux（electron-updater） |
 | 無 Apple 憑證實現 Mac 自動更新 | 不支援（Squirrel.Mac 攔截） | 支援（EdDSA 驗章）    | 開箱支援（EdDSA + ad-hoc 簽章）                     |
 | macOS 更新互動                 | 需自行編寫前端更新提示      | 原生 Sparkle 更新視窗 | 原生 Sparkle 視窗 + 主程序事件回呼                  |
-| 跨平台發布驗證                 | 各平台清單需自行核對        | 不處理 Windows/Linux  | 單工作流程統一驗證 appcast-_.xml 與 latest_.yml     |
+| 跨平台發布驗證                 | 各平台清單需自行核對        | 不處理 Windows/Linux  | 單工作流程統一驗證 appcast-\*.xml 與 latest\*.yml   |
 | 主程序執行期相依               | 需引入 electron-updater     | 視具體橋接庫而定      | electron-release-kit/main 零執行期相依              |
 
 ## 按作業系統分配更新檢查
@@ -58,6 +58,6 @@ macOS 更新套件由 Sparkle 使用 EdDSA 驗章；Windows 和 Linux 依賴 lat
 
 ## 相關指南
 
-[Electron 自動更新怎樣找到正確的安裝套件？](https://pzrvm.github.io/electron-release-kit/zh-TW/electron-auto-update/)
+[如何在 macOS、Windows 和 Linux 上實作 Electron 應用程式內更新？](https://pzrvm.github.io/electron-release-kit/zh-TW/electron-auto-update/)
 
 [HTML](https://pzrvm.github.io/electron-release-kit/zh-TW/electron-updater-alternatives/)

@@ -3,10 +3,10 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>electron-release-kit | 用 GitHub Actions 自動發布 Electron 應用程式</title>
+    <title>electron-release-kit（ERK）| Electron 自動更新與跨平台發布</title>
     <meta
       name="description"
-      content="Electron Release Kit 是開源命令列工具，提供可重複使用的 GitHub Actions 工作流程。用 electron-builder 打包 macOS、Windows 和 Linux 應用程式，驗證安裝檔並發布自動更新。"
+      content="Electron Release Kit（ERK）透過 GitHub Actions 打包並發布 Electron 應用程式內更新。macOS 用 Sparkle 驗證更新套件，Windows 和 Linux 用 electron-updater 取得新版本。"
     />
     <link
       rel="sitemap"
@@ -32,7 +32,7 @@
     />
     <meta
       property="og:title"
-      content="electron-release-kit | 用 GitHub Actions 自動發布 Electron 應用程式"
+      content="electron-release-kit（ERK）| Electron 自動更新與跨平台發布"
     />
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="Electron Release Kit" />
@@ -40,7 +40,7 @@
     <meta property="og:locale" content="zh_TW" />
     <meta
       property="og:description"
-      content="Electron Release Kit 是開源命令列工具，提供可重複使用的 GitHub Actions 工作流程。用 electron-builder 打包 macOS、Windows 和 Linux 應用程式，驗證安裝檔並發布自動更新。"
+      content="Electron Release Kit（ERK）透過 GitHub Actions 打包並發布 Electron 應用程式內更新。macOS 用 Sparkle 驗證更新套件，Windows 和 Linux 用 electron-updater 取得新版本。"
     />
     <meta
       property="og:image"
@@ -61,28 +61,36 @@
             "@type": "SoftwareSourceCode",
             "@id": "https://pzrvm.github.io/electron-release-kit/#kit",
             "name": "Electron Release Kit",
-            "alternateName": "electron-release-kit",
+            "alternateName": ["electron-release-kit", "ERK"],
+            "codeRepository": "https://github.com/PZRvm/electron-release-kit",
+            "sameAs": ["https://www.npmjs.com/package/electron-release-kit"],
             "url": "https://pzrvm.github.io/electron-release-kit/zh-TW/",
             "inLanguage": "zh-TW",
             "softwareVersion": "1.8.0",
-            "dateModified": "2026-12-16",
             "author": {
               "@type": "Person",
               "name": "Zerui Pang",
               "url": "https://github.com/PZRvm"
             },
-            "description": "Electron Release Kit 是開源命令列工具，提供可重複使用的 GitHub Actions 工作流程。用 electron-builder 打包 macOS、Windows 和 Linux 應用程式，驗證安裝檔並發布自動更新。",
-            "codeRepository": "https://github.com/PZRvm/electron-release-kit",
+            "description": "Electron Release Kit（ERK）透過 GitHub Actions 打包並發布 Electron 應用程式內更新。macOS 用 Sparkle 驗證更新套件，Windows 和 Linux 用 electron-updater 取得新版本。",
             "license": "https://github.com/PZRvm/electron-release-kit/blob/main/LICENSE",
             "programmingLanguage": "JavaScript",
-            "sameAs": ["https://www.npmjs.com/package/electron-release-kit"],
-            "image": "https://pzrvm.github.io/electron-release-kit/site/share-zh-TW.png"
+            "image": "https://pzrvm.github.io/electron-release-kit/site/share-zh-TW.png",
+            "dateModified": "2026-12-17"
           },
           {
             "@type": "FAQPage",
             "@id": "https://pzrvm.github.io/electron-release-kit/zh-TW/#faq",
             "inLanguage": "zh-TW",
             "mainEntity": [
+              {
+                "@type": "Question",
+                "name": "ERK 是什麼？如何實作 Electron 應用程式內更新？",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "Electron Release Kit（ERK）的 npm 套件名稱是 electron-release-kit。安裝後執行 npx erk init 設定發布工作流程。ERK 將更新套件與清單發布到 GitHub Releases，應用程式在 macOS 上用 Sparkle，在 Windows 和 Linux 上用 electron-updater 檢查新版本。"
+                }
+              },
               {
                 "@type": "Question",
                 "name": "macOS 自動更新需要 Apple 開發者憑證嗎？",
@@ -213,8 +221,8 @@
             ></a>
             <h1>Electron <br /><span>Release Kit</span></h1>
             <p>
-              用一套 GitHub Actions 工作流程，為 macOS、Windows 和 Linux 建置、驗證並發布你的
-              Electron 應用程式。
+              使用 ERK 和 GitHub Actions 為 macOS、Windows 和 Linux 打包、驗證並發布 Electron
+              應用程式與自動更新。
             </p>
             <div class="actions">
               <a class="primary" href="quickstart/"
@@ -885,7 +893,8 @@ npx erk init</code></pre>
               <path d="M5 12h14" />
               <path d="m12 5 7 7-7 7" /></svg></a
           ><a href="electron-auto-update/"
-            ><span class="num">02</span>Electron 自動更新怎樣找到正確的安裝套件？<svg
+            ><span class="num">02</span>如何在 macOS、Windows 和 Linux 上實作 Electron
+            應用程式內更新？<svg
               aria-hidden="true"
               class="icon"
               viewBox="0 0 24 24"
@@ -980,6 +989,29 @@ npx erk init</code></pre>
       </section>
       <section id="faq" class="faq home-section wrap">
         <h2>常見問題</h2>
+        <details id="erk">
+          <summary>
+            ERK 是什麼？如何實作 Electron 應用程式內更新？
+            <svg
+              aria-hidden="true"
+              class="icon"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              stroke-width="1.8"
+            >
+              <path d="m6 9 6 6 6-6" />
+            </svg>
+          </summary>
+          <p>
+            Electron Release Kit（ERK）的 npm 套件名稱是 electron-release-kit。安裝後執行 npx erk
+            init 設定發布工作流程。ERK 將更新套件與清單發布到 GitHub Releases，應用程式在 macOS 上用
+            Sparkle，在 Windows 和 Linux 上用 electron-updater 檢查新版本。
+            <a href="electron-auto-update/">查看自動更新串接範例</a>
+          </p>
+        </details>
         <details id="signing">
           <summary>
             macOS 自動更新需要 Apple 開發者憑證嗎？

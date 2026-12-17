@@ -4,10 +4,10 @@
     <meta charset="utf-8" />
     <meta name="google-site-verification" content="5bCtyYo5eBRyRsKRqRnQHcaMBN4IggklqcvQvUNETHM" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>electron-release-kit | Electron release automation with GitHub Actions</title>
+    <title>electron-release-kit (ERK) | Electron auto-updates and releases</title>
     <meta
       name="description"
-      content="Electron Release Kit is an open-source CLI and reusable GitHub Actions workflow. Build with electron-builder, verify installers and publish updates for macOS, Windows and Linux."
+      content="Electron Release Kit (ERK) builds installers and publishes in-app updates with GitHub Actions. Use Sparkle on macOS and electron-updater on Windows and Linux."
     />
     <link
       rel="sitemap"
@@ -33,7 +33,7 @@
     />
     <meta
       property="og:title"
-      content="electron-release-kit | Electron release automation with GitHub Actions"
+      content="electron-release-kit (ERK) | Electron auto-updates and releases"
     />
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="Electron Release Kit" />
@@ -41,7 +41,7 @@
     <meta property="og:locale" content="en_US" />
     <meta
       property="og:description"
-      content="Electron Release Kit is an open-source CLI and reusable GitHub Actions workflow. Build with electron-builder, verify installers and publish updates for macOS, Windows and Linux."
+      content="Electron Release Kit (ERK) builds installers and publishes in-app updates with GitHub Actions. Use Sparkle on macOS and electron-updater on Windows and Linux."
     />
     <meta
       property="og:image"
@@ -62,28 +62,36 @@
             "@type": "SoftwareSourceCode",
             "@id": "https://pzrvm.github.io/electron-release-kit/#kit",
             "name": "Electron Release Kit",
-            "alternateName": "electron-release-kit",
+            "alternateName": ["electron-release-kit", "ERK"],
+            "codeRepository": "https://github.com/PZRvm/electron-release-kit",
+            "sameAs": ["https://www.npmjs.com/package/electron-release-kit"],
             "url": "https://pzrvm.github.io/electron-release-kit/",
             "inLanguage": "en",
             "softwareVersion": "1.8.0",
-            "dateModified": "2026-12-16",
             "author": {
               "@type": "Person",
               "name": "Zerui Pang",
               "url": "https://github.com/PZRvm"
             },
-            "description": "Electron Release Kit is an open-source CLI and reusable GitHub Actions workflow. Build with electron-builder, verify installers and publish updates for macOS, Windows and Linux.",
-            "codeRepository": "https://github.com/PZRvm/electron-release-kit",
+            "description": "Electron Release Kit (ERK) builds installers and publishes in-app updates with GitHub Actions. Use Sparkle on macOS and electron-updater on Windows and Linux.",
             "license": "https://github.com/PZRvm/electron-release-kit/blob/main/LICENSE",
             "programmingLanguage": "JavaScript",
-            "sameAs": ["https://www.npmjs.com/package/electron-release-kit"],
-            "image": "https://pzrvm.github.io/electron-release-kit/site/share-en.png"
+            "image": "https://pzrvm.github.io/electron-release-kit/site/share-en.png",
+            "dateModified": "2026-12-17"
           },
           {
             "@type": "FAQPage",
             "@id": "https://pzrvm.github.io/electron-release-kit/#faq",
             "inLanguage": "en",
             "mainEntity": [
+              {
+                "@type": "Question",
+                "name": "What is ERK and how does it handle Electron in-app updates?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "Electron Release Kit (ERK) is the npm package electron-release-kit. Run npx erk init to set up the release workflow. ERK publishes updates to GitHub Releases. Your app checks for them with Sparkle on macOS or electron-updater on Windows and Linux."
+                }
+              },
               {
                 "@type": "Question",
                 "name": "Do I need an Apple Developer certificate?",
@@ -214,8 +222,8 @@
             ></a>
             <h1>Electron <br /><span>Release Kit</span></h1>
             <p>
-              One GitHub Actions workflow to build, verify and publish your Electron app for macOS,
-              Windows and Linux.
+              ERK uses GitHub Actions to build and publish your Electron app and its updates for
+              macOS, Windows and Linux.
             </p>
             <div class="actions">
               <a class="primary" href="quickstart/"
@@ -885,7 +893,8 @@ npx erk init</code></pre>
               <path d="M5 12h14" />
               <path d="m12 5 7 7-7 7" /></svg></a
           ><a href="electron-auto-update/"
-            ><span class="num">02</span>How Electron apps find updates on three platforms<svg
+            ><span class="num">02</span>How to add in-app updates to Electron on macOS, Windows and
+            Linux<svg
               aria-hidden="true"
               class="icon"
               viewBox="0 0 24 24"
@@ -982,6 +991,29 @@ npx erk init</code></pre>
       </section>
       <section id="faq" class="faq home-section wrap">
         <h2>Frequently asked questions</h2>
+        <details id="erk">
+          <summary>
+            What is ERK and how does it handle Electron in-app updates?
+            <svg
+              aria-hidden="true"
+              class="icon"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              stroke-width="1.8"
+            >
+              <path d="m6 9 6 6 6-6" />
+            </svg>
+          </summary>
+          <p>
+            Electron Release Kit (ERK) is the npm package electron-release-kit. Run npx erk init to
+            set up the release workflow. ERK publishes updates to GitHub Releases. Your app checks
+            for them with Sparkle on macOS or electron-updater on Windows and Linux.
+            <a href="electron-auto-update/">Add in-app updates</a>
+          </p>
+        </details>
         <details id="signing">
           <summary>
             Do I need an Apple Developer certificate?

@@ -7,7 +7,7 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](https://github.com/PZRvm/electron-release-kit/blob/main/LICENSE)
 [![Kit self-test](https://github.com/PZRvm/electron-release-kit/actions/workflows/selftest.yml/badge.svg)](https://github.com/PZRvm/electron-release-kit/actions/workflows/selftest.yml)
 
-**Automate Electron releases and auto-updates with GitHub Actions and `electron-builder`.**
+**Electron Release Kit (ERK) automates Electron releases and auto-updates with GitHub Actions and `electron-builder`.**
 
 Choose one or more platforms. A single reusable workflow builds and verifies every package before publishing them together in one GitHub Release.
 
@@ -15,7 +15,7 @@ Choose one or more platforms. A single reusable workflow builds and verifies eve
 - **Windows** — Ship NSIS installers with automatic updates via `electron-updater`.
 - **Linux** — Publish AppImage packages and update metadata.
 
-[5-step quickstart](#5-step-quickstart) · [Try a macOS update](#live-demo)
+[5-step quickstart](#5-step-quickstart) · [Try a macOS update](#live-demo) · [Electron in-app updates](https://pzrvm.github.io/electron-release-kit/electron-auto-update/)
 
 ![electron-release-kit architecture overview](https://raw.githubusercontent.com/PZRvm/electron-release-kit/main/docs/assets/en/architecture-overview.png)
 

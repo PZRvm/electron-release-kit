@@ -6,13 +6,13 @@ Choosing between Sparkle and electron-updater does not have to be an all-or-noth
 
 ## Comparison: electron-updater vs Sparkle vs Electron Release Kit
 
-| Criterion                        | electron-updater only     | Sparkle bridge only       | electron-release-kit                                  |
-| -------------------------------- | ------------------------- | ------------------------- | ----------------------------------------------------- |
-| Supported platforms              | macOS, Windows, Linux     | macOS only                | macOS (Sparkle) + Windows/Linux (electron-updater)    |
-| macOS updates without Apple cert | Blocked by Squirrel.Mac   | Supported via EdDSA       | Supported out of the box via EdDSA + ad-hoc           |
-| macOS update UI                  | Custom renderer UI needed | Native Sparkle dialog     | Native Sparkle dialog + event lifecycle               |
-| Cross-platform CI validation     | Separate manifests per OS | No Windows/Linux handling | Single workflow validates appcast-_.xml + latest_.yml |
-| Runtime dependencies             | electron-updater bundle   | Varies by bridge package  | Zero runtime deps in electron-release-kit/main        |
+| Criterion                        | electron-updater only     | Sparkle bridge only       | electron-release-kit                                    |
+| -------------------------------- | ------------------------- | ------------------------- | ------------------------------------------------------- |
+| Supported platforms              | macOS, Windows, Linux     | macOS only                | macOS (Sparkle) + Windows/Linux (electron-updater)      |
+| macOS updates without Apple cert | Blocked by Squirrel.Mac   | Supported via EdDSA       | Supported out of the box via EdDSA + ad-hoc             |
+| macOS update UI                  | Custom renderer UI needed | Native Sparkle dialog     | Native Sparkle dialog + event lifecycle                 |
+| Cross-platform CI validation     | Separate manifests per OS | No Windows/Linux handling | Single workflow validates appcast-\*.xml + latest\*.yml |
+| Runtime dependencies             | electron-updater bundle   | Varies by bridge package  | Zero runtime deps in electron-release-kit/main          |
 
 ## Route checks by platform
 
@@ -58,6 +58,6 @@ macOS archives are verified by Sparkle via EdDSA, while Windows and Linux instal
 
 ## Related guide
 
-[How Electron apps find updates on three platforms](https://pzrvm.github.io/electron-release-kit/electron-auto-update/)
+[How to add in-app updates to Electron on macOS, Windows and Linux](https://pzrvm.github.io/electron-release-kit/electron-auto-update/)
 
 [HTML](https://pzrvm.github.io/electron-release-kit/electron-updater-alternatives/)

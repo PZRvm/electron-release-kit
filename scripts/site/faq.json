@@ -1,6 +1,13 @@
 {
   "en": [
     {
+      "id": "erk",
+      "q": "What is ERK and how does it handle Electron in-app updates?",
+      "a": "Electron Release Kit (ERK) is the npm package electron-release-kit. Run npx erk init to set up the release workflow. ERK publishes updates to GitHub Releases. Your app checks for them with Sparkle on macOS or electron-updater on Windows and Linux.",
+      "url": "electron-auto-update/",
+      "label": "Add in-app updates"
+    },
+    {
       "id": "signing",
       "q": "Do I need an Apple Developer certificate?",
       "a": "Sparkle can verify EdDSA-signed updates without an Apple Developer certificate. Users still install the first version manually, and Gatekeeper may prompt at first launch.",
@@ -24,6 +31,13 @@
   ],
   "zh-CN": [
     {
+      "id": "erk",
+      "q": "ERK 是什么？怎样实现 Electron 应用内更新？",
+      "a": "Electron Release Kit（ERK）的 npm 包名是 electron-release-kit。安装后运行 npx erk init 配置发布工作流。ERK 把更新包和清单发布到 GitHub Releases，应用在 macOS 上用 Sparkle，在 Windows 和 Linux 上用 electron-updater 检查新版本。",
+      "url": "electron-auto-update/",
+      "label": "查看自动更新接入示例"
+    },
+    {
       "id": "signing",
       "q": "macOS 自动更新需要 Apple 开发者证书吗？",
       "a": "Sparkle 可以通过 EdDSA 签名验证更新包，无需 Apple 开发者证书。用户仍需手动安装首个版本，首次启动时可能看到 Gatekeeper 安全提示。",
@@ -46,6 +60,13 @@
     }
   ],
   "zh-TW": [
+    {
+      "id": "erk",
+      "q": "ERK 是什麼？如何實作 Electron 應用程式內更新？",
+      "a": "Electron Release Kit（ERK）的 npm 套件名稱是 electron-release-kit。安裝後執行 npx erk init 設定發布工作流程。ERK 將更新套件與清單發布到 GitHub Releases，應用程式在 macOS 上用 Sparkle，在 Windows 和 Linux 上用 electron-updater 檢查新版本。",
+      "url": "electron-auto-update/",
+      "label": "查看自動更新串接範例"
+    },
     {
       "id": "signing",
       "q": "macOS 自動更新需要 Apple 開發者憑證嗎？",

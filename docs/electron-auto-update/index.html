@@ -3,10 +3,10 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Electron Auto-Update Feeds on 3 Platforms | electron-release-kit</title>
+    <title>Electron Auto-Update on macOS, Windows and Linux | electron-release-kit</title>
     <meta
       name="description"
-      content="The running app needs a matching update feed and a downloadable package. Electron Release Kit generates Sparkle appcasts on macOS and electron-updater manifests on Windows and Linux."
+      content="For Electron in-app updates, use Sparkle on macOS and electron-updater on Windows and Linux. Electron Release Kit (ERK) publishes the packages and update feeds."
     />
     <link
       rel="canonical"
@@ -39,7 +39,7 @@
     />
     <meta
       property="og:title"
-      content="Electron Auto-Update Feeds on 3 Platforms | electron-release-kit"
+      content="Electron Auto-Update on macOS, Windows and Linux | electron-release-kit"
     />
     <meta property="og:type" content="article" />
     <meta property="og:site_name" content="Electron Release Kit" />
@@ -50,7 +50,7 @@
     <meta property="og:locale" content="en_US" />
     <meta
       property="og:description"
-      content="The running app needs a matching update feed and a downloadable package. Electron Release Kit generates Sparkle appcasts on macOS and electron-updater manifests on Windows and Linux."
+      content="For Electron in-app updates, use Sparkle on macOS and electron-updater on Windows and Linux. Electron Release Kit (ERK) publishes the packages and update feeds."
     />
     <meta
       property="og:image"
@@ -70,13 +70,11 @@
           {
             "@type": "TechArticle",
             "@id": "https://pzrvm.github.io/electron-release-kit/electron-auto-update/#article",
-            "headline": "How Electron apps find updates on three platforms",
-            "description": "The running app needs a matching update feed and a downloadable package. Electron Release Kit generates Sparkle appcasts on macOS and electron-updater manifests on Windows and Linux.",
+            "headline": "How to add in-app updates to Electron on macOS, Windows and Linux",
+            "description": "For Electron in-app updates, use Sparkle on macOS and electron-updater on Windows and Linux. Electron Release Kit (ERK) publishes the packages and update feeds.",
             "inLanguage": "en",
             "url": "https://pzrvm.github.io/electron-release-kit/electron-auto-update/",
             "image": "https://pzrvm.github.io/electron-release-kit/site/share-en.png",
-            "datePublished": "2026-12-16",
-            "dateModified": "2026-12-16",
             "author": {
               "@type": "Person",
               "name": "Zerui Pang",
@@ -91,7 +89,7 @@
               "@type": "SoftwareSourceCode",
               "@id": "https://pzrvm.github.io/electron-release-kit/#kit",
               "name": "Electron Release Kit",
-              "alternateName": "electron-release-kit",
+              "alternateName": ["electron-release-kit", "ERK"],
               "codeRepository": "https://github.com/PZRvm/electron-release-kit",
               "sameAs": ["https://www.npmjs.com/package/electron-release-kit"]
             },
@@ -100,8 +98,12 @@
               "https://pzrvm.github.io/electron-release-kit/quickstart/",
               "https://github.com/PZRvm/electron-release-kit-demo/releases/tag/v1.0.0",
               "https://github.com/PZRvm/electron-release-kit-demo/releases/tag/v1.0.1",
-              "https://github.com/PZRvm/electron-release-kit-demo/actions/runs/48626829485"
-            ]
+              "https://github.com/PZRvm/electron-release-kit-demo/actions/runs/48626829485",
+              "https://pzrvm.github.io/electron-release-kit/api/",
+              "https://www.electron.build/docs/features/auto-update/",
+              "https://sparkle-project.org/documentation/"
+            ],
+            "dateModified": "2026-12-17"
           },
           {
             "@type": "FAQPage",
@@ -110,34 +112,34 @@
             "mainEntity": [
               {
                 "@type": "Question",
-                "name": "Which manifest belongs to my app?",
+                "name": "Does publishing a GitHub Release enable in-app updates for existing users?",
                 "acceptedAnswer": {
                   "@type": "Answer",
-                  "text": "Windows uses latest.yml for NSIS. Linux x64 reads latest-linux.yml and Linux arm64 reads latest-linux-arm64.yml. Check the repository in resources/app-update.yml inside the packaged Windows or Linux app."
+                  "text": "Only if the installed build already checks the feed. If v1.0.0 shipped without an updater, users need to install a build with one before they can receive future updates in the app."
                 }
               },
               {
                 "@type": "Question",
-                "name": "How do I test an upgrade?",
+                "name": "How can I test an Electron auto-update?",
                 "acceptedAnswer": {
                   "@type": "Answer",
-                  "text": "Install the previous public build on a test machine. Trigger the update, relaunch and confirm the new version. If no update appears, compare the installed version, feed URL and architecture before rebuilding."
+                  "text": "Install the v1.0.0 demo from the DMG on a test Mac. Check for updates, accept the upgrade and confirm the version after relaunch. If v1.0.1 is still the latest compatible release, the app should report 1.0.1."
                 }
               },
               {
                 "@type": "Question",
-                "name": "How do macOS arm64 and x64 avoid downloading the wrong build?",
+                "name": "Can Windows and Linux share latest.yml?",
                 "acceptedAnswer": {
                   "@type": "Answer",
-                  "text": "Each macOS architecture receives its own appcast-arm64.xml and appcast-x64.xml feed and matching Info.plist SUFeedURL, while CFBundleVersion (sparkle:version) is checked monotonically per architecture."
+                  "text": "Windows x64 and arm64 share latest.yml for NSIS installers. Windows arm64 requires electron-updater 6.6.4 or later. Linux AppImage builds use latest-linux.yml on x64 and latest-linux-arm64.yml on arm64."
                 }
               },
               {
                 "@type": "Question",
-                "name": "Can update feeds serve localized release notes?",
+                "name": "How do users see release notes in their language?",
                 "acceptedAnswer": {
                   "@type": "Answer",
-                  "text": "Yes. Configuring releaseNotes.translations generates locale-specific macOS feeds (appcast-\u003carch>.\u003clocale>.xml) and adds localizedReleaseNotes entries inside Windows latest.yml."
+                  "text": "Configure releaseNotes.translations. Your app selects the matching macOS feed, such as appcast-arm64.zh-CN.xml, or reads localizedReleaseNotes from latest.yml on Windows. Fall back to the default notes if no translation is available."
                 }
               }
             ]
@@ -160,7 +162,7 @@
               {
                 "@type": "ListItem",
                 "position": 3,
-                "name": "How Electron apps find updates on three platforms",
+                "name": "How to add in-app updates to Electron on macOS, Windows and Linux",
                 "item": "https://pzrvm.github.io/electron-release-kit/electron-auto-update/"
               }
             ]
@@ -255,7 +257,7 @@
           <span class="kicker">Release guides</span
           ><a href="../electron-release/">How to publish an Electron release on GitHub</a
           ><a href="../electron-auto-update/" aria-current="page"
-            >How Electron apps find updates on three platforms</a
+            >How to add in-app updates to Electron on macOS, Windows and Linux</a
           ><a href="../electron-sparkle/">Connect Sparkle to the Electron main process</a
           ><a href="../electron-github-actions/">Automate Electron releases with GitHub Actions</a
           ><a href="../macos-auto-update-without-certificate/"
@@ -267,20 +269,77 @@
           >
         </aside>
         <article class="article">
-          <h1>How Electron apps find updates on three platforms</h1>
+          <h1>How to add in-app updates to Electron on macOS, Windows and Linux</h1>
           <p class="lead">
-            The running app needs a matching update feed and a downloadable package. Electron
-            Release Kit generates Sparkle appcasts on macOS and electron-updater manifests on
-            Windows and Linux.
+            For Electron in-app updates, use Sparkle on macOS and electron-updater on Windows and
+            Linux. Electron Release Kit (ERK) publishes the packages and update feeds.
           </p>
           <p>
-            Auto-update breaks silently when filenames, architecture tags, or update feeds disagree
-            between platforms. Electron Release Kit standardizes every installer name and feed
-            format per architecture, embeds the Sparkle feed URL on macOS, and cross-checks
-            resources/app-update.yml inside packaged Windows and Linux builds before publishing.
+            Your app checks for new versions from the Electron main process. On macOS, call
+            initSparkle() after app.whenReady(). On Windows and Linux, install electron-updater as a
+            runtime dependency and call its autoUpdater.checkForUpdates(). ERK writes the macOS feed
+            URL during packaging and checks the release repository in packaged Windows and Linux
+            apps.
           </p>
+          <section id="main-process">
+            <h2>Check for updates at startup in the Electron main process</h2>
+            <p>
+              Add this CommonJS snippet to your existing main process after setting up the release
+              workflow. Test a packaged build. If you ship the main process without bundling,
+              install electron-release-kit as a production dependency. On Windows and Linux, handle
+              update-downloaded to tell users when they can restart.
+            </p>
+            <div class="snippet">
+              <div class="toolbar">
+                <span
+                  ><svg
+                    aria-hidden="true"
+                    class="icon"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    stroke-width="1.8"
+                  >
+                    <path d="M12 19h8" />
+                    <path d="m4 17 6-6-6-6" />
+                  </svg>
+                  js</span
+                ><button class="copy" aria-label="Copy code">
+                  <svg
+                    aria-hidden="true"
+                    class="icon"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    stroke-width="1.8"
+                  >
+                    <rect width="14" height="14" x="8" y="8" rx="2" ry="2" />
+                    <path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2" />
+                  </svg>
+                </button>
+              </div>
+              <pre tabindex="0"><code>const { app } = require('electron')
+
+app.whenReady().then(async () =&gt; {
+  if (!app.isPackaged) return
+  if (process.platform === 'darwin') {
+    const { initSparkle } = require('electron-release-kit/main')
+    const sparkle = initSparkle()
+    if (sparkle.available) sparkle.checkForUpdates()
+  } else if (process.platform === 'win32' || process.platform === 'linux') {
+    const { autoUpdater } = require('electron-updater')
+    autoUpdater.on('error', console.error)
+    await autoUpdater.checkForUpdates()
+  }
+}).catch(console.error)</code></pre>
+            </div>
+          </section>
           <section>
-            <h2>Update feeds and assets by platform</h2>
+            <h2>Update files for a sample app called MyApp, version 1.2.3</h2>
             <div class="table-wrap" tabindex="0">
               <table>
                 <thead>
@@ -294,37 +353,37 @@
                 <tbody>
                   <tr>
                     <td>mac-arm64</td>
-                    <td>*-mac-arm64.dmg, *-mac-arm64.zip</td>
+                    <td>MyApp-1.2.3-mac-arm64.dmg, MyApp-1.2.3-mac-arm64.zip</td>
                     <td>Sparkle (EdDSA)</td>
                     <td>appcast-arm64.xml</td>
                   </tr>
                   <tr>
                     <td>mac-x64</td>
-                    <td>*-mac-x64.dmg, *-mac-x64.zip</td>
+                    <td>MyApp-1.2.3-mac-x64.dmg, MyApp-1.2.3-mac-x64.zip</td>
                     <td>Sparkle (EdDSA)</td>
                     <td>appcast-x64.xml</td>
                   </tr>
                   <tr>
                     <td>win-x64</td>
-                    <td>*-win-x64-setup.exe (+.blockmap)</td>
+                    <td>MyApp-1.2.3-win-x64-setup.exe</td>
                     <td>electron-updater (NSIS)</td>
                     <td>latest.yml</td>
                   </tr>
                   <tr>
                     <td>win-arm64</td>
-                    <td>*-win-arm64-setup.exe (+.blockmap)</td>
+                    <td>MyApp-1.2.3-win-arm64-setup.exe</td>
                     <td>electron-updater &gt;= 6.6.4</td>
                     <td>latest.yml (shared)</td>
                   </tr>
                   <tr>
                     <td>linux-x64</td>
-                    <td>*-linux-x86_64.AppImage</td>
+                    <td>MyApp-1.2.3-linux-x86_64.AppImage</td>
                     <td>electron-updater (AppImage)</td>
                     <td>latest-linux.yml</td>
                   </tr>
                   <tr>
                     <td>linux-arm64</td>
-                    <td>*-linux-arm64.AppImage</td>
+                    <td>MyApp-1.2.3-linux-arm64.AppImage</td>
                     <td>electron-updater (AppImage)</td>
                     <td>latest-linux-arm64.yml</td>
                   </tr>
@@ -333,11 +392,11 @@
             </div>
           </section>
           <section>
-            <h2>Inspect real update assets</h2>
+            <h2>Trace a macOS update from v1.0.0 to v1.0.1</h2>
             <p>
-              List the public demo files with GitHub CLI. This example ships macOS only. Match
-              appcast-arm64.xml to the ARM ZIP and appcast-x64.xml to the Intel ZIP. The DMG is for
-              installation.
+              Use GitHub CLI to list the files in the macOS demo release. For the arm64 build, open
+              appcast-arm64.xml and follow the enclosure URL to the arm64 ZIP. The DMG is for the
+              first installation. Repeat with appcast-x64.xml for the Intel build.
             </p>
             <div class="snippet">
               <div class="toolbar">
@@ -378,22 +437,23 @@
             </div>
           </section>
           <section>
-            <h2>Feed and manifest troubleshooting checks</h2>
+            <h2>What to check if an installed app cannot find an update</h2>
             <ul>
               <li>
-                Keep the GitHub repository public because .../releases/latest/download/&lt;file&gt;
-                returns 404 on private repositories.
+                Confirm the new release is public. Open its update feed in a signed-out browser to
+                check that users can download it without a token.
               </li>
               <li>
-                Ensure the first publish provider in electron-builder (or package.json repository)
-                matches the target GitHub repo.
+                Check that the first electron-builder publish provider or the repository in
+                package.json points to the GitHub repository hosting the release.
               </li>
               <li>
-                Do not bake personal access tokens or passwords into the publish configuration.
+                On macOS, check SUFeedURL in Info.plist. The appcast must match the installed
+                architecture and offer a higher sparkle:version than the installed CFBundleVersion.
               </li>
               <li>
-                Include SHA256SUMS.txt verification and inspect app-update.yml if Windows or Linux
-                clients fail to discover updates.
+                On Windows and Linux, check the repository in resources/app-update.yml. Open the
+                manifest for the installed architecture and verify that its download URL works.
               </li>
             </ul>
           </section>
@@ -401,7 +461,7 @@
             <h2>Frequently asked questions</h2>
             <details>
               <summary>
-                Which manifest belongs to my app?
+                Does publishing a GitHub Release enable in-app updates for existing users?
                 <svg
                   aria-hidden="true"
                   class="icon"
@@ -416,14 +476,14 @@
                 </svg>
               </summary>
               <p>
-                Windows uses latest.yml for NSIS. Linux x64 reads latest-linux.yml and Linux arm64
-                reads latest-linux-arm64.yml. Check the repository in resources/app-update.yml
-                inside the packaged Windows or Linux app.
+                Only if the installed build already checks the feed. If v1.0.0 shipped without an
+                updater, users need to install a build with one before they can receive future
+                updates in the app.
               </p>
             </details>
             <details>
               <summary>
-                How do I test an upgrade?
+                How can I test an Electron auto-update?
                 <svg
                   aria-hidden="true"
                   class="icon"
@@ -438,14 +498,14 @@
                 </svg>
               </summary>
               <p>
-                Install the previous public build on a test machine. Trigger the update, relaunch
-                and confirm the new version. If no update appears, compare the installed version,
-                feed URL and architecture before rebuilding.
+                Install the v1.0.0 demo from the DMG on a test Mac. Check for updates, accept the
+                upgrade and confirm the version after relaunch. If v1.0.1 is still the latest
+                compatible release, the app should report 1.0.1.
               </p>
             </details>
             <details>
               <summary>
-                How do macOS arm64 and x64 avoid downloading the wrong build?
+                Can Windows and Linux share latest.yml?
                 <svg
                   aria-hidden="true"
                   class="icon"
@@ -460,14 +520,14 @@
                 </svg>
               </summary>
               <p>
-                Each macOS architecture receives its own appcast-arm64.xml and appcast-x64.xml feed
-                and matching Info.plist SUFeedURL, while CFBundleVersion (sparkle:version) is
-                checked monotonically per architecture.
+                Windows x64 and arm64 share latest.yml for NSIS installers. Windows arm64 requires
+                electron-updater 6.6.4 or later. Linux AppImage builds use latest-linux.yml on x64
+                and latest-linux-arm64.yml on arm64.
               </p>
             </details>
             <details>
               <summary>
-                Can update feeds serve localized release notes?
+                How do users see release notes in their language?
                 <svg
                   aria-hidden="true"
                   class="icon"
@@ -482,9 +542,9 @@
                 </svg>
               </summary>
               <p>
-                Yes. Configuring releaseNotes.translations generates locale-specific macOS feeds
-                (appcast-&lt;arch&gt;.&lt;locale&gt;.xml) and adds localizedReleaseNotes entries
-                inside Windows latest.yml.
+                Configure releaseNotes.translations. Your app selects the matching macOS feed, such
+                as appcast-arm64.zh-CN.xml, or reads localizedReleaseNotes from latest.yml on
+                Windows. Fall back to the default notes if no translation is available.
               </p>
             </details>
           </section>
@@ -500,6 +560,9 @@
             <a href="https://github.com/PZRvm/electron-release-kit-demo/actions/runs/48626829485"
               >Build log ↗</a
             >
+            <a href="../api/">Main process API</a>
+            <a href="https://www.electron.build/docs/features/auto-update/">electron-updater ↗</a>
+            <a href="https://sparkle-project.org/documentation/">Sparkle ↗</a>
           </p>
           <a class="more" href="../electron-updater-alternatives/"
             >Sparkle or electron-updater for Electron?

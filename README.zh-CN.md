@@ -7,7 +7,7 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](https://github.com/PZRvm/electron-release-kit/blob/main/LICENSE)
 [![Kit self-test](https://github.com/PZRvm/electron-release-kit/actions/workflows/selftest.yml/badge.svg)](https://github.com/PZRvm/electron-release-kit/actions/workflows/selftest.yml)
 
-**用 GitHub Actions 和 `electron-builder` 为 Electron 应用实现自动发版和自动更新。**
+**Electron Release Kit（ERK）用 GitHub Actions 和 `electron-builder` 实现 Electron 自动发布和自动更新。**
 
 任选一个或多个平台。同一个可复用工作流会完成打包，等所有产物通过校验后，再一起发布到同一个 GitHub Release。
 
@@ -15,7 +15,7 @@
 - **Windows** — 发布 NSIS 安装包，通过 `electron-updater` 自动更新。
 - **Linux** — 发布 AppImage 安装包和更新元数据。
 
-[5 步快速接入](#5-步快速接入) · [体验 macOS 自动更新](#30-秒演示)
+[5 步快速接入](#5-步快速接入) · [体验 macOS 自动更新](#30-秒演示) · [Electron 应用内更新指南](https://pzrvm.github.io/electron-release-kit/zh-CN/electron-auto-update/)
 
 ![electron-release-kit 全链路架构](https://raw.githubusercontent.com/PZRvm/electron-release-kit/main/docs/assets/architecture-overview.png)
 

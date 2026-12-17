@@ -231,3 +231,58 @@ test('每个专题页出现对应语言 topics.json 首个问题的原文', () =
     }
   }
 })
+
+test('每个规范网址的语言链接双向对应，站点地图与页面修改日期一致', () => {
+  const dates = new Map(
+    [...read('docs/sitemap.xml').matchAll(/<loc>([^<]+)<\/loc><lastmod>([^<]+)<\/lastmod>/g)].map(
+      ([, url, date]) => [url, date]
+    )
+  )
+  const languages = { en: '', 'zh-CN': 'zh-CN/', 'zh-TW': 'zh-TW/', 'x-default': '' }
+  for (const folder of folders) {
+    const source = read('docs/' + folder + 'index.html')
+    const head = source.split('</head>')[0].replace(/\s+/g, ' ')
+    const path = folder.replace(/^zh-(CN|TW)\//, '')
+    assert.equal(source.match(/<h1\b/g)?.length, 1, folder)
+    assert.equal(head.match(/rel="canonical"/g)?.length, 1, folder)
+    assert.equal(head.match(/hreflang=/g)?.length, 4, folder)
+    for (const [lang, dir] of Object.entries(languages)) {
+      assert.ok(
+        head.includes(`rel="alternate" hreflang="${lang}" href="${homepage}${dir}${path}"`),
+        folder + lang
+      )
+    }
+    const entity = readJsonLd(source, folder)['@graph'][0]
+    assert.match(dates.get(homepage + folder), /^\d{4}-\d{2}-\d{2}$/, folder)
+    assert.equal(entity.dateModified, dates.get(homepage + folder), folder)
+    const kit = entity.about ?? entity
+    assert.equal(kit['@id'], homepage + '#kit', folder)
+    assert.deepEqual(kit.alternateName, [name, 'ERK'], folder)
+  }
+})
+
+test('首页、README 和自动更新专题三语互通，HTML 和 Markdown 提供主进程示例', () => {
+  const index = read('docs/llms.txt')
+  assert.ok(read('docs/index.html').includes('name="google-site-verification"'))
+  for (const base of homeFolders) {
+    const home = read('docs/' + base + 'index.html').replace(/\s+/g, ' ')
+    const guide = base + 'electron-auto-update/'
+    const readme = read(base ? 'README.' + base.slice(0, -1) + '.md' : 'README.md')
+    assert.match(home, /<title>[^<]*ERK/, base)
+    assert.match(home, /<section class="hero">.*?<p>[^<]*ERK/, base)
+    assert.match(home, /<details id="erk">.*?href="electron-auto-update\/"/, base)
+    assert.ok(readme.includes(homepage + guide), base)
+    assert.ok(index.includes(homepage + guide + 'guide.md'), base)
+    const html = read('docs/' + guide + 'index.html').split('<body')[1]
+    const md = read('docs/' + guide + 'guide.md')
+    for (const value of [
+      'initSparkle()',
+      'autoUpdater.checkForUpdates()',
+      'appcast-arm64.xml',
+      'latest-linux-arm64.yml',
+      'ERK'
+    ]) {
+      assert.ok(html.includes(value) && md.includes(value), guide + value)
+    }
+  }
+})

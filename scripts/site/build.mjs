@@ -20,7 +20,23 @@ const site = homepage
 const repo = 'https://github.com/PZRvm/electron-release-kit'
 const demo = repo + '-demo'
 const npm = 'https://www.npmjs.com/package/' + name
-const UPDATED = '2026-12-16'
+// Dates describe content changes, not a rebuild or an unrelated package commit.
+// The new site went live on Dec 16. Keep the same dates across translations.
+const contentDates = {
+  '': '2026-12-17',
+  'electron-auto-update/': '2026-12-17',
+  'configuration/': '2026-12-17',
+  'api/': '2026-12-17',
+  'docs/': '2026-12-17'
+}
+const kit = {
+  '@type': 'SoftwareSourceCode',
+  '@id': `${site}#kit`,
+  name: 'Electron Release Kit',
+  alternateName: [name, 'ERK'],
+  codeRepository: repo,
+  sameAs: [npm]
+}
 const AUTHOR = { '@type': 'Person', name: 'Zerui Pang', url: 'https://github.com/PZRvm' }
 
 const locales = [
@@ -30,9 +46,9 @@ const locales = [
     docs: 'en/',
     ogLocale: 'en_US',
     name: 'English',
-    homeTitle: `${name} | Electron release automation with GitHub Actions`,
+    homeTitle: `${name} (ERK) | Electron auto-updates and releases`,
     homeDesc:
-      'Electron Release Kit is an open-source CLI and reusable GitHub Actions workflow. Build with electron-builder, verify installers and publish updates for macOS, Windows and Linux.',
+      'Electron Release Kit (ERK) builds installers and publishes in-app updates with GitHub Actions. Use Sparkle on macOS and electron-updater on Windows and Linux.',
     quickSeoTitle: 'Quickstart: 5 steps to release Electron apps'
   },
   {
@@ -41,9 +57,9 @@ const locales = [
     docs: '',
     ogLocale: 'zh_CN',
     name: '简体中文',
-    homeTitle: `${name} | 用 GitHub Actions 自动发布 Electron 应用`,
+    homeTitle: `${name}（ERK）| Electron 自动更新与跨平台发布`,
     homeDesc:
-      'Electron Release Kit 是开源命令行工具，提供可复用的 GitHub Actions 工作流。用 electron-builder 打包 macOS、Windows 和 Linux 应用，校验安装包并发布自动更新。',
+      'Electron Release Kit（ERK）用 GitHub Actions 打包并发布 Electron 应用内更新。macOS 用 Sparkle 验证更新包，Windows 和 Linux 用 electron-updater 获取新版本。',
     quickSeoTitle: '五步快速接入 Electron 发版工作流'
   },
   {
@@ -52,9 +68,9 @@ const locales = [
     docs: 'zh-TW/',
     ogLocale: 'zh_TW',
     name: '繁體中文',
-    homeTitle: `${name} | 用 GitHub Actions 自動發布 Electron 應用程式`,
+    homeTitle: `${name}（ERK）| Electron 自動更新與跨平台發布`,
     homeDesc:
-      'Electron Release Kit 是開源命令列工具，提供可重複使用的 GitHub Actions 工作流程。用 electron-builder 打包 macOS、Windows 和 Linux 應用程式，驗證安裝檔並發布自動更新。',
+      'Electron Release Kit（ERK）透過 GitHub Actions 打包並發布 Electron 應用程式內更新。macOS 用 Sparkle 驗證更新套件，Windows 和 Linux 用 electron-updater 取得新版本。',
     quickSeoTitle: '五步快速接入 Electron 發布工作流程'
   }
 ]
@@ -106,7 +122,7 @@ const faqSchema = (url, lang, items) => ({
 })
 
 const renderTableMarkdown = ({ heading, headers, rows }) => {
-  const escCell = (c) => c.replaceAll('|', '\\|')
+  const escCell = (c) => c.replaceAll('|', '\\|').replaceAll('*', '\\*')
   return [
     `## ${heading}`,
     [
@@ -129,8 +145,8 @@ async function writeFormatted(pathFromRoot, body) {
 
 const urls = []
 const llms = [
-  `# Electron Release Kit (${name})`,
-  '> Release automation for electron-builder apps using GitHub Actions. Sparkle on macOS, NSIS on Windows and AppImage on Linux.',
+  `# Electron Release Kit (ERK) · ${name}`,
+  '> Electron Release Kit (ERK) provides the erk CLI and a GitHub Actions workflow for electron-builder. It publishes installers and feeds for in-app updates. Apps use Sparkle on macOS and electron-updater on Windows (NSIS) and Linux (AppImage).',
   `- [Source](${repo})\n- [npm](${npm})\n- [Demo](${demo}/releases)`
 ]
 
@@ -162,13 +178,12 @@ for (const locale of locales) {
 
   // 1. Homepage
   const homeUrl = base
-  urls.push(homeUrl)
   const homeDemo = repo + (lang === 'en' ? '#live-demo' : `/blob/main/README.${lang}.md#30-秒演示`)
   const actions = `<div class="actions"><a class="primary" href="quickstart/">${t('Get started', '开始接入', '開始接入')} ${icon('arrow')}</a><a class="secondary" href="${homeDemo}">${t('Try the demo', '体验示例应用', '體驗範例程式')} ${icon('upRight')}</a></div>`
   const intro = t(
-    'One GitHub Actions workflow to build, verify and publish your Electron app for macOS, Windows and Linux.',
-    '用一套 GitHub Actions 工作流，为 macOS、Windows 和 Linux 构建、校验并发布你的 Electron 应用。',
-    '用一套 GitHub Actions 工作流程，為 macOS、Windows 和 Linux 建置、驗證並發布你的 Electron 應用程式。'
+    'ERK uses GitHub Actions to build and publish your Electron app and its updates for macOS, Windows and Linux.',
+    '用 ERK 和 GitHub Actions 为 macOS、Windows 和 Linux 打包、校验并发布 Electron 应用和自动更新。',
+    '使用 ERK 和 GitHub Actions 為 macOS、Windows 和 Linux 打包、驗證並發布 Electron 應用程式與自動更新。'
   )
   const homeSiteAssets = (dir ? '../' : '') + 'site/'
   const homeDocsAssets = (dir ? '../' : '') + 'assets/'
@@ -189,20 +204,14 @@ for (const locale of locales) {
     '@context': 'https://schema.org',
     '@graph': [
       {
-        '@type': 'SoftwareSourceCode',
-        '@id': `${site}#kit`,
-        name: 'Electron Release Kit',
-        alternateName: name,
+        ...kit,
         url: homeUrl,
         inLanguage: lang,
         softwareVersion: version,
-        dateModified: UPDATED,
         author: AUTHOR,
         description: homeDesc,
-        codeRepository: repo,
         license: `${repo}/blob/main/LICENSE`,
         programmingLanguage: 'JavaScript',
-        sameAs: [npm],
         image
       },
       faqSchema(homeUrl, lang, questions[lang])
@@ -225,7 +234,6 @@ for (const locale of locales) {
 
   // 2. Quickstart
   const quickUrl = base + 'quickstart/'
-  urls.push(quickUrl)
   const setup = steps(t)
   const stepTitle = t(
     'Five steps to your first release',
@@ -271,18 +279,9 @@ for (const locale of locales) {
         inLanguage: lang,
         url: quickUrl,
         image,
-        datePublished: UPDATED,
-        dateModified: UPDATED,
         author: AUTHOR,
         publisher: { '@type': 'Organization', name: 'Electron Release Kit', url: site },
-        about: {
-          '@type': 'SoftwareSourceCode',
-          '@id': `${site}#kit`,
-          name: 'Electron Release Kit',
-          alternateName: name,
-          codeRepository: repo,
-          sameAs: [npm]
-        }
+        about: kit
       },
       {
         '@type': 'HowTo',
@@ -414,7 +413,6 @@ for (const locale of locales) {
     } = topic[lang]
     const topicPath = slug + '/'
     const topicUrl = base + topicPath
-    urls.push(topicUrl)
 
     const relatedTopic = topics.find((x) => x.slug === next)[lang]
     const row = (cells, tag) =>
@@ -464,7 +462,12 @@ for (const locale of locales) {
       refSpecs.push(['v1.0.1 release.yml', ymlUrl, ' ↗'])
       mdRefSpecs.push(['v1.0.1 · release.yml', ymlUrl])
     }
-    if (slug === 'electron-updater-alternatives') {
+    if (slug === 'electron-auto-update') {
+      const api = t('Main process API', '主进程 API', '主程序 API')
+      refSpecs.push([api, '../api/', ''])
+      mdRefSpecs.push([api, base + 'api/'])
+    }
+    if (slug === 'electron-updater-alternatives' || slug === 'electron-auto-update') {
       refSpecs.push(
         ['electron-updater', 'https://www.electron.build/docs/features/auto-update/', ' ↗'],
         ['Sparkle', 'https://sparkle-project.org/documentation/', ' ↗']
@@ -486,18 +489,9 @@ for (const locale of locales) {
           inLanguage: lang,
           url: topicUrl,
           image,
-          datePublished: UPDATED,
-          dateModified: UPDATED,
           author: AUTHOR,
           publisher: { '@type': 'Organization', name: 'Electron Release Kit', url: site },
-          about: {
-            '@type': 'SoftwareSourceCode',
-            '@id': `${site}#kit`,
-            name: 'Electron Release Kit',
-            alternateName: name,
-            codeRepository: repo,
-            sameAs: [npm]
-          },
+          about: kit,
           citation: mdRefSpecs.map(([, href]) => href)
         },
         faqSchema(topicUrl, lang, items),
@@ -512,7 +506,11 @@ for (const locale of locales) {
       ]
     }
 
-    const body = `<p>${esc(overview)}</p><section><h2>${esc(table.heading)}</h2><div class="table-wrap" tabindex="0"><table><thead>${row(table.headers, 'th')}</thead><tbody>${table.rows.map((r) => row(r, 'td')).join('')}</tbody></table></div></section>
+    const example = topic.example
+    const exampleHtml = example
+      ? `<section id="main-process"><h2>${esc(example[lang].heading)}</h2><p>${esc(example[lang].intro)}</p>${snippet(example.code, 'js')}</section>`
+      : ''
+    const body = `<p>${esc(overview)}</p>${exampleHtml}<section><h2>${esc(table.heading)}</h2><div class="table-wrap" tabindex="0"><table><thead>${row(table.headers, 'th')}</thead><tbody>${table.rows.map((r) => row(r, 'td')).join('')}</tbody></table></div></section>
     <section><h2>${esc(step)}</h2><p>${esc(instructions)}</p>${snippet(code, syntax)}</section>
     <section><h2>${esc(checklist.heading)}</h2><ul>${checklist.items.map((item) => `<li>${esc(item)}</li>`).join('')}</ul></section>
     <section class="faq"><h2>${faqLabel}</h2>${faq(items)}</section>
@@ -542,6 +540,9 @@ for (const locale of locales) {
         '# ' + title,
         summary,
         overview,
+        ...(example
+          ? ['## ' + example[lang].heading, example[lang].intro, '```js\n' + example.code + '\n```']
+          : []),
         ...renderTableMarkdown(table),
         '## ' + step,
         instructions,
@@ -579,7 +580,6 @@ for (const locale of locales) {
 
   const docsPath = 'docs/'
   const docsUrl = base + docsPath
-  urls.push(docsUrl)
   const docsGuide = buildDocsGuide({
     t,
     version,
@@ -602,18 +602,9 @@ for (const locale of locales) {
         inLanguage: lang,
         url: docsUrl,
         image,
-        datePublished: UPDATED,
-        dateModified: UPDATED,
         author: AUTHOR,
         publisher: { '@type': 'Organization', name: 'Electron Release Kit', url: site },
-        about: {
-          '@type': 'SoftwareSourceCode',
-          '@id': `${site}#kit`,
-          name: 'Electron Release Kit',
-          alternateName: name,
-          codeRepository: repo,
-          sameAs: [npm]
-        }
+        about: kit
       },
       {
         '@type': 'BreadcrumbList',
@@ -650,7 +641,6 @@ for (const locale of locales) {
   for (const d of refDocs) {
     const docPath = d.slug + '/'
     const docUrl = base + docPath
-    urls.push(docUrl)
     const rendered = renderDocMarkdown(docSources.get(d.slug), {
       docsAssets: subDocsAssets,
       repo,
@@ -673,18 +663,9 @@ for (const locale of locales) {
         inLanguage: lang,
         url: docUrl,
         image,
-        datePublished: UPDATED,
-        dateModified: UPDATED,
         author: AUTHOR,
         publisher: { '@type': 'Organization', name: 'Electron Release Kit', url: site },
-        about: {
-          '@type': 'SoftwareSourceCode',
-          '@id': `${site}#kit`,
-          name: 'Electron Release Kit',
-          alternateName: name,
-          codeRepository: repo,
-          sameAs: [npm]
-        }
+        about: kit
       },
       {
         '@type': 'BreadcrumbList',
@@ -735,6 +716,9 @@ for (const locale of locales) {
     rootRel,
     body
   }) {
+    const modified = contentDates[pagePath] ?? '2026-12-16'
+    schema['@graph'][0].dateModified = modified
+    urls.push({ url: canonical, modified })
     const docsAttr =
       pagePath === 'docs/' ? ' aria-current="page"' : kind === 'reference' ? ' class="active"' : ''
     const nav = `${link(homeRel + '#workflow', workflow)}<a href="${homeRel}quickstart/"${kind === 'quickstart' ? ' aria-current="page"' : ''}>${quick}</a><a href="${homeRel}docs/"${docsAttr}>${docsNav}</a>${link(homeRel + '#guides', guides)}${link(homeRel + '#faq', t('FAQ', '常见问题', '常見問題'))}`
@@ -779,11 +763,13 @@ for (const locale of locales) {
 }
 
 writeFileSync(fromRoot('docs/llms.txt'), llms.join('\n\n') + '\n')
-writeFileSync(fromRoot('docs/sitemap.txt'), urls.join('\n') + '\n')
+writeFileSync(fromRoot('docs/sitemap.txt'), urls.map(({ url }) => url).join('\n') + '\n')
 writeFileSync(
   fromRoot('docs/sitemap.xml'),
   '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' +
-    urls.map((url) => '  <url><loc>' + url + '</loc></url>').join('\n') +
+    urls
+      .map(({ url, modified }) => `  <url><loc>${url}</loc><lastmod>${modified}</lastmod></url>`)
+      .join('\n') +
     '\n</urlset>\n'
 )
 writeFileSync(

@@ -1,7 +1,7 @@
 {
   "name": "electron-release-kit",
   "version": "1.8.0",
-  "description": "Reusable release kit for electron-builder apps: Sparkle + EdDSA auto-update on macOS, NSIS + electron-updater on Windows, AppImage on Linux, and GitHub Actions multi-target packaging with atomic releases.",
+  "description": "Electron Release Kit (ERK) for electron-builder apps: Sparkle + EdDSA auto-update on macOS, NSIS + electron-updater on Windows, AppImage on Linux, and GitHub Actions multi-target packaging with atomic releases.",
   "license": "MIT",
   "author": "Zerui Pang",
   "homepage": "https://pzrvm.github.io/electron-release-kit/",
@@ -14,6 +14,8 @@
   },
   "keywords": [
     "electron",
+    "erk",
+    "electron-in-app-updates",
     "electron-release",
     "release-automation",
     "electron-auto-update",
@@ -80,7 +82,8 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "lint:workflows": "actionlint",
-    "build:site": "node scripts/site/build.mjs"
+    "build:site": "node scripts/site/build.mjs",
+    "site:indexnow": "node scripts/site/indexnow.mjs"
   },
   "dependencies": {
     "js-yaml": "4.3.2"
