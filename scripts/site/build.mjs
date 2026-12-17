@@ -964,7 +964,7 @@ for (const locale of locales) {
       <button class="hamburger" aria-controls="mobile" aria-expanded="false" aria-label="${t('Menu', '菜单', '選單')}">${icon('menu')}</button></div>
       <nav class="nav-mobile" id="mobile" hidden>${nav}</nav></div></header>
       ${body}
-      <footer class="footer wrap"><div><strong>Electron Release Kit</strong> · <a href="${npm}">${name}</a> · MIT</div><nav>${link(homeRel + 'quickstart/', quick)}${link(homeRel + 'docs/', docsNav)}${link(site + 'llms.txt', 'llms.txt')}${link(npm, 'npm ↗')}${link(demo, 'Demo ↗')}${link(repo, 'GitHub ↗')}</nav></footer>
+      <footer class="footer wrap"><div><strong>Electron Release Kit</strong> · <a href="${npm}">${name}</a> · MIT</div><nav>${link(homeRel + 'quickstart/', quick)}${link(homeRel + 'docs/', docsNav)}${link(npm, 'npm ↗')}${link(demo, 'Demo ↗')}${link(repo, 'GitHub ↗')}</nav></footer>
     </body></html>`
     await writeFormatted(outputPath, html)
   }
