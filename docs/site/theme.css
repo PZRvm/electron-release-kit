@@ -249,8 +249,14 @@
   grid-row: span 3;
   max-width: 90%;
 }
+.home .faq details {
+  grid-column: 2;
+}
 .home .faq details:first-of-type summary {
   padding-top: 0;
+}
+.home .faq details:last-of-type {
+  border-bottom: 0;
 }
 .quickstart .toc a[aria-current] {
   background: none;

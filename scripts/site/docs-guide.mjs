@@ -12,12 +12,12 @@ export function buildDocsGuide({
 }) {
   const title = t('Documentation & Usage Guide', '使用文档与框架指南', '使用文件與框架指南')
   const seoTitle = t(
-    'Electron Release Kit (ERK) Docs & Guide',
+    'Electron Release Kit Docs & Guide',
     'Electron Release Kit（ERK）完整使用文档',
     'Electron Release Kit（ERK）完整使用文件'
   )
   const lead = t(
-    'Complete usage guide for Electron Release Kit (ERK): architecture, 5-stage GitHub Actions pipeline, main-process Sparkle integration, multi-target config, and CLI.',
+    'Complete usage guide for Electron Release Kit (ERK): architecture, 5-stage GitHub Actions pipeline, Sparkle integration, multi-target config, and CLI.',
     '全面掌握 Electron Release Kit（ERK）：框架分工、五阶段 GitHub Actions 发布流水线、主进程 Sparkle 接入、多目标配置与常用 CLI 命令。',
     '全面掌握 Electron Release Kit（ERK）：框架分工、五階段 GitHub Actions 發布流水線、主程序 Sparkle 串接、多目標設定與常用 CLI 指令。'
   )

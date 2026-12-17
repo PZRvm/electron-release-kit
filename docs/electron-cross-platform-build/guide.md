@@ -1,6 +1,6 @@
 # Build Electron for macOS, Windows and Linux by architecture
 
-The default targets are macOS arm64, macOS x64 and Windows x64. A targets array replaces those defaults. Select exactly the installer combinations your app supports.
+Default targets are macOS arm64, macOS x64 and Windows x64. A targets array replaces them—select exactly the installer combinations your app supports.
 
 Desktop teams rarely want an all-or-nothing build matrix: some apps ship only macOS Apple Silicon and Windows x64, while others add Windows arm64 or Linux AppImage builds. Electron Release Kit (ERK) lets you declare any non-empty subset of six platform-architecture targets in release-kit.config.json and rejects unrequested outputs or accidental target drops before publication.
 

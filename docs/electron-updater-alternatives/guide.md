@@ -1,6 +1,6 @@
 # Sparkle or electron-updater for Electron?
 
-Sparkle is a macOS updater. electron-updater supports multiple platforms. Electron Release Kit combines Sparkle on macOS with electron-updater on Windows and Linux and coordinates their release assets.
+Sparkle updates macOS apps; electron-updater covers Windows and Linux. Electron Release Kit (ERK) combines both and coordinates their release assets.
 
 Choosing between Sparkle and electron-updater does not have to be an all-or-nothing tradeoff. On macOS, Squirrel.Mac inside electron-updater requires an Apple Developer certificate, whereas Sparkle supports native macOS UI and EdDSA signatures even with ad-hoc signing. Electron Release Kit (ERK) pairs Sparkle on macOS with electron-updater on Windows and Linux—and compares cleanly against update-electron-app and Electron Forge.
 

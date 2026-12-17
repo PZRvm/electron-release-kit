@@ -1,6 +1,6 @@
 # Electron 自动更新报错排查：macOS 签名、已损坏与 latest.yml
 
-汇总 Electron 打包与自动更新常见报错的根因与修复方案，涵盖 Squirrel.Mac 无证书报错、macOS“已损坏，无法打开”、latest.yml 404 以及 Ubuntu 24.04 AppImage 缺少 libfuse.so.2。
+汇总 Electron 打包与自动更新常见报错的根因与修复：Squirrel.Mac 无证书报错、macOS“已损坏，无法打开”、latest.yml 404、Ubuntu 24.04 AppImage 缺少 libfuse.so.2。
 
 Electron 应用内更新最常遇到四类故障：Squirrel.Mac 拦截未签名或 ad-hoc 签名的 macOS 应用、未公证 DMG 首次启动触发 Gatekeeper 隔离提示、私有仓库或 publish 配置偏差导致 latest.yml 返回 404，以及 Ubuntu 24.04 缺少 FUSE2 导致 AppImage 无法启动。Electron Release Kit（ERK）在汇总阶段自动拦截大部分清单和仓库错误，并在 macOS 用 Sparkle + EdDSA 取代 Squirrel.Mac。
 

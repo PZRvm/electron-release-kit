@@ -1,6 +1,6 @@
 # Fix Electron Auto-Update Errors: Squirrel.Mac, Gatekeeper & latest.yml
 
-Diagnose common Electron auto-update and packaging errors across macOS, Windows, and Linux—including Squirrel.Mac code signature failures, Gatekeeper damaged prompts, 404 latest.yml feeds, and Ubuntu 24.04 AppImage FUSE2 errors.
+Diagnose Electron auto-update and packaging errors: Squirrel.Mac signature failures, Gatekeeper damaged prompts, latest.yml 404, and AppImage FUSE2 errors.
 
 Most Electron auto-update failures trace back to four mismatches: Squirrel.Mac rejecting unsigned macOS apps, macOS Gatekeeper quarantining a first-time un-notarized DMG, private GitHub repos or mismatched publish feeds returning 404 on latest.yml, or Linux AppImage builds missing libfuse2 on Ubuntu 24.04. Electron Release Kit (ERK) prevents most CI and manifest mismatches during erk collect and replaces Squirrel.Mac with Sparkle + EdDSA.
 

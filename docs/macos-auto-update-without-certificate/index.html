@@ -7,7 +7,7 @@
     <title>macOS Electron Updates Without Cert | electron-release-kit</title>
     <meta
       name="description"
-      content="Yes, for an app that already embeds Sparkle and trusts your EdDSA public key. This verifies subsequent update archives. It does not provide Apple notarization or remove Gatekeeper checks."
+      content="Yes—an app embedding Sparkle that trusts your EdDSA public key verifies update archives. It does not provide Apple notarization or remove Gatekeeper checks."
     />
     <link
       rel="canonical"
@@ -59,7 +59,7 @@
     <meta property="og:locale:alternate" content="zh_TW" />
     <meta
       property="og:description"
-      content="Yes, for an app that already embeds Sparkle and trusts your EdDSA public key. This verifies subsequent update archives. It does not provide Apple notarization or remove Gatekeeper checks."
+      content="Yes—an app embedding Sparkle that trusts your EdDSA public key verifies update archives. It does not provide Apple notarization or remove Gatekeeper checks."
     />
     <meta
       property="og:image"
@@ -81,7 +81,7 @@
             "@type": "TechArticle",
             "@id": "https://pzrvm.github.io/electron-release-kit/macos-auto-update-without-certificate/#article",
             "headline": "Can Electron update on macOS without an Apple Developer certificate?",
-            "description": "Yes, for an app that already embeds Sparkle and trusts your EdDSA public key. This verifies subsequent update archives. It does not provide Apple notarization or remove Gatekeeper checks.",
+            "description": "Yes—an app embedding Sparkle that trusts your EdDSA public key verifies update archives. It does not provide Apple notarization or remove Gatekeeper checks.",
             "inLanguage": "en",
             "url": "https://pzrvm.github.io/electron-release-kit/macos-auto-update-without-certificate/",
             "mainEntityOfPage": {
@@ -328,9 +328,8 @@
         <article class="article">
           <h1>Can Electron update on macOS without an Apple Developer certificate?</h1>
           <p class="lead">
-            Yes, for an app that already embeds Sparkle and trusts your EdDSA public key. This
-            verifies subsequent update archives. It does not provide Apple notarization or remove
-            Gatekeeper checks.
+            Yes—an app embedding Sparkle that trusts your EdDSA public key verifies update archives.
+            It does not provide Apple notarization or remove Gatekeeper checks.
           </p>
           <p>
             Electron's default macOS updater relies on Squirrel.Mac, which fails on ad-hoc signed
@@ -651,7 +650,6 @@ npx erk keys generate --stdout
       </div>
       <nav>
         <a href="../quickstart/">Quickstart</a><a href="../docs/">Docs</a
-        ><a href="https://pzrvm.github.io/electron-release-kit/llms.txt">llms.txt</a
         ><a href="https://www.npmjs.com/package/electron-release-kit">npm ↗</a
         ><a href="https://github.com/PZRvm/electron-release-kit-demo">Demo ↗</a
         ><a href="https://github.com/PZRvm/electron-release-kit">GitHub ↗</a>

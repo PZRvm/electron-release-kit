@@ -1,6 +1,6 @@
 # Electron 自动更新选 Sparkle 还是 electron-updater？
 
-Sparkle 面向 macOS，electron-updater 支持多个平台。Electron Release Kit 在 macOS 集成 Sparkle，在 Windows 和 Linux 沿用 electron-updater，并统一发布各平台的更新文件。
+Sparkle 面向 macOS，electron-updater 支持 Windows 和 Linux。Electron Release Kit 集成两者，统一发布各平台的更新文件。
 
 选择 Sparkle 还是 electron-updater 不必非此即彼。electron-updater、update-electron-app 和 Electron Forge 在 macOS 底层都使用 Squirrel.Mac，无法在无 Apple 开发者证书时自动更新；而 Sparkle 既提供原生 macOS 弹窗体验，又支持基于 EdDSA 的更新验签。Electron Release Kit（ERK）在 macOS 走 Sparkle，在 Windows 和 Linux 走 electron-updater，并在同一份 GitHub Release 中交叉校验所有清单。
 

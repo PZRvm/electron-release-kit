@@ -76,7 +76,7 @@ const locales = [
     docs: 'en/',
     ogLocale: 'en_US',
     name: 'English',
-    homeTitle: `${name} (ERK) | Electron Release & Auto-Update`,
+    homeTitle: `${name} (ERK) | Releases & Auto-Updates`,
     homeDesc:
       'Installable npm package (erk CLI, electron-release-kit/main) and reusable GitHub Actions workflow for electron-builder releases and macOS Sparkle auto-updates.',
     quickSeoTitle: 'Electron Quickstart: 5-Step Release',
@@ -91,7 +91,7 @@ const locales = [
     name: '简体中文',
     homeTitle: `${name}（ERK）| Electron 自动更新与跨平台打包发布`,
     homeDesc:
-      'Electron Release Kit（ERK）是 npm 工具包、erk 命令行与可复用 GitHub Actions 工作流，用 electron-builder 打包并发布 macOS Sparkle 无证书更新及 Windows/Linux 自动更新。',
+      'Electron Release Kit 是 npm 包、erk CLI 与 GitHub Actions 工作流，用 electron-builder 发布 macOS Sparkle 无证书更新及 Windows/Linux 自动更新。',
     quickSeoTitle: '五步快速接入 Electron 发版工作流',
     quickDesc:
       '五步接入 Electron Release Kit（ERK）：安装 npm 包、生成 GitHub Actions 发布工作流、配置 Sparkle 密钥、接入主进程更新并发布首个版本。'
@@ -104,7 +104,7 @@ const locales = [
     name: '繁體中文',
     homeTitle: `${name}（ERK）| Electron 自動更新與跨平台打包發布`,
     homeDesc:
-      'Electron Release Kit（ERK）是 npm 套件、erk 命令列與可重複使用 GitHub Actions 工作流程，透過 electron-builder 打包並發布 macOS Sparkle 無憑證更新及 Windows/Linux 自動更新。',
+      'Electron Release Kit 是 npm 套件、erk CLI 與 GitHub Actions 工作流程，用 electron-builder 發布 macOS Sparkle 無憑證更新及 Windows/Linux 自動更新。',
     quickSeoTitle: '五步快速接入 Electron 發布工作流程',
     quickDesc:
       '五步接入 Electron Release Kit（ERK）：安裝 npm 套件、產生 GitHub Actions 發布工作流程、設定 Sparkle 金鑰、串接主程序更新並發布首個版本。'
@@ -422,7 +422,7 @@ for (const locale of locales) {
       slug: 'faq',
       nav: t('FAQ & Debugging', '常见问题', '常見問題'),
       seoTitle: t(
-        'Electron Auto-Update FAQ & Debugging',
+        'Electron Auto-Update FAQ',
         'Electron 自动更新常见问题与联调',
         'Electron 自動更新常見問題與聯調'
       ),
@@ -458,7 +458,7 @@ for (const locale of locales) {
       slug: 'how-it-works',
       nav: t('How It Works', '工作原理', '工作原理'),
       seoTitle: t(
-        'Electron Release Pipeline & Security',
+        'Electron Release Pipeline',
         'Electron 发布流水线与安全设计',
         'Electron 發布流水線與安全設計'
       ),
@@ -920,7 +920,7 @@ for (const locale of locales) {
   }) {
     const modified = contentDates[pagePath] ?? '2026-12-16'
     schema['@graph'][0].dateModified = modified
-    urls.push({ url: canonical, modified })
+    urls.push({ url: canonical, modified, path: pagePath })
     const docsAttr =
       pagePath === 'docs/' ? ' aria-current="page"' : kind === 'reference' ? ' class="active"' : ''
     const nav = `${link(homeRel + '#workflow', workflow)}<a href="${homeRel}quickstart/"${kind === 'quickstart' ? ' aria-current="page"' : ''}>${quick}</a><a href="${homeRel}docs/"${docsAttr}>${docsNav}</a>${link(homeRel + '#guides', guides)}${link(homeRel + '#faq', t('FAQ', '常见问题', '常見問題'))}`
@@ -964,7 +964,7 @@ for (const locale of locales) {
       <button class="hamburger" aria-controls="mobile" aria-expanded="false" aria-label="${t('Menu', '菜单', '選單')}">${icon('menu')}</button></div>
       <nav class="nav-mobile" id="mobile" hidden>${nav}</nav></div></header>
       ${body}
-      <footer class="footer wrap"><div><strong>Electron Release Kit</strong> · <a href="${npm}">${name}</a> · MIT</div><nav>${link(homeRel + 'quickstart/', quick)}${link(homeRel + 'docs/', docsNav)}${link(site + 'llms.txt', 'llms.txt')}${link(npm, 'npm ↗')}${link(demo, 'Demo ↗')}${link(repo, 'GitHub ↗')}</nav></footer>
+      <footer class="footer wrap"><div><strong>Electron Release Kit</strong> · <a href="${npm}">${name}</a> · MIT</div><nav>${link(homeRel + 'quickstart/', quick)}${link(homeRel + 'docs/', docsNav)}${link(npm, 'npm ↗')}${link(demo, 'Demo ↗')}${link(repo, 'GitHub ↗')}</nav></footer>
     </body></html>`
     await writeFormatted(outputPath, html)
   }
@@ -1100,11 +1100,18 @@ app.whenReady().then(async () => {
 writeFileSync(fromRoot('docs/llms.txt'), llmsTxt + '\n')
 writeFileSync(fromRoot('docs/llms-full.txt'), llmsFullTxt + '\n')
 writeFileSync(fromRoot('docs/sitemap.txt'), urls.map(({ url }) => url).join('\n') + '\n')
+const sitemapAlternates = (path) =>
+  [...locales, { lang: 'x-default', dir: '' }]
+    .map((l) => `<xhtml:link rel="alternate" hreflang="${l.lang}" href="${site + l.dir + path}"/>`)
+    .join('')
 writeFileSync(
   fromRoot('docs/sitemap.xml'),
-  '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' +
+  '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">\n' +
     urls
-      .map(({ url, modified }) => `  <url><loc>${url}</loc><lastmod>${modified}</lastmod></url>`)
+      .map(
+        ({ url, modified, path }) =>
+          `  <url><loc>${url}</loc><lastmod>${modified}</lastmod>${sitemapAlternates(path)}</url>`
+      )
       .join('\n') +
     '\n</urlset>\n'
 )
