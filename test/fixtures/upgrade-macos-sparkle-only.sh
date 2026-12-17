@@ -12,6 +12,9 @@
 # 前置：仓库与 examples/plain 都已 npm ci；SPARKLE_PUBLIC_ED_KEY、SPARKLE_FEED_URL、
 #       SPARKLE_DOWNLOAD_URL、CSC_FOR_PULL_REQUEST=true 已在环境里；test 阶段还需要 SPARKLE_PRIVATE_KEY。
 # 架构：ERK_TARGET_ARCH=arm64（默认）或 x64，必须与所在机器一致——升级演练要真实启动应用，不能交叉跑。
+# 本机复跑（arm64，约 3 分钟）：仓库根目录与 examples/plain 都 npm ci 之后，设 GITHUB_WORKSPACE=<仓库根>、
+#       RUNNER_TEMP=<空目录>、ERK_CACHE_DIR=<已有 Sparkle SDK 与 headers 的缓存目录>，其余环境变量照
+#       .github/workflows/selftest.yml 的同名任务设置，依次跑 build-old、build-new、test。构建阶段会弹出演示窗口。
 # macOS 自带的 bash 是 3.2：变量后面紧跟中文会被并进变量名，所以一律写 ${变量}。
 set -euo pipefail
 APP="${GITHUB_WORKSPACE}/examples/plain"
