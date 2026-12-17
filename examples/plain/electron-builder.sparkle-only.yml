@@ -1,0 +1,12 @@
+# 只借用 Sparkle 的示例配置（Kit self-test 的 upgrade-macos-sparkle-only 任务）。
+# 项目不走 kit 的发布流程：afterPack 直接挂 kit 的钩子，publish 是任意的 provider（这里是 generic），
+# 不用 erk build / mac-artifacts，输出目录里只有 electron-builder 自己的产物。
+# 安装包命名由项目自己决定（kit 不改 artifactName）：这里故意不用 kit 的约定命名，
+# 演练 appcast 里的附件地址必须用真实文件名。
+extends: ./electron-builder.yml
+afterPack: electron-release-kit/after-pack
+mac:
+  artifactName: ${name}-${version}-self-hosted.${ext}
+publish:
+  provider: generic
+  url: http://127.0.0.1:8787
