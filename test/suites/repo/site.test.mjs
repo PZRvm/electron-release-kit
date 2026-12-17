@@ -286,3 +286,36 @@ test('首页、README 和自动更新专题三语互通，HTML 和 Markdown 提�
     }
   }
 })
+
+test('三语发版入口与 GitHub 发布示例可从首页、README 和 Markdown 找到', () => {
+  for (const base of homeFolders) {
+    const url = homepage + base + 'electron-release/'
+    const dir = 'docs/' + base
+    const readme = read(base ? 'README.' + base.slice(0, -1) + '.md' : 'README.md')
+    assert.ok(readme.includes(url), base)
+    assert.ok(read(dir + 'index.html').includes('href="electron-release/"'), base)
+    assert.ok(read('docs/llms.txt').includes(url + 'guide.md'), base)
+    const html = read(dir + 'electron-release/index.html')
+    const md = read(dir + 'electron-release/guide.md')
+    assert.match(html, /<title>Electron Release\b/i, base)
+    for (const value of [
+      'gh release view v1.0.1',
+      'npx erk prepare-release --print',
+      'SHA256SUMS.txt'
+    ]) {
+      assert.ok(html.includes(value) && md.includes(value), base + value)
+    }
+    const article = html.split('<article class="article">')[1]
+    for (const slug of [
+      'electron-github-actions',
+      'electron-builder-release',
+      'electron-cross-platform-build',
+      'electron-auto-update'
+    ]) {
+      assert.ok(article.includes('href="../' + slug + '/"'), base + slug)
+      assert.ok(md.includes(homepage + base + slug + '/'), base + slug)
+    }
+    const builder = read(dir + 'electron-builder-release/guide.md')
+    assert.ok(builder.includes('```yaml\npublish:\n  provider: github'), base)
+  }
+})

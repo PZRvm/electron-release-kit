@@ -15,7 +15,7 @@ Choose one or more platforms. A single reusable workflow builds and verifies eve
 - **Windows** — Ship NSIS installers with automatic updates via `electron-updater`.
 - **Linux** — Publish AppImage packages and update metadata.
 
-[5-step quickstart](#5-step-quickstart) · [Try a macOS update](#live-demo) · [Electron in-app updates](https://pzrvm.github.io/electron-release-kit/electron-auto-update/)
+[5-step quickstart](#5-step-quickstart) · [Try a macOS update](#live-demo) · [Electron release guide](https://pzrvm.github.io/electron-release-kit/electron-release/) · [Electron in-app updates](https://pzrvm.github.io/electron-release-kit/electron-auto-update/)
 
 ![electron-release-kit architecture overview](https://raw.githubusercontent.com/PZRvm/electron-release-kit/main/docs/assets/en/architecture-overview.png)
 

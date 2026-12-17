@@ -3,10 +3,10 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Publish Scoped electron-builder Apps | electron-release-kit</title>
+    <title>electron-builder publish: GitHub Releases and Hooks | electron-release-kit</title>
     <meta
       name="description"
-      content="Keep the npm package name and choose a filename prefix for installers. Electron Release Kit reads artifacts.baseName from release-kit.config.json in the app directory."
+      content="Configure electron-builder publish for GitHub, name installers for scoped npm packages and keep your existing afterPack hook when using Electron Release Kit."
     />
     <link
       rel="canonical"
@@ -39,7 +39,7 @@
     />
     <meta
       property="og:title"
-      content="Publish Scoped electron-builder Apps | electron-release-kit"
+      content="electron-builder publish: GitHub Releases and Hooks | electron-release-kit"
     />
     <meta property="og:type" content="article" />
     <meta property="og:site_name" content="Electron Release Kit" />
@@ -50,7 +50,7 @@
     <meta property="og:locale" content="en_US" />
     <meta
       property="og:description"
-      content="Keep the npm package name and choose a filename prefix for installers. Electron Release Kit reads artifacts.baseName from release-kit.config.json in the app directory."
+      content="Configure electron-builder publish for GitHub, name installers for scoped npm packages and keep your existing afterPack hook when using Electron Release Kit."
     />
     <meta
       property="og:image"
@@ -70,8 +70,8 @@
           {
             "@type": "TechArticle",
             "@id": "https://pzrvm.github.io/electron-release-kit/electron-builder-release/#article",
-            "headline": "Publish a scoped electron-builder app",
-            "description": "Keep the npm package name and choose a filename prefix for installers. Electron Release Kit reads artifacts.baseName from release-kit.config.json in the app directory.",
+            "headline": "Configure electron-builder for GitHub Releases",
+            "description": "Configure electron-builder publish for GitHub, name installers for scoped npm packages and keep your existing afterPack hook when using Electron Release Kit.",
             "inLanguage": "en",
             "url": "https://pzrvm.github.io/electron-release-kit/electron-builder-release/",
             "image": "https://pzrvm.github.io/electron-release-kit/site/share-en.png",
@@ -97,7 +97,7 @@
               "https://pzrvm.github.io/electron-release-kit/configuration/",
               "https://pzrvm.github.io/electron-release-kit/quickstart/"
             ],
-            "dateModified": "2026-12-16"
+            "dateModified": "2026-12-17"
           },
           {
             "@type": "FAQPage",
@@ -125,7 +125,7 @@
                 "name": "Can release-kit.config use JavaScript or TypeScript?",
                 "acceptedAnswer": {
                   "@type": "Answer",
-                  "text": "Yes. The kit checks release-kit.config.mjs, release-kit.config.cjs, and release-kit.config.json in order, and supports electron-builder configs using extends, JSON5, TypeScript, and factory functions."
+                  "text": "Use release-kit.config.mjs, release-kit.config.cjs or release-kit.config.json for ERK. TypeScript support applies to the separate electron-builder configuration, which ERK loads through the installed electron-builder package."
                 }
               },
               {
@@ -156,7 +156,7 @@
               {
                 "@type": "ListItem",
                 "position": 3,
-                "name": "Publish a scoped electron-builder app",
+                "name": "Configure electron-builder for GitHub Releases",
                 "item": "https://pzrvm.github.io/electron-release-kit/electron-builder-release/"
               }
             ]
@@ -252,7 +252,7 @@
       <div class="doc">
         <aside class="toc">
           <span class="kicker">Release guides</span
-          ><a href="../electron-release/">How to publish an Electron release on GitHub</a
+          ><a href="../electron-release/">How to publish an Electron app to GitHub Releases</a
           ><a href="../electron-auto-update/"
             >How to add in-app updates to Electron on macOS, Windows and Linux</a
           ><a href="../electron-sparkle/">Connect Sparkle to the Electron main process</a
@@ -260,25 +260,70 @@
           ><a href="../macos-auto-update-without-certificate/"
             >Can Electron update on macOS without an Apple Developer certificate?</a
           ><a href="../electron-builder-release/" aria-current="page"
-            >Publish a scoped electron-builder app</a
+            >Configure electron-builder for GitHub Releases</a
           ><a href="../electron-updater-alternatives/">Sparkle or electron-updater for Electron?</a
           ><a href="../electron-cross-platform-build/"
             >Build Electron for macOS, Windows and Linux by architecture</a
           >
         </aside>
         <article class="article">
-          <h1>Publish a scoped electron-builder app</h1>
+          <h1>Configure electron-builder for GitHub Releases</h1>
           <p class="lead">
-            Keep the npm package name and choose a filename prefix for installers. Electron Release
-            Kit reads artifacts.baseName from release-kit.config.json in the app directory.
+            Configure electron-builder publish for GitHub, name installers for scoped npm packages
+            and keep your existing afterPack hook when using Electron Release Kit.
           </p>
           <p>
-            When package.json uses a scoped name like @acme/desktop, the slash cannot be placed
-            directly into cross-platform installer filenames or GitHub Release asset URLs. Instead
-            of forcing you to rename your npm package, Electron Release Kit lets you keep your
-            package name intact, define a filesystem-safe artifacts.baseName, and reuse your
-            existing electron-builder config and afterPack hooks.
+            Set the first publish provider to the public GitHub repository that will host your
+            release. By default, erk build passes --publish never to electron-builder. The build
+            creates installers and records the update source. ERK uploads the assets together after
+            all builds pass verification.
           </p>
+          <section id="publish-config">
+            <h2>Set the GitHub provider in electron-builder.yml</h2>
+            <p>
+              Replace acme and desktop with your repository owner and name. Keep tokens out of the
+              file. On Windows and Linux, inspect resources/app-update.yml in the packaged app to
+              confirm the destination.
+            </p>
+            <div class="snippet">
+              <div class="toolbar">
+                <span
+                  ><svg
+                    aria-hidden="true"
+                    class="icon"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    stroke-width="1.8"
+                  >
+                    <path d="M12 19h8" />
+                    <path d="m4 17 6-6-6-6" />
+                  </svg>
+                  yaml</span
+                ><button class="copy" aria-label="Copy code">
+                  <svg
+                    aria-hidden="true"
+                    class="icon"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    stroke-width="1.8"
+                  >
+                    <rect width="14" height="14" x="8" y="8" rx="2" ry="2" />
+                    <path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2" />
+                  </svg>
+                </button>
+              </div>
+              <pre tabindex="0"><code>publish:
+  provider: github
+  owner: acme
+  repo: desktop</code></pre>
+            </div>
+          </section>
           <section>
             <h2>Configuration options for scoped and existing builds</h2>
             <div class="table-wrap" tabindex="0">
@@ -316,7 +361,7 @@
                   </tr>
                   <tr>
                     <td>erk build --config &lt;file&gt;</td>
-                    <td>CLI / workflow input</td>
+                    <td>CLI</td>
                     <td>
                       Forwards custom electron-builder config paths (yml, json5, ts, toml, extends)
                       to packaging
@@ -329,8 +374,9 @@
           <section>
             <h2>Map a scoped name to files</h2>
             <p>
-              For a package named @acme/desktop, save the JSON below beside package.json. The slash
-              belongs in the package name but cannot be part of a single filename.
+              For a package named @acme/desktop, save the JSON below in release-kit.config.json
+              beside package.json. The slash belongs in the package name but cannot be part of a
+              single filename.
             </p>
             <div class="snippet">
               <div class="toolbar">
@@ -454,9 +500,9 @@
                 </svg>
               </summary>
               <p>
-                Yes. The kit checks release-kit.config.mjs, release-kit.config.cjs, and
-                release-kit.config.json in order, and supports electron-builder configs using
-                extends, JSON5, TypeScript, and factory functions.
+                Use release-kit.config.mjs, release-kit.config.cjs or release-kit.config.json for
+                ERK. TypeScript support applies to the separate electron-builder configuration,
+                which ERK loads through the installed electron-builder package.
               </p>
             </details>
             <details>

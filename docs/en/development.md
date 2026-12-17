@@ -64,13 +64,13 @@ Tests are grouped by module under `test/suites/`. For example, run `node --test 
 GitHub Pages currently serves `/docs` on `gh-pages`. Check the Pages deployment after merging into `dev`. When changing `scripts/site/` or Markdown used by the site, run `npm run build:site` and `node --test test/suites/repo/site.test.mjs`. Commit the generated files too. For substantive changes, record the relative page path and edit date in `contentDates` in `scripts/site/build.mjs`. Use an empty string for the homepage. Keep dates unchanged for rebuilds.
 
 1. Verify the URL prefix `https://pzrvm.github.io/electron-release-kit/` in [Google Search Console](https://search.google.com/search-console/). You can import it into [Bing Webmaster Tools](https://www.bing.com/webmasters/). Check processing of [sitemap.xml](https://pzrvm.github.io/electron-release-kit/sitemap.xml) in both. Crawlers read `/robots.txt` at the host root, outside the project directory.
-2. After deployment, notify [IndexNow](https://www.indexnow.org/documentation) only about new or updated pages. The commands below preview, check and submit the three homepages and update guides. Both check and submit verify the public key in the project directory and compare live HTML with the local build. Any mismatch stops submission. HTTP 200 means receipt and 202 means key verification is pending.
-3. Use URL Inspection in both tools to check crawl and index status. Track impressions and clicks by page for `electron-release-kit`, `erk electron`, `Electron auto-update` and `Electron in-app updates`. Check citations in Bing AI Performance. Submission does not guarantee indexing or ranking.
+2. After deployment, notify [IndexNow](https://www.indexnow.org/documentation) only about new or updated pages. The commands below preview, check and submit the homepages, release guides and update guides in all three languages. Both check and submit verify the public key in the project directory and compare live HTML with the local build. Any mismatch stops submission. HTTP 200 means receipt and 202 means key verification is pending.
+3. Use URL Inspection in both tools to check crawl and index status. Track impressions and clicks by page for `electron-release-kit`, `Electron release`, `publish Electron app`, `electron-builder publish`, `erk electron`, `Electron auto-update` and `Electron in-app updates`. Check citations in Bing AI Performance. Submission does not guarantee indexing or ranking.
 
 ```bash
-npm run site:indexnow -- ./ zh-CN/ zh-TW/ electron-auto-update/ zh-CN/electron-auto-update/ zh-TW/electron-auto-update/
-npm run site:indexnow -- --check ./ zh-CN/ zh-TW/ electron-auto-update/ zh-CN/electron-auto-update/ zh-TW/electron-auto-update/
-npm run site:indexnow -- --submit ./ zh-CN/ zh-TW/ electron-auto-update/ zh-CN/electron-auto-update/ zh-TW/electron-auto-update/
+npm run site:indexnow -- ./ zh-CN/ zh-TW/ electron-release/ zh-CN/electron-release/ zh-TW/electron-release/ electron-auto-update/ zh-CN/electron-auto-update/ zh-TW/electron-auto-update/
+npm run site:indexnow -- --check ./ zh-CN/ zh-TW/ electron-release/ zh-CN/electron-release/ zh-TW/electron-release/ electron-auto-update/ zh-CN/electron-auto-update/ zh-TW/electron-auto-update/
+npm run site:indexnow -- --submit ./ zh-CN/ zh-TW/ electron-release/ zh-CN/electron-release/ zh-TW/electron-release/ electron-auto-update/ zh-CN/electron-auto-update/ zh-TW/electron-auto-update/
 ```
 
 ### Performance benchmark

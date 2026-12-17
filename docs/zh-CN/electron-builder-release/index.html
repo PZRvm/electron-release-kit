@@ -3,10 +3,10 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>electron-builder 如何发布带作用域的 npm 包？ | electron-release-kit</title>
+    <title>electron-builder 打包发布：GitHub 配置与安装包命名 | electron-release-kit</title>
     <meta
       name="description"
-      content="保留 npm 包名，另给安装包指定文件名前缀。Electron Release Kit 从应用目录的 release-kit.config.json 读取 artifacts.baseName。"
+      content="用 Electron Release Kit 发布应用时，如何配置 electron-builder 的 publish、为带作用域的 npm 包指定安装包名称，并保留已有的 afterPack 钩子？"
     />
     <link
       rel="canonical"
@@ -39,7 +39,7 @@
     />
     <meta
       property="og:title"
-      content="electron-builder 如何发布带作用域的 npm 包？ | electron-release-kit"
+      content="electron-builder 打包发布：GitHub 配置与安装包命名 | electron-release-kit"
     />
     <meta property="og:type" content="article" />
     <meta property="og:site_name" content="Electron Release Kit" />
@@ -50,7 +50,7 @@
     <meta property="og:locale" content="zh_CN" />
     <meta
       property="og:description"
-      content="保留 npm 包名，另给安装包指定文件名前缀。Electron Release Kit 从应用目录的 release-kit.config.json 读取 artifacts.baseName。"
+      content="用 Electron Release Kit 发布应用时，如何配置 electron-builder 的 publish、为带作用域的 npm 包指定安装包名称，并保留已有的 afterPack 钩子？"
     />
     <meta
       property="og:image"
@@ -70,8 +70,8 @@
           {
             "@type": "TechArticle",
             "@id": "https://pzrvm.github.io/electron-release-kit/zh-CN/electron-builder-release/#article",
-            "headline": "electron-builder 如何发布带作用域的 npm 包？",
-            "description": "保留 npm 包名，另给安装包指定文件名前缀。Electron Release Kit 从应用目录的 release-kit.config.json 读取 artifacts.baseName。",
+            "headline": "如何配置 electron-builder 打包并发布到 GitHub？",
+            "description": "用 Electron Release Kit 发布应用时，如何配置 electron-builder 的 publish、为带作用域的 npm 包指定安装包名称，并保留已有的 afterPack 钩子？",
             "inLanguage": "zh-CN",
             "url": "https://pzrvm.github.io/electron-release-kit/zh-CN/electron-builder-release/",
             "image": "https://pzrvm.github.io/electron-release-kit/site/share-zh-CN.png",
@@ -97,7 +97,7 @@
               "https://pzrvm.github.io/electron-release-kit/zh-CN/configuration/",
               "https://pzrvm.github.io/electron-release-kit/zh-CN/quickstart/"
             ],
-            "dateModified": "2026-12-16"
+            "dateModified": "2026-12-17"
           },
           {
             "@type": "FAQPage",
@@ -125,7 +125,7 @@
                 "name": "release-kit.config 支持 JS 模块吗？",
                 "acceptedAnswer": {
                   "@type": "Answer",
-                  "text": "支持。工具包按顺序查找 release-kit.config.mjs、release-kit.config.cjs 与 release-kit.config.json，并复用 electron-builder 加载器支持 extends、JSON5 与 TypeScript 配置。"
+                  "text": "ERK 按顺序查找 release-kit.config.mjs、release-kit.config.cjs 和 release-kit.config.json。TypeScript 支持适用于独立的 electron-builder 配置，ERK 通过项目安装的 electron-builder 加载它。"
                 }
               },
               {
@@ -156,7 +156,7 @@
               {
                 "@type": "ListItem",
                 "position": 3,
-                "name": "electron-builder 如何发布带作用域的 npm 包？",
+                "name": "如何配置 electron-builder 打包并发布到 GitHub？",
                 "item": "https://pzrvm.github.io/electron-release-kit/zh-CN/electron-builder-release/"
               }
             ]
@@ -255,7 +255,7 @@
       <div class="doc">
         <aside class="toc">
           <span class="kicker">发版指南</span
-          ><a href="../electron-release/">如何把 Electron 安装包发布到 GitHub Release</a
+          ><a href="../electron-release/">Electron 打包发布：如何将应用上传到 GitHub Releases？</a
           ><a href="../electron-auto-update/"
             >如何在 macOS、Windows 和 Linux 上实现 Electron 应用内更新？</a
           ><a href="../electron-sparkle/">在 Electron 主进程接入 Sparkle 原生更新</a
@@ -263,7 +263,7 @@
           ><a href="../macos-auto-update-without-certificate/"
             >Electron 在 macOS 上自动更新需要 Apple 开发者证书吗？</a
           ><a href="../electron-builder-release/" aria-current="page"
-            >electron-builder 如何发布带作用域的 npm 包？</a
+            >如何配置 electron-builder 打包并发布到 GitHub？</a
           ><a href="../electron-updater-alternatives/"
             >Electron 自动更新选 Sparkle 还是 electron-updater？</a
           ><a href="../electron-cross-platform-build/"
@@ -271,17 +271,61 @@
           >
         </aside>
         <article class="article">
-          <h1>electron-builder 如何发布带作用域的 npm 包？</h1>
+          <h1>如何配置 electron-builder 打包并发布到 GitHub？</h1>
           <p class="lead">
-            保留 npm 包名，另给安装包指定文件名前缀。Electron Release Kit 从应用目录的
-            release-kit.config.json 读取 artifacts.baseName。
+            用 Electron Release Kit 发布应用时，如何配置 electron-builder 的 publish、为带作用域的
+            npm 包指定安装包名称，并保留已有的 afterPack 钩子？
           </p>
           <p>
-            当 package.json 使用 @acme/desktop
-            这类带作用域（scoped）的包名时，其中的斜杠不能直接作为跨平台安装包文件名或 GitHub
-            Release 附件 URL。Electron Release Kit 不要求修改原有包名，只需通过 artifacts.baseName
-            指定合规的文件名前缀，同时完整保留你现有的 electron-builder 配置与 afterPack 钩子。
+            将 publish 的第一个 provider 指向接收版本的公开 GitHub 仓库。erk build 默认给
+            electron-builder 传入 --publish
+            never。打包阶段生成安装包并写入更新源地址，等各平台产物都通过校验，ERK 再统一上传。
           </p>
+          <section id="publish-config">
+            <h2>在 electron-builder.yml 中配置 GitHub 发布仓库</h2>
+            <p>
+              把 acme 和 desktop 换成仓库所有者和仓库名。不要在文件中填写令牌。Windows 和 Linux
+              打包后，可查看成品中的 resources/app-update.yml，确认更新源指向正确的仓库。
+            </p>
+            <div class="snippet">
+              <div class="toolbar">
+                <span
+                  ><svg
+                    aria-hidden="true"
+                    class="icon"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    stroke-width="1.8"
+                  >
+                    <path d="M12 19h8" />
+                    <path d="m4 17 6-6-6-6" />
+                  </svg>
+                  yaml</span
+                ><button class="copy" aria-label="复制代码">
+                  <svg
+                    aria-hidden="true"
+                    class="icon"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    stroke-width="1.8"
+                  >
+                    <rect width="14" height="14" x="8" y="8" rx="2" ry="2" />
+                    <path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2" />
+                  </svg>
+                </button>
+              </div>
+              <pre tabindex="0"><code>publish:
+  provider: github
+  owner: acme
+  repo: desktop</code></pre>
+            </div>
+          </section>
           <section>
             <h2>带作用域项目与现有构建配置说明</h2>
             <div class="table-wrap" tabindex="0">
@@ -313,7 +357,7 @@
                   </tr>
                   <tr>
                     <td>erk build --config &lt;file&gt;</td>
-                    <td>CLI / 工作流输入</td>
+                    <td>CLI</td>
                     <td>
                       支持复用自定义 electron-builder 配置文件（yml、json5、ts、toml、extends）
                     </td>
@@ -440,9 +484,9 @@
                 </svg>
               </summary>
               <p>
-                支持。工具包按顺序查找 release-kit.config.mjs、release-kit.config.cjs 与
-                release-kit.config.json，并复用 electron-builder 加载器支持 extends、JSON5 与
-                TypeScript 配置。
+                ERK 按顺序查找 release-kit.config.mjs、release-kit.config.cjs 和
+                release-kit.config.json。TypeScript 支持适用于独立的 electron-builder 配置，ERK
+                通过项目安装的 electron-builder 加载它。
               </p>
             </details>
             <details>

@@ -3,10 +3,10 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>用 GitHub Actions 自動發布 Electron 應用程式 | electron-release-kit</title>
+    <title>Electron CI/CD：用 GitHub Actions 自動發布 | electron-release-kit</title>
     <meta
       name="description"
-      content="在應用程式儲存庫中保留一份簡短的入口工作流程。符合條件的 PR 合併後，它呼叫 Electron Release Kit 的可重複使用工作流程，完成打包與發布。"
+      content="用 GitHub Actions 實作 Electron 自動發布。執行 npx erk init 產生工作流程，先用 dry-run 演練打包與驗證，再發布到 GitHub Releases。"
     />
     <link
       rel="canonical"
@@ -39,7 +39,7 @@
     />
     <meta
       property="og:title"
-      content="用 GitHub Actions 自動發布 Electron 應用程式 | electron-release-kit"
+      content="Electron CI/CD：用 GitHub Actions 自動發布 | electron-release-kit"
     />
     <meta property="og:type" content="article" />
     <meta property="og:site_name" content="Electron Release Kit" />
@@ -50,7 +50,7 @@
     <meta property="og:locale" content="zh_TW" />
     <meta
       property="og:description"
-      content="在應用程式儲存庫中保留一份簡短的入口工作流程。符合條件的 PR 合併後，它呼叫 Electron Release Kit 的可重複使用工作流程，完成打包與發布。"
+      content="用 GitHub Actions 實作 Electron 自動發布。執行 npx erk init 產生工作流程，先用 dry-run 演練打包與驗證，再發布到 GitHub Releases。"
     />
     <meta
       property="og:image"
@@ -71,7 +71,7 @@
             "@type": "TechArticle",
             "@id": "https://pzrvm.github.io/electron-release-kit/zh-TW/electron-github-actions/#article",
             "headline": "用 GitHub Actions 自動發布 Electron 應用程式",
-            "description": "在應用程式儲存庫中保留一份簡短的入口工作流程。符合條件的 PR 合併後，它呼叫 Electron Release Kit 的可重複使用工作流程，完成打包與發布。",
+            "description": "用 GitHub Actions 實作 Electron 自動發布。執行 npx erk init 產生工作流程，先用 dry-run 演練打包與驗證，再發布到 GitHub Releases。",
             "inLanguage": "zh-TW",
             "url": "https://pzrvm.github.io/electron-release-kit/zh-TW/electron-github-actions/",
             "image": "https://pzrvm.github.io/electron-release-kit/site/share-zh-TW.png",
@@ -97,7 +97,7 @@
               "https://pzrvm.github.io/electron-release-kit/zh-TW/configuration/",
               "https://pzrvm.github.io/electron-release-kit/zh-TW/quickstart/"
             ],
-            "dateModified": "2026-12-16"
+            "dateModified": "2026-12-17"
           },
           {
             "@type": "FAQPage",
@@ -255,7 +255,8 @@
       <div class="doc">
         <aside class="toc">
           <span class="kicker">發布指南</span
-          ><a href="../electron-release/">如何把 Electron 安裝套件發布到 GitHub Release</a
+          ><a href="../electron-release/"
+            >Electron 打包發布：如何將應用程式上傳到 GitHub Releases？</a
           ><a href="../electron-auto-update/"
             >如何在 macOS、Windows 和 Linux 上實作 Electron 應用程式內更新？</a
           ><a href="../electron-sparkle/">在 Electron 主程序接入 Sparkle 原生更新</a
@@ -263,7 +264,7 @@
             >用 GitHub Actions 自動發布 Electron 應用程式</a
           ><a href="../macos-auto-update-without-certificate/"
             >Electron 在 macOS 上自動更新需要 Apple 開發者憑證嗎？</a
-          ><a href="../electron-builder-release/">electron-builder 如何發布帶作用域的 npm 套件？</a
+          ><a href="../electron-builder-release/">如何設定 electron-builder 打包並發布到 GitHub？</a
           ><a href="../electron-updater-alternatives/"
             >Electron 自動更新選 Sparkle 還是 electron-updater？</a
           ><a href="../electron-cross-platform-build/"
@@ -273,15 +274,12 @@
         <article class="article">
           <h1>用 GitHub Actions 自動發布 Electron 應用程式</h1>
           <p class="lead">
-            在應用程式儲存庫中保留一份簡短的入口工作流程。符合條件的 PR 合併後，它呼叫 Electron
-            Release Kit 的可重複使用工作流程，完成打包與發布。
+            用 GitHub Actions 實作 Electron 自動發布。執行 npx erk init 產生工作流程，先用 dry-run
+            演練打包與驗證，再發布到 GitHub Releases。
           </p>
           <p>
-            手寫多平台 GitHub Actions YAML
-            往往導致各系統重複腳本、簽章機密暴露給建置腳本，或在單個執行器失敗時發布殘缺產物。使用
-            erk init
-            產生簡短入口工作流程後，所有打包都在唯讀任務中平行執行，只有最後的隔離發布任務才持有
-            contents: write 權限。
+            預設工作流程在同一儲存庫的 PR 合併至發布分支後觸發。入口工作需要 contents:
+            write。可重複使用的工作流程為各平台的打包工作分配唯讀權限，只有最後的發布工作可以寫入儲存庫。
           </p>
           <section>
             <h2>核心工作流程輸入、機密與版本引用</h2>
@@ -308,7 +306,10 @@
                   <tr>
                     <td>SPARKLE_PRIVATE_KEY</td>
                     <td>GitHub Secrets</td>
-                    <td>僅注入 macOS 收尾階段用於簽章 appcast 的私鑰，其他任務不可見</td>
+                    <td>
+                      用於簽署 macOS 更新 ZIP。啟用 sparkle.signedFeed 後也會簽署 appcast
+                      和版本說明。
+                    </td>
                   </tr>
                   <tr>
                     <td>working-directory</td>
@@ -331,7 +332,7 @@
                     </td>
                   </tr>
                   <tr>
-                    <td>uses: ...@v1.7.1 與 @v1</td>
+                    <td>uses: ...@v1.8.0 與 @v1</td>
                     <td>呼叫任務</td>
                     <td>
                       erk init 預設固定與相依套件一致的版本標籤；加 --workflow-ref v1
@@ -345,8 +346,8 @@
           <section>
             <h2>預覽多專案儲存庫的工作流程</h2>
             <p>
-              先安裝工具包。範例指定應用程式目錄 apps/desktop，只接受從 dev 合併到 main 的
-              PR。應用程式在根目錄時省略 --working-directory。去掉 --print 可產生
+              在儲存庫根目錄預覽工作流程。範例應用程式位於 apps/desktop，只有從 dev 合併至 main
+              才觸發發布。應用程式在根目錄時省略 --working-directory。移除 --print 後執行即可產生
               .github/workflows/release.yml。
             </p>
             <div class="snippet">
@@ -493,7 +494,7 @@
             <a href="guide.md">Markdown ↗</a>
           </p>
           <a class="more" href="../electron-release/"
-            >如何把 Electron 安裝套件發布到 GitHub Release
+            >Electron 打包發布：如何將應用程式上傳到 GitHub Releases？
             <svg
               aria-hidden="true"
               class="icon"

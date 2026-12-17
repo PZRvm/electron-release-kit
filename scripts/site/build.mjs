@@ -23,6 +23,9 @@ const npm = 'https://www.npmjs.com/package/' + name
 // Dates describe content changes, not a rebuild or an unrelated package commit.
 // The new site went live on Dec 16. Keep the same dates across translations.
 const contentDates = {
+  'electron-release/': '2026-12-17',
+  'electron-github-actions/': '2026-12-17',
+  'electron-builder-release/': '2026-12-17',
   '': '2026-12-17',
   'electron-auto-update/': '2026-12-17',
   'configuration/': '2026-12-17',
@@ -46,9 +49,9 @@ const locales = [
     docs: 'en/',
     ogLocale: 'en_US',
     name: 'English',
-    homeTitle: `${name} (ERK) | Electron auto-updates and releases`,
+    homeTitle: `${name} (ERK) | Electron release automation & auto-updates`,
     homeDesc:
-      'Electron Release Kit (ERK) builds installers and publishes in-app updates with GitHub Actions. Use Sparkle on macOS and electron-updater on Windows and Linux.',
+      'Electron Release Kit (ERK) automates packaging and in-app updates with electron-builder and GitHub Actions. Use Sparkle on macOS and electron-updater on Windows and Linux.',
     quickSeoTitle: 'Quickstart: 5 steps to release Electron apps'
   },
   {
@@ -57,7 +60,7 @@ const locales = [
     docs: '',
     ogLocale: 'zh_CN',
     name: '简体中文',
-    homeTitle: `${name}（ERK）| Electron 自动更新与跨平台发布`,
+    homeTitle: `${name}（ERK）| Electron 自动更新与跨平台打包发布`,
     homeDesc:
       'Electron Release Kit（ERK）用 GitHub Actions 打包并发布 Electron 应用内更新。macOS 用 Sparkle 验证更新包，Windows 和 Linux 用 electron-updater 获取新版本。',
     quickSeoTitle: '五步快速接入 Electron 发版工作流'
@@ -68,7 +71,7 @@ const locales = [
     docs: 'zh-TW/',
     ogLocale: 'zh_TW',
     name: '繁體中文',
-    homeTitle: `${name}（ERK）| Electron 自動更新與跨平台發布`,
+    homeTitle: `${name}（ERK）| Electron 自動更新與跨平台打包發布`,
     homeDesc:
       'Electron Release Kit（ERK）透過 GitHub Actions 打包並發布 Electron 應用程式內更新。macOS 用 Sparkle 驗證更新套件，Windows 和 Linux 用 electron-updater 取得新版本。',
     quickSeoTitle: '五步快速接入 Electron 發布工作流程'
@@ -458,6 +461,15 @@ for (const locale of locales) {
       ])
     }
     if (slug === 'electron-release') {
+      for (const guide of [
+        'electron-builder-release',
+        'electron-cross-platform-build',
+        'electron-auto-update'
+      ]) {
+        const label = topics.find((entry) => entry.slug === guide)[lang].title
+        refSpecs.push([label, '../' + guide + '/', ''])
+        mdRefSpecs.push([label, base + guide + '/'])
+      }
       const ymlUrl = demo + '/blob/v1.0.1/.github/workflows/release.yml'
       refSpecs.push(['v1.0.1 release.yml', ymlUrl, ' ↗'])
       mdRefSpecs.push(['v1.0.1 · release.yml', ymlUrl])
@@ -508,7 +520,7 @@ for (const locale of locales) {
 
     const example = topic.example
     const exampleHtml = example
-      ? `<section id="main-process"><h2>${esc(example[lang].heading)}</h2><p>${esc(example[lang].intro)}</p>${snippet(example.code, 'js')}</section>`
+      ? `<section id="${esc(example.id)}"><h2>${esc(example[lang].heading)}</h2><p>${esc(example[lang].intro)}</p>${snippet(example.code, example.syntax)}</section>`
       : ''
     const body = `<p>${esc(overview)}</p>${exampleHtml}<section><h2>${esc(table.heading)}</h2><div class="table-wrap" tabindex="0"><table><thead>${row(table.headers, 'th')}</thead><tbody>${table.rows.map((r) => row(r, 'td')).join('')}</tbody></table></div></section>
     <section><h2>${esc(step)}</h2><p>${esc(instructions)}</p>${snippet(code, syntax)}</section>
@@ -541,7 +553,11 @@ for (const locale of locales) {
         summary,
         overview,
         ...(example
-          ? ['## ' + example[lang].heading, example[lang].intro, '```js\n' + example.code + '\n```']
+          ? [
+              '## ' + example[lang].heading,
+              example[lang].intro,
+              '```' + example.syntax + '\n' + example.code + '\n```'
+            ]
           : []),
         ...renderTableMarkdown(table),
         '## ' + step,

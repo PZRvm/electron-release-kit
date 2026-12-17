@@ -1,8 +1,19 @@
-# electron-builder 如何發布帶作用域的 npm 套件？
+# 如何設定 electron-builder 打包並發布到 GitHub？
 
-保留 npm 套件名，另給安裝套件指定檔名前綴。Electron Release Kit 從應用程式目錄的 release-kit.config.json 讀取 artifacts.baseName。
+用 Electron Release Kit 發布應用程式時，如何設定 electron-builder 的 publish、為帶作用域的 npm 套件指定安裝檔名稱，並保留既有的 afterPack 掛鉤？
 
-當 package.json 使用 @acme/desktop 這類帶作用域（scoped）的套件名時，其中的斜線不能直接作為跨平台安裝套件檔名或 GitHub Release 附件網址。Electron Release Kit 不要求修改原有套件名，只需透過 artifacts.baseName 指定合規的檔名前綴，同時完整保留你現有的 electron-builder 設定與 afterPack 鉤子。
+將 publish 的第一個 provider 指向接收版本的公開 GitHub 儲存庫。erk build 預設會將 --publish never 傳給 electron-builder。打包階段產生安裝檔並寫入更新來源網址，等各平台產物都通過驗證，ERK 再統一上傳。
+
+## 在 electron-builder.yml 中設定 GitHub 發布儲存庫
+
+將 acme 和 desktop 換成儲存庫擁有者與儲存庫名稱。請勿在檔案中填入權杖。Windows 與 Linux 打包後，可查看成品中的 resources/app-update.yml，確認更新來源指向正確的儲存庫。
+
+```yaml
+publish:
+  provider: github
+  owner: acme
+  repo: desktop
+```
 
 ## 帶作用域專案與現有建置設定說明
 
@@ -11,7 +22,7 @@
 | artifacts.baseName        | release-kit.config.json              | 指定 DMG、ZIP、NSIS EXE 與 AppImage 的檔名前綴（僅限字母、數字、-、\_、.） |
 | publish / repository      | electron-builder 設定或 package.json | 首個 publish 目標必須與實際接收發布的公開 GitHub 儲存庫一致                |
 | hooks.afterPack           | release-kit.config.json              | 直接呼叫 electron-builder 時，透過此項串接你原有的 afterPack 指令碼        |
-| erk build --config <file> | CLI / 工作流程輸入                   | 支援複用自訂 electron-builder 設定檔（yml、json5、ts、toml、extends）      |
+| erk build --config <file> | CLI                                  | 支援複用自訂 electron-builder 設定檔（yml、json5、ts、toml、extends）      |
 
 ## 給帶作用域的包名指定檔名
 
@@ -38,7 +49,7 @@
 
 ## release-kit.config 支援 JS 模組嗎？
 
-支援。工具包按順序尋找 release-kit.config.mjs、release-kit.config.cjs 與 release-kit.config.json，並複用 electron-builder 載入器支援 extends、JSON5 與 TypeScript 設定。
+ERK 依序尋找 release-kit.config.mjs、release-kit.config.cjs 與 release-kit.config.json。TypeScript 支援適用於獨立的 electron-builder 設定，ERK 透過專案安裝的 electron-builder 載入它。
 
 ## 可以單獨設定 GitHub Release 頁面上的展示名稱嗎？
 

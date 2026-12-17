@@ -51,6 +51,6 @@
 
 ## 相關指南
 
-[electron-builder 如何發布帶作用域的 npm 套件？](https://pzrvm.github.io/electron-release-kit/zh-TW/electron-builder-release/)
+[如何設定 electron-builder 打包並發布到 GitHub？](https://pzrvm.github.io/electron-release-kit/zh-TW/electron-builder-release/)
 
 [HTML](https://pzrvm.github.io/electron-release-kit/zh-TW/electron-cross-platform-build/)

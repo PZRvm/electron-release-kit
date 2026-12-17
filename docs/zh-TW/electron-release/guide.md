@@ -1,8 +1,18 @@
-# 如何把 Electron 安裝套件發布到 GitHub Release
+# Electron 打包發布：如何將應用程式上傳到 GitHub Releases？
 
-Electron Release Kit 把同一版本的各平台產物彙總到一個 GitHub Release 草稿中。工作流程按發布計劃核對每個遠端檔案，全部通過後再公開。
+用 electron-builder 打包 Electron 應用程式，透過 GitHub Actions 將 macOS、Windows 與 Linux 的安裝檔、自動更新清單與版本說明一起發布到 GitHub Releases。
 
-跨平台 Electron 應用程式通常需要在不同的 CI 執行器上分別打包，一旦某個平台的中繼或上傳中斷，很容易留下殘缺版本或清單不一致的 Release。Electron Release Kit 將唯讀建置工作與具備寫入權限的發布工作隔離，先上傳到 GitHub Release 草稿並逐一核對大小與 SHA-256 摘要，全部通過後才公開發布，且絕不覆蓋已公開的舊版本。
+首次發布時，在公開 GitHub 儲存庫的應用程式目錄安裝 electron-release-kit（ERK），在儲存庫根目錄執行 npx erk init。選好發布平台，包含 macOS 時設定 Sparkle 金鑰。準備應用程式版本號與版本說明，再將同一儲存庫的 PR 合併至發布分支。ERK 先將檔案上傳到草稿，逐一驗證後再公開。
+
+## 用 GitHub CLI 檢查一次實際發布
+
+範例應用程式 v1.0.1 只發布了 macOS 版。arm64 和 x64 各有一個首次安裝用的 DMG、一個更新用的 ZIP 和一份 Sparkle 更新清單，另有共用的版本說明與 SHA256SUMS.txt。執行這個唯讀指令，應看到 tag 為 v1.0.1、draft 為 false、files 為 8。
+
+```bash
+gh release view v1.0.1 --repo PZRvm/electron-release-kit-demo \
+  --json tagName,isDraft,assets \
+  --jq '{tag: .tagName, draft: .isDraft, files: (.assets | length)}'
+```
 
 ## 五階段發布流水線
 
@@ -10,8 +20,8 @@ Electron Release Kit 把同一版本的各平台產物彙總到一個 GitHub Rel
 | ----------------- | ----------------- | ---------------------------------------------------------------------------------- |
 | 1. 版本門禁       | erk version       | 在 npm ci 之前僅用 Node 內建模組執行，核對版本號、鎖定檔、發布說明與純文件跳過規則 |
 | 2. 多目標平行打包 | erk build         | 按 targets 平行建置，自動設定 CSC_FOR_PULL_REQUEST=true 並保持儲存庫原始換行符號   |
-| 3. macOS 收尾驗證 | erk mac-artifacts | 執行嚴格 codesign 驗證、原生橋載入冒煙、EdDSA appcast 簽章與 hdiutil verify        |
-| 4. 跨平台彙總驗證 | erk collect       | 核對 appcast 簽章、latest\*.yml 的 SHA-512、發布說明完整性，並合併 Windows 清單    |
+| 3. macOS 收尾驗證 | erk mac-artifacts | 驗證程式碼簽章和 DMG，測試原生橋載入，使用 EdDSA 簽署更新 ZIP                      |
+| 4. 跨平台彙總驗證 | erk collect       | 核對 appcast 中的 ZIP 簽章、latest\*.yml 中的檔案摘要與版本說明，合併 Windows 清單 |
 | 5. 原子公開發布   | erk publish       | 上傳全部產物與 SHA256SUMS.txt 到草稿 Release，遠端核對大小與 SHA-256 後公開        |
 
 ## 先預覽版本變更
@@ -39,21 +49,24 @@ npx erk prepare-release --print
 
 ## 上傳到一半 CI 失敗會覆蓋線上版本嗎？
 
-不會。已發布的 Release 永遠不會被覆蓋。中斷的附件會留在草稿 Release 中，重試工作流程時會自動定位該草稿並僅補傳缺失附件，驗證通過後再公開。
+已公開的版本不會被覆寫。重試時，ERK 保留草稿中驗證一致的附件，補傳缺少或不符的檔案，刪除發布計畫以外的附件。重試前請檢查草稿中是否有手動上傳的檔案。
 
 ## 僅修改文件的 PR 合併後會觸發重新打包嗎？
 
-當目前版本號已經發布時不會觸發。版本門禁在 npm ci 之前檢查 git diff，若僅異動 Markdown、docs/**、.github/** 或 LICENSE，會自動跳過建置並直接通過。
+依預設 releaseInputs 規則，如果該標籤已有公開版本，且打包所需的檔案沒有變更，工作流程會略過打包。只有標籤或草稿時，仍可能從標籤對應的提交重新建置並補發。
 
 ## Electron Release Kit 發布的是 Electron 本身嗎？
 
-它發布的是你的應用程式。以範例應用程式 v1.0.1 為例，這次只發布 macOS 版，共有 8 個檔案。兩種架構各有一個首次安裝用的 DMG、一個更新用的 ZIP 和一個 Sparkle 更新來源，另有共用的版本說明 release-notes-v1.0.1.md 和驗證清單 SHA256SUMS.txt。
+ERK 發布你自己的應用程式。例如應用程式的版本是 1.0.1，執行環境可以是 Electron 45。package.json 的 version 決定發布標籤 v1.0.1，專案安裝的 Electron 相依套件決定打包使用的執行環境版本。
 
 - [專案文件](https://pzrvm.github.io/electron-release-kit/zh-TW/how-it-works/)
 - [快速接入](https://pzrvm.github.io/electron-release-kit/zh-TW/quickstart/)
 - [範例應用程式版本 v1.0.0](https://github.com/PZRvm/electron-release-kit-demo/releases/tag/v1.0.0)
 - [範例應用程式版本 v1.0.1](https://github.com/PZRvm/electron-release-kit-demo/releases/tag/v1.0.1)
 - [發布紀錄](https://github.com/PZRvm/electron-release-kit-demo/actions/runs/48626829485)
+- [如何設定 electron-builder 打包並發布到 GitHub？](https://pzrvm.github.io/electron-release-kit/zh-TW/electron-builder-release/)
+- [按架構打包 Electron 的 macOS、Windows 和 Linux 版本](https://pzrvm.github.io/electron-release-kit/zh-TW/electron-cross-platform-build/)
+- [如何在 macOS、Windows 和 Linux 上實作 Electron 應用程式內更新？](https://pzrvm.github.io/electron-release-kit/zh-TW/electron-auto-update/)
 - [v1.0.1 · release.yml](https://github.com/PZRvm/electron-release-kit-demo/blob/v1.0.1/.github/workflows/release.yml)
 
 ## 相關指南

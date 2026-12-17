@@ -51,6 +51,6 @@ Run npx erk build --mac --arm64, npx erk build --win --x64, or npx erk build --l
 
 ## Related guide
 
-[Publish a scoped electron-builder app](https://pzrvm.github.io/electron-release-kit/electron-builder-release/)
+[Configure electron-builder for GitHub Releases](https://pzrvm.github.io/electron-release-kit/electron-builder-release/)
 
 [HTML](https://pzrvm.github.io/electron-release-kit/electron-cross-platform-build/)

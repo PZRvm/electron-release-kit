@@ -15,7 +15,7 @@
 - **Windows** — 发布 NSIS 安装包，通过 `electron-updater` 自动更新。
 - **Linux** — 发布 AppImage 安装包和更新元数据。
 
-[5 步快速接入](#5-步快速接入) · [体验 macOS 自动更新](#30-秒演示) · [Electron 应用内更新指南](https://pzrvm.github.io/electron-release-kit/zh-CN/electron-auto-update/)
+[5 步快速接入](#5-步快速接入) · [体验 macOS 自动更新](#30-秒演示) · [Electron 打包发布指南](https://pzrvm.github.io/electron-release-kit/zh-CN/electron-release/) · [Electron 应用内更新指南](https://pzrvm.github.io/electron-release-kit/zh-CN/electron-auto-update/)
 
 ![electron-release-kit 全链路架构](https://raw.githubusercontent.com/PZRvm/electron-release-kit/main/docs/assets/architecture-overview.png)
 

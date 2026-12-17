@@ -64,13 +64,13 @@ electron-release-kit/
 GitHub Pages 当前从 `gh-pages` 分支的 `/docs` 发布，合入 `dev` 后仍需核对 Pages 部署记录。修改 `scripts/site/` 或官网引用的三语 Markdown 后，运行 `npm run build:site` 和 `node --test test/suites/repo/site.test.mjs`，将生成文件一起提交。正文实质更新时，在 `scripts/site/build.mjs` 的 `contentDates` 里记录相对路径和修改日期，首页路径为空字符串。只重新构建时保留原日期。
 
 1. 在 [Google Search Console](https://search.google.com/search-console/) 验证网址前缀 `https://pzrvm.github.io/electron-release-kit/`。可在 [Bing 网站管理员工具](https://www.bing.com/webmasters/) 从 Google 导入。两边都要核对 [sitemap.xml](https://pzrvm.github.io/electron-release-kit/sitemap.xml) 的处理结果。爬虫读取主机根目录的 `/robots.txt`，项目子目录的文件无法替代它。
-2. 上线后只为新增或更新的页面发送 [IndexNow](https://www.indexnow.org/documentation) 通知。以下以三语首页和自动更新指南为例，依次预览、只读核对、提交。后两条命令都会检查项目路径下的公开密钥和线上 HTML，任何一页与本地不符即停止。HTTP 200 表示收到通知，202 表示密钥待验证。
-3. 分别用两家的网址检查工具确认抓取与索引状态。按页面跟踪 `electron-release-kit`、`erk electron`、`Electron 应用内更新`、`Electron 自动更新` 和 `Electron in-app updates` 的展示与点击，在 Bing AI Performance 查看引用。通知成功不保证收录或排名。
+2. 上线后只为新增或更新的页面发送 [IndexNow](https://www.indexnow.org/documentation) 通知。以下以三语首页、发版指南和自动更新指南为例，依次预览、只读核对、提交。后两条命令都会检查项目路径下的公开密钥和线上 HTML，任何一页与本地不符即停止。HTTP 200 表示收到通知，202 表示密钥待验证。
+3. 分别用两家的网址检查工具确认抓取与索引状态。按页面跟踪 `electron-release-kit`、`Electron release`、`Electron 打包发布`、`Electron 自动发版`、`erk electron`、`Electron 应用内更新`、`Electron 自动更新` 和 `Electron in-app updates` 的展示与点击，在 Bing AI Performance 查看引用。通知成功不保证收录或排名。
 
 ```bash
-npm run site:indexnow -- ./ zh-CN/ zh-TW/ electron-auto-update/ zh-CN/electron-auto-update/ zh-TW/electron-auto-update/
-npm run site:indexnow -- --check ./ zh-CN/ zh-TW/ electron-auto-update/ zh-CN/electron-auto-update/ zh-TW/electron-auto-update/
-npm run site:indexnow -- --submit ./ zh-CN/ zh-TW/ electron-auto-update/ zh-CN/electron-auto-update/ zh-TW/electron-auto-update/
+npm run site:indexnow -- ./ zh-CN/ zh-TW/ electron-release/ zh-CN/electron-release/ zh-TW/electron-release/ electron-auto-update/ zh-CN/electron-auto-update/ zh-TW/electron-auto-update/
+npm run site:indexnow -- --check ./ zh-CN/ zh-TW/ electron-release/ zh-CN/electron-release/ zh-TW/electron-release/ electron-auto-update/ zh-CN/electron-auto-update/ zh-TW/electron-auto-update/
+npm run site:indexnow -- --submit ./ zh-CN/ zh-TW/ electron-release/ zh-CN/electron-release/ zh-TW/electron-release/ electron-auto-update/ zh-CN/electron-auto-update/ zh-TW/electron-auto-update/
 ```
 
 ### 性能基准

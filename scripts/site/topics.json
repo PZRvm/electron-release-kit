@@ -6,10 +6,10 @@
     "syntax": "bash",
     "code": "npx erk prepare-release --print",
     "en": {
-      "title": "How to publish an Electron release on GitHub",
-      "seoTitle": "Publish Electron Releases on GitHub",
-      "summary": "Electron Release Kit collects the packages for a version into one draft GitHub Release. It checks each uploaded file against the release plan before making the release public.",
-      "overview": "Cross-platform Electron builds often run on separate CI runners, so a partial failure can leave a half-uploaded release or mismatched update manifests. Electron Release Kit separates read-only build jobs from a dedicated atomic publish job. The pipeline verifies every installer, update feed, and SHA-256 digest in a draft Release before publishing, and never overwrites an existing public release.",
+      "title": "How to publish an Electron app to GitHub Releases",
+      "seoTitle": "Electron Release Guide: Publish Your App on GitHub",
+      "summary": "Build your Electron app with electron-builder and publish installers and update feeds to GitHub Releases with one GitHub Actions workflow.",
+      "overview": "For your first Electron release, install electron-release-kit (ERK) in a public GitHub repository and run npx erk init at the repository root. Choose your targets and set up the Sparkle keys if you ship macOS builds. Prepare the app version and release notes, then merge a pull request from the same repository into your release branch. ERK checks every uploaded file in a draft before publishing.",
       "table": {
         "heading": "Five-stage release pipeline",
         "headers": ["Stage", "Command", "What it verifies"],
@@ -27,12 +27,12 @@
           [
             "3. macOS Finalization",
             "erk mac-artifacts",
-            "Runs strict codesign verify, native bridge load smoke, EdDSA appcast signing, and hdiutil verify"
+            "Checks code signing and the DMG, tests the native bridge and signs the update ZIP with EdDSA"
           ],
           [
             "4. Collect & Cross-Check",
             "erk collect",
-            "Validates appcast signatures, latest*.yml SHA-512 hashes, release notes, and merges Windows manifests"
+            "Checks the ZIP signature in the appcast, latest*.yml hashes and release notes, then merges Windows manifests"
           ],
           [
             "5. Atomic Publish",
@@ -63,22 +63,22 @@
         },
         {
           "q": "What happens if CI fails mid-upload?",
-          "a": "Existing public releases remain untouched. Uploaded assets stay in a draft Release on GitHub, and retrying the workflow locates that draft by tag name, uploads only missing files, verifies SHA-256 checksums, and completes publication."
+          "a": "Published releases stay intact. When ERK resumes the draft, it keeps matching files, uploads missing or mismatched files and removes assets outside the release plan. Check the draft for manual uploads before retrying."
         },
         {
           "q": "Do documentation-only PRs trigger a full build?",
-          "a": "No, if the package.json version is already published. The version gate inspects git diff before npm ci and skips packaging automatically when only Markdown, docs/**, .github/**, or LICENSE files changed."
+          "a": "With the default releaseInputs, ERK skips rebuilding when the tag already has a public release and none of the packaging inputs changed. A tag with an unfinished draft can still trigger a recovery build."
         },
         {
           "q": "Does Electron Release Kit publish Electron itself?",
-          "a": "No. It publishes your app. For example, the v1.0.1 demo workflow shipped eight files for macOS. Each architecture has a DMG for installation, a ZIP for updates and a Sparkle appcast. The two shared files are release-notes-v1.0.1.md and SHA256SUMS.txt."
+          "a": "ERK publishes your application. For example, your app can ship as v1.0.1 while using Electron 45. The app version in package.json determines the release tag. The Electron dependency determines the runtime packaged with the app."
         }
       ]
     },
     "zh-CN": {
-      "title": "如何把 Electron 安装包发布到 GitHub Release",
-      "summary": "Electron Release Kit 把同一版本的各平台产物汇总到一个 GitHub Release 草稿中。工作流按发布计划核对每个远端文件，全部通过后再公开。",
-      "overview": "跨平台 Electron 应用通常需要在不同的 CI 运行器上分别打包，一旦某个平台上传中断，很容易留下残缺版本或清单不一致的 Release。Electron Release Kit 将只读的构建任务与具备写入权限的发布任务隔离，先上传到 GitHub Release 草稿并逐一核对大小与 SHA-256 摘要，全部通过后才公开发布，且绝不覆盖已公开的旧版本。",
+      "title": "Electron 打包发布：如何将应用上传到 GitHub Releases？",
+      "summary": "用 electron-builder 打包 Electron 应用，通过 GitHub Actions 把 macOS、Windows 和 Linux 的安装包、自动更新清单和发布说明一起发布到 GitHub Releases。",
+      "overview": "首次发版时，在公开 GitHub 仓库的应用目录安装 electron-release-kit（ERK），在仓库根目录运行 npx erk init。选好发布平台，包含 macOS 时配置 Sparkle 密钥。准备应用版本号和发布说明，再把同仓库的 PR 合入发布分支。ERK 先把文件上传到草稿，逐个校验后再公开。",
       "table": {
         "heading": "五阶段发布流水线",
         "headers": ["阶段", "核心命令", "校验与防护重点"],
@@ -96,12 +96,12 @@
           [
             "3. macOS 收尾校验",
             "erk mac-artifacts",
-            "执行严格 codesign 校验、原生桥加载冒烟、EdDSA appcast 签名与 hdiutil verify"
+            "校验代码签名和 DMG，测试原生桥加载，用 EdDSA 签名更新 ZIP"
           ],
           [
             "4. 跨平台汇总校验",
             "erk collect",
-            "核对 appcast 签名、latest*.yml 的 SHA-512、发布说明完整性，并合并 Windows 清单"
+            "核对 appcast 中的 ZIP 签名、latest*.yml 中的文件摘要和发布说明，合并 Windows 清单"
           ],
           [
             "5. 原子公开发布",
@@ -132,22 +132,23 @@
         },
         {
           "q": "上传到一半 CI 失败会覆盖线上版本吗？",
-          "a": "不会。已发布的 Release 永远不会被覆盖。中断的附件会留在草稿 Release 中，重试工作流时会自动定位该草稿并仅补传缺失附件，校验通过后再公开。"
+          "a": "已公开的版本不会被覆盖。重试时，ERK 保留草稿中校验一致的附件，补传缺失或不匹配的文件，删除发布计划外的附件。重试前请检查草稿里是否有手动上传的文件。"
         },
         {
           "q": "只改文档的 PR 合并后会触发重新打包吗？",
-          "a": "当当前版本号已经发布时不会触发。版本门禁在 npm ci 之前检查 git diff，若仅改动 Markdown、docs/**、.github/** 或 LICENSE，会自动跳过构建并直接通过。"
+          "a": "按默认 releaseInputs 规则，如果该标签已有公开版本，且打包所需的文件没有变化，工作流会跳过打包。只有标签或草稿时，仍可能从标签对应的提交重新构建并补发。"
         },
         {
           "q": "Electron Release Kit 发布的是 Electron 本身吗？",
-          "a": "它发布的是你的应用。以示例应用 v1.0.1 为例，这次只发布 macOS 版，共有 8 个文件。两种架构各有一个首次安装用的 DMG、一个更新用的 ZIP 和一个 Sparkle 更新源，另有共享的发布说明 release-notes-v1.0.1.md 和校验清单 SHA256SUMS.txt。"
+          "a": "ERK 发布你自己的应用。例如应用的版本是 1.0.1，运行时可以是 Electron 45。package.json 的 version 决定发布标签 v1.0.1，项目安装的 Electron 依赖决定打包使用的运行时版本。"
         }
-      ]
+      ],
+      "seoTitle": "Electron Release 指南：打包应用并发布到 GitHub"
     },
     "zh-TW": {
-      "title": "如何把 Electron 安裝套件發布到 GitHub Release",
-      "summary": "Electron Release Kit 把同一版本的各平台產物彙總到一個 GitHub Release 草稿中。工作流程按發布計劃核對每個遠端檔案，全部通過後再公開。",
-      "overview": "跨平台 Electron 應用程式通常需要在不同的 CI 執行器上分別打包，一旦某個平台的中繼或上傳中斷，很容易留下殘缺版本或清單不一致的 Release。Electron Release Kit 將唯讀建置工作與具備寫入權限的發布工作隔離，先上傳到 GitHub Release 草稿並逐一核對大小與 SHA-256 摘要，全部通過後才公開發布，且絕不覆蓋已公開的舊版本。",
+      "title": "Electron 打包發布：如何將應用程式上傳到 GitHub Releases？",
+      "summary": "用 electron-builder 打包 Electron 應用程式，透過 GitHub Actions 將 macOS、Windows 與 Linux 的安裝檔、自動更新清單與版本說明一起發布到 GitHub Releases。",
+      "overview": "首次發布時，在公開 GitHub 儲存庫的應用程式目錄安裝 electron-release-kit（ERK），在儲存庫根目錄執行 npx erk init。選好發布平台，包含 macOS 時設定 Sparkle 金鑰。準備應用程式版本號與版本說明，再將同一儲存庫的 PR 合併至發布分支。ERK 先將檔案上傳到草稿，逐一驗證後再公開。",
       "table": {
         "heading": "五階段發布流水線",
         "headers": ["階段", "核心指令", "驗證與防護重點"],
@@ -165,12 +166,12 @@
           [
             "3. macOS 收尾驗證",
             "erk mac-artifacts",
-            "執行嚴格 codesign 驗證、原生橋載入冒煙、EdDSA appcast 簽章與 hdiutil verify"
+            "驗證程式碼簽章和 DMG，測試原生橋載入，使用 EdDSA 簽署更新 ZIP"
           ],
           [
             "4. 跨平台彙總驗證",
             "erk collect",
-            "核對 appcast 簽章、latest*.yml 的 SHA-512、發布說明完整性，並合併 Windows 清單"
+            "核對 appcast 中的 ZIP 簽章、latest*.yml 中的檔案摘要與版本說明，合併 Windows 清單"
           ],
           [
             "5. 原子公開發布",
@@ -201,17 +202,35 @@
         },
         {
           "q": "上傳到一半 CI 失敗會覆蓋線上版本嗎？",
-          "a": "不會。已發布的 Release 永遠不會被覆蓋。中斷的附件會留在草稿 Release 中，重試工作流程時會自動定位該草稿並僅補傳缺失附件，驗證通過後再公開。"
+          "a": "已公開的版本不會被覆寫。重試時，ERK 保留草稿中驗證一致的附件，補傳缺少或不符的檔案，刪除發布計畫以外的附件。重試前請檢查草稿中是否有手動上傳的檔案。"
         },
         {
           "q": "僅修改文件的 PR 合併後會觸發重新打包嗎？",
-          "a": "當目前版本號已經發布時不會觸發。版本門禁在 npm ci 之前檢查 git diff，若僅異動 Markdown、docs/**、.github/** 或 LICENSE，會自動跳過建置並直接通過。"
+          "a": "依預設 releaseInputs 規則，如果該標籤已有公開版本，且打包所需的檔案沒有變更，工作流程會略過打包。只有標籤或草稿時，仍可能從標籤對應的提交重新建置並補發。"
         },
         {
           "q": "Electron Release Kit 發布的是 Electron 本身嗎？",
-          "a": "它發布的是你的應用程式。以範例應用程式 v1.0.1 為例，這次只發布 macOS 版，共有 8 個檔案。兩種架構各有一個首次安裝用的 DMG、一個更新用的 ZIP 和一個 Sparkle 更新來源，另有共用的版本說明 release-notes-v1.0.1.md 和驗證清單 SHA256SUMS.txt。"
+          "a": "ERK 發布你自己的應用程式。例如應用程式的版本是 1.0.1，執行環境可以是 Electron 45。package.json 的 version 決定發布標籤 v1.0.1，專案安裝的 Electron 相依套件決定打包使用的執行環境版本。"
         }
-      ]
+      ],
+      "seoTitle": "Electron Release 指南：打包應用程式並發布到 GitHub"
+    },
+    "example": {
+      "id": "demo-release",
+      "syntax": "bash",
+      "code": "gh release view v1.0.1 --repo PZRvm/electron-release-kit-demo \\\n  --json tagName,isDraft,assets \\\n  --jq '{tag: .tagName, draft: .isDraft, files: (.assets | length)}'",
+      "en": {
+        "heading": "Inspect a real Electron release with GitHub CLI",
+        "intro": "The demo’s v1.0.1 release contains eight assets. Each Mac architecture has a DMG for installation, a ZIP for updates and a Sparkle appcast. Both share release notes and SHA256SUMS.txt. Run this read-only command to check the tag, draft status (false) and asset count (8)."
+      },
+      "zh-CN": {
+        "heading": "用 GitHub CLI 核对一次真实发版",
+        "intro": "示例应用 v1.0.1 只发布了 macOS 版。arm64 和 x64 各有一个首次安装用的 DMG、一个更新用的 ZIP 和一份 Sparkle 更新清单，另有共享的发布说明和 SHA256SUMS.txt。运行这条只读命令，应看到 tag 为 v1.0.1、draft 为 false、files 为 8。"
+      },
+      "zh-TW": {
+        "heading": "用 GitHub CLI 檢查一次實際發布",
+        "intro": "範例應用程式 v1.0.1 只發布了 macOS 版。arm64 和 x64 各有一個首次安裝用的 DMG、一個更新用的 ZIP 和一份 Sparkle 更新清單，另有共用的版本說明與 SHA256SUMS.txt。執行這個唯讀指令，應看到 tag 為 v1.0.1、draft 為 false、files 為 8。"
+      }
     }
   },
   {
@@ -449,7 +468,9 @@
       "zh-TW": {
         "heading": "在 Electron 主程序啟動時檢查更新",
         "intro": "設定好發布工作流程後，將這段 CommonJS 程式碼加入現有的主程序，使用打包後的應用程式測試。主程序未經打包工具處理時，請將 electron-release-kit 列為正式環境相依套件。在 Windows 和 Linux 上可監聽 update-downloaded 事件，提示使用者重新啟動應用程式。"
-      }
+      },
+      "id": "main-process",
+      "syntax": "js"
     }
   },
   {
@@ -674,9 +695,9 @@
     "code": "npx erk init --print --branch main --head-branch dev \\\n  --working-directory apps/desktop --build-command \"npm run build\"",
     "en": {
       "title": "Automate Electron releases with GitHub Actions",
-      "seoTitle": "Electron Releases with GitHub Actions",
-      "summary": "Use a small caller workflow in the app repository. It delegates builds and publication to the reusable Electron Release Kit workflow after a qualifying pull request merges.",
-      "overview": "Writing multi-OS GitHub Actions YAML by hand often duplicates build steps, leaks signing secrets into build scripts, or publishes incomplete assets if one runner fails. With a short caller workflow generated by erk init, all packaging runs in parallel read-only jobs and only the isolated publish job holds contents: write permission.",
+      "seoTitle": "Electron CI/CD: Release Apps with GitHub Actions",
+      "summary": "Set up Electron release automation with GitHub Actions. Generate a workflow with npx erk init and test packaging with dry-run before publishing to GitHub Releases.",
+      "overview": "In the generated workflow, a merged pull request from the same repository triggers the release. Give the caller job contents: write. The reusable workflow runs each platform build with read access and reserves write access for the final publish job.",
       "table": {
         "heading": "Key workflow inputs, secrets, and references",
         "headers": ["Setting", "Where configured", "Purpose & default"],
@@ -694,7 +715,7 @@
           [
             "SPARKLE_PRIVATE_KEY",
             "GitHub Secrets",
-            "Private EdDSA key used only inside macOS finalization to sign appcasts; never exposed elsewhere"
+            "Signs the macOS update ZIP. Enable sparkle.signedFeed to also sign the appcast and release notes."
           ],
           [
             "working-directory",
@@ -712,14 +733,14 @@
             "Builds, signs, and validates everything without creating a git tag or GitHub Release (default false)"
           ],
           [
-            "uses: ...@v1.7.1 vs @v1",
+            "uses: ...@v1.8.0 vs @v1",
             "Caller job",
             "erk init pins the installed immutable version tag by default; --workflow-ref v1 follows minor updates"
           ]
         ]
       },
       "step": "Preview a monorepo workflow",
-      "instructions": "Install the kit first. This preview targets apps/desktop and accepts merges from dev into main. For a root-level app omit --working-directory. Remove --print to create .github/workflows/release.yml.",
+      "instructions": "Run the preview from the repository root. It targets apps/desktop and accepts merges from dev into main. For a root-level app omit --working-directory. Remove --print to create .github/workflows/release.yml.",
       "checklist": {
         "heading": "GitHub Actions setup checklist",
         "items": [
@@ -750,8 +771,8 @@
     },
     "zh-CN": {
       "title": "用 GitHub Actions 自动发布 Electron 应用",
-      "summary": "在应用仓库中保留一份简短的入口工作流。符合条件的 PR 合并后，它调用 Electron Release Kit 的可复用工作流，完成打包与发布。",
-      "overview": "手写多平台 GitHub Actions YAML 往往导致各系统重复脚本、签名机密暴露给构建脚本，或在单个运行器失败时发布残缺产物。使用 erk init 生成简短入口工作流后，所有打包都在只读任务中并行执行，只有最后的隔离发布任务才持有 contents: write 权限。",
+      "summary": "用 GitHub Actions 实现 Electron 自动发版。运行 npx erk init 生成工作流，先用 dry-run 演练打包与校验，再发布到 GitHub Releases。",
+      "overview": "默认工作流在同仓库的 PR 合入发布分支后触发。入口任务需要 contents: write。可复用工作流为各平台的打包任务分配只读权限，只有最后的发布任务可以写入仓库。",
       "table": {
         "heading": "核心工作流输入、机密与版本引用",
         "headers": ["配置项", "配置位置", "用途与默认值"],
@@ -765,7 +786,7 @@
           [
             "SPARKLE_PRIVATE_KEY",
             "GitHub Secrets",
-            "仅注入 macOS 收尾阶段用于签名 appcast 的私钥，其他任务不可见"
+            "用于签名 macOS 更新 ZIP。开启 sparkle.signedFeed 后还会签名 appcast 和发布说明。"
           ],
           [
             "working-directory",
@@ -779,14 +800,14 @@
             "设为 true 时完整执行打包、签名和校验，但不打 tag 也不创建 Release（默认 false）"
           ],
           [
-            "uses: ...@v1.7.1 与 @v1",
+            "uses: ...@v1.8.0 与 @v1",
             "调用任务",
             "erk init 默认固定与依赖一致的版本标签；加 --workflow-ref v1 可跟随小版本自动前移"
           ]
         ]
       },
       "step": "预览多项目仓库的工作流",
-      "instructions": "先安装工具包。示例指定应用目录 apps/desktop，只接受从 dev 合并到 main 的 PR。应用在根目录时省略 --working-directory。去掉 --print 可生成 .github/workflows/release.yml。",
+      "instructions": "在仓库根目录预览工作流。示例应用位于 apps/desktop，只有从 dev 合入 main 才触发发布。应用在根目录时省略 --working-directory。去掉 --print 后运行即可生成 .github/workflows/release.yml。",
       "checklist": {
         "heading": "GitHub Actions 配置核对清单",
         "items": [
@@ -813,12 +834,13 @@
           "q": "已有 Apple 或 Windows 签名证书怎么传入？",
           "a": "将 Base64 编码的证书和密码存入仓库 Secrets，并在调用工作流时通过 macos-certificate / macos-certificate-password 或 windows-certificate / windows-certificate-password 传入。"
         }
-      ]
+      ],
+      "seoTitle": "Electron CI/CD：用 GitHub Actions 自动发版"
     },
     "zh-TW": {
       "title": "用 GitHub Actions 自動發布 Electron 應用程式",
-      "summary": "在應用程式儲存庫中保留一份簡短的入口工作流程。符合條件的 PR 合併後，它呼叫 Electron Release Kit 的可重複使用工作流程，完成打包與發布。",
-      "overview": "手寫多平台 GitHub Actions YAML 往往導致各系統重複腳本、簽章機密暴露給建置腳本，或在單個執行器失敗時發布殘缺產物。使用 erk init 產生簡短入口工作流程後，所有打包都在唯讀任務中平行執行，只有最後的隔離發布任務才持有 contents: write 權限。",
+      "summary": "用 GitHub Actions 實作 Electron 自動發布。執行 npx erk init 產生工作流程，先用 dry-run 演練打包與驗證，再發布到 GitHub Releases。",
+      "overview": "預設工作流程在同一儲存庫的 PR 合併至發布分支後觸發。入口工作需要 contents: write。可重複使用的工作流程為各平台的打包工作分配唯讀權限，只有最後的發布工作可以寫入儲存庫。",
       "table": {
         "heading": "核心工作流程輸入、機密與版本引用",
         "headers": ["設定項", "設定位置", "用途與預設值"],
@@ -832,7 +854,7 @@
           [
             "SPARKLE_PRIVATE_KEY",
             "GitHub Secrets",
-            "僅注入 macOS 收尾階段用於簽章 appcast 的私鑰，其他任務不可見"
+            "用於簽署 macOS 更新 ZIP。啟用 sparkle.signedFeed 後也會簽署 appcast 和版本說明。"
           ],
           [
             "working-directory",
@@ -846,14 +868,14 @@
             "設為 true 時完整執行打包、簽章和驗證，但不打 tag 也不建立 Release（預設 false）"
           ],
           [
-            "uses: ...@v1.7.1 與 @v1",
+            "uses: ...@v1.8.0 與 @v1",
             "呼叫任務",
             "erk init 預設固定與相依套件一致的版本標籤；加 --workflow-ref v1 可跟隨小版本自動前移"
           ]
         ]
       },
       "step": "預覽多專案儲存庫的工作流程",
-      "instructions": "先安裝工具包。範例指定應用程式目錄 apps/desktop，只接受從 dev 合併到 main 的 PR。應用程式在根目錄時省略 --working-directory。去掉 --print 可產生 .github/workflows/release.yml。",
+      "instructions": "在儲存庫根目錄預覽工作流程。範例應用程式位於 apps/desktop，只有從 dev 合併至 main 才觸發發布。應用程式在根目錄時省略 --working-directory。移除 --print 後執行即可產生 .github/workflows/release.yml。",
       "checklist": {
         "heading": "GitHub Actions 設定核對清單",
         "items": [
@@ -880,7 +902,8 @@
           "q": "已有 Apple 或 Windows 簽章憑證怎麼傳入？",
           "a": "將 Base64 編碼的憑證和密碼存入儲存庫 Secrets，並在呼叫工作流程時透過 macos-certificate / macos-certificate-password 或 windows-certificate / windows-certificate-password 傳入。"
         }
-      ]
+      ],
+      "seoTitle": "Electron CI/CD：用 GitHub Actions 自動發布"
     }
   },
   {
@@ -1101,10 +1124,10 @@
     "syntax": "json",
     "code": "{ \"artifacts\": { \"baseName\": \"acme-desktop\" } }",
     "en": {
-      "title": "Publish a scoped electron-builder app",
-      "seoTitle": "Publish Scoped electron-builder Apps",
-      "summary": "Keep the npm package name and choose a filename prefix for installers. Electron Release Kit reads artifacts.baseName from release-kit.config.json in the app directory.",
-      "overview": "When package.json uses a scoped name like @acme/desktop, the slash cannot be placed directly into cross-platform installer filenames or GitHub Release asset URLs. Instead of forcing you to rename your npm package, Electron Release Kit lets you keep your package name intact, define a filesystem-safe artifacts.baseName, and reuse your existing electron-builder config and afterPack hooks.",
+      "title": "Configure electron-builder for GitHub Releases",
+      "seoTitle": "electron-builder publish: GitHub Releases and Hooks",
+      "summary": "Configure electron-builder publish for GitHub, name installers for scoped npm packages and keep your existing afterPack hook when using Electron Release Kit.",
+      "overview": "Set the first publish provider to the public GitHub repository that will host your release. By default, erk build passes --publish never to electron-builder. The build creates installers and records the update source. ERK uploads the assets together after all builds pass verification.",
       "table": {
         "heading": "Configuration options for scoped and existing builds",
         "headers": ["Option / Command", "Where set", "Purpose"],
@@ -1126,13 +1149,13 @@
           ],
           [
             "erk build --config <file>",
-            "CLI / workflow input",
+            "CLI",
             "Forwards custom electron-builder config paths (yml, json5, ts, toml, extends) to packaging"
           ]
         ]
       },
       "step": "Map a scoped name to files",
-      "instructions": "For a package named @acme/desktop, save the JSON below beside package.json. The slash belongs in the package name but cannot be part of a single filename.",
+      "instructions": "For a package named @acme/desktop, save the JSON below in release-kit.config.json beside package.json. The slash belongs in the package name but cannot be part of a single filename.",
       "checklist": {
         "heading": "Scoped package release checklist",
         "items": [
@@ -1153,7 +1176,7 @@
         },
         {
           "q": "Can release-kit.config use JavaScript or TypeScript?",
-          "a": "Yes. The kit checks release-kit.config.mjs, release-kit.config.cjs, and release-kit.config.json in order, and supports electron-builder configs using extends, JSON5, TypeScript, and factory functions."
+          "a": "Use release-kit.config.mjs, release-kit.config.cjs or release-kit.config.json for ERK. TypeScript support applies to the separate electron-builder configuration, which ERK loads through the installed electron-builder package."
         },
         {
           "q": "Can I override the product name shown on GitHub Releases?",
@@ -1162,9 +1185,9 @@
       ]
     },
     "zh-CN": {
-      "title": "electron-builder 如何发布带作用域的 npm 包？",
-      "summary": "保留 npm 包名，另给安装包指定文件名前缀。Electron Release Kit 从应用目录的 release-kit.config.json 读取 artifacts.baseName。",
-      "overview": "当 package.json 使用 @acme/desktop 这类带作用域（scoped）的包名时，其中的斜杠不能直接作为跨平台安装包文件名或 GitHub Release 附件 URL。Electron Release Kit 不要求修改原有包名，只需通过 artifacts.baseName 指定合规的文件名前缀，同时完整保留你现有的 electron-builder 配置与 afterPack 钩子。",
+      "title": "如何配置 electron-builder 打包并发布到 GitHub？",
+      "summary": "用 Electron Release Kit 发布应用时，如何配置 electron-builder 的 publish、为带作用域的 npm 包指定安装包名称，并保留已有的 afterPack 钩子？",
+      "overview": "将 publish 的第一个 provider 指向接收版本的公开 GitHub 仓库。erk build 默认给 electron-builder 传入 --publish never。打包阶段生成安装包并写入更新源地址，等各平台产物都通过校验，ERK 再统一上传。",
       "table": {
         "heading": "带作用域项目与现有构建配置说明",
         "headers": ["配置项 / 命令", "配置位置", "作用说明"],
@@ -1186,7 +1209,7 @@
           ],
           [
             "erk build --config <file>",
-            "CLI / 工作流输入",
+            "CLI",
             "支持复用自定义 electron-builder 配置文件（yml、json5、ts、toml、extends）"
           ]
         ]
@@ -1213,18 +1236,19 @@
         },
         {
           "q": "release-kit.config 支持 JS 模块吗？",
-          "a": "支持。工具包按顺序查找 release-kit.config.mjs、release-kit.config.cjs 与 release-kit.config.json，并复用 electron-builder 加载器支持 extends、JSON5 与 TypeScript 配置。"
+          "a": "ERK 按顺序查找 release-kit.config.mjs、release-kit.config.cjs 和 release-kit.config.json。TypeScript 支持适用于独立的 electron-builder 配置，ERK 通过项目安装的 electron-builder 加载它。"
         },
         {
           "q": "可以单独设置 GitHub Release 页面上的展示名称吗？",
           "a": "可以。在 release-kit.config.json 中设置 release.displayName，只调整 GitHub Release 标题与正文名称，不影响安装包文件名。"
         }
-      ]
+      ],
+      "seoTitle": "electron-builder 打包发布：GitHub 配置与安装包命名"
     },
     "zh-TW": {
-      "title": "electron-builder 如何發布帶作用域的 npm 套件？",
-      "summary": "保留 npm 套件名，另給安裝套件指定檔名前綴。Electron Release Kit 從應用程式目錄的 release-kit.config.json 讀取 artifacts.baseName。",
-      "overview": "當 package.json 使用 @acme/desktop 這類帶作用域（scoped）的套件名時，其中的斜線不能直接作為跨平台安裝套件檔名或 GitHub Release 附件網址。Electron Release Kit 不要求修改原有套件名，只需透過 artifacts.baseName 指定合規的檔名前綴，同時完整保留你現有的 electron-builder 設定與 afterPack 鉤子。",
+      "title": "如何設定 electron-builder 打包並發布到 GitHub？",
+      "summary": "用 Electron Release Kit 發布應用程式時，如何設定 electron-builder 的 publish、為帶作用域的 npm 套件指定安裝檔名稱，並保留既有的 afterPack 掛鉤？",
+      "overview": "將 publish 的第一個 provider 指向接收版本的公開 GitHub 儲存庫。erk build 預設會將 --publish never 傳給 electron-builder。打包階段產生安裝檔並寫入更新來源網址，等各平台產物都通過驗證，ERK 再統一上傳。",
       "table": {
         "heading": "帶作用域專案與現有建置設定說明",
         "headers": ["設定項 / 指令", "設定位置", "作用說明"],
@@ -1246,7 +1270,7 @@
           ],
           [
             "erk build --config <file>",
-            "CLI / 工作流程輸入",
+            "CLI",
             "支援複用自訂 electron-builder 設定檔（yml、json5、ts、toml、extends）"
           ]
         ]
@@ -1273,13 +1297,31 @@
         },
         {
           "q": "release-kit.config 支援 JS 模組嗎？",
-          "a": "支援。工具包按順序尋找 release-kit.config.mjs、release-kit.config.cjs 與 release-kit.config.json，並複用 electron-builder 載入器支援 extends、JSON5 與 TypeScript 設定。"
+          "a": "ERK 依序尋找 release-kit.config.mjs、release-kit.config.cjs 與 release-kit.config.json。TypeScript 支援適用於獨立的 electron-builder 設定，ERK 透過專案安裝的 electron-builder 載入它。"
         },
         {
           "q": "可以單獨設定 GitHub Release 頁面上的展示名稱嗎？",
           "a": "可以。在 release-kit.config.json 中設定 release.displayName，只調整 GitHub Release 標題與正文名稱，不影響安裝套件檔名。"
         }
-      ]
+      ],
+      "seoTitle": "electron-builder 打包發布：GitHub 設定與安裝檔命名"
+    },
+    "example": {
+      "syntax": "yaml",
+      "id": "publish-config",
+      "code": "publish:\n  provider: github\n  owner: acme\n  repo: desktop",
+      "en": {
+        "heading": "Set the GitHub provider in electron-builder.yml",
+        "intro": "Replace acme and desktop with your repository owner and name. Keep tokens out of the file. On Windows and Linux, inspect resources/app-update.yml in the packaged app to confirm the destination."
+      },
+      "zh-CN": {
+        "heading": "在 electron-builder.yml 中配置 GitHub 发布仓库",
+        "intro": "把 acme 和 desktop 换成仓库所有者和仓库名。不要在文件中填写令牌。Windows 和 Linux 打包后，可查看成品中的 resources/app-update.yml，确认更新源指向正确的仓库。"
+      },
+      "zh-TW": {
+        "heading": "在 electron-builder.yml 中設定 GitHub 發布儲存庫",
+        "intro": "將 acme 和 desktop 換成儲存庫擁有者與儲存庫名稱。請勿在檔案中填入權杖。Windows 與 Linux 打包後，可查看成品中的 resources/app-update.yml，確認更新來源指向正確的儲存庫。"
+      }
     }
   },
   {

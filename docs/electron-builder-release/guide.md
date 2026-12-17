@@ -1,8 +1,19 @@
-# Publish a scoped electron-builder app
+# Configure electron-builder for GitHub Releases
 
-Keep the npm package name and choose a filename prefix for installers. Electron Release Kit reads artifacts.baseName from release-kit.config.json in the app directory.
+Configure electron-builder publish for GitHub, name installers for scoped npm packages and keep your existing afterPack hook when using Electron Release Kit.
 
-When package.json uses a scoped name like @acme/desktop, the slash cannot be placed directly into cross-platform installer filenames or GitHub Release asset URLs. Instead of forcing you to rename your npm package, Electron Release Kit lets you keep your package name intact, define a filesystem-safe artifacts.baseName, and reuse your existing electron-builder config and afterPack hooks.
+Set the first publish provider to the public GitHub repository that will host your release. By default, erk build passes --publish never to electron-builder. The build creates installers and records the update source. ERK uploads the assets together after all builds pass verification.
+
+## Set the GitHub provider in electron-builder.yml
+
+Replace acme and desktop with your repository owner and name. Keep tokens out of the file. On Windows and Linux, inspect resources/app-update.yml in the packaged app to confirm the destination.
+
+```yaml
+publish:
+  provider: github
+  owner: acme
+  repo: desktop
+```
 
 ## Configuration options for scoped and existing builds
 
@@ -11,11 +22,11 @@ When package.json uses a scoped name like @acme/desktop, the slash cannot be pla
 | artifacts.baseName        | release-kit.config.json                 | Filename prefix for DMG, ZIP, NSIS EXE, and AppImage (letters, digits, -, \_, . only)       |
 | publish / repository      | electron-builder config or package.json | First publish provider must match the public GitHub repo receiving the Release              |
 | hooks.afterPack           | release-kit.config.json                 | Chains your existing afterPack script when invoking electron-builder directly with kit hook |
-| erk build --config <file> | CLI / workflow input                    | Forwards custom electron-builder config paths (yml, json5, ts, toml, extends) to packaging  |
+| erk build --config <file> | CLI                                     | Forwards custom electron-builder config paths (yml, json5, ts, toml, extends) to packaging  |
 
 ## Map a scoped name to files
 
-For a package named @acme/desktop, save the JSON below beside package.json. The slash belongs in the package name but cannot be part of a single filename.
+For a package named @acme/desktop, save the JSON below in release-kit.config.json beside package.json. The slash belongs in the package name but cannot be part of a single filename.
 
 ```json
 { "artifacts": { "baseName": "acme-desktop" } }
@@ -38,7 +49,7 @@ When you run erk build, it chains the original hook. For direct electron-builder
 
 ## Can release-kit.config use JavaScript or TypeScript?
 
-Yes. The kit checks release-kit.config.mjs, release-kit.config.cjs, and release-kit.config.json in order, and supports electron-builder configs using extends, JSON5, TypeScript, and factory functions.
+Use release-kit.config.mjs, release-kit.config.cjs or release-kit.config.json for ERK. TypeScript support applies to the separate electron-builder configuration, which ERK loads through the installed electron-builder package.
 
 ## Can I override the product name shown on GitHub Releases?
 

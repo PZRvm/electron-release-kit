@@ -1,8 +1,19 @@
-# electron-builder 如何发布带作用域的 npm 包？
+# 如何配置 electron-builder 打包并发布到 GitHub？
 
-保留 npm 包名，另给安装包指定文件名前缀。Electron Release Kit 从应用目录的 release-kit.config.json 读取 artifacts.baseName。
+用 Electron Release Kit 发布应用时，如何配置 electron-builder 的 publish、为带作用域的 npm 包指定安装包名称，并保留已有的 afterPack 钩子？
 
-当 package.json 使用 @acme/desktop 这类带作用域（scoped）的包名时，其中的斜杠不能直接作为跨平台安装包文件名或 GitHub Release 附件 URL。Electron Release Kit 不要求修改原有包名，只需通过 artifacts.baseName 指定合规的文件名前缀，同时完整保留你现有的 electron-builder 配置与 afterPack 钩子。
+将 publish 的第一个 provider 指向接收版本的公开 GitHub 仓库。erk build 默认给 electron-builder 传入 --publish never。打包阶段生成安装包并写入更新源地址，等各平台产物都通过校验，ERK 再统一上传。
+
+## 在 electron-builder.yml 中配置 GitHub 发布仓库
+
+把 acme 和 desktop 换成仓库所有者和仓库名。不要在文件中填写令牌。Windows 和 Linux 打包后，可查看成品中的 resources/app-update.yml，确认更新源指向正确的仓库。
+
+```yaml
+publish:
+  provider: github
+  owner: acme
+  repo: desktop
+```
 
 ## 带作用域项目与现有构建配置说明
 
@@ -11,7 +22,7 @@
 | artifacts.baseName        | release-kit.config.json              | 指定 DMG、ZIP、NSIS EXE 与 AppImage 的文件名前缀（仅限字母、数字、-、\_、.） |
 | publish / repository      | electron-builder 配置或 package.json | 首个 publish 目标必须与实际接收发布的公开 GitHub 仓库一致                    |
 | hooks.afterPack           | release-kit.config.json              | 直接调用 electron-builder 时，通过此项串接你原有的 afterPack 脚本            |
-| erk build --config <file> | CLI / 工作流输入                     | 支持复用自定义 electron-builder 配置文件（yml、json5、ts、toml、extends）    |
+| erk build --config <file> | CLI                                  | 支持复用自定义 electron-builder 配置文件（yml、json5、ts、toml、extends）    |
 
 ## 给带作用域的包名指定文件名
 
@@ -38,7 +49,7 @@
 
 ## release-kit.config 支持 JS 模块吗？
 
-支持。工具包按顺序查找 release-kit.config.mjs、release-kit.config.cjs 与 release-kit.config.json，并复用 electron-builder 加载器支持 extends、JSON5 与 TypeScript 配置。
+ERK 按顺序查找 release-kit.config.mjs、release-kit.config.cjs 和 release-kit.config.json。TypeScript 支持适用于独立的 electron-builder 配置，ERK 通过项目安装的 electron-builder 加载它。
 
 ## 可以单独设置 GitHub Release 页面上的展示名称吗？
 
