@@ -12,7 +12,7 @@
       "q": "Do I need an Apple Developer certificate?",
       "a": "Sparkle can verify EdDSA-signed updates without an Apple Developer certificate. Users still install the first version manually, and Gatekeeper may prompt at first launch.",
       "url": "faq/",
-      "label": "Signing and installation"
+      "label": "macOS signing & Gatekeeper FAQ"
     },
     {
       "id": "configuration",
@@ -27,6 +27,13 @@
       "a": "The workflow uploads all selected packages to a draft GitHub Release. It checks file sizes and SHA-256 digests before publishing.",
       "url": "how-it-works/",
       "label": "How publishing works"
+    },
+    {
+      "id": "troubleshooting",
+      "q": "Why does electron-updater fail on unsigned macOS with Could not get code signature?",
+      "a": "electron-updater uses Squirrel.Mac on macOS, which rejects ad-hoc signed apps. ERK avoids this error by using Sparkle + EdDSA on macOS while keeping electron-updater for Windows and Linux.",
+      "url": "electron-auto-update-troubleshooting/",
+      "label": "Auto-update error troubleshooting"
     }
   ],
   "zh-CN": [
@@ -42,7 +49,7 @@
       "q": "macOS 自动更新需要 Apple 开发者证书吗？",
       "a": "Sparkle 可以通过 EdDSA 签名验证更新包，无需 Apple 开发者证书。用户仍需手动安装首个版本，首次启动时可能看到 Gatekeeper 安全提示。",
       "url": "faq/",
-      "label": "签名与安装说明"
+      "label": "macOS 签名与 Gatekeeper 说明"
     },
     {
       "id": "configuration",
@@ -57,6 +64,13 @@
       "a": "工作流先将选定平台的所有安装包上传到 GitHub Release 草稿，核对文件大小与 SHA-256 摘要，通过后才公开发布。",
       "url": "how-it-works/",
       "label": "了解发布流程"
+    },
+    {
+      "id": "troubleshooting",
+      "q": "为什么未签名 macOS 用 electron-updater 会报 Could not get code signature？",
+      "a": "electron-updater 在 macOS 上依赖 Squirrel.Mac，会拦截 ad-hoc 签名应用。ERK 在 macOS 改用 Sparkle + EdDSA 验签，在 Windows 和 Linux 保留 electron-updater。",
+      "url": "electron-auto-update-troubleshooting/",
+      "label": "自动更新常见报错排查"
     }
   ],
   "zh-TW": [
@@ -72,7 +86,7 @@
       "q": "macOS 自動更新需要 Apple 開發者憑證嗎？",
       "a": "Sparkle 可以透過 EdDSA 簽章驗證更新套件，無需 Apple 開發者憑證。使用者仍須手動安裝第一個版本，首次啟動時可能看到 Gatekeeper 安全提示。",
       "url": "faq/",
-      "label": "簽章與安裝說明"
+      "label": "macOS 簽章與 Gatekeeper 說明"
     },
     {
       "id": "configuration",
@@ -87,6 +101,13 @@
       "a": "工作流程先將所選平台的所有安裝套件上傳到 GitHub Release 草稿，核對檔案大小與 SHA-256 摘要，通過後才公開發布。",
       "url": "how-it-works/",
       "label": "瞭解發布流程"
+    },
+    {
+      "id": "troubleshooting",
+      "q": "為什麼未簽章 macOS 用 electron-updater 會報 Could not get code signature？",
+      "a": "electron-updater 在 macOS 上依賴 Squirrel.Mac，會攔截 ad-hoc 簽章應用程式。ERK 在 macOS 改用 Sparkle + EdDSA 驗章，在 Windows 和 Linux 保留 electron-updater。",
+      "url": "electron-auto-update-troubleshooting/",
+      "label": "自動更新常見報錯排查"
     }
   ]
 }

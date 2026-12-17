@@ -1,48 +1,51 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <url><loc>https://pzrvm.github.io/electron-release-kit/</loc><lastmod>2026-12-17</lastmod></url>
-  <url><loc>https://pzrvm.github.io/electron-release-kit/quickstart/</loc><lastmod>2026-12-16</lastmod></url>
+  <url><loc>https://pzrvm.github.io/electron-release-kit/quickstart/</loc><lastmod>2026-12-17</lastmod></url>
   <url><loc>https://pzrvm.github.io/electron-release-kit/electron-release/</loc><lastmod>2026-12-17</lastmod></url>
   <url><loc>https://pzrvm.github.io/electron-release-kit/electron-auto-update/</loc><lastmod>2026-12-17</lastmod></url>
-  <url><loc>https://pzrvm.github.io/electron-release-kit/electron-sparkle/</loc><lastmod>2026-12-16</lastmod></url>
+  <url><loc>https://pzrvm.github.io/electron-release-kit/electron-sparkle/</loc><lastmod>2026-12-17</lastmod></url>
   <url><loc>https://pzrvm.github.io/electron-release-kit/electron-github-actions/</loc><lastmod>2026-12-17</lastmod></url>
-  <url><loc>https://pzrvm.github.io/electron-release-kit/macos-auto-update-without-certificate/</loc><lastmod>2026-12-16</lastmod></url>
+  <url><loc>https://pzrvm.github.io/electron-release-kit/macos-auto-update-without-certificate/</loc><lastmod>2026-12-17</lastmod></url>
   <url><loc>https://pzrvm.github.io/electron-release-kit/electron-builder-release/</loc><lastmod>2026-12-17</lastmod></url>
-  <url><loc>https://pzrvm.github.io/electron-release-kit/electron-updater-alternatives/</loc><lastmod>2026-12-16</lastmod></url>
-  <url><loc>https://pzrvm.github.io/electron-release-kit/electron-cross-platform-build/</loc><lastmod>2026-12-16</lastmod></url>
+  <url><loc>https://pzrvm.github.io/electron-release-kit/electron-updater-alternatives/</loc><lastmod>2026-12-17</lastmod></url>
+  <url><loc>https://pzrvm.github.io/electron-release-kit/electron-cross-platform-build/</loc><lastmod>2026-12-17</lastmod></url>
+  <url><loc>https://pzrvm.github.io/electron-release-kit/electron-auto-update-troubleshooting/</loc><lastmod>2026-12-17</lastmod></url>
   <url><loc>https://pzrvm.github.io/electron-release-kit/docs/</loc><lastmod>2026-12-17</lastmod></url>
-  <url><loc>https://pzrvm.github.io/electron-release-kit/faq/</loc><lastmod>2026-12-16</lastmod></url>
+  <url><loc>https://pzrvm.github.io/electron-release-kit/faq/</loc><lastmod>2026-12-17</lastmod></url>
   <url><loc>https://pzrvm.github.io/electron-release-kit/configuration/</loc><lastmod>2026-12-17</lastmod></url>
-  <url><loc>https://pzrvm.github.io/electron-release-kit/how-it-works/</loc><lastmod>2026-12-16</lastmod></url>
+  <url><loc>https://pzrvm.github.io/electron-release-kit/how-it-works/</loc><lastmod>2026-12-17</lastmod></url>
   <url><loc>https://pzrvm.github.io/electron-release-kit/api/</loc><lastmod>2026-12-17</lastmod></url>
   <url><loc>https://pzrvm.github.io/electron-release-kit/zh-CN/</loc><lastmod>2026-12-17</lastmod></url>
-  <url><loc>https://pzrvm.github.io/electron-release-kit/zh-CN/quickstart/</loc><lastmod>2026-12-16</lastmod></url>
+  <url><loc>https://pzrvm.github.io/electron-release-kit/zh-CN/quickstart/</loc><lastmod>2026-12-17</lastmod></url>
   <url><loc>https://pzrvm.github.io/electron-release-kit/zh-CN/electron-release/</loc><lastmod>2026-12-17</lastmod></url>
   <url><loc>https://pzrvm.github.io/electron-release-kit/zh-CN/electron-auto-update/</loc><lastmod>2026-12-17</lastmod></url>
-  <url><loc>https://pzrvm.github.io/electron-release-kit/zh-CN/electron-sparkle/</loc><lastmod>2026-12-16</lastmod></url>
+  <url><loc>https://pzrvm.github.io/electron-release-kit/zh-CN/electron-sparkle/</loc><lastmod>2026-12-17</lastmod></url>
   <url><loc>https://pzrvm.github.io/electron-release-kit/zh-CN/electron-github-actions/</loc><lastmod>2026-12-17</lastmod></url>
-  <url><loc>https://pzrvm.github.io/electron-release-kit/zh-CN/macos-auto-update-without-certificate/</loc><lastmod>2026-12-16</lastmod></url>
+  <url><loc>https://pzrvm.github.io/electron-release-kit/zh-CN/macos-auto-update-without-certificate/</loc><lastmod>2026-12-17</lastmod></url>
   <url><loc>https://pzrvm.github.io/electron-release-kit/zh-CN/electron-builder-release/</loc><lastmod>2026-12-17</lastmod></url>
-  <url><loc>https://pzrvm.github.io/electron-release-kit/zh-CN/electron-updater-alternatives/</loc><lastmod>2026-12-16</lastmod></url>
-  <url><loc>https://pzrvm.github.io/electron-release-kit/zh-CN/electron-cross-platform-build/</loc><lastmod>2026-12-16</lastmod></url>
+  <url><loc>https://pzrvm.github.io/electron-release-kit/zh-CN/electron-updater-alternatives/</loc><lastmod>2026-12-17</lastmod></url>
+  <url><loc>https://pzrvm.github.io/electron-release-kit/zh-CN/electron-cross-platform-build/</loc><lastmod>2026-12-17</lastmod></url>
+  <url><loc>https://pzrvm.github.io/electron-release-kit/zh-CN/electron-auto-update-troubleshooting/</loc><lastmod>2026-12-17</lastmod></url>
   <url><loc>https://pzrvm.github.io/electron-release-kit/zh-CN/docs/</loc><lastmod>2026-12-17</lastmod></url>
-  <url><loc>https://pzrvm.github.io/electron-release-kit/zh-CN/faq/</loc><lastmod>2026-12-16</lastmod></url>
+  <url><loc>https://pzrvm.github.io/electron-release-kit/zh-CN/faq/</loc><lastmod>2026-12-17</lastmod></url>
   <url><loc>https://pzrvm.github.io/electron-release-kit/zh-CN/configuration/</loc><lastmod>2026-12-17</lastmod></url>
-  <url><loc>https://pzrvm.github.io/electron-release-kit/zh-CN/how-it-works/</loc><lastmod>2026-12-16</lastmod></url>
+  <url><loc>https://pzrvm.github.io/electron-release-kit/zh-CN/how-it-works/</loc><lastmod>2026-12-17</lastmod></url>
   <url><loc>https://pzrvm.github.io/electron-release-kit/zh-CN/api/</loc><lastmod>2026-12-17</lastmod></url>
   <url><loc>https://pzrvm.github.io/electron-release-kit/zh-TW/</loc><lastmod>2026-12-17</lastmod></url>
-  <url><loc>https://pzrvm.github.io/electron-release-kit/zh-TW/quickstart/</loc><lastmod>2026-12-16</lastmod></url>
+  <url><loc>https://pzrvm.github.io/electron-release-kit/zh-TW/quickstart/</loc><lastmod>2026-12-17</lastmod></url>
   <url><loc>https://pzrvm.github.io/electron-release-kit/zh-TW/electron-release/</loc><lastmod>2026-12-17</lastmod></url>
   <url><loc>https://pzrvm.github.io/electron-release-kit/zh-TW/electron-auto-update/</loc><lastmod>2026-12-17</lastmod></url>
-  <url><loc>https://pzrvm.github.io/electron-release-kit/zh-TW/electron-sparkle/</loc><lastmod>2026-12-16</lastmod></url>
+  <url><loc>https://pzrvm.github.io/electron-release-kit/zh-TW/electron-sparkle/</loc><lastmod>2026-12-17</lastmod></url>
   <url><loc>https://pzrvm.github.io/electron-release-kit/zh-TW/electron-github-actions/</loc><lastmod>2026-12-17</lastmod></url>
-  <url><loc>https://pzrvm.github.io/electron-release-kit/zh-TW/macos-auto-update-without-certificate/</loc><lastmod>2026-12-16</lastmod></url>
+  <url><loc>https://pzrvm.github.io/electron-release-kit/zh-TW/macos-auto-update-without-certificate/</loc><lastmod>2026-12-17</lastmod></url>
   <url><loc>https://pzrvm.github.io/electron-release-kit/zh-TW/electron-builder-release/</loc><lastmod>2026-12-17</lastmod></url>
-  <url><loc>https://pzrvm.github.io/electron-release-kit/zh-TW/electron-updater-alternatives/</loc><lastmod>2026-12-16</lastmod></url>
-  <url><loc>https://pzrvm.github.io/electron-release-kit/zh-TW/electron-cross-platform-build/</loc><lastmod>2026-12-16</lastmod></url>
+  <url><loc>https://pzrvm.github.io/electron-release-kit/zh-TW/electron-updater-alternatives/</loc><lastmod>2026-12-17</lastmod></url>
+  <url><loc>https://pzrvm.github.io/electron-release-kit/zh-TW/electron-cross-platform-build/</loc><lastmod>2026-12-17</lastmod></url>
+  <url><loc>https://pzrvm.github.io/electron-release-kit/zh-TW/electron-auto-update-troubleshooting/</loc><lastmod>2026-12-17</lastmod></url>
   <url><loc>https://pzrvm.github.io/electron-release-kit/zh-TW/docs/</loc><lastmod>2026-12-17</lastmod></url>
-  <url><loc>https://pzrvm.github.io/electron-release-kit/zh-TW/faq/</loc><lastmod>2026-12-16</lastmod></url>
+  <url><loc>https://pzrvm.github.io/electron-release-kit/zh-TW/faq/</loc><lastmod>2026-12-17</lastmod></url>
   <url><loc>https://pzrvm.github.io/electron-release-kit/zh-TW/configuration/</loc><lastmod>2026-12-17</lastmod></url>
-  <url><loc>https://pzrvm.github.io/electron-release-kit/zh-TW/how-it-works/</loc><lastmod>2026-12-16</lastmod></url>
+  <url><loc>https://pzrvm.github.io/electron-release-kit/zh-TW/how-it-works/</loc><lastmod>2026-12-17</lastmod></url>
   <url><loc>https://pzrvm.github.io/electron-release-kit/zh-TW/api/</loc><lastmod>2026-12-17</lastmod></url>
 </urlset>

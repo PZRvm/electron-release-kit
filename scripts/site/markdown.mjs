@@ -1,3 +1,5 @@
+import { existsSync, readFileSync } from 'node:fs'
+
 const esc = (s) =>
   s
     .replaceAll('&', '&amp;')
@@ -88,6 +90,23 @@ function isTocHeading(text) {
   return /^(目录|目錄|table of contents)$/i.test(text.trim())
 }
 
+function readImageSize(assetPath) {
+  try {
+    const file = new URL('../../docs/' + assetPath, import.meta.url)
+    if (!existsSync(file)) return null
+    const buf = readFileSync(file)
+    if (buf.length >= 24 && buf.toString('ascii', 1, 4) === 'PNG') {
+      return { width: buf.readUInt32BE(16), height: buf.readUInt32BE(20) }
+    }
+    if (buf.length >= 10 && buf.toString('ascii', 0, 3) === 'GIF') {
+      return { width: buf.readUInt16LE(6), height: buf.readUInt16LE(8) }
+    }
+  } catch {
+    return null
+  }
+  return null
+}
+
 export function renderDocMarkdown(markdown, { docsAssets, repo, docSlug, headingMap, snippet }) {
   const lines = markdown.replace(/\r\n/g, '\n').split('\n')
   let idx = 0
@@ -169,7 +188,11 @@ export function renderDocMarkdown(markdown, { docsAssets, repo, docSlug, heading
 
   const flushFaq = () => {
     if (currentFaq) {
-      const a = currentFaq.answers.join(' ').replace(/\s+/g, ' ').trim()
+      const a = currentFaq.answers
+        .join(' ')
+        .replace(/\s+/g, ' ')
+        .trim()
+        .replace(/[:：]$/, '')
       if (currentFaq.q && a) faqItems.push({ q: currentFaq.q, a })
       currentFaq = null
     }
@@ -209,6 +232,13 @@ export function renderDocMarkdown(markdown, { docsAssets, repo, docSlug, heading
         }
         if (i < blockLines.length) i++
         targetBlocks.push(snippet(codeLines.join('\n'), lang))
+        if (allowSections && currentFaq && codeLines.length && codeLines.length <= 8) {
+          const inlineCode = codeLines
+            .map((l) => l.trim())
+            .filter(Boolean)
+            .join(' ')
+          if (inlineCode) currentFaq.answers.push(inlineCode)
+        }
         continue
       }
 
@@ -262,10 +292,13 @@ export function renderDocMarkdown(markdown, { docsAssets, repo, docSlug, heading
         const alt = imgMatch[1]
         const rawSrc = imgMatch[2]
         const assetsIdx = rawSrc.indexOf('assets/')
+        const relAsset = assetsIdx >= 0 ? rawSrc.slice(assetsIdx) : ''
         const src =
           assetsIdx >= 0 ? docsAssets + rawSrc.slice(assetsIdx + 'assets/'.length) : rawSrc
+        const size = relAsset ? readImageSize(relAsset) : null
+        const dims = size ? ` width="${size.width}" height="${size.height}"` : ''
         targetBlocks.push(
-          `<figure class="doc-figure"><img loading="lazy" src="${esc(src)}" alt="${esc(alt)}">${alt ? `<figcaption>${esc(alt)}</figcaption>` : ''}</figure>`
+          `<figure class="doc-figure"><img${dims} loading="lazy" src="${esc(src)}" alt="${esc(alt)}">${alt ? `<figcaption>${esc(alt)}</figcaption>` : ''}</figure>`
         )
         i++
         continue

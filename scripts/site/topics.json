@@ -7,7 +7,7 @@
     "code": "npx erk prepare-release --print",
     "en": {
       "title": "How to publish an Electron app to GitHub Releases",
-      "seoTitle": "Electron Release Guide: Publish Your App on GitHub",
+      "seoTitle": "Electron Release Guide on GitHub",
       "summary": "Build your Electron app with electron-builder and publish installers and update feeds to GitHub Releases with one GitHub Actions workflow.",
       "overview": "For your first Electron release, install electron-release-kit (ERK) in a public GitHub repository and run npx erk init at the repository root. Choose your targets and set up the Sparkle keys if you ship macOS builds. Prepare the app version and release notes, then merge a pull request from the same repository into your release branch. ERK checks every uploaded file in a draft before publishing.",
       "table": {
@@ -143,7 +143,7 @@
           "a": "ERK 发布你自己的应用。例如应用的版本是 1.0.1，运行时可以是 Electron 45。package.json 的 version 决定发布标签 v1.0.1，项目安装的 Electron 依赖决定打包使用的运行时版本。"
         }
       ],
-      "seoTitle": "Electron Release 指南：打包应用并发布到 GitHub"
+      "seoTitle": "Electron Release 打包发布指南"
     },
     "zh-TW": {
       "title": "Electron 打包發布：如何將應用程式上傳到 GitHub Releases？",
@@ -213,7 +213,7 @@
           "a": "ERK 發布你自己的應用程式。例如應用程式的版本是 1.0.1，執行環境可以是 Electron 45。package.json 的 version 決定發布標籤 v1.0.1，專案安裝的 Electron 相依套件決定打包使用的執行環境版本。"
         }
       ],
-      "seoTitle": "Electron Release 指南：打包應用程式並發布到 GitHub"
+      "seoTitle": "Electron Release 打包發布指南"
     },
     "example": {
       "id": "demo-release",
@@ -241,7 +241,7 @@
     "code": "gh release view v1.0.1 --repo PZRvm/electron-release-kit-demo --json assets --jq '.assets[].name'",
     "en": {
       "title": "How to add in-app updates to Electron on macOS, Windows and Linux",
-      "seoTitle": "Electron Auto-Update on macOS, Windows and Linux",
+      "seoTitle": "Electron Auto-Update Guide (3 OS)",
       "summary": "For Electron in-app updates, use Sparkle on macOS and electron-updater on Windows and Linux. Electron Release Kit (ERK) publishes the packages and update feeds.",
       "overview": "Your app checks for new versions from the Electron main process. On macOS, call initSparkle() after app.whenReady(). On Windows and Linux, install electron-updater as a runtime dependency and call its autoUpdater.checkForUpdates(). ERK writes the macOS feed URL during packaging and checks the release repository in packaged Windows and Linux apps.",
       "table": {
@@ -313,7 +313,7 @@
     },
     "zh-CN": {
       "title": "如何在 macOS、Windows 和 Linux 上实现 Electron 应用内更新？",
-      "seoTitle": "Electron 自动更新与应用内更新指南",
+      "seoTitle": "Electron 自动更新与应用内更新",
       "summary": "实现 Electron 自动更新时，macOS 用 Sparkle，Windows 和 Linux 用 electron-updater。Electron Release Kit（ERK）负责发布更新包和清单，已安装的应用负责检查新版本。",
       "overview": "在 Electron 主进程中接入更新器。macOS 上等 app.whenReady() 完成后再调用 initSparkle()。Windows 和 Linux 上把 electron-updater 装为运行时依赖，调用它的 autoUpdater.checkForUpdates()。ERK 打包时会写入 macOS 的更新源地址，并在发布前核对 Windows 和 Linux 安装包中的仓库地址。",
       "table": {
@@ -385,7 +385,7 @@
     },
     "zh-TW": {
       "title": "如何在 macOS、Windows 和 Linux 上實作 Electron 應用程式內更新？",
-      "seoTitle": "Electron 自動更新與應用程式內更新指南",
+      "seoTitle": "Electron 自動更新與應用程式內更新",
       "summary": "實作 Electron 自動更新時，macOS 使用 Sparkle，Windows 和 Linux 使用 electron-updater。Electron Release Kit（ERK）負責發布更新套件與清單，已安裝的應用程式負責檢查新版本。",
       "overview": "在 Electron 主程序中整合更新程式。macOS 上等 app.whenReady() 完成後再呼叫 initSparkle()。Windows 和 Linux 上將 electron-updater 安裝為執行階段相依套件，呼叫它的 autoUpdater.checkForUpdates()。ERK 打包時會寫入 macOS 的更新來源網址，並在發布前核對 Windows 和 Linux 安裝套件中的儲存庫網址。",
       "table": {
@@ -481,9 +481,9 @@
     "code": "import { app } from 'electron'\nimport { initSparkle } from 'electron-release-kit/main'\n\napp.whenReady().then(() => {\n  const sparkle = initSparkle()\n  if (sparkle.available) sparkle.checkForUpdates()\n})",
     "en": {
       "title": "Connect Sparkle to the Electron main process",
-      "seoTitle": "Connect Sparkle to Electron Main Process",
+      "seoTitle": "Sparkle in Electron Main Process",
       "summary": "Electron Release Kit embeds the native Sparkle bridge while packaging a macOS app. Initialize it in the main process after Electron is ready.",
-      "overview": "Integrating Sparkle directly into Electron usually means maintaining native Objective-C bindings, Xcode build tooling, and Electron header versions on your own. Electron Release Kit compiles a Node-API (N-API v8) bridge against pinned Electron headers, embeds official Sparkle.framework during afterPack, and exposes a zero-dependency JavaScript wrapper that supports both ESM and CommonJS.",
+      "overview": "Integrating Sparkle directly into Electron usually means maintaining native Objective-C bindings, Xcode build tooling, and Electron header versions on your own. Electron Release Kit (ERK) compiles a Node-API (N-API v8) bridge against pinned Electron headers, embeds official Sparkle.framework during afterPack, and exposes a zero-dependency JavaScript wrapper that supports both ESM and CommonJS.",
       "table": {
         "heading": "Main-process API and event lifecycle",
         "headers": ["API / Event", "Type", "Behavior & Purpose"],
@@ -552,8 +552,9 @@
     },
     "zh-CN": {
       "title": "在 Electron 主进程接入 Sparkle 原生更新",
+      "seoTitle": "Electron 主进程接入 Sparkle 更新",
       "summary": "Electron Release Kit 在打包 macOS 应用时嵌入 Sparkle 原生桥。在 Electron 就绪后，从主进程初始化更新功能。",
-      "overview": "在 Electron 中自行接入 Sparkle 通常需要维护 Objective-C 原生桥接代码、Xcode 编译环境以及与 Electron 版本对齐的头文件。Electron Release Kit 基于稳定的 Node-API（N-API v8）编译原生桥，在打包阶段自动嵌入官方 Sparkle.framework，并向主进程提供零运行时依赖、同时支持 ESM 与 CommonJS 的封装接口。",
+      "overview": "在 Electron 中自行接入 Sparkle 通常需要维护 Objective-C 原生桥接代码、Xcode 编译环境以及与 Electron 版本对齐的头文件。Electron Release Kit（ERK）基于稳定的 Node-API（N-API v8）编译原生桥，在打包阶段自动嵌入官方 Sparkle.framework，并向主进程提供零运行时依赖、同时支持 ESM 与 CommonJS 的封装接口。",
       "table": {
         "heading": "主进程接口与事件生命周期",
         "headers": ["接口 / 事件", "类型", "作用与跨平台行为"],
@@ -618,8 +619,9 @@
     },
     "zh-TW": {
       "title": "在 Electron 主程序接入 Sparkle 原生更新",
+      "seoTitle": "Electron 主程序接入 Sparkle 更新",
       "summary": "Electron Release Kit 在打包 macOS 應用程式時嵌入 Sparkle 原生橋。在 Electron 就緒後，從主程序初始化更新功能。",
-      "overview": "在 Electron 中自行接入 Sparkle 通常需要維護 Objective-C 原生橋接程式碼、Xcode 建置環境以及與 Electron 版本對齊的標頭檔。Electron Release Kit 基於穩定的 Node-API（N-API v8）編譯原生橋，在打包階段自動嵌入官方 Sparkle.framework，並向主程序提供零執行期相依、同時支援 ESM 與 CommonJS 的封裝介面。",
+      "overview": "在 Electron 中自行接入 Sparkle 通常需要維護 Objective-C 原生橋接程式碼、Xcode 建置環境以及與 Electron 版本對齊的標頭檔。Electron Release Kit（ERK）基於穩定的 Node-API（N-API v8）編譯原生橋，在打包階段自動嵌入官方 Sparkle.framework，並向主程序提供零執行期相依、同時支援 ESM 與 CommonJS 的封裝介面。",
       "table": {
         "heading": "主程序介面與事件生命週期",
         "headers": ["介面 / 事件", "類型", "作用與跨平台行為"],
@@ -685,6 +687,23 @@
           "a": "不會。主程序包裝層零執行期相依，在 Windows、Linux 與未打包開發環境均會自動靜默降級。"
         }
       ]
+    },
+    "example": {
+      "id": "tray-cleanup",
+      "syntax": "js",
+      "code": "let isUpdating = false\nsparkle.on('will-install', () => {\n  isUpdating = true\n  flushDatabaseSync()\n})\napp.on('before-quit', (event) => {\n  if (!isUpdating) event.preventDefault() // keep tray app alive on normal close\n})",
+      "en": {
+        "heading": "Handle will-install for macOS tray or background apps",
+        "intro": "Apps that intercept before-quit to stay in the menu bar will block Sparkle from replacing the bundle unless they allow the exit when will-install fires. Run only fast synchronous cleanup inside will-install."
+      },
+      "zh-CN": {
+        "heading": "托盘应用如何配合 will-install 放行重启",
+        "intro": "如果应用在 before-quit 里拦截退出以常驻菜单栏，必须在收到 will-install 时放行退出，否则 Sparkle 无法完成替换与重启。will-install 内只做同步状态保存。"
+      },
+      "zh-TW": {
+        "heading": "常駐列應用如何配合 will-install 放行重啟",
+        "intro": "若應用程式在 before-quit 攔截結束以常駐選單列，必須在收到 will-install 時放行退出，否則 Sparkle 無法完成替換與重啟。will-install 內只做同步狀態儲存。"
+      }
     }
   },
   {
@@ -695,9 +714,9 @@
     "code": "npx erk init --print --branch main --head-branch dev \\\n  --working-directory apps/desktop --build-command \"npm run build\"",
     "en": {
       "title": "Automate Electron releases with GitHub Actions",
-      "seoTitle": "Electron CI/CD: Release Apps with GitHub Actions",
+      "seoTitle": "Electron CI/CD with GitHub Actions",
       "summary": "Set up Electron release automation with GitHub Actions. Generate a workflow with npx erk init and test packaging with dry-run before publishing to GitHub Releases.",
-      "overview": "In the generated workflow, a merged pull request from the same repository triggers the release. Give the caller job contents: write. The reusable workflow runs each platform build with read access and reserves write access for the final publish job.",
+      "overview": "In the workflow generated by Electron Release Kit (ERK), a merged pull request from the same repository triggers the release. Give the caller job contents: write. The reusable workflow runs each platform build with read access and reserves write access for the final publish job.",
       "table": {
         "heading": "Key workflow inputs, secrets, and references",
         "headers": ["Setting", "Where configured", "Purpose & default"],
@@ -772,7 +791,7 @@
     "zh-CN": {
       "title": "用 GitHub Actions 自动发布 Electron 应用",
       "summary": "用 GitHub Actions 实现 Electron 自动发版。运行 npx erk init 生成工作流，先用 dry-run 演练打包与校验，再发布到 GitHub Releases。",
-      "overview": "默认工作流在同仓库的 PR 合入发布分支后触发。入口任务需要 contents: write。可复用工作流为各平台的打包任务分配只读权限，只有最后的发布任务可以写入仓库。",
+      "overview": "在 Electron Release Kit（ERK）生成的工作流中，同仓库的 PR 合入发布分支后触发发布。入口任务需要 contents: write。可复用工作流为各平台的打包任务分配只读权限，只有最后的发布任务可以写入仓库。",
       "table": {
         "heading": "核心工作流输入、机密与版本引用",
         "headers": ["配置项", "配置位置", "用途与默认值"],
@@ -835,12 +854,12 @@
           "a": "将 Base64 编码的证书和密码存入仓库 Secrets，并在调用工作流时通过 macos-certificate / macos-certificate-password 或 windows-certificate / windows-certificate-password 传入。"
         }
       ],
-      "seoTitle": "Electron CI/CD：用 GitHub Actions 自动发版"
+      "seoTitle": "GitHub Actions 自动发布 Electron"
     },
     "zh-TW": {
       "title": "用 GitHub Actions 自動發布 Electron 應用程式",
       "summary": "用 GitHub Actions 實作 Electron 自動發布。執行 npx erk init 產生工作流程，先用 dry-run 演練打包與驗證，再發布到 GitHub Releases。",
-      "overview": "預設工作流程在同一儲存庫的 PR 合併至發布分支後觸發。入口工作需要 contents: write。可重複使用的工作流程為各平台的打包工作分配唯讀權限，只有最後的發布工作可以寫入儲存庫。",
+      "overview": "在 Electron Release Kit（ERK）產生的工作流程中，同一儲存庫的 PR 合併至發布分支後觸發發布。入口工作需要 contents: write。可重複使用的工作流程為各平台的打包工作分配唯讀權限，只有最後的發布工作可以寫入儲存庫。",
       "table": {
         "heading": "核心工作流程輸入、機密與版本引用",
         "headers": ["設定項", "設定位置", "用途與預設值"],
@@ -903,7 +922,24 @@
           "a": "將 Base64 編碼的憑證和密碼存入儲存庫 Secrets，並在呼叫工作流程時透過 macos-certificate / macos-certificate-password 或 windows-certificate / windows-certificate-password 傳入。"
         }
       ],
-      "seoTitle": "Electron CI/CD：用 GitHub Actions 自動發布"
+      "seoTitle": "GitHub Actions 自動發布 Electron"
+    },
+    "example": {
+      "id": "workflow-yaml",
+      "syntax": "yaml",
+      "code": "name: Release\n\non:\n  pull_request:\n    branches: [\"main\"]\n    types: [closed]\n\njobs:\n  release:\n    if: >-\n      github.event.pull_request.merged == true &&\n      github.event.pull_request.head.repo.full_name == github.repository\n    uses: PZRvm/electron-release-kit/.github/workflows/release.yml@v1.8.0\n    permissions:\n      contents: write\n    with:\n      build-command: \"npm run build\"\n      sparkle-public-ed-key: ${{ vars.SPARKLE_PUBLIC_ED_KEY }}\n    secrets:\n      SPARKLE_PRIVATE_KEY: ${{ secrets.SPARKLE_PRIVATE_KEY }}",
+      "en": {
+        "heading": "Copyable .github/workflows/release.yml caller workflow",
+        "intro": "This is the standard caller workflow created by npx erk init. It pins the immutable tag @v1.8.0, builds selected platforms in parallel, and publishes only after every asset passes size and SHA-256 verification."
+      },
+      "zh-CN": {
+        "heading": "可直接复制的 .github/workflows/release.yml 调用工作流",
+        "intro": "这是 npx erk init 生成的标准调用文件。它固定引用 @v1.8.0，按配置并行打包各平台，并在所有附件通过大小与 SHA-256 校验后原子发布。"
+      },
+      "zh-TW": {
+        "heading": "可直接複製的 .github/workflows/release.yml 呼叫工作流程",
+        "intro": "這是 npx erk init 產生的標準呼叫檔案。它固定引用 @v1.8.0，依設定平行打包各平台，並在所有附件通過大小與 SHA-256 驗證後原子發布。"
+      }
     }
   },
   {
@@ -914,9 +950,9 @@
     "code": "npx erk keys check",
     "en": {
       "title": "Can Electron update on macOS without an Apple Developer certificate?",
-      "seoTitle": "Electron macOS Auto-Update Without Cert",
+      "seoTitle": "macOS Electron Updates Without Cert",
       "summary": "Yes, for an app that already embeds Sparkle and trusts your EdDSA public key. This verifies subsequent update archives. It does not provide Apple notarization or remove Gatekeeper checks.",
-      "overview": "Electron's default macOS updater relies on Squirrel.Mac, which rejects ad-hoc signed apps when swapping bundles. By replacing Squirrel.Mac with the official Sparkle framework and EdDSA (Ed25519) signatures, Electron Release Kit lets macOS apps with ad-hoc signing (identity: \"-\") verify and install updates automatically without paying for an Apple Developer ID certificate, while staying ready to adopt one later.",
+      "overview": "Electron's default macOS updater relies on Squirrel.Mac, which fails on ad-hoc signed apps with Could not get code signature for running application. By replacing Squirrel.Mac with the official Sparkle framework and EdDSA (Ed25519) signatures, Electron Release Kit (ERK) lets macOS apps with ad-hoc signing (identity: \"-\") verify and install updates automatically without paying for an Apple Developer ID certificate, while staying ready to adopt one later.",
       "table": {
         "heading": "Squirrel.Mac vs Sparkle EdDSA without an Apple certificate",
         "headers": [
@@ -979,13 +1015,18 @@
         {
           "q": "What happens if an update archive is tampered with?",
           "a": "Sparkle rejects the archive before installation and emits a cycle-finished event with signature: true instead of will-install."
+        },
+        {
+          "q": "How should users handle the first-launch \"App is damaged\" or Gatekeeper prompt?",
+          "a": "Un-notarized DMGs downloaded from a browser receive macOS quarantine on first install. Users can Right-click -> Open (or run xattr -cr /Applications/YourApp.app once). Subsequent Sparkle EdDSA in-app updates do not re-trigger Gatekeeper."
         }
       ]
     },
     "zh-CN": {
       "title": "Electron 在 macOS 上自动更新需要 Apple 开发者证书吗？",
+      "seoTitle": "无苹果证书实现 Electron Mac 更新",
       "summary": "使用 Sparkle 验证更新包时，无需 Apple 开发者证书。已安装的应用必须包含 Sparkle 并信任你的 EdDSA 公钥。更新签名不能代替 Apple 公证，也不会取消 Gatekeeper 检查。",
-      "overview": "Electron 默认的 macOS 更新机制依赖 Squirrel.Mac，它在替换应用包时强依赖 Apple 开发者签名，导致仅使用 ad-hoc 签名的应用无法自动更新。Electron Release Kit 通过嵌入官方 Sparkle 框架并使用 EdDSA（Ed25519）签名验证更新包，让应用本体仅做免费 ad-hoc 签名（identity: \"-\"）即可完成下载、验签与重启升级；未来购买证书后也可无缝接入。",
+      "overview": "Electron 默认的 macOS 更新机制依赖 Squirrel.Mac，在未购买苹果签名证书或仅做 ad-hoc 签名时会报 Could not get code signature for running application 而更新失败。Electron Release Kit（ERK）通过嵌入官方 Sparkle 框架并使用 EdDSA（Ed25519）签名验证更新包，让应用本体仅做免费 ad-hoc 签名（identity: \"-\"）即可完成下载、验签与重启升级；未来购买证书后也可无缝接入。",
       "table": {
         "heading": "Squirrel.Mac 与 Sparkle EdDSA 方案对比",
         "headers": [
@@ -1044,13 +1085,18 @@
         {
           "q": "如果更新包被篡改了会怎样？",
           "a": "Sparkle 会在安装前拒绝该更新包，不会触发 will-install，而是发出带有 signature: true 的 cycle-finished 事件。"
+        },
+        {
+          "q": "首次打开提示“已损坏，无法打开”或 Gatekeeper 拦截怎么办？",
+          "a": "未公证应用首次通过浏览器下载的 DMG 会带有隔离属性。用户只需在首次安装时右键 → 打开（或执行一次 xattr -cr /Applications/你的应用.app）放行，之后通过 Sparkle + EdDSA 下发的应用内更新不会再次触发拦截。"
         }
       ]
     },
     "zh-TW": {
       "title": "Electron 在 macOS 上自動更新需要 Apple 開發者憑證嗎？",
+      "seoTitle": "無蘋果憑證實現 Electron Mac 更新",
       "summary": "使用 Sparkle 驗證更新套件時，無需 Apple 開發者憑證。已安裝的應用程式必須包含 Sparkle 並信任你的 EdDSA 公鑰。更新簽章不能代替 Apple 公證，也不會取消 Gatekeeper 檢查。",
-      "overview": "Electron 預設的 macOS 更新機制依賴 Squirrel.Mac，它在替換應用程式套件時強依賴 Apple 開發者簽章，導致僅使用 ad-hoc 簽章的應用程式無法自動更新。Electron Release Kit 透過嵌入官方 Sparkle 框架並使用 EdDSA（Ed25519）簽章驗證更新套件，讓應用程式本體只需免費 ad-hoc 簽章（identity: \"-\"）即可完成下載、驗章與重新啟動升級；未來購買憑證後亦可無縫接入。",
+      "overview": "Electron 預設的 macOS 更新機制依賴 Squirrel.Mac，在未購買蘋果簽章憑證或僅做 ad-hoc 簽章時會報 Could not get code signature for running application 而更新失敗。Electron Release Kit（ERK）透過嵌入官方 Sparkle 框架並使用 EdDSA（Ed25519）簽章驗證更新套件，讓應用程式本體只需免費 ad-hoc 簽章（identity: \"-\"）即可完成下載、驗章與重新啟動升級；未來購買憑證後亦可無縫接入。",
       "table": {
         "heading": "Squirrel.Mac 與 Sparkle EdDSA 方案對比",
         "headers": [
@@ -1113,8 +1159,29 @@
         {
           "q": "如果更新套件被竄改了會怎樣？",
           "a": "Sparkle 會在安裝前拒絕該更新套件，不會觸發 will-install，而是發出帶有 signature: true 的 cycle-finished 事件。"
+        },
+        {
+          "q": "首次開啟提示「已損壞，無法打開」或 Gatekeeper 攔截怎麼辦？",
+          "a": "未公證應用程式首次透過瀏覽器下載的 DMG 會帶有隔離屬性。使用者只需在首次安裝時右鍵 → 打開（或執行一次 xattr -cr /Applications/你的應用.app）放行，之後透過 Sparkle + EdDSA 派發的應用程式內更新不會再次觸發攔截。"
         }
       ]
+    },
+    "example": {
+      "id": "keys-and-config",
+      "syntax": "bash",
+      "code": "# 1. Generate an EdDSA (Ed25519) keypair once\nnpx erk keys generate --stdout\n\n# 2. Store line 1 in GitHub Variable SPARKLE_PUBLIC_ED_KEY\n# 3. Store line 2 in GitHub Secret SPARKLE_PRIVATE_KEY\n# Without CSC_LINK, erk build uses mac.identity: \"-\" (ad-hoc) automatically",
+      "en": {
+        "heading": "Generate EdDSA keys for ad-hoc signed macOS updates",
+        "intro": "Run npx erk keys generate --stdout once on a trusted machine. ERK automatically selects ad-hoc signing (identity: \"-\") when no Apple certificate secret is passed, and embeds your EdDSA public key into Info.plist."
+      },
+      "zh-CN": {
+        "heading": "为 ad-hoc 签名的 macOS 应用生成 EdDSA 密钥",
+        "intro": "在本地可信终端运行一次 npx erk keys generate --stdout。未传入 Apple 证书机密时，ERK 会自动采用 ad-hoc 签名（identity: \"-\"），并将公钥写入 Info.plist。"
+      },
+      "zh-TW": {
+        "heading": "為 ad-hoc 簽章的 macOS 應用產生 EdDSA 金鑰",
+        "intro": "在本地可信終端執行一次 npx erk keys generate --stdout。未傳入 Apple 憑證機密時，ERK 會自動採用 ad-hoc 簽章（identity: \"-\"），並將公鑰寫入 Info.plist。"
+      }
     }
   },
   {
@@ -1125,7 +1192,7 @@
     "code": "{ \"artifacts\": { \"baseName\": \"acme-desktop\" } }",
     "en": {
       "title": "Configure electron-builder for GitHub Releases",
-      "seoTitle": "electron-builder publish: GitHub Releases and Hooks",
+      "seoTitle": "electron-builder GitHub Releases",
       "summary": "Configure electron-builder publish for GitHub, name installers for scoped npm packages and keep your existing afterPack hook when using Electron Release Kit.",
       "overview": "Set the first publish provider to the public GitHub repository that will host your release. By default, erk build passes --publish never to electron-builder. The build creates installers and records the update source. ERK uploads the assets together after all builds pass verification.",
       "table": {
@@ -1243,7 +1310,7 @@
           "a": "可以。在 release-kit.config.json 中设置 release.displayName，只调整 GitHub Release 标题与正文名称，不影响安装包文件名。"
         }
       ],
-      "seoTitle": "electron-builder 打包发布：GitHub 配置与安装包命名"
+      "seoTitle": "electron-builder 发布配置与钩子"
     },
     "zh-TW": {
       "title": "如何設定 electron-builder 打包並發布到 GitHub？",
@@ -1304,7 +1371,7 @@
           "a": "可以。在 release-kit.config.json 中設定 release.displayName，只調整 GitHub Release 標題與正文名稱，不影響安裝套件檔名。"
         }
       ],
-      "seoTitle": "electron-builder 打包發布：GitHub 設定與安裝檔命名"
+      "seoTitle": "electron-builder 發布設定與掛鉤"
     },
     "example": {
       "syntax": "yaml",
@@ -1332,46 +1399,52 @@
     "code": "if (process.platform === 'darwin') {\n  const { initSparkle } = require('electron-release-kit/main')\n  const updater = initSparkle()\n  if (updater.available) updater.checkForUpdates()\n} else {\n  require('electron-updater').autoUpdater.checkForUpdatesAndNotify()\n}",
     "en": {
       "title": "Sparkle or electron-updater for Electron?",
-      "seoTitle": "Sparkle vs electron-updater for Electron",
+      "seoTitle": "Sparkle vs electron-updater & Forge",
       "summary": "Sparkle is a macOS updater. electron-updater supports multiple platforms. Electron Release Kit combines Sparkle on macOS with electron-updater on Windows and Linux and coordinates their release assets.",
-      "overview": "Choosing between Sparkle and electron-updater does not have to be an all-or-nothing tradeoff. On macOS, Squirrel.Mac inside electron-updater requires an Apple Developer certificate, whereas Sparkle supports native macOS UI and EdDSA signatures even with ad-hoc signing. Electron Release Kit pairs Sparkle on macOS with electron-updater on Windows and Linux inside a single coordinated GitHub Release.",
+      "overview": "Choosing between Sparkle and electron-updater does not have to be an all-or-nothing tradeoff. On macOS, Squirrel.Mac inside electron-updater requires an Apple Developer certificate, whereas Sparkle supports native macOS UI and EdDSA signatures even with ad-hoc signing. Electron Release Kit (ERK) pairs Sparkle on macOS with electron-updater on Windows and Linux—and compares cleanly against update-electron-app and Electron Forge.",
       "table": {
-        "heading": "Comparison: electron-updater vs Sparkle vs Electron Release Kit",
+        "heading": "Comparison: electron-updater, update-electron-app, Electron Forge & ERK",
         "headers": [
           "Criterion",
           "electron-updater only",
-          "Sparkle bridge only",
-          "electron-release-kit"
+          "update-electron-app",
+          "Electron Forge",
+          "electron-release-kit (ERK)"
         ],
         "rows": [
           [
             "Supported platforms",
             "macOS, Windows, Linux",
-            "macOS only",
+            "macOS, Windows, Linux (deb/rpm)",
+            "macOS, Windows, Linux",
             "macOS (Sparkle) + Windows/Linux (electron-updater)"
           ],
           [
             "macOS updates without Apple cert",
-            "Blocked by Squirrel.Mac",
-            "Supported via EdDSA",
-            "Supported out of the box via EdDSA + ad-hoc"
+            "Blocked (Squirrel.Mac)",
+            "Blocked (Apple signing required)",
+            "Blocked (Squirrel.Mac)",
+            "Supported via EdDSA + ad-hoc signing"
           ],
           [
             "macOS update UI",
             "Custom renderer UI needed",
-            "Native Sparkle dialog",
+            "System notification / dialog",
+            "Custom dialog",
             "Native Sparkle dialog + event lifecycle"
           ],
           [
             "Cross-platform CI validation",
             "Separate manifests per OS",
-            "No Windows/Linux handling",
+            "Public update.electronjs.org service",
+            "Per-maker upload via publisher-github",
             "Single workflow validates appcast-*.xml + latest*.yml"
           ],
           [
             "Runtime dependencies",
             "electron-updater bundle",
-            "Varies by bridge package",
+            "update-electron-app",
+            "Electron Forge runtime",
             "Zero runtime deps in electron-release-kit/main"
           ]
         ]
@@ -1408,40 +1481,52 @@
     },
     "zh-CN": {
       "title": "Electron 自动更新选 Sparkle 还是 electron-updater？",
+      "seoTitle": "Sparkle 与 electron-updater 对比",
       "summary": "Sparkle 面向 macOS，electron-updater 支持多个平台。Electron Release Kit 在 macOS 集成 Sparkle，在 Windows 和 Linux 沿用 electron-updater，并统一发布各平台的更新文件。",
-      "overview": "选择 Sparkle 还是 electron-updater 不必非此即彼。electron-updater 在 macOS 底层使用 Squirrel.Mac，无法在无 Apple 开发者证书时自动更新；而 Sparkle 既提供原生 macOS 弹窗体验，又支持基于 EdDSA 的更新验签。Electron Release Kit 将两者组合在同一个工作流中，macOS 走 Sparkle，Windows 和 Linux 继续走 electron-updater，并在同一份 GitHub Release 中交叉校验所有清单。",
+      "overview": "选择 Sparkle 还是 electron-updater 不必非此即彼。electron-updater、update-electron-app 和 Electron Forge 在 macOS 底层都使用 Squirrel.Mac，无法在无 Apple 开发者证书时自动更新；而 Sparkle 既提供原生 macOS 弹窗体验，又支持基于 EdDSA 的更新验签。Electron Release Kit（ERK）在 macOS 走 Sparkle，在 Windows 和 Linux 走 electron-updater，并在同一份 GitHub Release 中交叉校验所有清单。",
       "table": {
-        "heading": "三种自动更新方案对比",
-        "headers": ["评估维度", "纯 electron-updater", "仅 Sparkle 桥接包", "electron-release-kit"],
+        "heading": "electron-updater、update-electron-app、Electron Forge 与 ERK 对比",
+        "headers": [
+          "评估维度",
+          "纯 electron-updater",
+          "update-electron-app",
+          "Electron Forge",
+          "electron-release-kit（ERK）"
+        ],
         "rows": [
           [
             "平台覆盖",
             "macOS、Windows、Linux",
-            "仅限 macOS",
+            "macOS、Windows、Linux（deb/rpm）",
+            "macOS、Windows、Linux",
             "macOS（Sparkle）+ Windows/Linux（electron-updater）"
           ],
           [
-            "无 Apple 证书实现 Mac 自动更新",
+            "无 Apple 证书实现 Mac 更新",
             "不支持（Squirrel.Mac 拦截）",
-            "支持（EdDSA 验签）",
+            "不支持（需苹果签名与公证）",
+            "不支持（Squirrel.Mac 拦截）",
             "开箱支持（EdDSA + ad-hoc 签名）"
           ],
           [
             "macOS 更新交互",
             "需自行编写前端更新提示",
-            "原生 Sparkle 更新弹窗",
+            "系统通知 / 默认弹窗",
+            "需自行编写更新提示",
             "原生 Sparkle 弹窗 + 主进程事件回调"
           ],
           [
             "跨平台发布校验",
             "各平台清单需自行核对",
-            "不处理 Windows/Linux",
+            "依赖 update.electronjs.org 服务",
+            "各 Maker 分开发布到 GitHub",
             "单工作流统一校验 appcast-*.xml 与 latest*.yml"
           ],
           [
             "主进程运行时依赖",
             "需引入 electron-updater",
-            "视具体桥接库而定",
+            "需引入 update-electron-app",
+            "依赖 Forge 运行时配置",
             "electron-release-kit/main 零运行时依赖"
           ]
         ]
@@ -1478,45 +1563,52 @@
     },
     "zh-TW": {
       "title": "Electron 自動更新選 Sparkle 還是 electron-updater？",
+      "seoTitle": "Sparkle 與 electron-updater 比較",
       "summary": "Sparkle 面向 macOS，electron-updater 支援多個平台。Electron Release Kit 在 macOS 整合 Sparkle，在 Windows 和 Linux 沿用 electron-updater，並統一發布各平台的更新檔案。",
-      "overview": "選擇 Sparkle 還是 electron-updater 不必非此即彼。electron-updater 在 macOS 底層使用 Squirrel.Mac，無法在無 Apple 開發者憑證時自動更新；而 Sparkle 既提供原生 macOS 彈窗體驗，又支援基於 EdDSA 的更新驗章。Electron Release Kit 將兩者組合在同一個工作流程中，macOS 走 Sparkle，Windows 和 Linux 繼續走 electron-updater，並在同一份 GitHub Release 中交叉驗證所有清單。",
+      "overview": "選擇 Sparkle 還是 electron-updater 不必非此即彼。electron-updater、update-electron-app 與 Electron Forge 在 macOS 底層都使用 Squirrel.Mac，無法在無 Apple 開發者憑證時自動更新；而 Sparkle 既提供原生 macOS 彈窗體驗，又支援基於 EdDSA 的更新驗章。Electron Release Kit（ERK）在 macOS 走 Sparkle，在 Windows 和 Linux 走 electron-updater，並在同一份 GitHub Release 中交叉驗證所有清單。",
       "table": {
-        "heading": "三種自動更新方案對比",
+        "heading": "electron-updater、update-electron-app、Electron Forge 與 ERK 對比",
         "headers": [
           "評估維度",
           "純 electron-updater",
-          "僅 Sparkle 橋接套件",
-          "electron-release-kit"
+          "update-electron-app",
+          "Electron Forge",
+          "electron-release-kit（ERK）"
         ],
         "rows": [
           [
             "平台涵蓋",
             "macOS、Windows、Linux",
-            "僅限 macOS",
+            "macOS、Windows、Linux（deb/rpm）",
+            "macOS、Windows、Linux",
             "macOS（Sparkle）+ Windows/Linux（electron-updater）"
           ],
           [
-            "無 Apple 憑證實現 Mac 自動更新",
+            "無 Apple 憑證實現 Mac 更新",
             "不支援（Squirrel.Mac 攔截）",
-            "支援（EdDSA 驗章）",
+            "不支援（需蘋果簽章與公證）",
+            "不支援（Squirrel.Mac 攔截）",
             "開箱支援（EdDSA + ad-hoc 簽章）"
           ],
           [
             "macOS 更新互動",
             "需自行編寫前端更新提示",
-            "原生 Sparkle 更新視窗",
+            "系統通知 / 預設彈窗",
+            "需自行編寫更新提示",
             "原生 Sparkle 視窗 + 主程序事件回呼"
           ],
           [
             "跨平台發布驗證",
             "各平台清單需自行核對",
-            "不處理 Windows/Linux",
+            "依賴 update.electronjs.org 服務",
+            "各 Maker 分別發布至 GitHub",
             "單工作流程統一驗證 appcast-*.xml 與 latest*.yml"
           ],
           [
             "主程序執行期相依",
             "需引入 electron-updater",
-            "視具體橋接庫而定",
+            "需引入 update-electron-app",
+            "依賴 Forge 執行期設定",
             "electron-release-kit/main 零執行期相依"
           ]
         ]
@@ -1550,19 +1642,36 @@
           "a": "macOS 更新套件由 Sparkle 使用 EdDSA 驗章；Windows 和 Linux 依賴 latest*.yml 中的 SHA-512 摘要與公開 GitHub Release 來源（Windows 可選配程式碼簽章憑證）。"
         }
       ]
+    },
+    "example": {
+      "id": "esm-router",
+      "syntax": "js",
+      "code": "import { initSparkle } from 'electron-release-kit/main'\n\nexport async function checkAppUpdates() {\n  if (process.platform === 'darwin') {\n    const sparkle = initSparkle()\n    return sparkle.available ? sparkle.checkForUpdates() : false\n  }\n  const { autoUpdater } = await import('electron-updater')\n  await autoUpdater.checkForUpdatesAndNotify()\n  return true\n}",
+      "en": {
+        "heading": "ESM helper that keeps Windows and Linux on electron-updater",
+        "intro": "Electron Release Kit works in ESM as well as CommonJS. Dynamically import electron-updater only outside macOS so macOS builds never touch Squirrel.Mac."
+      },
+      "zh-CN": {
+        "heading": "保留 Windows / Linux 更新的 ESM 路由封装",
+        "intro": "Electron Release Kit 同时支持 ESM 与 CommonJS。仅在非 macOS 平台按需加载 electron-updater，确保 macOS 不会走到 Squirrel.Mac。"
+      },
+      "zh-TW": {
+        "heading": "保留 Windows / Linux 更新的 ESM 路由封裝",
+        "intro": "Electron Release Kit 同時支援 ESM 與 CommonJS。僅在非 macOS 平台按需載入 electron-updater，確保 macOS 不會走到 Squirrel.Mac。"
+      }
     }
   },
   {
     "slug": "electron-cross-platform-build",
     "doc": "configuration",
-    "next": "electron-builder-release",
+    "next": "electron-auto-update-troubleshooting",
     "syntax": "json",
     "code": "{ \"targets\": [\"mac-arm64\", \"win-x64\", \"win-arm64\", \"linux-x64\"] }",
     "en": {
       "title": "Build Electron for macOS, Windows and Linux by architecture",
-      "seoTitle": "Cross-Platform Electron Builds by Arch",
+      "seoTitle": "Cross-Platform Electron Builds",
       "summary": "The default targets are macOS arm64, macOS x64 and Windows x64. A targets array replaces those defaults. Select exactly the installer combinations your app supports.",
-      "overview": "Desktop teams rarely want an all-or-nothing build matrix: some apps ship only macOS Apple Silicon and Windows x64, while others add Windows arm64 or Linux AppImage builds. Electron Release Kit lets you declare any non-empty subset of six platform-architecture targets in release-kit.config.json and rejects unrequested outputs or accidental target drops before publication.",
+      "overview": "Desktop teams rarely want an all-or-nothing build matrix: some apps ship only macOS Apple Silicon and Windows x64, while others add Windows arm64 or Linux AppImage builds. Electron Release Kit (ERK) lets you declare any non-empty subset of six platform-architecture targets in release-kit.config.json and rejects unrequested outputs or accidental target drops before publication.",
       "table": {
         "heading": "Supported build targets and requirements",
         "headers": ["Target ID", "Default", "Artifacts & Update Feed", "Special Requirements"],
@@ -1637,8 +1746,9 @@
     },
     "zh-CN": {
       "title": "按架构打包 Electron 的 macOS、Windows 和 Linux 版本",
+      "seoTitle": "Electron 三端多架构打包指南",
       "summary": "默认目标包括 macOS arm64、macOS x64 和 Windows x64。指定 targets 会替换默认列表，请列出应用实际支持的全部平台与架构。",
-      "overview": "桌面端项目往往不需要一刀切地全平台发布：有的团队只发 Apple 芯片 Mac 和 Windows x64，有的需要补充 Windows arm64 或 Linux AppImage。Electron Release Kit 允许在 release-kit.config.json 中自由组合 6 个目标中的任意非空子集，并在发布前拦截未声明产物或意外停发的架构。",
+      "overview": "桌面端项目往往不需要一刀切地全平台发布：有的团队只发 Apple 芯片 Mac 和 Windows x64，有的需要补充 Windows arm64 或 Linux AppImage。Electron Release Kit（ERK）允许在 release-kit.config.json 中自由组合 6 个目标中的任意非空子集，并在发布前拦截未声明产物或意外停发的架构。",
       "table": {
         "heading": "全部 6 个构建目标与依赖要求",
         "headers": ["目标标识", "默认状态", "产物与更新清单", "特殊要求"],
@@ -1713,8 +1823,9 @@
     },
     "zh-TW": {
       "title": "按架構打包 Electron 的 macOS、Windows 和 Linux 版本",
+      "seoTitle": "Electron 三端多架構打包指南",
       "summary": "預設目標包括 macOS arm64、macOS x64 和 Windows x64。指定 targets 會替換預設清單，請列出應用程式實際支援的全部平台與架構。",
-      "overview": "桌面端專案往往不需要一刀切地全平台發布：有的團隊只發 Apple 晶片 Mac 和 Windows x64，有的需要補充 Windows arm64 或 Linux AppImage。Electron Release Kit 允許在 release-kit.config.json 中自由組合 6 個目標中的任意非空子集，並在發布前攔截未宣告產物或意外停發的架構。",
+      "overview": "桌面端專案往往不需要一刀切地全平台發布：有的團隊只發 Apple 晶片 Mac 和 Windows x64，有的需要補充 Windows arm64 或 Linux AppImage。Electron Release Kit（ERK）允許在 release-kit.config.json 中自由組合 6 個目標中的任意非空子集，並在發布前攔截未宣告產物或意外停發的架構。",
       "table": {
         "heading": "全部 6 個建置目標與相依要求",
         "headers": ["目標識別", "預設狀態", "產物與更新清單", "特殊要求"],
@@ -1786,6 +1897,260 @@
           "a": "在應用程式目錄執行 npx erk build --mac --arm64、npx erk build --win --x64 或 npx erk build --linux --x64，即可複用同一套發布設定與鉤子。"
         }
       ]
+    },
+    "example": {
+      "id": "all-six-targets",
+      "syntax": "yaml",
+      "code": "# electron-builder.yml (optional AppImage runtime for Ubuntu 24.04 without libfuse2)\nappImage:\n  # or in release-kit: toolsets.appimage: \"1.0.3\" inside electron-builder config\n  artifactName: \"${productName}-${version}-linux-${arch}.${ext}\"\ntoolsets:\n  appimage: \"1.0.3\"",
+      "en": {
+        "heading": "Avoid Ubuntu 24.04 AppImage FUSE2 errors in electron-builder.yml",
+        "intro": "Ubuntu 24.04 drops libfuse2 by default. Setting toolsets.appimage to 1.0.3 in electron-builder 26 uses the static-linked runtime so Linux AppImage builds launch cleanly on modern distributions."
+      },
+      "zh-CN": {
+        "heading": "在 electron-builder.yml 中规避 Ubuntu 24.04 AppImage FUSE2 报错",
+        "intro": "Ubuntu 24.04 默认不再预装 libfuse2。在 electron-builder 26 中设置 toolsets.appimage: \"1.0.3\" 可切换至静态链接的 AppImage 运行时，避免启动时报错缺少 libfuse.so.2。"
+      },
+      "zh-TW": {
+        "heading": "在 electron-builder.yml 中規避 Ubuntu 24.04 AppImage FUSE2 報錯",
+        "intro": "Ubuntu 24.04 預設不再預裝 libfuse2。在 electron-builder 26 中設定 toolsets.appimage: \"1.0.3\" 可切換至靜態連結的 AppImage 執行環境，避免啟動時報錯缺少 libfuse.so.2。"
+      }
+    }
+  },
+  {
+    "slug": "electron-auto-update-troubleshooting",
+    "doc": "faq",
+    "next": "macos-auto-update-without-certificate",
+    "syntax": "bash",
+    "code": "# 1. Verify EdDSA keys & Info.plist settings\nnpx erk keys check\n\n# 2. Strip quarantine once on un-notarized first-launch macOS DMG installs (user side)\nxattr -cr /Applications/YourApp.app\n\n# 3. Inspect published GitHub Release assets and update manifests\ngh release view v1.0.1 --repo owner/repo --json assets --jq '.assets[].name'",
+    "en": {
+      "title": "Fix Electron Auto-Update Errors: Squirrel.Mac, Gatekeeper & latest.yml",
+      "seoTitle": "Electron Auto-Update Error Fixes",
+      "summary": "Diagnose common Electron auto-update and packaging errors across macOS, Windows, and Linux—including Squirrel.Mac code signature failures, Gatekeeper damaged prompts, 404 latest.yml feeds, and Ubuntu 24.04 AppImage FUSE2 errors.",
+      "overview": "Most Electron auto-update failures trace back to four mismatches: Squirrel.Mac rejecting unsigned macOS apps, macOS Gatekeeper quarantining a first-time un-notarized DMG, private GitHub repos or mismatched publish feeds returning 404 on latest.yml, or Linux AppImage builds missing libfuse2 on Ubuntu 24.04. Electron Release Kit (ERK) prevents most CI and manifest mismatches during erk collect and replaces Squirrel.Mac with Sparkle + EdDSA.",
+      "table": {
+        "heading": "Common Electron update & build errors and verified fixes",
+        "headers": ["Error message / Symptom", "Root cause", "Verified fix"],
+        "rows": [
+          [
+            "Could not get code signature for running application",
+            "Squirrel.Mac (electron-updater) requires an Apple Developer ID signature on macOS",
+            "Use ERK with Sparkle + EdDSA so ad-hoc signed builds (identity: \"-\") update natively"
+          ],
+          [
+            "\"App\" is damaged and can't be opened / cannot verify developer",
+            "First manual install of an un-notarized macOS DMG carries com.apple.quarantine",
+            "Right-click -> Open once (or xattr -cr /Applications/App.app); later Sparkle updates skip this prompt"
+          ],
+          [
+            "Cannot find latest.yml / HttpError: 404",
+            "Private GitHub repo, missing publish.provider: github, or incomplete CI upload",
+            "Publish from a public repo and ensure publish[0].provider is github matching package.json"
+          ],
+          [
+            "dlopen(): error loading libfuse.so.2 (Ubuntu 24.04)",
+            "Default AppImage type-2 runtime requires FUSE2, absent on Ubuntu 24.04+",
+            "Set toolsets.appimage: \"1.0.3\" in electron-builder 26 config"
+          ],
+          [
+            "skipped macOS application code signing ... 0 valid identities",
+            "Self-signed or untrusted certificate in Keychain, or PR build missing CSC_FOR_PULL_REQUEST=true",
+            "Run builds through erk build (sets CSC_FOR_PULL_REQUEST=true) or trust cert in System.keychain"
+          ],
+          [
+            "App stays open and never restarts after Sparkle downloads update",
+            "A before-quit listener calls event.preventDefault() unconditionally (common in tray apps)",
+            "Set an updating flag inside sparkle.on('will-install', ...) and allow quit to proceed"
+          ]
+        ]
+      },
+      "step": "Verify keys, quarantine state, and live update feeds",
+      "instructions": "Run these commands to confirm your Sparkle key setup, inspect how users clear quarantine on a first un-notarized macOS install, and verify that GitHub Releases contains every expected manifest and archive.",
+      "checklist": {
+        "heading": "Auto-update debugging checklist",
+        "items": [
+          "Confirm the repository is public and unauthenticated curl gets HTTP 200 on appcast-arm64.xml and latest.yml.",
+          "Check resources/app-update.yml inside win-unpacked / linux-unpacked and SUFeedURL + SUPublicEDKey inside macOS Info.plist.",
+          "Ensure SPARKLE_PUBLIC_ED_KEY is stored in GitHub Variables (not Secrets) and SPARKLE_PRIVATE_KEY is in Secrets.",
+          "Verify macOS CFBundleVersion increases on every release so Sparkle detects sparkle:version > installed version."
+        ]
+      },
+      "questions": [
+        {
+          "q": "Why does electron-updater fail with Could not get code signature for running application?",
+          "a": "electron-updater invokes Squirrel.Mac on macOS, which refuses to update unsigned or ad-hoc signed apps without a paid Apple Developer certificate. ERK replaces Squirrel.Mac with Sparkle and EdDSA signatures so ad-hoc signed apps update reliably."
+        },
+        {
+          "q": "Why does macOS say the app is damaged on first launch, and do updates trigger it again?",
+          "a": "Without Apple notarization, browsers attach com.apple.quarantine to the first downloaded DMG. After users open it once via Right-click -> Open or xattr -cr, subsequent in-app updates verified by Sparkle + EdDSA replace the bundle directly without re-triggering Gatekeeper."
+        },
+        {
+          "q": "Why does Ubuntu 24.04 fail to launch a Linux AppImage?",
+          "a": "Ubuntu 24.04 removed libfuse2 by default. Setting toolsets: { appimage: \"1.0.3\" } in your electron-builder 26 configuration switches to the static AppImage runtime that runs without installing libfuse2."
+        },
+        {
+          "q": "Why did Windows ARM64 download the x64 installer instead of arm64?",
+          "a": "Both Windows installers share latest.yml. Upgrade electron-updater to 6.6.4 or later in your app dependencies so ARM64 devices resolve the arm64 entry correctly."
+        }
+      ]
+    },
+    "zh-CN": {
+      "title": "Electron 自动更新报错排查：macOS 签名、已损坏与 latest.yml",
+      "seoTitle": "Electron 自动更新常见报错排查",
+      "summary": "汇总 Electron 打包与自动更新常见报错的根因与修复方案，涵盖 Squirrel.Mac 无证书报错、macOS“已损坏，无法打开”、latest.yml 404 以及 Ubuntu 24.04 AppImage 缺少 libfuse.so.2。",
+      "overview": "Electron 应用内更新最常遇到四类故障：Squirrel.Mac 拦截未签名或 ad-hoc 签名的 macOS 应用、未公证 DMG 首次启动触发 Gatekeeper 隔离提示、私有仓库或 publish 配置偏差导致 latest.yml 返回 404，以及 Ubuntu 24.04 缺少 FUSE2 导致 AppImage 无法启动。Electron Release Kit（ERK）在汇总阶段自动拦截大部分清单和仓库错误，并在 macOS 用 Sparkle + EdDSA 取代 Squirrel.Mac。",
+      "table": {
+        "heading": "Electron 自动更新与打包常见报错速查表",
+        "headers": ["报错信息 / 异常现象", "根本原因", "标准解决方法"],
+        "rows": [
+          [
+            "Could not get code signature for running application",
+            "electron-updater 在 macOS 使用 Squirrel.Mac，强制要求 Apple 开发者签名",
+            "改用 ERK 的 Sparkle + EdDSA 方案，ad-hoc 签名（identity: \"-\"）即可自动更新"
+          ],
+          [
+            "“应用已损坏，无法打开” / 无法验证开发者",
+            "未公证的 macOS DMG 首次从浏览器下载会带有 com.apple.quarantine 隔离标记",
+            "首次安装右键 → 打开（或执行 xattr -cr /Applications/应用.app）；后续 Sparkle 更新不再触发"
+          ],
+          [
+            "Cannot find latest.yml / HttpError: 404",
+            "GitHub 仓库为私有、electron-builder 未配置 publish[0].provider: github 或上传不完整",
+            "确保仓库公开且 publish 首项指向目标 GitHub 仓库，交由 ERK 原子校验发布"
+          ],
+          [
+            "dlopen(): error loading libfuse.so.2（Ubuntu 24.04）",
+            "旧版 AppImage 运行时依赖系统 FUSE2，Ubuntu 24.04+ 默认未预装",
+            "在 electron-builder 26 配置中设置 toolsets.appimage: \"1.0.3\""
+          ],
+          [
+            "skipped macOS application code signing ... 0 valid identities",
+            "钥匙串证书未设为受信任，或 PR 构建缺少 CSC_FOR_PULL_REQUEST=true",
+            "通过 erk build 构建（自动注入 CSC_FOR_PULL_REQUEST=true）或在系统钥匙串信任证书"
+          ],
+          [
+            "Sparkle 下载完更新后应用不退出、无法完成替换重启",
+            "菜单栏/托盘应用在 before-quit 里无条件调用了 event.preventDefault()",
+            "监听 sparkle.on('will-install', ...) 标记正在更新并放行退出"
+          ]
+        ]
+      },
+      "step": "核对密钥、隔离属性与线上更新清单",
+      "instructions": "使用以下命令检查 Sparkle 密钥配置、了解用户侧如何放行首次未公证安装，并核对 GitHub Release 中是否完整公开了所有清单和安装包。",
+      "checklist": {
+        "heading": "自动更新故障排查清单",
+        "items": [
+          "确认 GitHub 仓库为公开状态，且未登录浏览器可直接打开 appcast-arm64.xml 与 latest.yml。",
+          "检查打包产物中的 resources/app-update.yml 以及 macOS Info.plist 内的 SUFeedURL 和 SUPublicEDKey。",
+          "确认 SPARKLE_PUBLIC_ED_KEY 填在 GitHub Variables（而非 Secrets），SPARKLE_PRIVATE_KEY 填在 Secrets。",
+          "确保每次发版的 macOS CFBundleVersion 严格高于上一版，否则 Sparkle 不会触发升级。"
+        ]
+      },
+      "questions": [
+        {
+          "q": "为什么 macOS 用 electron-updater 会报 Could not get code signature for running application？",
+          "a": "electron-updater 在 macOS 底层调用 Squirrel.Mac，未购买付费苹果证书或仅做 ad-hoc 签名时会被系统签名校验拦截。ERK 用 Sparkle + EdDSA 替代 Squirrel.Mac，无苹果证书也能稳定更新。"
+        },
+        {
+          "q": "首次打开提示“已损坏，无法打开”，后续应用内更新还会提示吗？",
+          "a": "只有首次从浏览器手动下载的未公证 DMG 会被加上隔离属性；用户按“右键 → 打开”或 xattr -cr 放行一次后，后续通过 Sparkle + EdDSA 下载验签的更新会直接替换应用，不再触发 Gatekeeper。"
+        },
+        {
+          "q": "Ubuntu 24.04 打不开 Linux AppImage 怎么解决？",
+          "a": "Ubuntu 24.04 默认移除了 libfuse2。在 electron-builder 26 配置中加入 toolsets: { appimage: \"1.0.3\" }，即可打包静态链接的 AppImage 运行时。"
+        },
+        {
+          "q": "为什么 Windows ARM64 设备更新时下载了 x64 安装包？",
+          "a": "Windows 双架构共用一份 latest.yml，请将项目依赖中的 electron-updater 升级至 6.6.4 或更高版本，才能正确匹配 win-arm64 条目。"
+        }
+      ]
+    },
+    "zh-TW": {
+      "title": "Electron 自動更新報錯排查：macOS 簽章、已損壞與 latest.yml",
+      "seoTitle": "Electron 自動更新常見報錯排查",
+      "summary": "彙整 Electron 打包與自動更新常見報錯的根因與修復方案，涵蓋 Squirrel.Mac 無憑證報錯、macOS「已損壞，無法打開」、latest.yml 404 以及 Ubuntu 24.04 AppImage 缺少 libfuse.so.2。",
+      "overview": "Electron 應用程式內更新最常遇到四類故障：Squirrel.Mac 攔截未簽章或 ad-hoc 簽章的 macOS 應用程式、未公證 DMG 首次啟動觸發 Gatekeeper 隔離提示、私有儲存庫或 publish 設定偏差導致 latest.yml 回傳 404，以及 Ubuntu 24.04 缺少 FUSE2 導致 AppImage 無法啟動。Electron Release Kit（ERK）在彙總階段自動攔截大部分清單和儲存庫錯誤，並在 macOS 用 Sparkle + EdDSA 取代 Squirrel.Mac。",
+      "table": {
+        "heading": "Electron 自動更新與打包常見報錯速查表",
+        "headers": ["報錯訊息 / 異常現象", "根本原因", "標準解決方法"],
+        "rows": [
+          [
+            "Could not get code signature for running application",
+            "electron-updater 在 macOS 使用 Squirrel.Mac，強制要求 Apple 開發者簽章",
+            "改用 ERK 的 Sparkle + EdDSA 方案，ad-hoc 簽章（identity: \"-\"）即可自動更新"
+          ],
+          [
+            "「應用程式已損壞，無法打開」/ 無法驗證開發者",
+            "未公證的 macOS DMG 首次從瀏覽器下載會帶有 com.apple.quarantine 隔離標記",
+            "首次安裝右鍵 → 打開（或執行 xattr -cr /Applications/應用.app）；後續 Sparkle 更新不再觸發"
+          ],
+          [
+            "Cannot find latest.yml / HttpError: 404",
+            "GitHub 儲存庫為私有、electron-builder 未設定 publish[0].provider: github 或上傳不完整",
+            "確保儲存庫公開且 publish 首項指向目標 GitHub 儲存庫，交由 ERK 原子驗證發布"
+          ],
+          [
+            "dlopen(): error loading libfuse.so.2（Ubuntu 24.04）",
+            "舊版 AppImage 執行環境依賴系統 FUSE2，Ubuntu 24.04+ 預設未預裝",
+            "在 electron-builder 26 設定中設定 toolsets.appimage: \"1.0.3\""
+          ],
+          [
+            "skipped macOS application code signing ... 0 valid identities",
+            "鑰匙圈憑證未設為受信任，或 PR 建置缺少 CSC_FOR_PULL_REQUEST=true",
+            "透過 erk build 建置（自動注入 CSC_FOR_PULL_REQUEST=true）或在系統鑰匙圈信任憑證"
+          ],
+          [
+            "Sparkle 下載完更新後應用程式不結束、無法完成替換重啟",
+            "選單列/常駐應用在 before-quit 裡無條件呼叫了 event.preventDefault()",
+            "監聽 sparkle.on('will-install', ...) 標記正在更新並放行結束"
+          ]
+        ]
+      },
+      "step": "核對金鑰、隔離屬性與線上更新清單",
+      "instructions": "使用以下指令檢查 Sparkle 金鑰設定、瞭解使用者端如何放行首次未公證安裝，並核對 GitHub Release 中是否完整公開了所有清單和安裝套件。",
+      "checklist": {
+        "heading": "自動更新故障排查清單",
+        "items": [
+          "確認 GitHub 儲存庫為公開狀態，且未登入瀏覽器可直接開啟 appcast-arm64.xml 與 latest.yml。",
+          "檢查打包產物中的 resources/app-update.yml 以及 macOS Info.plist 內的 SUFeedURL 和 SUPublicEDKey。",
+          "確認 SPARKLE_PUBLIC_ED_KEY 填在 GitHub Variables（而非 Secrets），SPARKLE_PRIVATE_KEY 填在 Secrets。",
+          "確保每次發布的 macOS CFBundleVersion 嚴格高於上一版，否則 Sparkle 不會觸發升級。"
+        ]
+      },
+      "questions": [
+        {
+          "q": "為什麼 macOS 用 electron-updater 會報 Could not get code signature for running application？",
+          "a": "electron-updater 在 macOS 底層呼叫 Squirrel.Mac，未購買付費蘋果憑證或僅做 ad-hoc 簽章時會被系統簽章驗證攔截。ERK 用 Sparkle + EdDSA 替代 Squirrel.Mac，無蘋果憑證也能穩定更新。"
+        },
+        {
+          "q": "首次開啟提示「已損壞，無法打開」，後續應用程式內更新還會提示嗎？",
+          "a": "只有首次從瀏覽器手動下載的未公證 DMG 會被加上隔離屬性；使用者按「右鍵 → 打開」或 xattr -cr 放行一次後，後續透過 Sparkle + EdDSA 下載驗章的更新會直接替換應用程式，不再觸發 Gatekeeper。"
+        },
+        {
+          "q": "Ubuntu 24.04 打不開 Linux AppImage 怎麼解決？",
+          "a": "Ubuntu 24.04 預設移除了 libfuse2。在 electron-builder 26 設定中加入 toolsets: { appimage: \"1.0.3\" }，即可打包靜態連結的 AppImage 執行環境。"
+        },
+        {
+          "q": "為什麼 Windows ARM64 裝置更新時下載了 x64 安裝套件？",
+          "a": "Windows 雙架構共用一份 latest.yml，請將專案相依套件中的 electron-updater 升級至 6.6.4 或更新版本，才能正確匹配 win-arm64 條目。"
+        }
+      ]
+    },
+    "example": {
+      "id": "diagnostics",
+      "syntax": "json",
+      "code": "{\n  \"targets\": [\"mac-arm64\", \"mac-x64\", \"win-x64\", \"linux-x64\"],\n  \"artifacts\": { \"baseName\": \"my-electron-app\" },\n  \"releaseNotes\": { \"strict\": true }\n}",
+      "en": {
+        "heading": "Minimal release-kit.config.json verified by erk collect",
+        "intro": "ERK validates artifacts.baseName, target outputs, latest*.yml update sources, and appcast signatures before publishing so broken update feeds never reach users."
+      },
+      "zh-CN": {
+        "heading": "经 erk collect 自动核验的最小 release-kit.config.json",
+        "intro": "ERK 会在发布前自动核对 artifacts.baseName、目标产物、latest*.yml 更新源及 appcast 签名，防止异常更新清单流入线上。"
+      },
+      "zh-TW": {
+        "heading": "經 erk collect 自動核驗的最小 release-kit.config.json",
+        "intro": "ERK 會在發布前自動核對 artifacts.baseName、目標產物、latest*.yml 更新源及 appcast 簽章，防止異常更新清單流入線上。"
+      }
     }
   }
 ]

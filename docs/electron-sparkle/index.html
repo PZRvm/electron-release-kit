@@ -3,7 +3,8 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Connect Sparkle to Electron Main Process | electron-release-kit</title>
+    <meta name="robots" content="index, follow, max-image-preview:large" />
+    <title>Sparkle in Electron Main Process | electron-release-kit</title>
     <meta
       name="description"
       content="Electron Release Kit embeds the native Sparkle bridge while packaging a macOS app. Initialize it in the main process after Electron is ready."
@@ -34,10 +35,13 @@
       type="text/markdown"
       href="https://pzrvm.github.io/electron-release-kit/electron-sparkle/guide.md"
     />
-    <meta
-      property="og:title"
-      content="Connect Sparkle to Electron Main Process | electron-release-kit"
+    <link
+      rel="alternate"
+      type="text/plain"
+      href="https://pzrvm.github.io/electron-release-kit/llms.txt"
+      title="LLMs.txt"
     />
+    <meta property="og:title" content="Sparkle in Electron Main Process | electron-release-kit" />
     <meta property="og:type" content="article" />
     <meta property="og:site_name" content="Electron Release Kit" />
     <meta
@@ -45,6 +49,8 @@
       content="https://pzrvm.github.io/electron-release-kit/electron-sparkle/"
     />
     <meta property="og:locale" content="en_US" />
+    <meta property="og:locale:alternate" content="zh_CN" />
+    <meta property="og:locale:alternate" content="zh_TW" />
     <meta
       property="og:description"
       content="Electron Release Kit embeds the native Sparkle bridge while packaging a macOS app. Initialize it in the main process after Electron is ready."
@@ -57,7 +63,8 @@
     <meta property="og:image:width" content="1280" />
     <meta property="og:image:height" content="640" />
     <meta name="twitter:card" content="summary_large_image" />
-    <link rel="icon" href="../site/stack.svg" />
+    <link rel="icon" type="image/svg+xml" href="../site/favicon.svg" />
+    <link rel="preload" as="font" type="font/woff2" href="../site/inter.woff2" crossorigin />
     <link rel="stylesheet" href="../site/base.css" />
     <link rel="stylesheet" href="../site/theme.css" />
     <script type="application/ld+json">
@@ -71,6 +78,11 @@
             "description": "Electron Release Kit embeds the native Sparkle bridge while packaging a macOS app. Initialize it in the main process after Electron is ready.",
             "inLanguage": "en",
             "url": "https://pzrvm.github.io/electron-release-kit/electron-sparkle/",
+            "mainEntityOfPage": {
+              "@type": "WebPage",
+              "@id": "https://pzrvm.github.io/electron-release-kit/electron-sparkle/"
+            },
+            "datePublished": "2026-12-16",
             "image": "https://pzrvm.github.io/electron-release-kit/site/share-en.png",
             "author": {
               "@type": "Person",
@@ -80,7 +92,11 @@
             "publisher": {
               "@type": "Organization",
               "name": "Electron Release Kit",
-              "url": "https://pzrvm.github.io/electron-release-kit/"
+              "url": "https://pzrvm.github.io/electron-release-kit/",
+              "logo": {
+                "@type": "ImageObject",
+                "url": "https://pzrvm.github.io/electron-release-kit/site/share-en.png"
+              }
             },
             "about": {
               "@type": "SoftwareSourceCode",
@@ -88,16 +104,34 @@
               "name": "Electron Release Kit",
               "alternateName": ["electron-release-kit", "ERK"],
               "codeRepository": "https://github.com/PZRvm/electron-release-kit",
-              "sameAs": ["https://www.npmjs.com/package/electron-release-kit"]
+              "operatingSystem": ["macOS", "Windows", "Linux"],
+              "runtimePlatform": "Node.js >= 20, Electron, GitHub Actions",
+              "keywords": [
+                "electron-release-kit",
+                "ERK",
+                "electron release",
+                "electron auto update",
+                "electron-builder",
+                "GitHub Actions",
+                "Sparkle",
+                "EdDSA"
+              ],
+              "sameAs": [
+                "https://www.npmjs.com/package/electron-release-kit",
+                "https://github.com/PZRvm/electron-release-kit",
+                "https://github.com/PZRvm/electron-release-kit-demo"
+              ]
             },
             "citation": [
               "https://pzrvm.github.io/electron-release-kit/api/",
               "https://pzrvm.github.io/electron-release-kit/quickstart/",
+              "https://pzrvm.github.io/electron-release-kit/electron-auto-update/",
+              "https://pzrvm.github.io/electron-release-kit/electron-auto-update-troubleshooting/",
               "https://github.com/PZRvm/electron-release-kit-demo/releases/tag/v1.0.0",
               "https://github.com/PZRvm/electron-release-kit-demo/releases/tag/v1.0.1",
               "https://github.com/PZRvm/electron-release-kit-demo/actions/runs/48626829485"
             ],
-            "dateModified": "2026-12-16"
+            "dateModified": "2026-12-17"
           },
           {
             "@type": "FAQPage",
@@ -151,7 +185,7 @@
                 "@type": "ListItem",
                 "position": 2,
                 "name": "Release guides",
-                "item": "https://pzrvm.github.io/electron-release-kit/#guides"
+                "item": "https://pzrvm.github.io/electron-release-kit/docs/"
               },
               {
                 "@type": "ListItem",
@@ -260,6 +294,8 @@
           ><a href="../electron-updater-alternatives/">Sparkle or electron-updater for Electron?</a
           ><a href="../electron-cross-platform-build/"
             >Build Electron for macOS, Windows and Linux by architecture</a
+          ><a href="../electron-auto-update-troubleshooting/"
+            >Fix Electron Auto-Update Errors: Squirrel.Mac, Gatekeeper &amp; latest.yml</a
           >
         </aside>
         <article class="article">
@@ -271,10 +307,60 @@
           <p>
             Integrating Sparkle directly into Electron usually means maintaining native Objective-C
             bindings, Xcode build tooling, and Electron header versions on your own. Electron
-            Release Kit compiles a Node-API (N-API v8) bridge against pinned Electron headers,
+            Release Kit (ERK) compiles a Node-API (N-API v8) bridge against pinned Electron headers,
             embeds official Sparkle.framework during afterPack, and exposes a zero-dependency
             JavaScript wrapper that supports both ESM and CommonJS.
           </p>
+          <section id="tray-cleanup">
+            <h2>Handle will-install for macOS tray or background apps</h2>
+            <p>
+              Apps that intercept before-quit to stay in the menu bar will block Sparkle from
+              replacing the bundle unless they allow the exit when will-install fires. Run only fast
+              synchronous cleanup inside will-install.
+            </p>
+            <div class="snippet">
+              <div class="toolbar">
+                <span
+                  ><svg
+                    aria-hidden="true"
+                    class="icon"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    stroke-width="1.8"
+                  >
+                    <path d="M12 19h8" />
+                    <path d="m4 17 6-6-6-6" />
+                  </svg>
+                  js</span
+                ><button class="copy" aria-label="Copy code">
+                  <svg
+                    aria-hidden="true"
+                    class="icon"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    stroke-width="1.8"
+                  >
+                    <rect width="14" height="14" x="8" y="8" rx="2" ry="2" />
+                    <path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2" />
+                  </svg>
+                </button>
+              </div>
+              <pre tabindex="0"><code>let isUpdating = false
+sparkle.on('will-install', () =&gt; {
+  isUpdating = true
+  flushDatabaseSync()
+})
+app.on('before-quit', (event) =&gt; {
+  if (!isUpdating) event.preventDefault() // keep tray app alive on normal close
+})</code></pre>
+            </div>
+          </section>
           <section>
             <h2>Main-process API and event lifecycle</h2>
             <div class="table-wrap" tabindex="0">
@@ -493,8 +579,14 @@ app.whenReady().then(() =&gt; {
             </details>
           </section>
           <p class="refs">
-            <a href="../api/">Project documentation</a> <a href="../quickstart/">Quickstart</a>
+            <a href="../api/">API &amp; CLI</a> <a href="../quickstart/">Quickstart</a>
             <a href="guide.md">Markdown ↗</a>
+            <a href="../electron-auto-update/"
+              >How to add in-app updates to Electron on macOS, Windows and Linux</a
+            >
+            <a href="../electron-auto-update-troubleshooting/"
+              >Fix Electron Auto-Update Errors: Squirrel.Mac, Gatekeeper &amp; latest.yml</a
+            >
             <a href="https://github.com/PZRvm/electron-release-kit-demo/releases/tag/v1.0.0"
               >Demo v1.0.0 ↗</a
             >
@@ -530,6 +622,7 @@ app.whenReady().then(() =&gt; {
       </div>
       <nav>
         <a href="../quickstart/">Quickstart</a><a href="../docs/">Docs</a
+        ><a href="https://pzrvm.github.io/electron-release-kit/llms.txt">llms.txt</a
         ><a href="https://www.npmjs.com/package/electron-release-kit">npm ↗</a
         ><a href="https://github.com/PZRvm/electron-release-kit-demo">Demo ↗</a
         ><a href="https://github.com/PZRvm/electron-release-kit">GitHub ↗</a>

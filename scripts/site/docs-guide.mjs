@@ -7,18 +7,19 @@ export function buildDocsGuide({
   command,
   link,
   more,
-  docsAssets
+  docsAssets,
+  topicLinks = []
 }) {
   const title = t('Documentation & Usage Guide', '使用文档与框架指南', '使用文件與框架指南')
   const seoTitle = t(
-    'Documentation & Usage Guide',
-    '完整使用文档与框架指南',
-    '完整使用文件與框架指南'
+    'Electron Release Kit (ERK) Docs & Guide',
+    'Electron Release Kit（ERK）完整使用文档',
+    'Electron Release Kit（ERK）完整使用文件'
   )
   const lead = t(
-    'Complete usage guide for Electron Release Kit: architecture, 5-stage GitHub Actions pipeline, main-process Sparkle integration, multi-target config, and CLI.',
-    '全面掌握 Electron Release Kit：框架分工、五阶段 GitHub Actions 发布流水线、主进程 Sparkle 接入、多目标配置与常用 CLI 命令。',
-    '全面掌握 Electron Release Kit：框架分工、五階段 GitHub Actions 發布流水線、主程序 Sparkle 串接、多目標設定與常用 CLI 指令。'
+    'Complete usage guide for Electron Release Kit (ERK): architecture, 5-stage GitHub Actions pipeline, main-process Sparkle integration, multi-target config, and CLI.',
+    '全面掌握 Electron Release Kit（ERK）：框架分工、五阶段 GitHub Actions 发布流水线、主进程 Sparkle 接入、多目标配置与常用 CLI 命令。',
+    '全面掌握 Electron Release Kit（ERK）：框架分工、五階段 GitHub Actions 發布流水線、主程序 Sparkle 串接、多目標設定與常用 CLI 指令。'
   )
 
   const directoryItems = [
@@ -71,9 +72,9 @@ export function buildDocsGuide({
       href: '../#guides',
       title: t('Release Guides', '发版指南', '發布指南'),
       desc: t(
-        'Eight topic guides covering Sparkle, electron-updater, and cross-platform builds.',
-        '八篇专题指南，详解 Sparkle、electron-updater 选型与多架构打包。',
-        '八篇專題指南，詳解 Sparkle、electron-updater 選型與多架構打包。'
+        'Specialized topic guides covering Sparkle, electron-updater, troubleshooting, and multi-arch builds.',
+        '九篇专题指南，详解 Sparkle、electron-updater 选型、报错排查与多架构打包。',
+        '九篇專題指南，詳解 Sparkle、electron-updater 選型、報錯排查與多架構打包。'
       )
     }
   ]
@@ -722,16 +723,20 @@ npx erk mac-artifacts arm64`
     )}</p>
   </section>`
 
+  const topicListHtml = topicLinks.length
+    ? `<p class="refs">${topicLinks.map(({ slug, label }) => link(`../${slug}/`, esc(label))).join(' ')}</p>`
+    : ''
   const guidesHtml = `<section id="${sections[5].id}">
     <h2>${esc(sections[5].text)}</h2>
     <p>${t(
-      'Need deeper guidance on a specific topic? The eight specialized Release Guides cover GitHub Releases publishing, three-platform update feeds, Sparkle main-process integration, certificate-free macOS updates, scoped packages, Sparkle vs. <code>electron-updater</code>, and multi-architecture builds.',
-      '如果你想深入了解某一专项主题，八篇发版指南分别详解 GitHub Releases 自动化、三端更新机制、Sparkle 主进程接入、无苹果证书的 macOS 更新、作用域包名、Sparkle 与 <code>electron-updater</code> 对比以及多架构构建。',
-      '如果你想深入了解某一專項主題，八篇發布指南分別詳解 GitHub Releases 自動化、三端更新機制、Sparkle 主程序串接、無蘋果憑證的 macOS 更新、作用域套件名稱、Sparkle 與 <code>electron-updater</code> 比較以及多架構建置。'
+      'Need deeper guidance on a specific topic? These specialized Release Guides cover GitHub Releases publishing, three-platform update feeds, Sparkle main-process integration, certificate-free macOS updates, auto-update error fixes, scoped packages, Sparkle vs. <code>electron-updater</code>, and multi-architecture builds.',
+      '如果你想深入了解某一专项主题，专题发版指南分别详解 GitHub Releases 自动化、三端更新机制、Sparkle 主进程接入、无苹果证书的 macOS 更新、自动更新报错排查、作用域包名、Sparkle 与 <code>electron-updater</code> 对比以及多架构构建。',
+      '如果你想深入了解某一專項主題，專題發布指南分別詳解 GitHub Releases 自動化、三端更新機制、Sparkle 主程序串接、無蘋果憑證的 macOS 更新、自動更新報錯排查、作用域套件名稱、Sparkle 與 <code>electron-updater</code> 比較以及多架構建置。'
     )}</p>
+    ${topicListHtml}
     <div class="docs-next">
       ${more('../quickstart/', esc(t('Start the 5-step Quickstart', '进入五步快速接入', '進入五步快速接入')))}
-      ${more('../#guides', esc(t('Browse all 8 Release Guides', '浏览全部 8 篇发版指南', '瀏覽全部 8 篇發布指南')))}
+      ${more('../#guides', esc(t('Browse all Release Guides', '浏览全部发版指南', '瀏覽全部發布指南')))}
     </div>
   </section>`
 

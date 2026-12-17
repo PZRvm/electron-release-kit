@@ -4,9 +4,9 @@ export function steps(t) {
       title: t('Install the kit', '安装工具包', '安裝套件'),
       blocks: [
         t(
-          'Run one of these commands in the directory containing your app’s <code>package.json</code>. If you bundle the main process, install the kit as a development dependency.',
-          '在应用的 <code>package.json</code> 所在目录，按主进程的打包方式选择一条命令。如果用打包器处理主进程代码，安装为开发依赖。',
-          '在應用程式的 <code>package.json</code> 所在目錄，依主程序的打包方式選擇一個指令。若使用打包工具處理主程序程式碼，請安裝為開發相依套件。'
+          'Run one of these commands in the directory containing your app’s <code>package.json</code> to install Electron Release Kit (ERK). If you bundle the main process, install the kit as a development dependency.',
+          '在应用的 <code>package.json</code> 所在目录安装 Electron Release Kit（ERK）。如果用打包器处理主进程代码，安装为开发依赖。',
+          '在應用程式的 <code>package.json</code> 所在目錄安裝 Electron Release Kit（ERK）。若使用打包工具處理主程序程式碼，請安裝為開發相依套件。'
         ),
         { language: 'bash', code: 'npm install -D electron-release-kit' },
         t(
@@ -31,6 +31,25 @@ export function steps(t) {
           '打开生成的 <code>.github/workflows/release.yml</code>，核对发布分支（默认 <code>main</code>）和构建命令（默认 <code>npm run build</code>）。以后升级工具包时，记得同步更新 <code>uses</code> 中的版本标签。',
           '開啟產生的 <code>.github/workflows/release.yml</code>，確認發布分支（預設 <code>main</code>）和建置指令（預設 <code>npm run build</code>）符合專案設定。升級套件時，記得一併更新 <code>uses</code> 中的版本標籤。'
         ),
+        {
+          language: 'yaml',
+          code: `name: Release
+on:
+  pull_request:
+    branches: ["main"]
+    types: [closed]
+jobs:
+  release:
+    if: github.event.pull_request.merged == true && github.event.pull_request.head.repo.full_name == github.repository
+    uses: PZRvm/electron-release-kit/.github/workflows/release.yml@v1.8.0
+    permissions:
+      contents: write
+    with:
+      build-command: "npm run build"
+      sparkle-public-ed-key: \${{ vars.SPARKLE_PUBLIC_ED_KEY }}
+    secrets:
+      SPARKLE_PRIVATE_KEY: \${{ secrets.SPARKLE_PRIVATE_KEY }}`
+        },
         t(
           'The default targets are <code>mac-arm64</code>, <code>mac-x64</code> and <code>win-x64</code>. To change them, set <code>targets</code> in your app’s <code>release-kit.config.json</code>. For example, this builds only Windows and Linux on x64.',
           '默认构建 <code>mac-arm64</code>、<code>mac-x64</code> 和 <code>win-x64</code>。如需调整，在应用根目录的 <code>release-kit.config.json</code> 中设置 <code>targets</code>。下面的示例只构建 x64 版 Windows 和 Linux 安装包。',
@@ -100,9 +119,9 @@ app.whenReady().then(() => {
 })`
         },
         t(
-          'Test with a packaged macOS build. In local development and on other platforms, <code>sparkle.available</code> returns <code>false</code>.',
-          '用打包后的 macOS 应用测试。未打包的开发环境和其他平台上，<code>sparkle.available</code> 会返回 <code>false</code>。',
-          '請用打包後的 macOS 應用程式測試。在未打包的開發環境和其他平台上，<code>sparkle.available</code> 會回傳 <code>false</code>。'
+          "Test with a packaged macOS build. In local development and on other platforms, <code>sparkle.available</code> returns <code>false</code>. For Windows and Linux, keep calling <code>autoUpdater.checkForUpdatesAndNotify()</code> from <code>electron-updater</code> when <code>process.platform !== 'darwin'</code>.",
+          "用打包后的 macOS 应用测试。未打包的开发环境和其他平台上，<code>sparkle.available</code> 会返回 <code>false</code>。在 <code>process.platform !== 'darwin'</code> 的 Windows 和 Linux 上，继续调用 <code>electron-updater</code> 的 <code>autoUpdater.checkForUpdatesAndNotify()</code>。",
+          "請用打包後的 macOS 應用程式測試。在未打包的開發環境和其他平台上，<code>sparkle.available</code> 會回傳 <code>false</code>。在 <code>process.platform !== 'darwin'</code> 的 Windows 與 Linux 上，繼續呼叫 <code>electron-updater</code> 的 <code>autoUpdater.checkForUpdatesAndNotify()</code>。"
         )
       ]
     },

@@ -2,7 +2,34 @@
 
 用 GitHub Actions 實作 Electron 自動發布。執行 npx erk init 產生工作流程，先用 dry-run 演練打包與驗證，再發布到 GitHub Releases。
 
-預設工作流程在同一儲存庫的 PR 合併至發布分支後觸發。入口工作需要 contents: write。可重複使用的工作流程為各平台的打包工作分配唯讀權限，只有最後的發布工作可以寫入儲存庫。
+在 Electron Release Kit（ERK）產生的工作流程中，同一儲存庫的 PR 合併至發布分支後觸發發布。入口工作需要 contents: write。可重複使用的工作流程為各平台的打包工作分配唯讀權限，只有最後的發布工作可以寫入儲存庫。
+
+## 可直接複製的 .github/workflows/release.yml 呼叫工作流程
+
+這是 npx erk init 產生的標準呼叫檔案。它固定引用 @v1.8.0，依設定平行打包各平台，並在所有附件通過大小與 SHA-256 驗證後原子發布。
+
+```yaml
+name: Release
+
+on:
+  pull_request:
+    branches: ['main']
+    types: [closed]
+
+jobs:
+  release:
+    if: >-
+      github.event.pull_request.merged == true &&
+      github.event.pull_request.head.repo.full_name == github.repository
+    uses: PZRvm/electron-release-kit/.github/workflows/release.yml@v1.8.0
+    permissions:
+      contents: write
+    with:
+      build-command: 'npm run build'
+      sparkle-public-ed-key: ${{ vars.SPARKLE_PUBLIC_ED_KEY }}
+    secrets:
+      SPARKLE_PRIVATE_KEY: ${{ secrets.SPARKLE_PRIVATE_KEY }}
+```
 
 ## 核心工作流程輸入、機密與版本引用
 
@@ -48,8 +75,10 @@ npx erk init --print --branch main --head-branch dev \
 
 將 Base64 編碼的憑證和密碼存入儲存庫 Secrets，並在呼叫工作流程時透過 macos-certificate / macos-certificate-password 或 windows-certificate / windows-certificate-password 傳入。
 
-- [專案文件](https://pzrvm.github.io/electron-release-kit/zh-TW/configuration/)
+- [設定指南](https://pzrvm.github.io/electron-release-kit/zh-TW/configuration/)
 - [快速接入](https://pzrvm.github.io/electron-release-kit/zh-TW/quickstart/)
+- [如何設定 electron-builder 打包並發布到 GitHub？](https://pzrvm.github.io/electron-release-kit/zh-TW/electron-builder-release/)
+- [按架構打包 Electron 的 macOS、Windows 和 Linux 版本](https://pzrvm.github.io/electron-release-kit/zh-TW/electron-cross-platform-build/)
 
 ## 相關指南
 

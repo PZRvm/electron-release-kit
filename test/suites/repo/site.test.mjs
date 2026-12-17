@@ -319,3 +319,70 @@ test('三语发版入口与 GitHub 发布示例可从首页、README 和 Markdow
     assert.ok(builder.includes('```yaml\npublish:\n  provider: github'), base)
   }
 })
+
+test('第三轮 SEO 与 GEO 守卫：llms-full、404、方形图标、图片尺寸、FAQ 回答完整与排障专题', () => {
+  const llms = read('docs/llms.txt')
+  assert.ok(llms.includes('## Optional'), 'docs/llms.txt missing ## Optional')
+  assert.ok(llms.includes(homepage + 'llms-full.txt'), 'docs/llms.txt missing llms-full.txt')
+  assert.ok(llms.includes(': '), 'docs/llms.txt missing link descriptions')
+
+  const llmsFull = read('docs/llms-full.txt')
+  for (const needle of [
+    `v${version}`,
+    'electron-release-kit/main',
+    `uses: PZRvm/electron-release-kit/.github/workflows/release.yml@v${version}`,
+    'Could not get code signature for running application'
+  ]) {
+    assert.ok(llmsFull.includes(needle), 'docs/llms-full.txt missing ' + needle)
+  }
+
+  const notFound = read('docs/404.html')
+  for (const target of [homepage, `${homepage}zh-CN/`, `${homepage}zh-TW/`]) {
+    assert.ok(notFound.includes(`href="${target}"`), 'docs/404.html missing ' + target)
+  }
+
+  const favicon = read('docs/site/favicon.svg')
+  const vb = favicon.match(/viewBox="0 0 (\d+) (\d+)"/)
+  assert.ok(vb && vb[1] === vb[2], 'docs/site/favicon.svg must have a 1:1 square viewBox')
+
+  const topicRegex = new RegExp(`href="\\.\\./(?:${topics.map((t) => t.slug).join('|')})/"`)
+  for (const folder of docFolders) {
+    const html = read('docs/' + folder + 'index.html')
+    const articleHtml = html.match(/<article class="article">[\s\S]*?<\/article>/)?.[0] || ''
+    assert.ok(topicRegex.test(articleHtml), folder + ' must link directly to at least one topic')
+    for (const [imgTag] of articleHtml.matchAll(/<img\b[^>]*>/g)) {
+      assert.ok(
+        /\bwidth="\d+"/.test(imgTag) && /\bheight="\d+"/.test(imgTag),
+        `${folder} image missing width/height: ${imgTag}`
+      )
+    }
+    if (folder.endsWith('faq/')) {
+      const faq = readJsonLd(html, folder)['@graph'].find((n) => n['@type'] === 'FAQPage')
+      for (const entry of faq.mainEntity) {
+        assert.doesNotMatch(
+          entry.acceptedAnswer.text.trim(),
+          /[:：]$/,
+          `${folder} truncated FAQ JSON-LD answer: ${entry.name}`
+        )
+      }
+    }
+  }
+
+  for (const readmeName of ['README.md', 'README.zh-CN.md', 'README.zh-TW.md']) {
+    const md = read(readmeName)
+    assert.ok(
+      md.includes(`@v${version}`),
+      `${readmeName} workflow example must match package version @v${version}`
+    )
+    assert.doesNotMatch(md, /\]\(\.\/docs\//, `${readmeName} must not use relative ./docs/ links`)
+  }
+
+  for (const base of homeFolders) {
+    const dir = 'docs/' + base + 'electron-auto-update-troubleshooting/'
+    const html = read(dir + 'index.html')
+    const md = read(dir + 'guide.md')
+    for (const needle of ['Could not get code signature for running application', 'xattr -cr']) {
+      assert.ok(html.includes(needle) && md.includes(needle), dir + ' missing ' + needle)
+    }
+  }
+})

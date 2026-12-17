@@ -128,7 +128,7 @@ export function hero({ t, platform, actions, version, intro, icon, command }) {
     <div class="art">${stack(platform)}</div>
     <section class="workflow" id="workflow">
       <h2>${t('Three platforms.', '三大平台，', '三大平台，')}<br><span>${t('One release.', '一次发布。', '一次發布。')}</span></h2>
-      <p>${t('Choose your targets. The workflow builds them in parallel, then checks the size and SHA-256 digest of every upload before publishing a single GitHub Release.', '按需选择平台，由工作流并行构建。所有安装包先上传至草稿，逐一核对文件大小和 SHA-256 摘要，再一起发布到 GitHub Releases。', '依需求選擇平台，由工作流程平行建置。所有安裝套件先上傳至草稿，逐一核對檔案大小和 SHA-256 摘要，再一起發布至 GitHub Releases。')}</p>
+      <p>${t('Choose your targets. The workflow runs electron-builder in parallel, then checks the size and SHA-256 digest of every upload before publishing a single GitHub Release.', '按需选择平台，由工作流并行运行 electron-builder 打包。所有安装包先上传至草稿，逐一核对文件大小和 SHA-256 摘要，再一起发布到 GitHub Releases。', '依需求選擇平台，由工作流程平行執行 electron-builder 打包。所有安裝套件先上傳至草稿，逐一核對檔案大小和 SHA-256 摘要，再一起發布至 GitHub Releases。')}</p>
       <div class="platforms">${rows}</div>
       <a class="more" href="electron-release/">${t('Explore the release workflow', '查看完整发布流程', '查看完整發布流程')} ${icon('arrow')}</a>
     </section>

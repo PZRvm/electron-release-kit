@@ -3,10 +3,11 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="index, follow, max-image-preview:large" />
     <title>electron-release-kit（ERK）| Electron 自動更新與跨平台打包發布</title>
     <meta
       name="description"
-      content="Electron Release Kit（ERK）透過 GitHub Actions 打包並發布 Electron 應用程式內更新。macOS 用 Sparkle 驗證更新套件，Windows 和 Linux 用 electron-updater 取得新版本。"
+      content="Electron Release Kit（ERK）是 npm 套件、erk 命令列與可重複使用 GitHub Actions 工作流程，透過 electron-builder 打包並發布 macOS Sparkle 無憑證更新及 Windows/Linux 自動更新。"
     />
     <link
       rel="sitemap"
@@ -30,6 +31,12 @@
       hreflang="x-default"
       href="https://pzrvm.github.io/electron-release-kit/"
     />
+    <link
+      rel="alternate"
+      type="text/plain"
+      href="https://pzrvm.github.io/electron-release-kit/llms.txt"
+      title="LLMs.txt"
+    />
     <meta
       property="og:title"
       content="electron-release-kit（ERK）| Electron 自動更新與跨平台打包發布"
@@ -38,9 +45,11 @@
     <meta property="og:site_name" content="Electron Release Kit" />
     <meta property="og:url" content="https://pzrvm.github.io/electron-release-kit/zh-TW/" />
     <meta property="og:locale" content="zh_TW" />
+    <meta property="og:locale:alternate" content="en_US" />
+    <meta property="og:locale:alternate" content="zh_CN" />
     <meta
       property="og:description"
-      content="Electron Release Kit（ERK）透過 GitHub Actions 打包並發布 Electron 應用程式內更新。macOS 用 Sparkle 驗證更新套件，Windows 和 Linux 用 electron-updater 取得新版本。"
+      content="Electron Release Kit（ERK）是 npm 套件、erk 命令列與可重複使用 GitHub Actions 工作流程，透過 electron-builder 打包並發布 macOS Sparkle 無憑證更新及 Windows/Linux 自動更新。"
     />
     <meta
       property="og:image"
@@ -50,7 +59,8 @@
     <meta property="og:image:width" content="1280" />
     <meta property="og:image:height" content="640" />
     <meta name="twitter:card" content="summary_large_image" />
-    <link rel="icon" href="../site/stack.svg" />
+    <link rel="icon" type="image/svg+xml" href="../site/favicon.svg" />
+    <link rel="preload" as="font" type="font/woff2" href="../site/inter.woff2" crossorigin />
     <link rel="stylesheet" href="../site/base.css" />
     <link rel="stylesheet" href="../site/theme.css" />
     <script type="application/ld+json">
@@ -63,7 +73,23 @@
             "name": "Electron Release Kit",
             "alternateName": ["electron-release-kit", "ERK"],
             "codeRepository": "https://github.com/PZRvm/electron-release-kit",
-            "sameAs": ["https://www.npmjs.com/package/electron-release-kit"],
+            "operatingSystem": ["macOS", "Windows", "Linux"],
+            "runtimePlatform": "Node.js >= 20, Electron, GitHub Actions",
+            "keywords": [
+              "electron-release-kit",
+              "ERK",
+              "electron release",
+              "electron auto update",
+              "electron-builder",
+              "GitHub Actions",
+              "Sparkle",
+              "EdDSA"
+            ],
+            "sameAs": [
+              "https://www.npmjs.com/package/electron-release-kit",
+              "https://github.com/PZRvm/electron-release-kit",
+              "https://github.com/PZRvm/electron-release-kit-demo"
+            ],
             "url": "https://pzrvm.github.io/electron-release-kit/zh-TW/",
             "inLanguage": "zh-TW",
             "softwareVersion": "1.8.0",
@@ -72,7 +98,7 @@
               "name": "Zerui Pang",
               "url": "https://github.com/PZRvm"
             },
-            "description": "Electron Release Kit（ERK）透過 GitHub Actions 打包並發布 Electron 應用程式內更新。macOS 用 Sparkle 驗證更新套件，Windows 和 Linux 用 electron-updater 取得新版本。",
+            "description": "Electron Release Kit（ERK）是 npm 套件、erk 命令列與可重複使用 GitHub Actions 工作流程，透過 electron-builder 打包並發布 macOS Sparkle 無憑證更新及 Windows/Linux 自動更新。",
             "license": "https://github.com/PZRvm/electron-release-kit/blob/main/LICENSE",
             "programmingLanguage": "JavaScript",
             "image": "https://pzrvm.github.io/electron-release-kit/site/share-zh-TW.png",
@@ -114,8 +140,35 @@
                   "@type": "Answer",
                   "text": "工作流程先將所選平台的所有安裝套件上傳到 GitHub Release 草稿，核對檔案大小與 SHA-256 摘要，通過後才公開發布。"
                 }
+              },
+              {
+                "@type": "Question",
+                "name": "為什麼未簽章 macOS 用 electron-updater 會報 Could not get code signature？",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "electron-updater 在 macOS 上依賴 Squirrel.Mac，會攔截 ad-hoc 簽章應用程式。ERK 在 macOS 改用 Sparkle + EdDSA 驗章，在 Windows 和 Linux 保留 electron-updater。"
+                }
               }
             ]
+          },
+          {
+            "@type": "WebSite",
+            "@id": "https://pzrvm.github.io/electron-release-kit/zh-TW/#website",
+            "name": "Electron Release Kit",
+            "alternateName": ["electron-release-kit", "ERK"],
+            "url": "https://pzrvm.github.io/electron-release-kit/zh-TW/",
+            "inLanguage": "zh-TW"
+          },
+          {
+            "@type": "SoftwareApplication",
+            "@id": "https://pzrvm.github.io/electron-release-kit/zh-TW/#app",
+            "name": "Electron Release Kit",
+            "alternateName": ["electron-release-kit", "ERK"],
+            "applicationCategory": "DeveloperApplication",
+            "operatingSystem": "macOS, Windows, Linux",
+            "softwareVersion": "1.8.0",
+            "url": "https://pzrvm.github.io/electron-release-kit/zh-TW/",
+            "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" }
           }
         ]
       }
@@ -221,8 +274,8 @@
             ></a>
             <h1>Electron <br /><span>Release Kit</span></h1>
             <p>
-              使用 ERK 和 GitHub Actions 為 macOS、Windows 和 Linux 打包、驗證並發布 Electron
-              應用程式與自動更新。
+              Electron Release Kit（ERK）是 npm 套件、CLI 與 GitHub Actions 工作流程，為
+              macOS、Windows 與 Linux 打包、驗證並發布 Electron 應用與自動更新。
             </p>
             <div class="actions">
               <a class="primary" href="quickstart/"
@@ -708,8 +761,9 @@
           <section class="workflow" id="workflow">
             <h2>三大平台，<br /><span>一次發布。</span></h2>
             <p>
-              依需求選擇平台，由工作流程平行建置。所有安裝套件先上傳至草稿，逐一核對檔案大小和
-              SHA-256 摘要，再一起發布至 GitHub Releases。
+              依需求選擇平台，由工作流程平行執行 electron-builder
+              打包。所有安裝套件先上傳至草稿，逐一核對檔案大小和 SHA-256 摘要，再一起發布至 GitHub
+              Releases。
             </p>
             <div class="platforms">
               <a href="electron-sparkle/">
@@ -984,6 +1038,20 @@ npx erk init</code></pre>
               stroke-width="1.8"
             >
               <path d="M5 12h14" />
+              <path d="m12 5 7 7-7 7" /></svg></a
+          ><a href="electron-auto-update-troubleshooting/"
+            ><span class="num">09</span>Electron 自動更新報錯排查：macOS 簽章、已損壞與
+            latest.yml<svg
+              aria-hidden="true"
+              class="icon"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              stroke-width="1.8"
+            >
+              <path d="M5 12h14" />
               <path d="m12 5 7 7-7 7" /></svg
           ></a>
         </div>
@@ -1032,7 +1100,7 @@ npx erk init</code></pre>
           <p>
             Sparkle 可以透過 EdDSA 簽章驗證更新套件，無需 Apple
             開發者憑證。使用者仍須手動安裝第一個版本，首次啟動時可能看到 Gatekeeper 安全提示。
-            <a href="faq/">簽章與安裝說明</a>
+            <a href="faq/">macOS 簽章與 Gatekeeper 說明</a>
           </p>
         </details>
         <details id="configuration">
@@ -1077,6 +1145,28 @@ npx erk init</code></pre>
             摘要，通過後才公開發布。 <a href="how-it-works/">瞭解發布流程</a>
           </p>
         </details>
+        <details id="troubleshooting">
+          <summary>
+            為什麼未簽章 macOS 用 electron-updater 會報 Could not get code signature？
+            <svg
+              aria-hidden="true"
+              class="icon"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              stroke-width="1.8"
+            >
+              <path d="m6 9 6 6 6-6" />
+            </svg>
+          </summary>
+          <p>
+            electron-updater 在 macOS 上依賴 Squirrel.Mac，會攔截 ad-hoc 簽章應用程式。ERK 在 macOS
+            改用 Sparkle + EdDSA 驗章，在 Windows 和 Linux 保留 electron-updater。
+            <a href="electron-auto-update-troubleshooting/">自動更新常見報錯排查</a>
+          </p>
+        </details>
       </section>
     </main>
     <footer class="footer wrap">
@@ -1086,6 +1176,7 @@ npx erk init</code></pre>
       </div>
       <nav>
         <a href="./quickstart/">快速接入</a><a href="./docs/">文件</a
+        ><a href="https://pzrvm.github.io/electron-release-kit/llms.txt">llms.txt</a
         ><a href="https://www.npmjs.com/package/electron-release-kit">npm ↗</a
         ><a href="https://github.com/PZRvm/electron-release-kit-demo">Demo ↗</a
         ><a href="https://github.com/PZRvm/electron-release-kit">GitHub ↗</a>

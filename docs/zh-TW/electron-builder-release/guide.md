@@ -55,8 +55,10 @@ ERK 依序尋找 release-kit.config.mjs、release-kit.config.cjs 與 release-kit
 
 可以。在 release-kit.config.json 中設定 release.displayName，只調整 GitHub Release 標題與正文名稱，不影響安裝套件檔名。
 
-- [專案文件](https://pzrvm.github.io/electron-release-kit/zh-TW/configuration/)
+- [設定指南](https://pzrvm.github.io/electron-release-kit/zh-TW/configuration/)
 - [快速接入](https://pzrvm.github.io/electron-release-kit/zh-TW/quickstart/)
+- [Electron 打包發布：如何將應用程式上傳到 GitHub Releases？](https://pzrvm.github.io/electron-release-kit/zh-TW/electron-release/)
+- [按架構打包 Electron 的 macOS、Windows 和 Linux 版本](https://pzrvm.github.io/electron-release-kit/zh-TW/electron-cross-platform-build/)
 
 ## 相關指南
 

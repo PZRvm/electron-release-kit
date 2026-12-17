@@ -55,8 +55,10 @@ Use release-kit.config.mjs, release-kit.config.cjs or release-kit.config.json fo
 
 Yes. Set release.displayName in release-kit.config.json to customize the Release title and body heading without altering installer filenames.
 
-- [Project documentation](https://pzrvm.github.io/electron-release-kit/configuration/)
+- [Configuration](https://pzrvm.github.io/electron-release-kit/configuration/)
 - [Quickstart](https://pzrvm.github.io/electron-release-kit/quickstart/)
+- [How to publish an Electron app to GitHub Releases](https://pzrvm.github.io/electron-release-kit/electron-release/)
+- [Build Electron for macOS, Windows and Linux by architecture](https://pzrvm.github.io/electron-release-kit/electron-cross-platform-build/)
 
 ## Related guide
 

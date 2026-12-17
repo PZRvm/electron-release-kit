@@ -3,7 +3,8 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>按架構打包 Electron 的 macOS、Windows 和 Linux 版本 | electron-release-kit</title>
+    <meta name="robots" content="index, follow, max-image-preview:large" />
+    <title>Electron 三端多架構打包指南 | electron-release-kit</title>
     <meta
       name="description"
       content="預設目標包括 macOS arm64、macOS x64 和 Windows x64。指定 targets 會替換預設清單，請列出應用程式實際支援的全部平台與架構。"
@@ -37,10 +38,13 @@
       type="text/markdown"
       href="https://pzrvm.github.io/electron-release-kit/zh-TW/electron-cross-platform-build/guide.md"
     />
-    <meta
-      property="og:title"
-      content="按架構打包 Electron 的 macOS、Windows 和 Linux 版本 | electron-release-kit"
+    <link
+      rel="alternate"
+      type="text/plain"
+      href="https://pzrvm.github.io/electron-release-kit/llms.txt"
+      title="LLMs.txt"
     />
+    <meta property="og:title" content="Electron 三端多架構打包指南 | electron-release-kit" />
     <meta property="og:type" content="article" />
     <meta property="og:site_name" content="Electron Release Kit" />
     <meta
@@ -48,6 +52,8 @@
       content="https://pzrvm.github.io/electron-release-kit/zh-TW/electron-cross-platform-build/"
     />
     <meta property="og:locale" content="zh_TW" />
+    <meta property="og:locale:alternate" content="en_US" />
+    <meta property="og:locale:alternate" content="zh_CN" />
     <meta
       property="og:description"
       content="預設目標包括 macOS arm64、macOS x64 和 Windows x64。指定 targets 會替換預設清單，請列出應用程式實際支援的全部平台與架構。"
@@ -60,7 +66,8 @@
     <meta property="og:image:width" content="1280" />
     <meta property="og:image:height" content="640" />
     <meta name="twitter:card" content="summary_large_image" />
-    <link rel="icon" href="../../site/stack.svg" />
+    <link rel="icon" type="image/svg+xml" href="../../site/favicon.svg" />
+    <link rel="preload" as="font" type="font/woff2" href="../../site/inter.woff2" crossorigin />
     <link rel="stylesheet" href="../../site/base.css" />
     <link rel="stylesheet" href="../../site/theme.css" />
     <script type="application/ld+json">
@@ -74,6 +81,11 @@
             "description": "預設目標包括 macOS arm64、macOS x64 和 Windows x64。指定 targets 會替換預設清單，請列出應用程式實際支援的全部平台與架構。",
             "inLanguage": "zh-TW",
             "url": "https://pzrvm.github.io/electron-release-kit/zh-TW/electron-cross-platform-build/",
+            "mainEntityOfPage": {
+              "@type": "WebPage",
+              "@id": "https://pzrvm.github.io/electron-release-kit/zh-TW/electron-cross-platform-build/"
+            },
+            "datePublished": "2026-12-16",
             "image": "https://pzrvm.github.io/electron-release-kit/site/share-zh-TW.png",
             "author": {
               "@type": "Person",
@@ -83,7 +95,11 @@
             "publisher": {
               "@type": "Organization",
               "name": "Electron Release Kit",
-              "url": "https://pzrvm.github.io/electron-release-kit/"
+              "url": "https://pzrvm.github.io/electron-release-kit/",
+              "logo": {
+                "@type": "ImageObject",
+                "url": "https://pzrvm.github.io/electron-release-kit/site/share-en.png"
+              }
             },
             "about": {
               "@type": "SoftwareSourceCode",
@@ -91,13 +107,31 @@
               "name": "Electron Release Kit",
               "alternateName": ["electron-release-kit", "ERK"],
               "codeRepository": "https://github.com/PZRvm/electron-release-kit",
-              "sameAs": ["https://www.npmjs.com/package/electron-release-kit"]
+              "operatingSystem": ["macOS", "Windows", "Linux"],
+              "runtimePlatform": "Node.js >= 20, Electron, GitHub Actions",
+              "keywords": [
+                "electron-release-kit",
+                "ERK",
+                "electron release",
+                "electron auto update",
+                "electron-builder",
+                "GitHub Actions",
+                "Sparkle",
+                "EdDSA"
+              ],
+              "sameAs": [
+                "https://www.npmjs.com/package/electron-release-kit",
+                "https://github.com/PZRvm/electron-release-kit",
+                "https://github.com/PZRvm/electron-release-kit-demo"
+              ]
             },
             "citation": [
               "https://pzrvm.github.io/electron-release-kit/zh-TW/configuration/",
-              "https://pzrvm.github.io/electron-release-kit/zh-TW/quickstart/"
+              "https://pzrvm.github.io/electron-release-kit/zh-TW/quickstart/",
+              "https://pzrvm.github.io/electron-release-kit/zh-TW/electron-builder-release/",
+              "https://pzrvm.github.io/electron-release-kit/zh-TW/electron-auto-update/"
             ],
-            "dateModified": "2026-12-16"
+            "dateModified": "2026-12-17"
           },
           {
             "@type": "FAQPage",
@@ -151,7 +185,7 @@
                 "@type": "ListItem",
                 "position": 2,
                 "name": "發布指南",
-                "item": "https://pzrvm.github.io/electron-release-kit/zh-TW/#guides"
+                "item": "https://pzrvm.github.io/electron-release-kit/zh-TW/docs/"
               },
               {
                 "@type": "ListItem",
@@ -268,6 +302,8 @@
             >Electron 自動更新選 Sparkle 還是 electron-updater？</a
           ><a href="../electron-cross-platform-build/" aria-current="page"
             >按架構打包 Electron 的 macOS、Windows 和 Linux 版本</a
+          ><a href="../electron-auto-update-troubleshooting/"
+            >Electron 自動更新報錯排查：macOS 簽章、已損壞與 latest.yml</a
           >
         </aside>
         <article class="article">
@@ -278,10 +314,60 @@
           </p>
           <p>
             桌面端專案往往不需要一刀切地全平台發布：有的團隊只發 Apple 晶片 Mac 和 Windows
-            x64，有的需要補充 Windows arm64 或 Linux AppImage。Electron Release Kit 允許在
+            x64，有的需要補充 Windows arm64 或 Linux AppImage。Electron Release Kit（ERK）允許在
             release-kit.config.json 中自由組合 6
             個目標中的任意非空子集，並在發布前攔截未宣告產物或意外停發的架構。
           </p>
+          <section id="all-six-targets">
+            <h2>在 electron-builder.yml 中規避 Ubuntu 24.04 AppImage FUSE2 報錯</h2>
+            <p>
+              Ubuntu 24.04 預設不再預裝 libfuse2。在 electron-builder 26 中設定 toolsets.appimage:
+              &quot;1.0.3&quot; 可切換至靜態連結的 AppImage 執行環境，避免啟動時報錯缺少
+              libfuse.so.2。
+            </p>
+            <div class="snippet">
+              <div class="toolbar">
+                <span
+                  ><svg
+                    aria-hidden="true"
+                    class="icon"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    stroke-width="1.8"
+                  >
+                    <path d="M12 19h8" />
+                    <path d="m4 17 6-6-6-6" />
+                  </svg>
+                  yaml</span
+                ><button class="copy" aria-label="複製程式碼">
+                  <svg
+                    aria-hidden="true"
+                    class="icon"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    stroke-width="1.8"
+                  >
+                    <rect width="14" height="14" x="8" y="8" rx="2" ry="2" />
+                    <path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2" />
+                  </svg>
+                </button>
+              </div>
+              <pre
+                tabindex="0"
+              ><code># electron-builder.yml (optional AppImage runtime for Ubuntu 24.04 without libfuse2)
+appImage:
+  # or in release-kit: toolsets.appimage: &quot;1.0.3&quot; inside electron-builder config
+  artifactName: &quot;${productName}-${version}-linux-${arch}.${ext}&quot;
+toolsets:
+  appimage: &quot;1.0.3&quot;</code></pre>
+            </div>
+          </section>
           <section>
             <h2>全部 6 個建置目標與相依要求</h2>
             <div class="table-wrap" tabindex="0">
@@ -476,11 +562,17 @@
             </details>
           </section>
           <p class="refs">
-            <a href="../configuration/">專案文件</a> <a href="../quickstart/">快速接入</a>
+            <a href="../configuration/">設定指南</a> <a href="../quickstart/">快速接入</a>
             <a href="guide.md">Markdown ↗</a>
+            <a href="../electron-builder-release/"
+              >如何設定 electron-builder 打包並發布到 GitHub？</a
+            >
+            <a href="../electron-auto-update/"
+              >如何在 macOS、Windows 和 Linux 上實作 Electron 應用程式內更新？</a
+            >
           </p>
-          <a class="more" href="../electron-builder-release/"
-            >如何設定 electron-builder 打包並發布到 GitHub？
+          <a class="more" href="../electron-auto-update-troubleshooting/"
+            >Electron 自動更新報錯排查：macOS 簽章、已損壞與 latest.yml
             <svg
               aria-hidden="true"
               class="icon"
@@ -504,6 +596,7 @@
       </div>
       <nav>
         <a href="../quickstart/">快速接入</a><a href="../docs/">文件</a
+        ><a href="https://pzrvm.github.io/electron-release-kit/llms.txt">llms.txt</a
         ><a href="https://www.npmjs.com/package/electron-release-kit">npm ↗</a
         ><a href="https://github.com/PZRvm/electron-release-kit-demo">Demo ↗</a
         ><a href="https://github.com/PZRvm/electron-release-kit">GitHub ↗</a>

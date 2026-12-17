@@ -1,7 +1,7 @@
 {
   "name": "electron-release-kit",
   "version": "1.8.0",
-  "description": "Electron release automation and in-app updates with electron-builder and GitHub Actions. Electron Release Kit (ERK) publishes macOS, Windows and Linux builds to GitHub Releases.",
+  "description": "npm package, erk CLI, Sparkle macOS runtime wrapper, and reusable GitHub Actions workflow for electron-builder releases and auto-updates (macOS EdDSA without Apple cert, Windows NSIS, Linux AppImage).",
   "license": "MIT",
   "author": "Zerui Pang",
   "homepage": "https://pzrvm.github.io/electron-release-kit/",
@@ -41,7 +41,11 @@
     "macos-auto-update",
     "github-releases",
     "ci-cd",
-    "appcast"
+    "appcast",
+    "squirrel-mac",
+    "ad-hoc-signing",
+    "electron-publish",
+    "electron-ci"
   ],
   "type": "module",
   "engines": {

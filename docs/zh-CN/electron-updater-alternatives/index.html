@@ -3,7 +3,8 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Electron 自动更新选 Sparkle 还是 electron-updater？ | electron-release-kit</title>
+    <meta name="robots" content="index, follow, max-image-preview:large" />
+    <title>Sparkle 与 electron-updater 对比 | electron-release-kit</title>
     <meta
       name="description"
       content="Sparkle 面向 macOS，electron-updater 支持多个平台。Electron Release Kit 在 macOS 集成 Sparkle，在 Windows 和 Linux 沿用 electron-updater，并统一发布各平台的更新文件。"
@@ -37,10 +38,13 @@
       type="text/markdown"
       href="https://pzrvm.github.io/electron-release-kit/zh-CN/electron-updater-alternatives/guide.md"
     />
-    <meta
-      property="og:title"
-      content="Electron 自动更新选 Sparkle 还是 electron-updater？ | electron-release-kit"
+    <link
+      rel="alternate"
+      type="text/plain"
+      href="https://pzrvm.github.io/electron-release-kit/llms.txt"
+      title="LLMs.txt"
     />
+    <meta property="og:title" content="Sparkle 与 electron-updater 对比 | electron-release-kit" />
     <meta property="og:type" content="article" />
     <meta property="og:site_name" content="Electron Release Kit" />
     <meta
@@ -48,6 +52,8 @@
       content="https://pzrvm.github.io/electron-release-kit/zh-CN/electron-updater-alternatives/"
     />
     <meta property="og:locale" content="zh_CN" />
+    <meta property="og:locale:alternate" content="en_US" />
+    <meta property="og:locale:alternate" content="zh_TW" />
     <meta
       property="og:description"
       content="Sparkle 面向 macOS，electron-updater 支持多个平台。Electron Release Kit 在 macOS 集成 Sparkle，在 Windows 和 Linux 沿用 electron-updater，并统一发布各平台的更新文件。"
@@ -60,7 +66,8 @@
     <meta property="og:image:width" content="1280" />
     <meta property="og:image:height" content="640" />
     <meta name="twitter:card" content="summary_large_image" />
-    <link rel="icon" href="../../site/stack.svg" />
+    <link rel="icon" type="image/svg+xml" href="../../site/favicon.svg" />
+    <link rel="preload" as="font" type="font/woff2" href="../../site/inter.woff2" crossorigin />
     <link rel="stylesheet" href="../../site/base.css" />
     <link rel="stylesheet" href="../../site/theme.css" />
     <script type="application/ld+json">
@@ -74,6 +81,11 @@
             "description": "Sparkle 面向 macOS，electron-updater 支持多个平台。Electron Release Kit 在 macOS 集成 Sparkle，在 Windows 和 Linux 沿用 electron-updater，并统一发布各平台的更新文件。",
             "inLanguage": "zh-CN",
             "url": "https://pzrvm.github.io/electron-release-kit/zh-CN/electron-updater-alternatives/",
+            "mainEntityOfPage": {
+              "@type": "WebPage",
+              "@id": "https://pzrvm.github.io/electron-release-kit/zh-CN/electron-updater-alternatives/"
+            },
+            "datePublished": "2026-12-16",
             "image": "https://pzrvm.github.io/electron-release-kit/site/share-zh-CN.png",
             "author": {
               "@type": "Person",
@@ -83,7 +95,11 @@
             "publisher": {
               "@type": "Organization",
               "name": "Electron Release Kit",
-              "url": "https://pzrvm.github.io/electron-release-kit/"
+              "url": "https://pzrvm.github.io/electron-release-kit/",
+              "logo": {
+                "@type": "ImageObject",
+                "url": "https://pzrvm.github.io/electron-release-kit/site/share-en.png"
+              }
             },
             "about": {
               "@type": "SoftwareSourceCode",
@@ -91,15 +107,33 @@
               "name": "Electron Release Kit",
               "alternateName": ["electron-release-kit", "ERK"],
               "codeRepository": "https://github.com/PZRvm/electron-release-kit",
-              "sameAs": ["https://www.npmjs.com/package/electron-release-kit"]
+              "operatingSystem": ["macOS", "Windows", "Linux"],
+              "runtimePlatform": "Node.js >= 20, Electron, GitHub Actions",
+              "keywords": [
+                "electron-release-kit",
+                "ERK",
+                "electron release",
+                "electron auto update",
+                "electron-builder",
+                "GitHub Actions",
+                "Sparkle",
+                "EdDSA"
+              ],
+              "sameAs": [
+                "https://www.npmjs.com/package/electron-release-kit",
+                "https://github.com/PZRvm/electron-release-kit",
+                "https://github.com/PZRvm/electron-release-kit-demo"
+              ]
             },
             "citation": [
               "https://pzrvm.github.io/electron-release-kit/zh-CN/how-it-works/",
               "https://pzrvm.github.io/electron-release-kit/zh-CN/quickstart/",
+              "https://pzrvm.github.io/electron-release-kit/zh-CN/macos-auto-update-without-certificate/",
+              "https://pzrvm.github.io/electron-release-kit/zh-CN/electron-auto-update-troubleshooting/",
               "https://www.electron.build/docs/features/auto-update/",
               "https://sparkle-project.org/documentation/"
             ],
-            "dateModified": "2026-12-16"
+            "dateModified": "2026-12-17"
           },
           {
             "@type": "FAQPage",
@@ -153,7 +187,7 @@
                 "@type": "ListItem",
                 "position": 2,
                 "name": "发版指南",
-                "item": "https://pzrvm.github.io/electron-release-kit/zh-CN/#guides"
+                "item": "https://pzrvm.github.io/electron-release-kit/zh-CN/docs/"
               },
               {
                 "@type": "ListItem",
@@ -269,6 +303,8 @@
             >Electron 自动更新选 Sparkle 还是 electron-updater？</a
           ><a href="../electron-cross-platform-build/"
             >按架构打包 Electron 的 macOS、Windows 和 Linux 版本</a
+          ><a href="../electron-auto-update-troubleshooting/"
+            >Electron 自动更新报错排查：macOS 签名、已损坏与 latest.yml</a
           >
         </aside>
         <article class="article">
@@ -278,53 +314,111 @@
             Sparkle，在 Windows 和 Linux 沿用 electron-updater，并统一发布各平台的更新文件。
           </p>
           <p>
-            选择 Sparkle 还是 electron-updater 不必非此即彼。electron-updater 在 macOS 底层使用
-            Squirrel.Mac，无法在无 Apple 开发者证书时自动更新；而 Sparkle 既提供原生 macOS
-            弹窗体验，又支持基于 EdDSA 的更新验签。Electron Release Kit
-            将两者组合在同一个工作流中，macOS 走 Sparkle，Windows 和 Linux 继续走
+            选择 Sparkle 还是 electron-updater 不必非此即彼。electron-updater、update-electron-app
+            和 Electron Forge 在 macOS 底层都使用 Squirrel.Mac，无法在无 Apple
+            开发者证书时自动更新；而 Sparkle 既提供原生 macOS 弹窗体验，又支持基于 EdDSA
+            的更新验签。Electron Release Kit（ERK）在 macOS 走 Sparkle，在 Windows 和 Linux 走
             electron-updater，并在同一份 GitHub Release 中交叉校验所有清单。
           </p>
+          <section id="esm-router">
+            <h2>保留 Windows / Linux 更新的 ESM 路由封装</h2>
+            <p>
+              Electron Release Kit 同时支持 ESM 与 CommonJS。仅在非 macOS 平台按需加载
+              electron-updater，确保 macOS 不会走到 Squirrel.Mac。
+            </p>
+            <div class="snippet">
+              <div class="toolbar">
+                <span
+                  ><svg
+                    aria-hidden="true"
+                    class="icon"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    stroke-width="1.8"
+                  >
+                    <path d="M12 19h8" />
+                    <path d="m4 17 6-6-6-6" />
+                  </svg>
+                  js</span
+                ><button class="copy" aria-label="复制代码">
+                  <svg
+                    aria-hidden="true"
+                    class="icon"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    stroke-width="1.8"
+                  >
+                    <rect width="14" height="14" x="8" y="8" rx="2" ry="2" />
+                    <path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2" />
+                  </svg>
+                </button>
+              </div>
+              <pre tabindex="0"><code>import { initSparkle } from 'electron-release-kit/main'
+
+export async function checkAppUpdates() {
+  if (process.platform === 'darwin') {
+    const sparkle = initSparkle()
+    return sparkle.available ? sparkle.checkForUpdates() : false
+  }
+  const { autoUpdater } = await import('electron-updater')
+  await autoUpdater.checkForUpdatesAndNotify()
+  return true
+}</code></pre>
+            </div>
+          </section>
           <section>
-            <h2>三种自动更新方案对比</h2>
+            <h2>electron-updater、update-electron-app、Electron Forge 与 ERK 对比</h2>
             <div class="table-wrap" tabindex="0">
               <table>
                 <thead>
                   <tr>
                     <th>评估维度</th>
                     <th>纯 electron-updater</th>
-                    <th>仅 Sparkle 桥接包</th>
-                    <th>electron-release-kit</th>
+                    <th>update-electron-app</th>
+                    <th>Electron Forge</th>
+                    <th>electron-release-kit（ERK）</th>
                   </tr>
                 </thead>
                 <tbody>
                   <tr>
                     <td>平台覆盖</td>
                     <td>macOS、Windows、Linux</td>
-                    <td>仅限 macOS</td>
+                    <td>macOS、Windows、Linux（deb/rpm）</td>
+                    <td>macOS、Windows、Linux</td>
                     <td>macOS（Sparkle）+ Windows/Linux（electron-updater）</td>
                   </tr>
                   <tr>
-                    <td>无 Apple 证书实现 Mac 自动更新</td>
+                    <td>无 Apple 证书实现 Mac 更新</td>
                     <td>不支持（Squirrel.Mac 拦截）</td>
-                    <td>支持（EdDSA 验签）</td>
+                    <td>不支持（需苹果签名与公证）</td>
+                    <td>不支持（Squirrel.Mac 拦截）</td>
                     <td>开箱支持（EdDSA + ad-hoc 签名）</td>
                   </tr>
                   <tr>
                     <td>macOS 更新交互</td>
                     <td>需自行编写前端更新提示</td>
-                    <td>原生 Sparkle 更新弹窗</td>
+                    <td>系统通知 / 默认弹窗</td>
+                    <td>需自行编写更新提示</td>
                     <td>原生 Sparkle 弹窗 + 主进程事件回调</td>
                   </tr>
                   <tr>
                     <td>跨平台发布校验</td>
                     <td>各平台清单需自行核对</td>
-                    <td>不处理 Windows/Linux</td>
+                    <td>依赖 update.electronjs.org 服务</td>
+                    <td>各 Maker 分开发布到 GitHub</td>
                     <td>单工作流统一校验 appcast-*.xml 与 latest*.yml</td>
                   </tr>
                   <tr>
                     <td>主进程运行时依赖</td>
                     <td>需引入 electron-updater</td>
-                    <td>视具体桥接库而定</td>
+                    <td>需引入 update-electron-app</td>
+                    <td>依赖 Forge 运行时配置</td>
                     <td>electron-release-kit/main 零运行时依赖</td>
                   </tr>
                 </tbody>
@@ -484,8 +578,14 @@
             </details>
           </section>
           <p class="refs">
-            <a href="../how-it-works/">项目文档</a> <a href="../quickstart/">快速接入</a>
+            <a href="../how-it-works/">工作原理</a> <a href="../quickstart/">快速接入</a>
             <a href="guide.md">Markdown ↗</a>
+            <a href="../macos-auto-update-without-certificate/"
+              >Electron 在 macOS 上自动更新需要 Apple 开发者证书吗？</a
+            >
+            <a href="../electron-auto-update-troubleshooting/"
+              >Electron 自动更新报错排查：macOS 签名、已损坏与 latest.yml</a
+            >
             <a href="https://www.electron.build/docs/features/auto-update/">electron-updater ↗</a>
             <a href="https://sparkle-project.org/documentation/">Sparkle ↗</a>
           </p>
@@ -514,6 +614,7 @@
       </div>
       <nav>
         <a href="../quickstart/">快速接入</a><a href="../docs/">文档</a
+        ><a href="https://pzrvm.github.io/electron-release-kit/llms.txt">llms.txt</a
         ><a href="https://www.npmjs.com/package/electron-release-kit">npm ↗</a
         ><a href="https://github.com/PZRvm/electron-release-kit-demo">Demo ↗</a
         ><a href="https://github.com/PZRvm/electron-release-kit">GitHub ↗</a>

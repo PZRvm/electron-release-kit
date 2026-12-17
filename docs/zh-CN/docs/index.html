@@ -3,10 +3,11 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>完整使用文档与框架指南 | electron-release-kit</title>
+    <meta name="robots" content="index, follow, max-image-preview:large" />
+    <title>Electron Release Kit（ERK）完整使用文档 | electron-release-kit</title>
     <meta
       name="description"
-      content="全面掌握 Electron Release Kit：框架分工、五阶段 GitHub Actions 发布流水线、主进程 Sparkle 接入、多目标配置与常用 CLI 命令。"
+      content="全面掌握 Electron Release Kit（ERK）：框架分工、五阶段 GitHub Actions 发布流水线、主进程 Sparkle 接入、多目标配置与常用 CLI 命令。"
     />
     <link rel="canonical" href="https://pzrvm.github.io/electron-release-kit/zh-CN/docs/" />
     <link rel="alternate" hreflang="en" href="https://pzrvm.github.io/electron-release-kit/docs/" />
@@ -25,14 +26,30 @@
       hreflang="x-default"
       href="https://pzrvm.github.io/electron-release-kit/docs/"
     />
-    <meta property="og:title" content="完整使用文档与框架指南 | electron-release-kit" />
+    <link
+      rel="alternate"
+      type="text/markdown"
+      href="https://pzrvm.github.io/electron-release-kit/zh-CN/docs/guide.md"
+    />
+    <link
+      rel="alternate"
+      type="text/plain"
+      href="https://pzrvm.github.io/electron-release-kit/llms.txt"
+      title="LLMs.txt"
+    />
+    <meta
+      property="og:title"
+      content="Electron Release Kit（ERK）完整使用文档 | electron-release-kit"
+    />
     <meta property="og:type" content="article" />
     <meta property="og:site_name" content="Electron Release Kit" />
     <meta property="og:url" content="https://pzrvm.github.io/electron-release-kit/zh-CN/docs/" />
     <meta property="og:locale" content="zh_CN" />
+    <meta property="og:locale:alternate" content="en_US" />
+    <meta property="og:locale:alternate" content="zh_TW" />
     <meta
       property="og:description"
-      content="全面掌握 Electron Release Kit：框架分工、五阶段 GitHub Actions 发布流水线、主进程 Sparkle 接入、多目标配置与常用 CLI 命令。"
+      content="全面掌握 Electron Release Kit（ERK）：框架分工、五阶段 GitHub Actions 发布流水线、主进程 Sparkle 接入、多目标配置与常用 CLI 命令。"
     />
     <meta
       property="og:image"
@@ -42,7 +59,8 @@
     <meta property="og:image:width" content="1280" />
     <meta property="og:image:height" content="640" />
     <meta name="twitter:card" content="summary_large_image" />
-    <link rel="icon" href="../../site/stack.svg" />
+    <link rel="icon" type="image/svg+xml" href="../../site/favicon.svg" />
+    <link rel="preload" as="font" type="font/woff2" href="../../site/inter.woff2" crossorigin />
     <link rel="stylesheet" href="../../site/base.css" />
     <link rel="stylesheet" href="../../site/theme.css" />
     <script type="application/ld+json">
@@ -53,9 +71,14 @@
             "@type": "TechArticle",
             "@id": "https://pzrvm.github.io/electron-release-kit/zh-CN/docs/#article",
             "headline": "使用文档与框架指南",
-            "description": "全面掌握 Electron Release Kit：框架分工、五阶段 GitHub Actions 发布流水线、主进程 Sparkle 接入、多目标配置与常用 CLI 命令。",
+            "description": "全面掌握 Electron Release Kit（ERK）：框架分工、五阶段 GitHub Actions 发布流水线、主进程 Sparkle 接入、多目标配置与常用 CLI 命令。",
             "inLanguage": "zh-CN",
             "url": "https://pzrvm.github.io/electron-release-kit/zh-CN/docs/",
+            "mainEntityOfPage": {
+              "@type": "WebPage",
+              "@id": "https://pzrvm.github.io/electron-release-kit/zh-CN/docs/"
+            },
+            "datePublished": "2026-12-16",
             "image": "https://pzrvm.github.io/electron-release-kit/site/share-zh-CN.png",
             "author": {
               "@type": "Person",
@@ -65,7 +88,11 @@
             "publisher": {
               "@type": "Organization",
               "name": "Electron Release Kit",
-              "url": "https://pzrvm.github.io/electron-release-kit/"
+              "url": "https://pzrvm.github.io/electron-release-kit/",
+              "logo": {
+                "@type": "ImageObject",
+                "url": "https://pzrvm.github.io/electron-release-kit/site/share-en.png"
+              }
             },
             "about": {
               "@type": "SoftwareSourceCode",
@@ -73,7 +100,23 @@
               "name": "Electron Release Kit",
               "alternateName": ["electron-release-kit", "ERK"],
               "codeRepository": "https://github.com/PZRvm/electron-release-kit",
-              "sameAs": ["https://www.npmjs.com/package/electron-release-kit"]
+              "operatingSystem": ["macOS", "Windows", "Linux"],
+              "runtimePlatform": "Node.js >= 20, Electron, GitHub Actions",
+              "keywords": [
+                "electron-release-kit",
+                "ERK",
+                "electron release",
+                "electron auto update",
+                "electron-builder",
+                "GitHub Actions",
+                "Sparkle",
+                "EdDSA"
+              ],
+              "sameAs": [
+                "https://www.npmjs.com/package/electron-release-kit",
+                "https://github.com/PZRvm/electron-release-kit",
+                "https://github.com/PZRvm/electron-release-kit-demo"
+              ]
             },
             "dateModified": "2026-12-17"
           },
@@ -216,7 +259,7 @@
         <article class="article">
           <h1>使用文档与框架指南</h1>
           <p class="lead">
-            全面掌握 Electron Release Kit：框架分工、五阶段 GitHub Actions 发布流水线、主进程
+            全面掌握 Electron Release Kit（ERK）：框架分工、五阶段 GitHub Actions 发布流水线、主进程
             Sparkle 接入、多目标配置与常用 CLI 命令。
           </p>
           <nav class="docs-index" aria-label="文档目录索引">
@@ -326,7 +369,7 @@
                   <path d="M5 12h14" />
                   <path d="m12 5 7 7-7 7" /></svg></span
               ><span class="docs-index-desc"
-                >八篇专题指南，详解 Sparkle、electron-updater 选型与多架构打包。</span
+                >九篇专题指南，详解 Sparkle、electron-updater 选型、报错排查与多架构打包。</span
               ></a
             >
           </nav>
@@ -1034,9 +1077,35 @@ npx erk mac-artifacts arm64</code></pre>
           <section id="guides">
             <h2>专题指南与下一步</h2>
             <p>
-              如果你想深入了解某一专项主题，八篇发版指南分别详解 GitHub Releases
-              自动化、三端更新机制、Sparkle 主进程接入、无苹果证书的 macOS 更新、作用域包名、Sparkle
-              与 <code>electron-updater</code> 对比以及多架构构建。
+              如果你想深入了解某一专项主题，专题发版指南分别详解 GitHub Releases
+              自动化、三端更新机制、Sparkle 主进程接入、无苹果证书的 macOS
+              更新、自动更新报错排查、作用域包名、Sparkle 与
+              <code>electron-updater</code> 对比以及多架构构建。
+            </p>
+            <p class="refs">
+              <a href="../electron-release/"
+                >Electron 打包发布：如何将应用上传到 GitHub Releases？</a
+              >
+              <a href="../electron-auto-update/"
+                >如何在 macOS、Windows 和 Linux 上实现 Electron 应用内更新？</a
+              >
+              <a href="../electron-sparkle/">在 Electron 主进程接入 Sparkle 原生更新</a>
+              <a href="../electron-github-actions/">用 GitHub Actions 自动发布 Electron 应用</a>
+              <a href="../macos-auto-update-without-certificate/"
+                >Electron 在 macOS 上自动更新需要 Apple 开发者证书吗？</a
+              >
+              <a href="../electron-builder-release/"
+                >如何配置 electron-builder 打包并发布到 GitHub？</a
+              >
+              <a href="../electron-updater-alternatives/"
+                >Electron 自动更新选 Sparkle 还是 electron-updater？</a
+              >
+              <a href="../electron-cross-platform-build/"
+                >按架构打包 Electron 的 macOS、Windows 和 Linux 版本</a
+              >
+              <a href="../electron-auto-update-troubleshooting/"
+                >Electron 自动更新报错排查：macOS 签名、已损坏与 latest.yml</a
+              >
             </p>
             <div class="docs-next">
               <a class="more" href="../quickstart/"
@@ -1055,7 +1124,7 @@ npx erk mac-artifacts arm64</code></pre>
                   <path d="m12 5 7 7-7 7" /></svg
               ></a>
               <a class="more" href="../#guides"
-                >浏览全部 8 篇发版指南
+                >浏览全部发版指南
                 <svg
                   aria-hidden="true"
                   class="icon"
@@ -1081,6 +1150,7 @@ npx erk mac-artifacts arm64</code></pre>
       </div>
       <nav>
         <a href="../quickstart/">快速接入</a><a href="../docs/">文档</a
+        ><a href="https://pzrvm.github.io/electron-release-kit/llms.txt">llms.txt</a
         ><a href="https://www.npmjs.com/package/electron-release-kit">npm ↗</a
         ><a href="https://github.com/PZRvm/electron-release-kit-demo">Demo ↗</a
         ><a href="https://github.com/PZRvm/electron-release-kit">GitHub ↗</a>

@@ -59,14 +59,14 @@ npx erk prepare-release --print
 
 ERK 发布你自己的应用。例如应用的版本是 1.0.1，运行时可以是 Electron 45。package.json 的 version 决定发布标签 v1.0.1，项目安装的 Electron 依赖决定打包使用的运行时版本。
 
-- [项目文档](https://pzrvm.github.io/electron-release-kit/zh-CN/how-it-works/)
+- [工作原理](https://pzrvm.github.io/electron-release-kit/zh-CN/how-it-works/)
 - [快速接入](https://pzrvm.github.io/electron-release-kit/zh-CN/quickstart/)
-- [示例应用版本 v1.0.0](https://github.com/PZRvm/electron-release-kit-demo/releases/tag/v1.0.0)
-- [示例应用版本 v1.0.1](https://github.com/PZRvm/electron-release-kit-demo/releases/tag/v1.0.1)
-- [发布记录](https://github.com/PZRvm/electron-release-kit-demo/actions/runs/48626829485)
 - [如何配置 electron-builder 打包并发布到 GitHub？](https://pzrvm.github.io/electron-release-kit/zh-CN/electron-builder-release/)
 - [按架构打包 Electron 的 macOS、Windows 和 Linux 版本](https://pzrvm.github.io/electron-release-kit/zh-CN/electron-cross-platform-build/)
 - [如何在 macOS、Windows 和 Linux 上实现 Electron 应用内更新？](https://pzrvm.github.io/electron-release-kit/zh-CN/electron-auto-update/)
+- [示例应用版本 v1.0.0](https://github.com/PZRvm/electron-release-kit-demo/releases/tag/v1.0.0)
+- [示例应用版本 v1.0.1](https://github.com/PZRvm/electron-release-kit-demo/releases/tag/v1.0.1)
+- [发布记录](https://github.com/PZRvm/electron-release-kit-demo/actions/runs/48626829485)
 - [v1.0.1 · release.yml](https://github.com/PZRvm/electron-release-kit-demo/blob/v1.0.1/.github/workflows/release.yml)
 
 ## 相关指南

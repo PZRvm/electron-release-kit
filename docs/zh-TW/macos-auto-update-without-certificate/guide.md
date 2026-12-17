@@ -2,7 +2,20 @@
 
 使用 Sparkle 驗證更新套件時，無需 Apple 開發者憑證。已安裝的應用程式必須包含 Sparkle 並信任你的 EdDSA 公鑰。更新簽章不能代替 Apple 公證，也不會取消 Gatekeeper 檢查。
 
-Electron 預設的 macOS 更新機制依賴 Squirrel.Mac，它在替換應用程式套件時強依賴 Apple 開發者簽章，導致僅使用 ad-hoc 簽章的應用程式無法自動更新。Electron Release Kit 透過嵌入官方 Sparkle 框架並使用 EdDSA（Ed25519）簽章驗證更新套件，讓應用程式本體只需免費 ad-hoc 簽章（identity: "-"）即可完成下載、驗章與重新啟動升級；未來購買憑證後亦可無縫接入。
+Electron 預設的 macOS 更新機制依賴 Squirrel.Mac，在未購買蘋果簽章憑證或僅做 ad-hoc 簽章時會報 Could not get code signature for running application 而更新失敗。Electron Release Kit（ERK）透過嵌入官方 Sparkle 框架並使用 EdDSA（Ed25519）簽章驗證更新套件，讓應用程式本體只需免費 ad-hoc 簽章（identity: "-"）即可完成下載、驗章與重新啟動升級；未來購買憑證後亦可無縫接入。
+
+## 為 ad-hoc 簽章的 macOS 應用產生 EdDSA 金鑰
+
+在本地可信終端執行一次 npx erk keys generate --stdout。未傳入 Apple 憑證機密時，ERK 會自動採用 ad-hoc 簽章（identity: "-"），並將公鑰寫入 Info.plist。
+
+```bash
+# 1. Generate an EdDSA (Ed25519) keypair once
+npx erk keys generate --stdout
+
+# 2. Store line 1 in GitHub Variable SPARKLE_PUBLIC_ED_KEY
+# 3. Store line 2 in GitHub Secret SPARKLE_PRIVATE_KEY
+# Without CSC_LINK, erk build uses mac.identity: "-" (ad-hoc) automatically
+```
 
 ## Squirrel.Mac 與 Sparkle EdDSA 方案對比
 
@@ -45,8 +58,14 @@ npx erk keys check
 
 Sparkle 會在安裝前拒絕該更新套件，不會觸發 will-install，而是發出帶有 signature: true 的 cycle-finished 事件。
 
-- [專案文件](https://pzrvm.github.io/electron-release-kit/zh-TW/faq/)
+## 首次開啟提示「已損壞，無法打開」或 Gatekeeper 攔截怎麼辦？
+
+未公證應用程式首次透過瀏覽器下載的 DMG 會帶有隔離屬性。使用者只需在首次安裝時右鍵 → 打開（或執行一次 xattr -cr /Applications/你的應用.app）放行，之後透過 Sparkle + EdDSA 派發的應用程式內更新不會再次觸發攔截。
+
+- [常見問題](https://pzrvm.github.io/electron-release-kit/zh-TW/faq/)
 - [快速接入](https://pzrvm.github.io/electron-release-kit/zh-TW/quickstart/)
+- [Electron 自動更新報錯排查：macOS 簽章、已損壞與 latest.yml](https://pzrvm.github.io/electron-release-kit/zh-TW/electron-auto-update-troubleshooting/)
+- [Electron 自動更新選 Sparkle 還是 electron-updater？](https://pzrvm.github.io/electron-release-kit/zh-TW/electron-updater-alternatives/)
 - [範例應用程式版本 v1.0.0](https://github.com/PZRvm/electron-release-kit-demo/releases/tag/v1.0.0)
 - [範例應用程式版本 v1.0.1](https://github.com/PZRvm/electron-release-kit-demo/releases/tag/v1.0.1)
 - [發布紀錄](https://github.com/PZRvm/electron-release-kit-demo/actions/runs/48626829485)

@@ -1,0 +1,629 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="index, follow, max-image-preview:large" />
+    <title>Electron 自动更新常见报错排查 | electron-release-kit</title>
+    <meta
+      name="description"
+      content="汇总 Electron 打包与自动更新常见报错的根因与修复方案，涵盖 Squirrel.Mac 无证书报错、macOS“已损坏，无法打开”、latest.yml 404 以及 Ubuntu 24.04 AppImage 缺少 libfuse.so.2。"
+    />
+    <link
+      rel="canonical"
+      href="https://pzrvm.github.io/electron-release-kit/zh-CN/electron-auto-update-troubleshooting/"
+    />
+    <link
+      rel="alternate"
+      hreflang="en"
+      href="https://pzrvm.github.io/electron-release-kit/electron-auto-update-troubleshooting/"
+    />
+    <link
+      rel="alternate"
+      hreflang="zh-CN"
+      href="https://pzrvm.github.io/electron-release-kit/zh-CN/electron-auto-update-troubleshooting/"
+    />
+    <link
+      rel="alternate"
+      hreflang="zh-TW"
+      href="https://pzrvm.github.io/electron-release-kit/zh-TW/electron-auto-update-troubleshooting/"
+    />
+    <link
+      rel="alternate"
+      hreflang="x-default"
+      href="https://pzrvm.github.io/electron-release-kit/electron-auto-update-troubleshooting/"
+    />
+    <link
+      rel="alternate"
+      type="text/markdown"
+      href="https://pzrvm.github.io/electron-release-kit/zh-CN/electron-auto-update-troubleshooting/guide.md"
+    />
+    <link
+      rel="alternate"
+      type="text/plain"
+      href="https://pzrvm.github.io/electron-release-kit/llms.txt"
+      title="LLMs.txt"
+    />
+    <meta property="og:title" content="Electron 自动更新常见报错排查 | electron-release-kit" />
+    <meta property="og:type" content="article" />
+    <meta property="og:site_name" content="Electron Release Kit" />
+    <meta
+      property="og:url"
+      content="https://pzrvm.github.io/electron-release-kit/zh-CN/electron-auto-update-troubleshooting/"
+    />
+    <meta property="og:locale" content="zh_CN" />
+    <meta property="og:locale:alternate" content="en_US" />
+    <meta property="og:locale:alternate" content="zh_TW" />
+    <meta
+      property="og:description"
+      content="汇总 Electron 打包与自动更新常见报错的根因与修复方案，涵盖 Squirrel.Mac 无证书报错、macOS“已损坏，无法打开”、latest.yml 404 以及 Ubuntu 24.04 AppImage 缺少 libfuse.so.2。"
+    />
+    <meta
+      property="og:image"
+      content="https://pzrvm.github.io/electron-release-kit/site/share-zh-CN.png"
+    />
+    <meta property="og:image:alt" content="Electron Release Kit · macOS / Windows / Linux" />
+    <meta property="og:image:width" content="1280" />
+    <meta property="og:image:height" content="640" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="icon" type="image/svg+xml" href="../../site/favicon.svg" />
+    <link rel="preload" as="font" type="font/woff2" href="../../site/inter.woff2" crossorigin />
+    <link rel="stylesheet" href="../../site/base.css" />
+    <link rel="stylesheet" href="../../site/theme.css" />
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@graph": [
+          {
+            "@type": "TechArticle",
+            "@id": "https://pzrvm.github.io/electron-release-kit/zh-CN/electron-auto-update-troubleshooting/#article",
+            "headline": "Electron 自动更新报错排查：macOS 签名、已损坏与 latest.yml",
+            "description": "汇总 Electron 打包与自动更新常见报错的根因与修复方案，涵盖 Squirrel.Mac 无证书报错、macOS“已损坏，无法打开”、latest.yml 404 以及 Ubuntu 24.04 AppImage 缺少 libfuse.so.2。",
+            "inLanguage": "zh-CN",
+            "url": "https://pzrvm.github.io/electron-release-kit/zh-CN/electron-auto-update-troubleshooting/",
+            "mainEntityOfPage": {
+              "@type": "WebPage",
+              "@id": "https://pzrvm.github.io/electron-release-kit/zh-CN/electron-auto-update-troubleshooting/"
+            },
+            "datePublished": "2026-12-16",
+            "image": "https://pzrvm.github.io/electron-release-kit/site/share-zh-CN.png",
+            "author": {
+              "@type": "Person",
+              "name": "Zerui Pang",
+              "url": "https://github.com/PZRvm"
+            },
+            "publisher": {
+              "@type": "Organization",
+              "name": "Electron Release Kit",
+              "url": "https://pzrvm.github.io/electron-release-kit/",
+              "logo": {
+                "@type": "ImageObject",
+                "url": "https://pzrvm.github.io/electron-release-kit/site/share-en.png"
+              }
+            },
+            "about": {
+              "@type": "SoftwareSourceCode",
+              "@id": "https://pzrvm.github.io/electron-release-kit/#kit",
+              "name": "Electron Release Kit",
+              "alternateName": ["electron-release-kit", "ERK"],
+              "codeRepository": "https://github.com/PZRvm/electron-release-kit",
+              "operatingSystem": ["macOS", "Windows", "Linux"],
+              "runtimePlatform": "Node.js >= 20, Electron, GitHub Actions",
+              "keywords": [
+                "electron-release-kit",
+                "ERK",
+                "electron release",
+                "electron auto update",
+                "electron-builder",
+                "GitHub Actions",
+                "Sparkle",
+                "EdDSA"
+              ],
+              "sameAs": [
+                "https://www.npmjs.com/package/electron-release-kit",
+                "https://github.com/PZRvm/electron-release-kit",
+                "https://github.com/PZRvm/electron-release-kit-demo"
+              ]
+            },
+            "citation": [
+              "https://pzrvm.github.io/electron-release-kit/zh-CN/faq/",
+              "https://pzrvm.github.io/electron-release-kit/zh-CN/quickstart/",
+              "https://pzrvm.github.io/electron-release-kit/zh-CN/electron-auto-update/",
+              "https://pzrvm.github.io/electron-release-kit/zh-CN/electron-sparkle/"
+            ],
+            "dateModified": "2026-12-17"
+          },
+          {
+            "@type": "FAQPage",
+            "@id": "https://pzrvm.github.io/electron-release-kit/zh-CN/electron-auto-update-troubleshooting/#faq",
+            "inLanguage": "zh-CN",
+            "mainEntity": [
+              {
+                "@type": "Question",
+                "name": "为什么 macOS 用 electron-updater 会报 Could not get code signature for running application？",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "electron-updater 在 macOS 底层调用 Squirrel.Mac，未购买付费苹果证书或仅做 ad-hoc 签名时会被系统签名校验拦截。ERK 用 Sparkle + EdDSA 替代 Squirrel.Mac，无苹果证书也能稳定更新。"
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "首次打开提示“已损坏，无法打开”，后续应用内更新还会提示吗？",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "只有首次从浏览器手动下载的未公证 DMG 会被加上隔离属性；用户按“右键 → 打开”或 xattr -cr 放行一次后，后续通过 Sparkle + EdDSA 下载验签的更新会直接替换应用，不再触发 Gatekeeper。"
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "Ubuntu 24.04 打不开 Linux AppImage 怎么解决？",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "Ubuntu 24.04 默认移除了 libfuse2。在 electron-builder 26 配置中加入 toolsets: { appimage: \"1.0.3\" }，即可打包静态链接的 AppImage 运行时。"
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "为什么 Windows ARM64 设备更新时下载了 x64 安装包？",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "Windows 双架构共用一份 latest.yml，请将项目依赖中的 electron-updater 升级至 6.6.4 或更高版本，才能正确匹配 win-arm64 条目。"
+                }
+              }
+            ]
+          },
+          {
+            "@type": "BreadcrumbList",
+            "itemListElement": [
+              {
+                "@type": "ListItem",
+                "position": 1,
+                "name": "首页",
+                "item": "https://pzrvm.github.io/electron-release-kit/zh-CN/"
+              },
+              {
+                "@type": "ListItem",
+                "position": 2,
+                "name": "发版指南",
+                "item": "https://pzrvm.github.io/electron-release-kit/zh-CN/docs/"
+              },
+              {
+                "@type": "ListItem",
+                "position": 3,
+                "name": "Electron 自动更新报错排查：macOS 签名、已损坏与 latest.yml",
+                "item": "https://pzrvm.github.io/electron-release-kit/zh-CN/electron-auto-update-troubleshooting/"
+              }
+            ]
+          }
+        ]
+      }
+    </script>
+    <script defer src="../../site/ui.js"></script>
+  </head>
+  <body class="topic">
+    <header class="site-header">
+      <div class="bar wrap">
+        <a class="brand" href="../"
+          ><img src="../../site/stack.svg" width="44" height="40" alt="" />Electron Release Kit</a
+        >
+        <nav class="nav">
+          <a href="../#workflow">发布流程</a><a href="../quickstart/">快速接入</a
+          ><a href="../docs/">文档</a><a href="../#guides">发版指南</a
+          ><a href="../#faq">常见问题</a>
+        </nav>
+        <div class="utilities">
+          <details class="languages">
+            <summary aria-label="语言">
+              <svg
+                aria-hidden="true"
+                class="icon"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                stroke-width="1.8"
+              >
+                <circle cx="12" cy="12" r="10" />
+                <path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20" />
+                <path d="M2 12h20" /></svg
+              ><span>简体中文</span
+              ><svg
+                aria-hidden="true"
+                class="icon"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                stroke-width="1.8"
+              >
+                <path d="m6 9 6 6 6-6" />
+              </svg>
+            </summary>
+            <div>
+              <a hreflang="en" lang="en" href="../../electron-auto-update-troubleshooting/"
+                >English</a
+              ><a
+                hreflang="zh-CN"
+                lang="zh-CN"
+                href="../../zh-CN/electron-auto-update-troubleshooting/"
+                aria-current="page"
+                >简体中文</a
+              ><a
+                hreflang="zh-TW"
+                lang="zh-TW"
+                href="../../zh-TW/electron-auto-update-troubleshooting/"
+                >繁體中文</a
+              >
+            </div>
+          </details>
+          <a class="git" aria-label="GitHub" href="https://github.com/PZRvm/electron-release-kit"
+            ><svg aria-hidden="true" class="icon" viewBox="0 0 24 24" fill="currentColor">
+              <path
+                d="M12 .297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729 1.205.084 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.998.108-.776.417-1.305.76-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.31.465-2.38 1.235-3.22-.135-.303-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23.96-.267 1.98-.399 3-.405 1.02.006 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23.645 1.653.24 2.873.12 3.176.765.84 1.23 1.91 1.23 3.22 0 4.61-2.805 5.625-5.475 5.92.42.36.81 1.096.81 2.22 0 1.606-.015 2.896-.015 3.286 0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12"
+              /></svg
+          ></a>
+          <button class="hamburger" aria-controls="mobile" aria-expanded="false" aria-label="菜单">
+            <svg
+              aria-hidden="true"
+              class="icon"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              stroke-width="1.8"
+            >
+              <path d="M4 5h16" />
+              <path d="M4 12h16" />
+              <path d="M4 19h16" />
+            </svg>
+          </button>
+        </div>
+        <nav class="nav-mobile" id="mobile" hidden>
+          <a href="../#workflow">发布流程</a><a href="../quickstart/">快速接入</a
+          ><a href="../docs/">文档</a><a href="../#guides">发版指南</a
+          ><a href="../#faq">常见问题</a>
+        </nav>
+      </div>
+    </header>
+    <main class="wrap">
+      <div class="crumb"><a href="../">首页</a> / 发版指南</div>
+      <div class="doc">
+        <aside class="toc">
+          <span class="kicker">发版指南</span
+          ><a href="../electron-release/">Electron 打包发布：如何将应用上传到 GitHub Releases？</a
+          ><a href="../electron-auto-update/"
+            >如何在 macOS、Windows 和 Linux 上实现 Electron 应用内更新？</a
+          ><a href="../electron-sparkle/">在 Electron 主进程接入 Sparkle 原生更新</a
+          ><a href="../electron-github-actions/">用 GitHub Actions 自动发布 Electron 应用</a
+          ><a href="../macos-auto-update-without-certificate/"
+            >Electron 在 macOS 上自动更新需要 Apple 开发者证书吗？</a
+          ><a href="../electron-builder-release/">如何配置 electron-builder 打包并发布到 GitHub？</a
+          ><a href="../electron-updater-alternatives/"
+            >Electron 自动更新选 Sparkle 还是 electron-updater？</a
+          ><a href="../electron-cross-platform-build/"
+            >按架构打包 Electron 的 macOS、Windows 和 Linux 版本</a
+          ><a href="../electron-auto-update-troubleshooting/" aria-current="page"
+            >Electron 自动更新报错排查：macOS 签名、已损坏与 latest.yml</a
+          >
+        </aside>
+        <article class="article">
+          <h1>Electron 自动更新报错排查：macOS 签名、已损坏与 latest.yml</h1>
+          <p class="lead">
+            汇总 Electron 打包与自动更新常见报错的根因与修复方案，涵盖 Squirrel.Mac
+            无证书报错、macOS“已损坏，无法打开”、latest.yml 404 以及 Ubuntu 24.04 AppImage 缺少
+            libfuse.so.2。
+          </p>
+          <p>
+            Electron 应用内更新最常遇到四类故障：Squirrel.Mac 拦截未签名或 ad-hoc 签名的 macOS
+            应用、未公证 DMG 首次启动触发 Gatekeeper 隔离提示、私有仓库或 publish 配置偏差导致
+            latest.yml 返回 404，以及 Ubuntu 24.04 缺少 FUSE2 导致 AppImage 无法启动。Electron
+            Release Kit（ERK）在汇总阶段自动拦截大部分清单和仓库错误，并在 macOS 用 Sparkle + EdDSA
+            取代 Squirrel.Mac。
+          </p>
+          <section id="diagnostics">
+            <h2>经 erk collect 自动核验的最小 release-kit.config.json</h2>
+            <p>
+              ERK 会在发布前自动核对 artifacts.baseName、目标产物、latest*.yml 更新源及 appcast
+              签名，防止异常更新清单流入线上。
+            </p>
+            <div class="snippet">
+              <div class="toolbar">
+                <span
+                  ><svg
+                    aria-hidden="true"
+                    class="icon"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    stroke-width="1.8"
+                  >
+                    <path d="M12 19h8" />
+                    <path d="m4 17 6-6-6-6" />
+                  </svg>
+                  json</span
+                ><button class="copy" aria-label="复制代码">
+                  <svg
+                    aria-hidden="true"
+                    class="icon"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    stroke-width="1.8"
+                  >
+                    <rect width="14" height="14" x="8" y="8" rx="2" ry="2" />
+                    <path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2" />
+                  </svg>
+                </button>
+              </div>
+              <pre tabindex="0"><code>{
+  &quot;targets&quot;: [&quot;mac-arm64&quot;, &quot;mac-x64&quot;, &quot;win-x64&quot;, &quot;linux-x64&quot;],
+  &quot;artifacts&quot;: { &quot;baseName&quot;: &quot;my-electron-app&quot; },
+  &quot;releaseNotes&quot;: { &quot;strict&quot;: true }
+}</code></pre>
+            </div>
+          </section>
+          <section>
+            <h2>Electron 自动更新与打包常见报错速查表</h2>
+            <div class="table-wrap" tabindex="0">
+              <table>
+                <thead>
+                  <tr>
+                    <th>报错信息 / 异常现象</th>
+                    <th>根本原因</th>
+                    <th>标准解决方法</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td>Could not get code signature for running application</td>
+                    <td>electron-updater 在 macOS 使用 Squirrel.Mac，强制要求 Apple 开发者签名</td>
+                    <td>
+                      改用 ERK 的 Sparkle + EdDSA 方案，ad-hoc 签名（identity:
+                      &quot;-&quot;）即可自动更新
+                    </td>
+                  </tr>
+                  <tr>
+                    <td>“应用已损坏，无法打开” / 无法验证开发者</td>
+                    <td>未公证的 macOS DMG 首次从浏览器下载会带有 com.apple.quarantine 隔离标记</td>
+                    <td>
+                      首次安装右键 → 打开（或执行 xattr -cr /Applications/应用.app）；后续 Sparkle
+                      更新不再触发
+                    </td>
+                  </tr>
+                  <tr>
+                    <td>Cannot find latest.yml / HttpError: 404</td>
+                    <td>
+                      GitHub 仓库为私有、electron-builder 未配置 publish[0].provider: github
+                      或上传不完整
+                    </td>
+                    <td>确保仓库公开且 publish 首项指向目标 GitHub 仓库，交由 ERK 原子校验发布</td>
+                  </tr>
+                  <tr>
+                    <td>dlopen(): error loading libfuse.so.2（Ubuntu 24.04）</td>
+                    <td>旧版 AppImage 运行时依赖系统 FUSE2，Ubuntu 24.04+ 默认未预装</td>
+                    <td>在 electron-builder 26 配置中设置 toolsets.appimage: &quot;1.0.3&quot;</td>
+                  </tr>
+                  <tr>
+                    <td>skipped macOS application code signing ... 0 valid identities</td>
+                    <td>钥匙串证书未设为受信任，或 PR 构建缺少 CSC_FOR_PULL_REQUEST=true</td>
+                    <td>
+                      通过 erk build 构建（自动注入
+                      CSC_FOR_PULL_REQUEST=true）或在系统钥匙串信任证书
+                    </td>
+                  </tr>
+                  <tr>
+                    <td>Sparkle 下载完更新后应用不退出、无法完成替换重启</td>
+                    <td>菜单栏/托盘应用在 before-quit 里无条件调用了 event.preventDefault()</td>
+                    <td>监听 sparkle.on('will-install', ...) 标记正在更新并放行退出</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </section>
+          <section>
+            <h2>核对密钥、隔离属性与线上更新清单</h2>
+            <p>
+              使用以下命令检查 Sparkle 密钥配置、了解用户侧如何放行首次未公证安装，并核对 GitHub
+              Release 中是否完整公开了所有清单和安装包。
+            </p>
+            <div class="snippet">
+              <div class="toolbar">
+                <span
+                  ><svg
+                    aria-hidden="true"
+                    class="icon"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    stroke-width="1.8"
+                  >
+                    <path d="M12 19h8" />
+                    <path d="m4 17 6-6-6-6" />
+                  </svg>
+                  bash</span
+                ><button class="copy" aria-label="复制代码">
+                  <svg
+                    aria-hidden="true"
+                    class="icon"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    stroke-width="1.8"
+                  >
+                    <rect width="14" height="14" x="8" y="8" rx="2" ry="2" />
+                    <path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2" />
+                  </svg>
+                </button>
+              </div>
+              <pre tabindex="0"><code># 1. Verify EdDSA keys &amp; Info.plist settings
+npx erk keys check
+
+# 2. Strip quarantine once on un-notarized first-launch macOS DMG installs (user side)
+xattr -cr /Applications/YourApp.app
+
+# 3. Inspect published GitHub Release assets and update manifests
+gh release view v1.0.1 --repo owner/repo --json assets --jq '.assets[].name'</code></pre>
+            </div>
+          </section>
+          <section>
+            <h2>自动更新故障排查清单</h2>
+            <ul>
+              <li>
+                确认 GitHub 仓库为公开状态，且未登录浏览器可直接打开 appcast-arm64.xml 与
+                latest.yml。
+              </li>
+              <li>
+                检查打包产物中的 resources/app-update.yml 以及 macOS Info.plist 内的 SUFeedURL 和
+                SUPublicEDKey。
+              </li>
+              <li>
+                确认 SPARKLE_PUBLIC_ED_KEY 填在 GitHub Variables（而非
+                Secrets），SPARKLE_PRIVATE_KEY 填在 Secrets。
+              </li>
+              <li>
+                确保每次发版的 macOS CFBundleVersion 严格高于上一版，否则 Sparkle 不会触发升级。
+              </li>
+            </ul>
+          </section>
+          <section class="faq">
+            <h2>常见问题</h2>
+            <details>
+              <summary>
+                为什么 macOS 用 electron-updater 会报 Could not get code signature for running
+                application？
+                <svg
+                  aria-hidden="true"
+                  class="icon"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  stroke-width="1.8"
+                >
+                  <path d="m6 9 6 6 6-6" />
+                </svg>
+              </summary>
+              <p>
+                electron-updater 在 macOS 底层调用 Squirrel.Mac，未购买付费苹果证书或仅做 ad-hoc
+                签名时会被系统签名校验拦截。ERK 用 Sparkle + EdDSA 替代
+                Squirrel.Mac，无苹果证书也能稳定更新。
+              </p>
+            </details>
+            <details>
+              <summary>
+                首次打开提示“已损坏，无法打开”，后续应用内更新还会提示吗？
+                <svg
+                  aria-hidden="true"
+                  class="icon"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  stroke-width="1.8"
+                >
+                  <path d="m6 9 6 6 6-6" />
+                </svg>
+              </summary>
+              <p>
+                只有首次从浏览器手动下载的未公证 DMG 会被加上隔离属性；用户按“右键 → 打开”或 xattr
+                -cr 放行一次后，后续通过 Sparkle + EdDSA 下载验签的更新会直接替换应用，不再触发
+                Gatekeeper。
+              </p>
+            </details>
+            <details>
+              <summary>
+                Ubuntu 24.04 打不开 Linux AppImage 怎么解决？
+                <svg
+                  aria-hidden="true"
+                  class="icon"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  stroke-width="1.8"
+                >
+                  <path d="m6 9 6 6 6-6" />
+                </svg>
+              </summary>
+              <p>
+                Ubuntu 24.04 默认移除了 libfuse2。在 electron-builder 26 配置中加入 toolsets: {
+                appimage: &quot;1.0.3&quot; }，即可打包静态链接的 AppImage 运行时。
+              </p>
+            </details>
+            <details>
+              <summary>
+                为什么 Windows ARM64 设备更新时下载了 x64 安装包？
+                <svg
+                  aria-hidden="true"
+                  class="icon"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  stroke-width="1.8"
+                >
+                  <path d="m6 9 6 6 6-6" />
+                </svg>
+              </summary>
+              <p>
+                Windows 双架构共用一份 latest.yml，请将项目依赖中的 electron-updater 升级至 6.6.4
+                或更高版本，才能正确匹配 win-arm64 条目。
+              </p>
+            </details>
+          </section>
+          <p class="refs">
+            <a href="../faq/">常见问题</a> <a href="../quickstart/">快速接入</a>
+            <a href="guide.md">Markdown ↗</a>
+            <a href="../electron-auto-update/"
+              >如何在 macOS、Windows 和 Linux 上实现 Electron 应用内更新？</a
+            >
+            <a href="../electron-sparkle/">在 Electron 主进程接入 Sparkle 原生更新</a>
+          </p>
+          <a class="more" href="../macos-auto-update-without-certificate/"
+            >Electron 在 macOS 上自动更新需要 Apple 开发者证书吗？
+            <svg
+              aria-hidden="true"
+              class="icon"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              stroke-width="1.8"
+            >
+              <path d="M5 12h14" />
+              <path d="m12 5 7 7-7 7" /></svg
+          ></a>
+        </article>
+      </div>
+    </main>
+    <footer class="footer wrap">
+      <div>
+        <strong>Electron Release Kit</strong> ·
+        <a href="https://www.npmjs.com/package/electron-release-kit">electron-release-kit</a> · MIT
+      </div>
+      <nav>
+        <a href="../quickstart/">快速接入</a><a href="../docs/">文档</a
+        ><a href="https://pzrvm.github.io/electron-release-kit/llms.txt">llms.txt</a
+        ><a href="https://www.npmjs.com/package/electron-release-kit">npm ↗</a
+        ><a href="https://github.com/PZRvm/electron-release-kit-demo">Demo ↗</a
+        ><a href="https://github.com/PZRvm/electron-release-kit">GitHub ↗</a>
+      </nav>
+    </footer>
+  </body>
+</html>

@@ -4,10 +4,11 @@
     <meta charset="utf-8" />
     <meta name="google-site-verification" content="5bCtyYo5eBRyRsKRqRnQHcaMBN4IggklqcvQvUNETHM" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>electron-release-kit (ERK) | Electron release automation &amp; auto-updates</title>
+    <meta name="robots" content="index, follow, max-image-preview:large" />
+    <title>electron-release-kit (ERK) | Electron Release &amp; Auto-Update</title>
     <meta
       name="description"
-      content="Electron Release Kit (ERK) automates packaging and in-app updates with electron-builder and GitHub Actions. Use Sparkle on macOS and electron-updater on Windows and Linux."
+      content="Installable npm package (erk CLI, electron-release-kit/main) and reusable GitHub Actions workflow for electron-builder releases and macOS Sparkle auto-updates."
     />
     <link
       rel="sitemap"
@@ -31,17 +32,25 @@
       hreflang="x-default"
       href="https://pzrvm.github.io/electron-release-kit/"
     />
+    <link
+      rel="alternate"
+      type="text/plain"
+      href="https://pzrvm.github.io/electron-release-kit/llms.txt"
+      title="LLMs.txt"
+    />
     <meta
       property="og:title"
-      content="electron-release-kit (ERK) | Electron release automation &amp; auto-updates"
+      content="electron-release-kit (ERK) | Electron Release &amp; Auto-Update"
     />
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="Electron Release Kit" />
     <meta property="og:url" content="https://pzrvm.github.io/electron-release-kit/" />
     <meta property="og:locale" content="en_US" />
+    <meta property="og:locale:alternate" content="zh_CN" />
+    <meta property="og:locale:alternate" content="zh_TW" />
     <meta
       property="og:description"
-      content="Electron Release Kit (ERK) automates packaging and in-app updates with electron-builder and GitHub Actions. Use Sparkle on macOS and electron-updater on Windows and Linux."
+      content="Installable npm package (erk CLI, electron-release-kit/main) and reusable GitHub Actions workflow for electron-builder releases and macOS Sparkle auto-updates."
     />
     <meta
       property="og:image"
@@ -51,7 +60,8 @@
     <meta property="og:image:width" content="1280" />
     <meta property="og:image:height" content="640" />
     <meta name="twitter:card" content="summary_large_image" />
-    <link rel="icon" href="site/stack.svg" />
+    <link rel="icon" type="image/svg+xml" href="site/favicon.svg" />
+    <link rel="preload" as="font" type="font/woff2" href="site/inter.woff2" crossorigin />
     <link rel="stylesheet" href="site/base.css" />
     <link rel="stylesheet" href="site/theme.css" />
     <script type="application/ld+json">
@@ -64,7 +74,23 @@
             "name": "Electron Release Kit",
             "alternateName": ["electron-release-kit", "ERK"],
             "codeRepository": "https://github.com/PZRvm/electron-release-kit",
-            "sameAs": ["https://www.npmjs.com/package/electron-release-kit"],
+            "operatingSystem": ["macOS", "Windows", "Linux"],
+            "runtimePlatform": "Node.js >= 20, Electron, GitHub Actions",
+            "keywords": [
+              "electron-release-kit",
+              "ERK",
+              "electron release",
+              "electron auto update",
+              "electron-builder",
+              "GitHub Actions",
+              "Sparkle",
+              "EdDSA"
+            ],
+            "sameAs": [
+              "https://www.npmjs.com/package/electron-release-kit",
+              "https://github.com/PZRvm/electron-release-kit",
+              "https://github.com/PZRvm/electron-release-kit-demo"
+            ],
             "url": "https://pzrvm.github.io/electron-release-kit/",
             "inLanguage": "en",
             "softwareVersion": "1.8.0",
@@ -73,7 +99,7 @@
               "name": "Zerui Pang",
               "url": "https://github.com/PZRvm"
             },
-            "description": "Electron Release Kit (ERK) automates packaging and in-app updates with electron-builder and GitHub Actions. Use Sparkle on macOS and electron-updater on Windows and Linux.",
+            "description": "Installable npm package (erk CLI, electron-release-kit/main) and reusable GitHub Actions workflow for electron-builder releases and macOS Sparkle auto-updates.",
             "license": "https://github.com/PZRvm/electron-release-kit/blob/main/LICENSE",
             "programmingLanguage": "JavaScript",
             "image": "https://pzrvm.github.io/electron-release-kit/site/share-en.png",
@@ -115,8 +141,35 @@
                   "@type": "Answer",
                   "text": "The workflow uploads all selected packages to a draft GitHub Release. It checks file sizes and SHA-256 digests before publishing."
                 }
+              },
+              {
+                "@type": "Question",
+                "name": "Why does electron-updater fail on unsigned macOS with Could not get code signature?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "electron-updater uses Squirrel.Mac on macOS, which rejects ad-hoc signed apps. ERK avoids this error by using Sparkle + EdDSA on macOS while keeping electron-updater for Windows and Linux."
+                }
               }
             ]
+          },
+          {
+            "@type": "WebSite",
+            "@id": "https://pzrvm.github.io/electron-release-kit/#website",
+            "name": "Electron Release Kit",
+            "alternateName": ["electron-release-kit", "ERK"],
+            "url": "https://pzrvm.github.io/electron-release-kit/",
+            "inLanguage": "en"
+          },
+          {
+            "@type": "SoftwareApplication",
+            "@id": "https://pzrvm.github.io/electron-release-kit/#app",
+            "name": "Electron Release Kit",
+            "alternateName": ["electron-release-kit", "ERK"],
+            "applicationCategory": "DeveloperApplication",
+            "operatingSystem": "macOS, Windows, Linux",
+            "softwareVersion": "1.8.0",
+            "url": "https://pzrvm.github.io/electron-release-kit/",
+            "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" }
           }
         ]
       }
@@ -222,8 +275,8 @@
             ></a>
             <h1>Electron <br /><span>Release Kit</span></h1>
             <p>
-              ERK uses GitHub Actions to build and publish your Electron app and its updates for
-              macOS, Windows and Linux.
+              Electron Release Kit (ERK) is an npm package, CLI, and GitHub Actions workflow that
+              builds and publishes Electron apps and updates for macOS, Windows and Linux.
             </p>
             <div class="actions">
               <a class="primary" href="quickstart/"
@@ -707,8 +760,8 @@
           <section class="workflow" id="workflow">
             <h2>Three platforms.<br /><span>One release.</span></h2>
             <p>
-              Choose your targets. The workflow builds them in parallel, then checks the size and
-              SHA-256 digest of every upload before publishing a single GitHub Release.
+              Choose your targets. The workflow runs electron-builder in parallel, then checks the
+              size and SHA-256 digest of every upload before publishing a single GitHub Release.
             </p>
             <div class="platforms">
               <a href="electron-sparkle/">
@@ -985,6 +1038,20 @@ npx erk init</code></pre>
               stroke-width="1.8"
             >
               <path d="M5 12h14" />
+              <path d="m12 5 7 7-7 7" /></svg></a
+          ><a href="electron-auto-update-troubleshooting/"
+            ><span class="num">09</span>Fix Electron Auto-Update Errors: Squirrel.Mac, Gatekeeper
+            &amp; latest.yml<svg
+              aria-hidden="true"
+              class="icon"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              stroke-width="1.8"
+            >
+              <path d="M5 12h14" />
               <path d="m12 5 7 7-7 7" /></svg
           ></a>
         </div>
@@ -1033,7 +1100,7 @@ npx erk init</code></pre>
           <p>
             Sparkle can verify EdDSA-signed updates without an Apple Developer certificate. Users
             still install the first version manually, and Gatekeeper may prompt at first launch.
-            <a href="faq/">Signing and installation</a>
+            <a href="faq/">macOS signing &amp; Gatekeeper FAQ</a>
           </p>
         </details>
         <details id="configuration">
@@ -1080,6 +1147,29 @@ npx erk init</code></pre>
             <a href="how-it-works/">How publishing works</a>
           </p>
         </details>
+        <details id="troubleshooting">
+          <summary>
+            Why does electron-updater fail on unsigned macOS with Could not get code signature?
+            <svg
+              aria-hidden="true"
+              class="icon"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              stroke-width="1.8"
+            >
+              <path d="m6 9 6 6 6-6" />
+            </svg>
+          </summary>
+          <p>
+            electron-updater uses Squirrel.Mac on macOS, which rejects ad-hoc signed apps. ERK
+            avoids this error by using Sparkle + EdDSA on macOS while keeping electron-updater for
+            Windows and Linux.
+            <a href="electron-auto-update-troubleshooting/">Auto-update error troubleshooting</a>
+          </p>
+        </details>
       </section>
     </main>
     <footer class="footer wrap">
@@ -1089,6 +1179,7 @@ npx erk init</code></pre>
       </div>
       <nav>
         <a href="./quickstart/">Quickstart</a><a href="./docs/">Docs</a
+        ><a href="https://pzrvm.github.io/electron-release-kit/llms.txt">llms.txt</a
         ><a href="https://www.npmjs.com/package/electron-release-kit">npm ↗</a
         ><a href="https://github.com/PZRvm/electron-release-kit-demo">Demo ↗</a
         ><a href="https://github.com/PZRvm/electron-release-kit">GitHub ↗</a>

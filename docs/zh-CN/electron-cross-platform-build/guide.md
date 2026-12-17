@@ -2,7 +2,20 @@
 
 默认目标包括 macOS arm64、macOS x64 和 Windows x64。指定 targets 会替换默认列表，请列出应用实际支持的全部平台与架构。
 
-桌面端项目往往不需要一刀切地全平台发布：有的团队只发 Apple 芯片 Mac 和 Windows x64，有的需要补充 Windows arm64 或 Linux AppImage。Electron Release Kit 允许在 release-kit.config.json 中自由组合 6 个目标中的任意非空子集，并在发布前拦截未声明产物或意外停发的架构。
+桌面端项目往往不需要一刀切地全平台发布：有的团队只发 Apple 芯片 Mac 和 Windows x64，有的需要补充 Windows arm64 或 Linux AppImage。Electron Release Kit（ERK）允许在 release-kit.config.json 中自由组合 6 个目标中的任意非空子集，并在发布前拦截未声明产物或意外停发的架构。
+
+## 在 electron-builder.yml 中规避 Ubuntu 24.04 AppImage FUSE2 报错
+
+Ubuntu 24.04 默认不再预装 libfuse2。在 electron-builder 26 中设置 toolsets.appimage: "1.0.3" 可切换至静态链接的 AppImage 运行时，避免启动时报错缺少 libfuse.so.2。
+
+```yaml
+# electron-builder.yml (optional AppImage runtime for Ubuntu 24.04 without libfuse2)
+appImage:
+  # or in release-kit: toolsets.appimage: "1.0.3" inside electron-builder config
+  artifactName: '${productName}-${version}-linux-${arch}.${ext}'
+toolsets:
+  appimage: '1.0.3'
+```
 
 ## 全部 6 个构建目标与依赖要求
 
@@ -46,11 +59,13 @@
 
 在应用目录执行 npx erk build --mac --arm64、npx erk build --win --x64 或 npx erk build --linux --x64，即可复用同一套发布配置与钩子。
 
-- [项目文档](https://pzrvm.github.io/electron-release-kit/zh-CN/configuration/)
+- [配置指南](https://pzrvm.github.io/electron-release-kit/zh-CN/configuration/)
 - [快速接入](https://pzrvm.github.io/electron-release-kit/zh-CN/quickstart/)
+- [如何配置 electron-builder 打包并发布到 GitHub？](https://pzrvm.github.io/electron-release-kit/zh-CN/electron-builder-release/)
+- [如何在 macOS、Windows 和 Linux 上实现 Electron 应用内更新？](https://pzrvm.github.io/electron-release-kit/zh-CN/electron-auto-update/)
 
 ## 相关指南
 
-[如何配置 electron-builder 打包并发布到 GitHub？](https://pzrvm.github.io/electron-release-kit/zh-CN/electron-builder-release/)
+[Electron 自动更新报错排查：macOS 签名、已损坏与 latest.yml](https://pzrvm.github.io/electron-release-kit/zh-CN/electron-auto-update-troubleshooting/)
 
 [HTML](https://pzrvm.github.io/electron-release-kit/zh-CN/electron-cross-platform-build/)

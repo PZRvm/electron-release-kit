@@ -3,7 +3,8 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Electron Release Guide: Publish Your App on GitHub | electron-release-kit</title>
+    <meta name="robots" content="index, follow, max-image-preview:large" />
+    <title>Electron Release Guide on GitHub | electron-release-kit</title>
     <meta
       name="description"
       content="Build your Electron app with electron-builder and publish installers and update feeds to GitHub Releases with one GitHub Actions workflow."
@@ -34,10 +35,13 @@
       type="text/markdown"
       href="https://pzrvm.github.io/electron-release-kit/electron-release/guide.md"
     />
-    <meta
-      property="og:title"
-      content="Electron Release Guide: Publish Your App on GitHub | electron-release-kit"
+    <link
+      rel="alternate"
+      type="text/plain"
+      href="https://pzrvm.github.io/electron-release-kit/llms.txt"
+      title="LLMs.txt"
     />
+    <meta property="og:title" content="Electron Release Guide on GitHub | electron-release-kit" />
     <meta property="og:type" content="article" />
     <meta property="og:site_name" content="Electron Release Kit" />
     <meta
@@ -45,6 +49,8 @@
       content="https://pzrvm.github.io/electron-release-kit/electron-release/"
     />
     <meta property="og:locale" content="en_US" />
+    <meta property="og:locale:alternate" content="zh_CN" />
+    <meta property="og:locale:alternate" content="zh_TW" />
     <meta
       property="og:description"
       content="Build your Electron app with electron-builder and publish installers and update feeds to GitHub Releases with one GitHub Actions workflow."
@@ -57,7 +63,8 @@
     <meta property="og:image:width" content="1280" />
     <meta property="og:image:height" content="640" />
     <meta name="twitter:card" content="summary_large_image" />
-    <link rel="icon" href="../site/stack.svg" />
+    <link rel="icon" type="image/svg+xml" href="../site/favicon.svg" />
+    <link rel="preload" as="font" type="font/woff2" href="../site/inter.woff2" crossorigin />
     <link rel="stylesheet" href="../site/base.css" />
     <link rel="stylesheet" href="../site/theme.css" />
     <script type="application/ld+json">
@@ -71,6 +78,11 @@
             "description": "Build your Electron app with electron-builder and publish installers and update feeds to GitHub Releases with one GitHub Actions workflow.",
             "inLanguage": "en",
             "url": "https://pzrvm.github.io/electron-release-kit/electron-release/",
+            "mainEntityOfPage": {
+              "@type": "WebPage",
+              "@id": "https://pzrvm.github.io/electron-release-kit/electron-release/"
+            },
+            "datePublished": "2026-12-16",
             "image": "https://pzrvm.github.io/electron-release-kit/site/share-en.png",
             "author": {
               "@type": "Person",
@@ -80,7 +92,11 @@
             "publisher": {
               "@type": "Organization",
               "name": "Electron Release Kit",
-              "url": "https://pzrvm.github.io/electron-release-kit/"
+              "url": "https://pzrvm.github.io/electron-release-kit/",
+              "logo": {
+                "@type": "ImageObject",
+                "url": "https://pzrvm.github.io/electron-release-kit/site/share-en.png"
+              }
             },
             "about": {
               "@type": "SoftwareSourceCode",
@@ -88,17 +104,33 @@
               "name": "Electron Release Kit",
               "alternateName": ["electron-release-kit", "ERK"],
               "codeRepository": "https://github.com/PZRvm/electron-release-kit",
-              "sameAs": ["https://www.npmjs.com/package/electron-release-kit"]
+              "operatingSystem": ["macOS", "Windows", "Linux"],
+              "runtimePlatform": "Node.js >= 20, Electron, GitHub Actions",
+              "keywords": [
+                "electron-release-kit",
+                "ERK",
+                "electron release",
+                "electron auto update",
+                "electron-builder",
+                "GitHub Actions",
+                "Sparkle",
+                "EdDSA"
+              ],
+              "sameAs": [
+                "https://www.npmjs.com/package/electron-release-kit",
+                "https://github.com/PZRvm/electron-release-kit",
+                "https://github.com/PZRvm/electron-release-kit-demo"
+              ]
             },
             "citation": [
               "https://pzrvm.github.io/electron-release-kit/how-it-works/",
               "https://pzrvm.github.io/electron-release-kit/quickstart/",
-              "https://github.com/PZRvm/electron-release-kit-demo/releases/tag/v1.0.0",
-              "https://github.com/PZRvm/electron-release-kit-demo/releases/tag/v1.0.1",
-              "https://github.com/PZRvm/electron-release-kit-demo/actions/runs/48626829485",
               "https://pzrvm.github.io/electron-release-kit/electron-builder-release/",
               "https://pzrvm.github.io/electron-release-kit/electron-cross-platform-build/",
               "https://pzrvm.github.io/electron-release-kit/electron-auto-update/",
+              "https://github.com/PZRvm/electron-release-kit-demo/releases/tag/v1.0.0",
+              "https://github.com/PZRvm/electron-release-kit-demo/releases/tag/v1.0.1",
+              "https://github.com/PZRvm/electron-release-kit-demo/actions/runs/48626829485",
               "https://github.com/PZRvm/electron-release-kit-demo/blob/v1.0.1/.github/workflows/release.yml"
             ],
             "dateModified": "2026-12-17"
@@ -163,7 +195,7 @@
                 "@type": "ListItem",
                 "position": 2,
                 "name": "Release guides",
-                "item": "https://pzrvm.github.io/electron-release-kit/#guides"
+                "item": "https://pzrvm.github.io/electron-release-kit/docs/"
               },
               {
                 "@type": "ListItem",
@@ -272,6 +304,8 @@
           ><a href="../electron-updater-alternatives/">Sparkle or electron-updater for Electron?</a
           ><a href="../electron-cross-platform-build/"
             >Build Electron for macOS, Windows and Linux by architecture</a
+          ><a href="../electron-auto-update-troubleshooting/"
+            >Fix Electron Auto-Update Errors: Squirrel.Mac, Gatekeeper &amp; latest.yml</a
           >
         </aside>
         <article class="article">
@@ -570,17 +604,8 @@
             </details>
           </section>
           <p class="refs">
-            <a href="../how-it-works/">Project documentation</a>
-            <a href="../quickstart/">Quickstart</a> <a href="guide.md">Markdown ↗</a>
-            <a href="https://github.com/PZRvm/electron-release-kit-demo/releases/tag/v1.0.0"
-              >Demo v1.0.0 ↗</a
-            >
-            <a href="https://github.com/PZRvm/electron-release-kit-demo/releases/tag/v1.0.1"
-              >Demo v1.0.1 ↗</a
-            >
-            <a href="https://github.com/PZRvm/electron-release-kit-demo/actions/runs/48626829485"
-              >Build log ↗</a
-            >
+            <a href="../how-it-works/">How It Works</a> <a href="../quickstart/">Quickstart</a>
+            <a href="guide.md">Markdown ↗</a>
             <a href="../electron-builder-release/"
               >Configure electron-builder for GitHub Releases</a
             >
@@ -589,6 +614,15 @@
             >
             <a href="../electron-auto-update/"
               >How to add in-app updates to Electron on macOS, Windows and Linux</a
+            >
+            <a href="https://github.com/PZRvm/electron-release-kit-demo/releases/tag/v1.0.0"
+              >Demo v1.0.0 ↗</a
+            >
+            <a href="https://github.com/PZRvm/electron-release-kit-demo/releases/tag/v1.0.1"
+              >Demo v1.0.1 ↗</a
+            >
+            <a href="https://github.com/PZRvm/electron-release-kit-demo/actions/runs/48626829485"
+              >Build log ↗</a
             >
             <a
               href="https://github.com/PZRvm/electron-release-kit-demo/blob/v1.0.1/.github/workflows/release.yml"
@@ -620,6 +654,7 @@
       </div>
       <nav>
         <a href="../quickstart/">Quickstart</a><a href="../docs/">Docs</a
+        ><a href="https://pzrvm.github.io/electron-release-kit/llms.txt">llms.txt</a
         ><a href="https://www.npmjs.com/package/electron-release-kit">npm ↗</a
         ><a href="https://github.com/PZRvm/electron-release-kit-demo">Demo ↗</a
         ><a href="https://github.com/PZRvm/electron-release-kit">GitHub ↗</a>

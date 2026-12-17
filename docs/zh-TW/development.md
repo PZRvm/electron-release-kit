@@ -38,7 +38,7 @@ electron-release-kit/
 │       └── release/         # 發布階段：版本門禁、彙總驗證、原子發布
 ├── examples/plain/          # 無打包工具最小 Electron 範例（同時用於 CI 全流程演練）
 ├── test/                    # test/suites/ 依模組分組的單元測試與回歸測試，test/bench/ 效能基準
-└── .github/workflows/       # release.yml（可複用發布流）、selftest.yml、selftest-signing.yml、selftest-paths.yml、publish-npm.yml
+└── .github/workflows/       # release.yml（可複用發布流）、pages.yml、selftest.yml、selftest-signing.yml、selftest-paths.yml、publish-npm.yml
 ```
 
 程式碼放在哪裡、目錄之間怎麼依賴、哪些約束不能破，見[程式碼架構](../architecture.md)（簡體中文）。
@@ -55,22 +55,22 @@ electron-release-kit/
 | `npm run format`         | 使用 Prettier 格式化全部檔案                                                                  |
 | `npm run format:check`   | 檢查程式碼與文件格式是否符合 `.prettierrc`                                                    |
 | `npm run lint:workflows` | 使用 `actionlint` 靜態檢查 `.github/workflows/*.yml`                                          |
-| `npm run build:site`     | 重新產生三語首頁、專題、文件、網站地圖和 `llms.txt`                                           |
+| `npm run build:site`     | 重新產生三語首頁、專題、文件、網站地圖、`404.html`、`llms.txt` 與 `llms-full.txt`             |
 
 測試依模組放在 `test/suites/`。例如，可以用 `node --test test/suites/build/builder-schema.test.mjs` 單獨驗證產生的建置設定。
 
 ### 官網發布與搜尋收錄
 
-GitHub Pages 目前從 `gh-pages` 分支的 `/docs` 發布，合入 `dev` 後仍需核對 Pages 部署紀錄。修改 `scripts/site/` 或官網引用的三語 Markdown 後，執行 `npm run build:site` 和 `node --test test/suites/repo/site.test.mjs`，一併提交產生的檔案。內文實質更新時，在 `scripts/site/build.mjs` 的 `contentDates` 記錄相對路徑和修改日期，首頁路徑為空字串。只重新建置時保留原日期。
+GitHub Pages 目前從 `gh-pages` 分支的 `/docs` 發布，儲存庫亦提供 [Deploy docs to GitHub Pages](../../.github/workflows/pages.yml) 工作流程（在儲存庫 Settings → Pages 將來源切換為 **GitHub Actions** 後，`main` 分支的 `docs/**` 變動會自動部署，無須手動同步 `gh-pages`）。合入 `dev` 後仍需核對 Pages 部署紀錄。修改 `scripts/site/` 或官網引用的三語 Markdown 後，執行 `npm run build:site` 和 `node --test test/suites/repo/site.test.mjs`，一併提交產生的檔案。內文實質更新時，在 `scripts/site/build.mjs` 的 `contentDates` 記錄相對路徑和修改日期，首頁路徑為空字串。只重新建置時保留原日期。
 
 1. 在 [Google Search Console](https://search.google.com/search-console/) 驗證網址前置字串 `https://pzrvm.github.io/electron-release-kit/`，可從 Google 匯入 [Bing 網站管理員工具](https://www.bing.com/webmasters/)。兩邊都要核對 [sitemap.xml](https://pzrvm.github.io/electron-release-kit/sitemap.xml) 的處理結果。爬蟲讀取主機根目錄的 `/robots.txt`，專案子目錄的檔案無法取代它。
 2. 上線後只為新增或更新的頁面傳送 [IndexNow](https://www.indexnow.org/documentation) 通知。以下以三語首頁、發布指南與自動更新指南為例，依序預覽、唯讀核對、提交。後兩個指令都會檢查專案路徑下的公開金鑰和線上 HTML，任一頁與本機不符即停止。HTTP 200 表示收到通知，202 表示金鑰待驗證。
 3. 分別用兩家的網址檢查工具確認檢索及索引狀態。按頁面追蹤 `electron-release-kit`、`Electron release`、`Electron 打包發布`、`Electron 自動發布`、`erk electron`、`Electron 應用程式內更新`、`Electron 自動更新` 和 `Electron in-app updates` 的曝光與點擊，並在 Bing AI Performance 查看引用。通知成功不保證收錄或排名。
 
 ```bash
-npm run site:indexnow -- ./ zh-CN/ zh-TW/ electron-release/ zh-CN/electron-release/ zh-TW/electron-release/ electron-auto-update/ zh-CN/electron-auto-update/ zh-TW/electron-auto-update/
-npm run site:indexnow -- --check ./ zh-CN/ zh-TW/ electron-release/ zh-CN/electron-release/ zh-TW/electron-release/ electron-auto-update/ zh-CN/electron-auto-update/ zh-TW/electron-auto-update/
-npm run site:indexnow -- --submit ./ zh-CN/ zh-TW/ electron-release/ zh-CN/electron-release/ zh-TW/electron-release/ electron-auto-update/ zh-CN/electron-auto-update/ zh-TW/electron-auto-update/
+npm run site:indexnow -- ./ zh-CN/ zh-TW/ electron-release/ zh-CN/electron-release/ zh-TW/electron-release/ electron-auto-update/ zh-CN/electron-auto-update/ zh-TW/electron-auto-update/ electron-auto-update-troubleshooting/ zh-CN/electron-auto-update-troubleshooting/ zh-TW/electron-auto-update-troubleshooting/
+npm run site:indexnow -- --check ./ zh-CN/ zh-TW/ electron-release/ zh-CN/electron-release/ zh-TW/electron-release/ electron-auto-update/ zh-CN/electron-auto-update/ zh-TW/electron-auto-update/ electron-auto-update-troubleshooting/ zh-CN/electron-auto-update-troubleshooting/ zh-TW/electron-auto-update-troubleshooting/
+npm run site:indexnow -- --submit ./ zh-CN/ zh-TW/ electron-release/ zh-CN/electron-release/ zh-TW/electron-release/ electron-auto-update/ zh-CN/electron-auto-update/ zh-TW/electron-auto-update/ electron-auto-update-troubleshooting/ zh-CN/electron-auto-update-troubleshooting/ zh-TW/electron-auto-update-troubleshooting/
 ```
 
 ### 效能基準

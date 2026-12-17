@@ -59,14 +59,14 @@ With the default releaseInputs, ERK skips rebuilding when the tag already has a 
 
 ERK publishes your application. For example, your app can ship as v1.0.1 while using Electron 45. The app version in package.json determines the release tag. The Electron dependency determines the runtime packaged with the app.
 
-- [Project documentation](https://pzrvm.github.io/electron-release-kit/how-it-works/)
+- [How It Works](https://pzrvm.github.io/electron-release-kit/how-it-works/)
 - [Quickstart](https://pzrvm.github.io/electron-release-kit/quickstart/)
-- [Demo releases v1.0.0](https://github.com/PZRvm/electron-release-kit-demo/releases/tag/v1.0.0)
-- [Demo releases v1.0.1](https://github.com/PZRvm/electron-release-kit-demo/releases/tag/v1.0.1)
-- [Successful build](https://github.com/PZRvm/electron-release-kit-demo/actions/runs/48626829485)
 - [Configure electron-builder for GitHub Releases](https://pzrvm.github.io/electron-release-kit/electron-builder-release/)
 - [Build Electron for macOS, Windows and Linux by architecture](https://pzrvm.github.io/electron-release-kit/electron-cross-platform-build/)
 - [How to add in-app updates to Electron on macOS, Windows and Linux](https://pzrvm.github.io/electron-release-kit/electron-auto-update/)
+- [Demo releases v1.0.0](https://github.com/PZRvm/electron-release-kit-demo/releases/tag/v1.0.0)
+- [Demo releases v1.0.1](https://github.com/PZRvm/electron-release-kit-demo/releases/tag/v1.0.1)
+- [Successful build](https://github.com/PZRvm/electron-release-kit-demo/actions/runs/48626829485)
 - [v1.0.1 · release.yml](https://github.com/PZRvm/electron-release-kit-demo/blob/v1.0.1/.github/workflows/release.yml)
 
 ## Related guide

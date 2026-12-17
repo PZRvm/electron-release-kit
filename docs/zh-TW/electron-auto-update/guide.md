@@ -70,8 +70,10 @@ Windows x64 和 arm64 的 NSIS 安裝程式共用 latest.yml，arm64 需要 elec
 
 設定 releaseNotes.translations 後，macOS 應用程式依語言選擇更新來源，例如 appcast-arm64.zh-CN.xml。Windows 應用程式讀取 latest.yml 裡的 localizedReleaseNotes。沒有對應譯文時，應用程式應顯示預設說明。
 
-- [專案文件](https://pzrvm.github.io/electron-release-kit/zh-TW/how-it-works/)
+- [工作原理](https://pzrvm.github.io/electron-release-kit/zh-TW/how-it-works/)
 - [快速接入](https://pzrvm.github.io/electron-release-kit/zh-TW/quickstart/)
+- [在 Electron 主程序接入 Sparkle 原生更新](https://pzrvm.github.io/electron-release-kit/zh-TW/electron-sparkle/)
+- [Electron 自動更新報錯排查：macOS 簽章、已損壞與 latest.yml](https://pzrvm.github.io/electron-release-kit/zh-TW/electron-auto-update-troubleshooting/)
 - [範例應用程式版本 v1.0.0](https://github.com/PZRvm/electron-release-kit-demo/releases/tag/v1.0.0)
 - [範例應用程式版本 v1.0.1](https://github.com/PZRvm/electron-release-kit-demo/releases/tag/v1.0.1)
 - [發布紀錄](https://github.com/PZRvm/electron-release-kit-demo/actions/runs/48626829485)

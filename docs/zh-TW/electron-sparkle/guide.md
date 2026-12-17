@@ -2,7 +2,22 @@
 
 Electron Release Kit 在打包 macOS 應用程式時嵌入 Sparkle 原生橋。在 Electron 就緒後，從主程序初始化更新功能。
 
-在 Electron 中自行接入 Sparkle 通常需要維護 Objective-C 原生橋接程式碼、Xcode 建置環境以及與 Electron 版本對齊的標頭檔。Electron Release Kit 基於穩定的 Node-API（N-API v8）編譯原生橋，在打包階段自動嵌入官方 Sparkle.framework，並向主程序提供零執行期相依、同時支援 ESM 與 CommonJS 的封裝介面。
+在 Electron 中自行接入 Sparkle 通常需要維護 Objective-C 原生橋接程式碼、Xcode 建置環境以及與 Electron 版本對齊的標頭檔。Electron Release Kit（ERK）基於穩定的 Node-API（N-API v8）編譯原生橋，在打包階段自動嵌入官方 Sparkle.framework，並向主程序提供零執行期相依、同時支援 ESM 與 CommonJS 的封裝介面。
+
+## 常駐列應用如何配合 will-install 放行重啟
+
+若應用程式在 before-quit 攔截結束以常駐選單列，必須在收到 will-install 時放行退出，否則 Sparkle 無法完成替換與重啟。will-install 內只做同步狀態儲存。
+
+```js
+let isUpdating = false
+sparkle.on('will-install', () => {
+  isUpdating = true
+  flushDatabaseSync()
+})
+app.on('before-quit', (event) => {
+  if (!isUpdating) event.preventDefault() // keep tray app alive on normal close
+})
+```
 
 ## 主程序介面與事件生命週期
 
@@ -52,8 +67,10 @@ app.whenReady().then(() => {
 
 不會。主程序包裝層零執行期相依，在 Windows、Linux 與未打包開發環境均會自動靜默降級。
 
-- [專案文件](https://pzrvm.github.io/electron-release-kit/zh-TW/api/)
+- [API 與命令列](https://pzrvm.github.io/electron-release-kit/zh-TW/api/)
 - [快速接入](https://pzrvm.github.io/electron-release-kit/zh-TW/quickstart/)
+- [如何在 macOS、Windows 和 Linux 上實作 Electron 應用程式內更新？](https://pzrvm.github.io/electron-release-kit/zh-TW/electron-auto-update/)
+- [Electron 自動更新報錯排查：macOS 簽章、已損壞與 latest.yml](https://pzrvm.github.io/electron-release-kit/zh-TW/electron-auto-update-troubleshooting/)
 - [範例應用程式版本 v1.0.0](https://github.com/PZRvm/electron-release-kit-demo/releases/tag/v1.0.0)
 - [範例應用程式版本 v1.0.1](https://github.com/PZRvm/electron-release-kit-demo/releases/tag/v1.0.1)
 - [發布紀錄](https://github.com/PZRvm/electron-release-kit-demo/actions/runs/48626829485)

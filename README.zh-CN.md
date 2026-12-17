@@ -7,9 +7,9 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](https://github.com/PZRvm/electron-release-kit/blob/main/LICENSE)
 [![Kit self-test](https://github.com/PZRvm/electron-release-kit/actions/workflows/selftest.yml/badge.svg)](https://github.com/PZRvm/electron-release-kit/actions/workflows/selftest.yml)
 
-**Electron Release Kit（ERK）用 GitHub Actions 和 `electron-builder` 实现 Electron 自动发布和自动更新。**
+**`electron-release-kit`（Electron Release Kit / ERK）是一个可安装的 npm 工具包，提供 `erk` 命令行、零运行时依赖的 `electron-release-kit/main` Sparkle 包装层，以及可复用的 GitHub Actions 工作流（`release.yml`），直接接入现有 `electron-builder` 项目——它不是模板仓库。**
 
-任选一个或多个平台。同一个可复用工作流会完成打包，等所有产物通过校验后，再一起发布到同一个 GitHub Release。
+任选一个或多个平台（`macOS`、`Windows`、`Linux`）。同一个可复用工作流会完成打包，等所有产物通过校验后，再一起发布到同一个 GitHub Release，用 Sparkle 替代 macOS 上的 Squirrel.Mac，避免 ad-hoc 签名触发 `Could not get code signature for running application`。
 
 - **macOS** — **无需 Apple 开发者证书**，Sparkle 通过 EdDSA 签名验证更新包。
 - **Windows** — 发布 NSIS 安装包，通过 `electron-updater` 自动更新。
@@ -21,11 +21,11 @@
 
 ## 30 秒演示
 
-[electron-release-kit-demo](https://github.com/PZRvm/electron-release-kit-demo) 使用 kit 提供的 `release.yml` 工作流发布一个小型 Electron 应用。该应用在 macOS 上采用 ad-hoc 签名，无需 Apple 开发者证书。Sparkle 使用 EdDSA 验证更新包。
+[electron-release-kit-demo](https://github.com/PZRvm/electron-release-kit-demo) 是一个**独立的示例项目仓库**，通过安装 `electron-release-kit` 并调用可复用工作流 `release.yml` 来发布最小 Electron 应用。该应用在 macOS 上采用 ad-hoc 签名，无需 Apple 开发者证书，Sparkle 使用 EdDSA 验证更新包。
 
 - **30 秒体验**：下载 v1.0.0 DMG ([Apple silicon](https://github.com/PZRvm/electron-release-kit-demo/releases/download/v1.0.0/erk-demo-1.0.0-mac-arm64.dmg) / [Intel](https://github.com/PZRvm/electron-release-kit-demo/releases/download/v1.0.0/erk-demo-1.0.0-mac-x64.dmg)) → 首次打开需经 Gatekeeper 放行（右键 → 打开，或系统设置 → 隐私与安全性 → 仍要打开）→ 点击 "Check for Updates" → 弹出 Sparkle 原生更新窗口 → 自动重启并升级到 `v1.0.1`。
 - **真实发版记录**：可查看发布 `v1.0.0` 的 [GitHub Actions 运行记录](https://github.com/PZRvm/electron-release-kit-demo/actions/runs/48626829485) 与对应的 [v1.0.0 Release 页面](https://github.com/PZRvm/electron-release-kit-demo/releases/tag/v1.0.0)。
-- **直接以此为起点**：该演示仓库已设为 GitHub Template，点击 **Use this template** 即可作为项目起点。
+- **可选模板起步**：该独立示例仓库设为 GitHub Template，需要看现成样例时可点击 **Use this template**；已有项目直接通过 npm 安装 `electron-release-kit` 即可。
 
 ## 为什么用 electron-release-kit？
 
@@ -36,6 +36,17 @@
 | **CI 中途失败导致 Release 出现半成品或覆盖旧版**    | **原子发布**：先传草稿 Release，全部附件在远端逐一核对大小和 SHA-256 一致后才公开，已发布版本永不覆盖                                        |
 | **框架或打包器绑定，接入改造成本高**                | 主进程包装层 **零运行时依赖**，ESM / CommonJS 皆可用，支持 React、Vue、Svelte 或纯 HTML，无需改动原有 `electron-builder` 配置                |
 | **合并只改文档的 PR 却被迫重发一版**                | `npm ci` 前先跑**版本门禁**，若版本 tag 已存在、该版本已发布且仅文档改动则自动跳过构建                                                       |
+
+### 快速方案对比与适用边界
+
+| 方案                                    | macOS 无 Apple 开发者证书自动更新                 | Windows / Linux 更新                  | 原子发布与远端摘要校验                       |
+| --------------------------------------- | ------------------------------------------------- | ------------------------------------- | -------------------------------------------- |
+| **`electron-release-kit`（ERK）**       | 支持 —— Sparkle + EdDSA（ad-hoc `identity: "-"`） | NSIS + AppImage（`electron-updater`） | 支持 —— 草稿上传 + 大小与 SHA-256 核对       |
+| 仅用 `electron-updater`（Squirrel.Mac） | 不支持 —— Squirrel.Mac 强制要求 Apple 签名        | NSIS / AppImage / deb                 | 不支持 —— 各任务独立上传                     |
+| `update-electron-app`                   | 不支持 —— 需 Apple 签名与公证                     | Squirrel.Windows / Linux deb/rpm      | 不支持 —— 依赖 `update.electronjs.org`       |
+| Electron Forge                          | 不支持 —— Squirrel.Mac 强制要求 Apple 签名        | Squirrel.Windows / Linux              | 不支持 —— `@electron-forge/publisher-github` |
+
+> **适用边界与取舍**：要求 **公开** GitHub 仓库与 `electron-builder` 26.x（`Node.js >= 20`）；Windows 固定为 NSIS、Linux 固定为 AppImage。未公证应用的**首个** `.dmg` 仍需用户首次手动放行 Gatekeeper，且 EdDSA 密钥对需长期保管不可丢失。
 
 ## 接入前提
 
@@ -86,7 +97,7 @@ jobs:
     if: >-
       github.event.pull_request.merged == true &&
       github.event.pull_request.head.repo.full_name == github.repository
-    uses: PZRvm/electron-release-kit/.github/workflows/release.yml@v1.7.1
+    uses: PZRvm/electron-release-kit/.github/workflows/release.yml@v1.8.0
     permissions:
       contents: write
     with:
@@ -96,7 +107,7 @@ jobs:
       SPARKLE_PRIVATE_KEY: ${{ secrets.SPARKLE_PRIVATE_KEY }}
 ```
 
-> **工作流引用**：`erk init` 默认生成与安装版本对应的**不可变版本标签**（如 `@v1.7.1`）：kit 升级后发布流程不会自动跟着变，把 `uses:` 行手动改成新版本的标签即可（`npm ls electron-release-kit` 可查当前版本）。想保持以前的行为（自动跟随 `v<major>` 标签移动）请加 `--workflow-ref v1`；kit 版本号不是稳定版（如 `1.4.0-beta.2`）时没有对应的发布标签，会退回 `@v<major>` 并打印提醒。已有工作流里的 `@v1` 可以保持不变，`v<major>` 标签仍随每次发版移动；这时工作流会自己用上新版 kit，项目依赖里的 kit 要跟着一起升级，否则构建任务会在打包前停下（见[常见问题与本地联调](https://github.com/PZRvm/electron-release-kit/blob/main/docs/faq.md)第 13 条）。
+> **工作流引用**：`erk init` 默认生成与安装版本对应的**不可变版本标签**（如 `@v1.8.0`）：kit 升级后发布流程不会自动跟着变，把 `uses:` 行手动改成新版本的标签即可（`npm ls electron-release-kit` 可查当前版本）。想保持以前的行为（自动跟随 `v<major>` 标签移动）请加 `--workflow-ref v1`；kit 版本号不是稳定版（如 `1.4.0-beta.2`）时没有对应的发布标签，会退回 `@v<major>` 并打印提醒。已有工作流里的 `@v1` 可以保持不变，`v<major>` 标签仍随每次发版移动；这时工作流会自己用上新版 kit，项目依赖里的 kit 要跟着一起升级，否则构建任务会在打包前停下（见[常见问题与本地联调](https://github.com/PZRvm/electron-release-kit/blob/main/docs/faq.md)第 13 条）。
 
 常用生成参数（支持 `--lang zh-CN|zh-TW|en` 切换输出语言，默认自动识别系统区域或环境变量 `ERK_LANG`；加 `--print` 可先预览不写文件）：
 
@@ -161,6 +172,18 @@ app.whenReady().then(() => {
 CommonJS 项目同样支持：`const { initSparkle } = require('electron-release-kit/main')`。  
 更新提示窗口、进度条、下载、EdDSA 验签与重启均由官方 Sparkle 标准界面自动接管；在非 macOS 或未打包的本地开发模式下，`initSparkle()` 会安全返回 `available: false` 而不会抛错。
 
+如果要在同一函数里统一三端更新入口，可按平台分流：
+
+```js
+if (process.platform === 'darwin') {
+  const sparkle = initSparkle()
+  if (sparkle.available) sparkle.checkForUpdates()
+} else {
+  const { autoUpdater } = await import('electron-updater')
+  autoUpdater.checkForUpdatesAndNotify()
+}
+```
+
 ### 第 5 步：编写更新说明并合并 PR 触发发布
 
 在应用的 `package.json` 所在目录运行发版向导。它会引导你选择 `patch`、`minor`、`major` 或指定版本，并选择是否生成同版 Markdown。确认后同步版本号与 npm 锁文件。加 `--print` 可以先预览。
@@ -169,9 +192,9 @@ CommonJS 项目同样支持：`const { initSparkle } = require('electron-release
 npx erk prepare-release
 ```
 
-已有说明会直接复用。若配置了 `releaseNotes.strict: false`，可跳过手写说明，由 kit 提供默认内容。 [发版向导](./docs/api.md#prepare-release)
+已有说明会直接复用。若配置了 `releaseNotes.strict: false`，可跳过手写说明，由 kit 提供默认内容。 [发版向导](https://github.com/PZRvm/electron-release-kit/blob/main/docs/api.md#prepare-release)
 
-需要[多语言发布说明](./docs/configuration.md#多语言发布说明)时，把英文写在默认文件里，每种译文单独提交一个 Markdown 文件。GitHub 在英文正文上方显示语言链接。
+需要[多语言发布说明](https://github.com/PZRvm/electron-release-kit/blob/main/docs/configuration.md#多语言发布说明)时，把英文写在默认文件里，每种译文单独提交一个 Markdown 文件。GitHub 在英文正文上方显示语言链接。
 
 1. 如果手工维护发布说明，按 `package.json` 的版本号命名 Markdown（例如 `1.2.0` 对应 `changelogs/release-notes-v1.2.0.md`）：
 
@@ -266,13 +289,21 @@ Windows arm64 与 Linux 默认不构建，写上才会发布：
 
 ## 文档导航
 
-| 文档                                                                                       | 适合阅读的场景                                                             |
-| ------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------- |
-| [配置指南](https://github.com/PZRvm/electron-release-kit/blob/main/docs/configuration.md)  | 需要自定义 `release-kit.config.json`、Monorepo、多语言菜单名或工作流输入   |
-| [主进程 API 与命令行](https://github.com/PZRvm/electron-release-kit/blob/main/docs/api.md) | 了解事件生命周期、`electron-release-kit/sparkle` 底层接口与 `erk` 全部命令 |
-| [工作原理](https://github.com/PZRvm/electron-release-kit/blob/main/docs/how-it-works.md)   | 深入了解 5 阶段流水线防线、安全边界、本地打包与 Electron headers 策略      |
-| [常见问题与本地联调](https://github.com/PZRvm/electron-release-kit/blob/main/docs/faq.md)  | 排查签名/退出/Gatekeeper 问题，或在本地搭建测试更新源联调                  |
-| [参与开发](https://github.com/PZRvm/electron-release-kit/blob/main/docs/development.md)    | 为本工具贡献代码、运行自测套件与了解 npm 发布机制                          |
+| 文档                                                          | 官网阅读                                                                      | 仓库原文                                                                                  |
+| ------------------------------------------------------------- | ----------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
+| 快速接入与 5 步初始化                                         | [快速接入](https://pzrvm.github.io/electron-release-kit/zh-CN/quickstart/)    | [文档总览](https://pzrvm.github.io/electron-release-kit/zh-CN/docs/)                      |
+| 配置指南（`release-kit.config.json`、Monorepo、工作流参数）   | [配置指南](https://pzrvm.github.io/electron-release-kit/zh-CN/configuration/) | [Markdown](https://github.com/PZRvm/electron-release-kit/blob/main/docs/configuration.md) |
+| 主进程 API 与 `erk` 命令行（`sparkle`、`prepare-release`）    | [API 与命令行](https://pzrvm.github.io/electron-release-kit/zh-CN/api/)       | [Markdown](https://github.com/PZRvm/electron-release-kit/blob/main/docs/api.md)           |
+| 工作原理（5 阶段流水线、安全边界与 headers 策略）             | [工作原理](https://pzrvm.github.io/electron-release-kit/zh-CN/how-it-works/)  | [Markdown](https://github.com/PZRvm/electron-release-kit/blob/main/docs/how-it-works.md)  |
+| 常见问题与本地联调（签名、退出、Gatekeeper 与本地 HTTP 测试） | [常见问题](https://pzrvm.github.io/electron-release-kit/zh-CN/faq/)           | [Markdown](https://github.com/PZRvm/electron-release-kit/blob/main/docs/faq.md)           |
+| 参与开发（CI 自测体系与 npm Trusted Publisher 发布）          | —                                                                             | [Markdown](https://github.com/PZRvm/electron-release-kit/blob/main/docs/development.md)   |
+
+### 专题指南
+
+- [Electron 打包发布全流程](https://pzrvm.github.io/electron-release-kit/zh-CN/electron-release/) · [GitHub Actions 自动发版](https://pzrvm.github.io/electron-release-kit/zh-CN/electron-github-actions/) · [`electron-builder` 发布配置](https://pzrvm.github.io/electron-release-kit/zh-CN/electron-builder-release/)
+- [Electron 应用内更新指南](https://pzrvm.github.io/electron-release-kit/zh-CN/electron-auto-update/) · [Sparkle 主进程接入](https://pzrvm.github.io/electron-release-kit/zh-CN/electron-sparkle/) · [无苹果证书 macOS 自动更新](https://pzrvm.github.io/electron-release-kit/zh-CN/macos-auto-update-without-certificate/)
+- [自动更新报错排查](https://pzrvm.github.io/electron-release-kit/zh-CN/electron-auto-update-troubleshooting/) · [Sparkle 与 `electron-updater` 对比](https://pzrvm.github.io/electron-release-kit/zh-CN/electron-updater-alternatives/) · [多平台多架构打包](https://pzrvm.github.io/electron-release-kit/zh-CN/electron-cross-platform-build/)
+- 机器可读索引：[`llms.txt`](https://pzrvm.github.io/electron-release-kit/llms.txt) · [`llms-full.txt`](https://pzrvm.github.io/electron-release-kit/llms-full.txt)
 
 ## 许可证
 

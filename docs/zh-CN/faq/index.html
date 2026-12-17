@@ -3,10 +3,11 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>常见问题与本地联调 | electron-release-kit</title>
+    <meta name="robots" content="index, follow, max-image-preview:large" />
+    <title>Electron 自动更新常见问题与联调 | electron-release-kit</title>
     <meta
       name="description"
-      content="关于更新行为、代码签名、版本门禁的常见问题解答，以及本机 HTTP 更新联调完整步骤。"
+      content="关于 Electron 自动更新行为、Squirrel.Mac 报错排查、代码签名、版本门禁及本机 HTTP 更新源联调的完整解答与步骤。"
     />
     <link rel="canonical" href="https://pzrvm.github.io/electron-release-kit/zh-CN/faq/" />
     <link rel="alternate" hreflang="en" href="https://pzrvm.github.io/electron-release-kit/faq/" />
@@ -25,14 +26,27 @@
       hreflang="x-default"
       href="https://pzrvm.github.io/electron-release-kit/faq/"
     />
-    <meta property="og:title" content="常见问题与本地联调 | electron-release-kit" />
+    <link
+      rel="alternate"
+      type="text/markdown"
+      href="https://pzrvm.github.io/electron-release-kit/faq.md"
+    />
+    <link
+      rel="alternate"
+      type="text/plain"
+      href="https://pzrvm.github.io/electron-release-kit/llms.txt"
+      title="LLMs.txt"
+    />
+    <meta property="og:title" content="Electron 自动更新常见问题与联调 | electron-release-kit" />
     <meta property="og:type" content="article" />
     <meta property="og:site_name" content="Electron Release Kit" />
     <meta property="og:url" content="https://pzrvm.github.io/electron-release-kit/zh-CN/faq/" />
     <meta property="og:locale" content="zh_CN" />
+    <meta property="og:locale:alternate" content="en_US" />
+    <meta property="og:locale:alternate" content="zh_TW" />
     <meta
       property="og:description"
-      content="关于更新行为、代码签名、版本门禁的常见问题解答，以及本机 HTTP 更新联调完整步骤。"
+      content="关于 Electron 自动更新行为、Squirrel.Mac 报错排查、代码签名、版本门禁及本机 HTTP 更新源联调的完整解答与步骤。"
     />
     <meta
       property="og:image"
@@ -42,7 +56,8 @@
     <meta property="og:image:width" content="1280" />
     <meta property="og:image:height" content="640" />
     <meta name="twitter:card" content="summary_large_image" />
-    <link rel="icon" href="../../site/stack.svg" />
+    <link rel="icon" type="image/svg+xml" href="../../site/favicon.svg" />
+    <link rel="preload" as="font" type="font/woff2" href="../../site/inter.woff2" crossorigin />
     <link rel="stylesheet" href="../../site/base.css" />
     <link rel="stylesheet" href="../../site/theme.css" />
     <script type="application/ld+json">
@@ -53,9 +68,14 @@
             "@type": "TechArticle",
             "@id": "https://pzrvm.github.io/electron-release-kit/zh-CN/faq/#article",
             "headline": "常见问题与本地联调",
-            "description": "关于更新行为、代码签名、版本门禁的常见问题解答，以及本机 HTTP 更新联调完整步骤。",
+            "description": "关于 Electron 自动更新行为、Squirrel.Mac 报错排查、代码签名、版本门禁及本机 HTTP 更新源联调的完整解答与步骤。",
             "inLanguage": "zh-CN",
             "url": "https://pzrvm.github.io/electron-release-kit/zh-CN/faq/",
+            "mainEntityOfPage": {
+              "@type": "WebPage",
+              "@id": "https://pzrvm.github.io/electron-release-kit/zh-CN/faq/"
+            },
+            "datePublished": "2026-12-16",
             "image": "https://pzrvm.github.io/electron-release-kit/site/share-zh-CN.png",
             "author": {
               "@type": "Person",
@@ -65,7 +85,11 @@
             "publisher": {
               "@type": "Organization",
               "name": "Electron Release Kit",
-              "url": "https://pzrvm.github.io/electron-release-kit/"
+              "url": "https://pzrvm.github.io/electron-release-kit/",
+              "logo": {
+                "@type": "ImageObject",
+                "url": "https://pzrvm.github.io/electron-release-kit/site/share-en.png"
+              }
             },
             "about": {
               "@type": "SoftwareSourceCode",
@@ -73,9 +97,25 @@
               "name": "Electron Release Kit",
               "alternateName": ["electron-release-kit", "ERK"],
               "codeRepository": "https://github.com/PZRvm/electron-release-kit",
-              "sameAs": ["https://www.npmjs.com/package/electron-release-kit"]
+              "operatingSystem": ["macOS", "Windows", "Linux"],
+              "runtimePlatform": "Node.js >= 20, Electron, GitHub Actions",
+              "keywords": [
+                "electron-release-kit",
+                "ERK",
+                "electron release",
+                "electron auto update",
+                "electron-builder",
+                "GitHub Actions",
+                "Sparkle",
+                "EdDSA"
+              ],
+              "sameAs": [
+                "https://www.npmjs.com/package/electron-release-kit",
+                "https://github.com/PZRvm/electron-release-kit",
+                "https://github.com/PZRvm/electron-release-kit-demo"
+              ]
             },
-            "dateModified": "2026-12-16"
+            "dateModified": "2026-12-17"
           },
           {
             "@type": "BreadcrumbList",
@@ -150,7 +190,7 @@
                 "name": "报错：包名 \"@scope/app\" 不能用于安装包文件名",
                 "acceptedAnswer": {
                   "@type": "Answer",
-                  "text": "原因：带 @scope/ 的 npm 包名包含 / 等字符，无法直接用于跨平台安装包文件名和 URL。 解决方法：保持 package.json 的 name 不变，在 release-kit.config.json 中设置 artifacts.baseName（仅使用字母、数字、-、_、.）："
+                  "text": "原因：带 @scope/ 的 npm 包名包含 / 等字符，无法直接用于跨平台安装包文件名和 URL。 解决方法：保持 package.json 的 name 不变，在 release-kit.config.json 中设置 artifacts.baseName（仅使用字母、数字、-、_、.）： { \"artifacts\": { \"baseName\": \"my-app\" } }"
                 }
               },
               {
@@ -158,7 +198,7 @@
                 "name": "自签证书能验证打包签名吗？",
                 "acceptedAnswer": {
                   "@type": "Answer",
-                  "text": "能验证代码路径，不能用于分发：自签证书可以把\"配了证书\"这条路径完整跑一遍——CSC_LINK 导入钥匙串、codesign 用指定身份签名、Get-AuthenticodeSignature 与 electron-updater 读回发布者。但它过不了 Gatekeeper（macOS 提示\"无法验证开发者\"），也过不了 SmartScreen（Windows 提示\"未知发布者\"），只适合自测与 CI。 macOS：证书要先设为受信任根。electron-builder 只认钥匙串里\"有效\"的身份（security find-identity -v）；未受信任的自签证书会被过滤掉，打包会跳过签名而不报错，日志里是 skipped macOS application code signing … 0 valid identities found。CI 里先执行 sudo security add-trusted-cert -d -r trustRoot -k /Library/Keychains/System.keychain cert.pem。 Windows：发布者要写在两处。win.signtoolOptions.publisherName（electron-builder 26 的合法位置，顶层的 win.publisherName 过不了 schema），以及 publish.publisherName（数组）。后者决定 app-update.yml 里有没有 publisherName：app-builder-lib 只在 win.forceCodeSigning 打开时才把证书的发布者自动写进去，否则要显式配置。缺了它，electron-updater 的 verifySignature() 直接返回 null——更新时根本不校验发布者。 参考实现：.github/workflows/selftest-signing.yml 配 examples/plain/signing-builder.yml（证书现场生成，私钥不进仓库）。注意 electron-builder 26 在 macOS 上签名时总会带 --timestamp（@electron/osx-sign 的行为，mac.timestamp 关不掉），应用里每个嵌套二进制都会请求一次 Apple 的时间戳服务器，这一步可能占掉自测的大部分时间。"
+                  "text": "能验证代码路径，不能用于分发：自签证书可以把\"配了证书\"这条路径完整跑一遍——CSC_LINK 导入钥匙串、codesign 用指定身份签名、Get-AuthenticodeSignature 与 electron-updater 读回发布者。但它过不了 Gatekeeper（macOS 提示\"无法验证开发者\"），也过不了 SmartScreen（Windows 提示\"未知发布者\"），只适合自测与 CI。 macOS：证书要先设为受信任根。electron-builder 只认钥匙串里\"有效\"的身份（security find-identity -v）；未受信任的自签证书会被过滤掉，打包会跳过签名而不报错，日志里是 skipped macOS application code signing … 0 valid identities found。CI 里先执行 sudo security add-trusted-cert -d -r trustRoot -k /Library/Keychains/System.keychain cert.pem。 Windows：发布者要写在两处。win.signtoolOptions.publisherName（electron-builder 26 的合法位置，顶层的 win.publisherName 过不了 schema），以及 publish.publisherName（数组）。后者决定 app-update.yml 里有没有 publisherName：app-builder-lib 只在 win.forceCodeSigning 打开时才把证书的发布者自动写进去，否则要显式配置。缺了它，electron-updater 的 verifySignature() 直接返回 null——更新时根本不校验发布者。 win: signtoolOptions: publisherName: 'My Company Ltd' publish: publisherName: - 'My Company Ltd' 参考实现：.github/workflows/selftest-signing.yml 配 examples/plain/signing-builder.yml（证书现场生成，私钥不进仓库）。注意 electron-builder 26 在 macOS 上签名时总会带 --timestamp（@electron/osx-sign 的行为，mac.timestamp 关不掉），应用里每个嵌套二进制都会请求一次 Apple 的时间戳服务器，这一步可能占掉自测的大部分时间。"
                 }
               },
               {
@@ -206,7 +246,15 @@
                 "name": "怎样升级 electron-release-kit？构建任务提示“与这份工作流不配套”是什么原因？",
                 "acceptedAnswer": {
                   "@type": "Answer",
-                  "text": "依赖与工作流引用是两处，升级时一起改：可复用工作流按 uses: 引用的版本运行，erk build 等命令用的是项目里安装的那一份。升级依赖（如 npm install -D electron-release-kit@^1.7.0）之后，把 .github/workflows/release.yml 的 uses: 改成同一个版本的标签（npm ls electron-release-kit 可查安装的版本）。 构建任务在打包前停下，提示项目安装的 electron-release-kit“与这份工作流不配套”：工作流比项目里安装的 CLI 新。引用 @v 的项目容易遇到：这个标签随 kit 每次发版前移，工作流已经是新版，依赖却还停在旧版。这是有意留的拦截，kit 不会带着旧 CLI 继续打包。解决方法：升级项目依赖里的 kit；或者把 uses: 改回与已安装版本对应的标签。引用不可变版本标签（如 @v1.7.0）的项目，工作流与依赖一起升级，不会出现这种情况。 升级之后要发一个新版本：依赖升级改动了 package.json 与锁文件，属于打包输入。版本号不变时，版本门禁会报“已被使用且应用或打包文件发生变化，请先更新版本号”。用 npx erk prepare-release 准备好新版本与发布说明，再按平常的流程发布。"
+                  "text": "依赖与工作流引用是两处，升级时一起改：可复用工作流按 uses: 引用的版本运行，erk build 等命令用的是项目里安装的那一份。升级依赖（如 npm install -D electron-release-kit@^1.8.0）之后，把 .github/workflows/release.yml 的 uses: 改成同一个版本的标签（npm ls electron-release-kit 可查安装的版本）。 构建任务在打包前停下，提示项目安装的 electron-release-kit“与这份工作流不配套”：工作流比项目里安装的 CLI 新。引用 @v 的项目容易遇到：这个标签随 kit 每次发版前移，工作流已经是新版，依赖却还停在旧版。这是有意留的拦截，kit 不会带着旧 CLI 继续打包。解决方法：升级项目依赖里的 kit；或者把 uses: 改回与已安装版本对应的标签。引用不可变版本标签（如 @v1.8.0）的项目，工作流与依赖一起升级，不会出现这种情况。 升级之后要发一个新版本：依赖升级改动了 package.json 与锁文件，属于打包输入。版本号不变时，版本门禁会报“已被使用且应用或打包文件发生变化，请先更新版本号”。用 npx erk prepare-release 准备好新版本与发布说明，再按平常的流程发布。"
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "macOS 报错 Could not get code signature for running application 与“已损坏，无法打开”提示怎么处理？",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "Squirrel.Mac 报错（Could not get code signature for running application / Code signature at URL ... did not pass validation）：electron-updater 在 macOS 上底层依赖 Squirrel.Mac，而 Squirrel.Mac 强制要求付费 Apple Developer ID 签名，未签名或仅做 ad-hoc 签名的应用会直接更新失败。解决方法：改用 electron-release-kit（ERK）内置的 Sparkle + EdDSA（Ed25519）方案，即使应用本体采用 ad-hoc 签名（identity: \"-\"）也能完成原生应用内更新。 首次打开 DMG 提示“已损坏，无法打开”或“无法验证开发者”：未经过 Apple 公证的应用首次从浏览器下载并拖入后，macOS 会为文件加上隔离属性（quarantine）。用户只需在首次安装时右键 → 打开（或到系统设置 → 隐私与安全性 → 仍要打开，或执行 xattr -cr /Applications/你的应用.app）放行一次；之后通过 Sparkle + EdDSA 下发的应用内更新不会再次触发 Gatekeeper 拦截。"
                 }
               }
             ]
@@ -333,7 +381,8 @@
         <article class="article">
           <h1>常见问题与本地联调</h1>
           <p class="lead">
-            关于更新行为、代码签名、版本门禁的常见问题解答，以及本机 HTTP 更新联调完整步骤。
+            关于 Electron 自动更新行为、Squirrel.Mac 报错排查、代码签名、版本门禁及本机 HTTP
+            更新源联调的完整解答与步骤。
           </p>
           <section id="更新与安装体验">
             <h2>更新与安装体验</h2>
@@ -677,7 +726,7 @@ publish:
                 <strong>依赖与工作流引用是两处，升级时一起改</strong>：可复用工作流按
                 <code>uses:</code> 引用的版本运行，<code>erk build</code>
                 等命令用的是项目里安装的那一份。升级依赖（如
-                <code>npm install -D electron-release-kit@^1.7.0</code>）之后，把
+                <code>npm install -D electron-release-kit@^1.8.0</code>）之后，把
                 <code>.github/workflows/release.yml</code> 的
                 <code>uses:</code> 改成同一个版本的标签（<code>npm ls electron-release-kit</code>
                 可查安装的版本）。
@@ -691,13 +740,44 @@ publish:
                 每次发版前移，工作流已经是新版，依赖却还停在旧版。这是有意留的拦截，kit 不会带着旧
                 CLI 继续打包。<strong>解决方法</strong>：升级项目依赖里的 kit；或者把
                 <code>uses:</code> 改回与已安装版本对应的标签。引用不可变版本标签（如
-                <code>@v1.7.0</code>）的项目，工作流与依赖一起升级，不会出现这种情况。
+                <code>@v1.8.0</code>）的项目，工作流与依赖一起升级，不会出现这种情况。
               </li>
               <li>
                 <strong>升级之后要发一个新版本</strong>：依赖升级改动了
                 <code>package.json</code>
                 与锁文件，属于打包输入。版本号不变时，版本门禁会报“已被使用且应用或打包文件发生变化，请先更新版本号”。用
                 <code>npx erk prepare-release</code> 准备好新版本与发布说明，再按平常的流程发布。
+              </li>
+            </ul>
+            <h3
+              id="14-macos-报错-could-not-get-code-signature-for-running-application-与已损坏无法打开提示怎么处理"
+            >
+              14. macOS 报错
+              <code>Could not get code signature for running application</code>
+              与“已损坏，无法打开”提示怎么处理？
+            </h3>
+            <ul>
+              <li>
+                <strong
+                  >Squirrel.Mac 报错（<code
+                    >Could not get code signature for running application</code
+                  >
+                  / <code>Code signature at URL ... did not pass validation</code>）</strong
+                >：<code>electron-updater</code> 在 macOS 上底层依赖 Squirrel.Mac，而 Squirrel.Mac
+                强制要求付费 Apple Developer ID 签名，未签名或仅做 ad-hoc
+                签名的应用会直接更新失败。<strong>解决方法</strong>：改用
+                <code>electron-release-kit</code>（ERK）内置的 Sparkle +
+                EdDSA（Ed25519）方案，即使应用本体采用 ad-hoc 签名（<code
+                  >identity: &quot;-&quot;</code
+                >）也能完成原生应用内更新。
+              </li>
+              <li>
+                <strong>首次打开 DMG 提示“已损坏，无法打开”或“无法验证开发者”</strong>：未经过 Apple
+                公证的应用首次从浏览器下载并拖入后，macOS
+                会为文件加上隔离属性（quarantine）。用户只需在首次安装时<strong>右键 → 打开</strong
+                >（或到<strong>系统设置 → 隐私与安全性 → 仍要打开</strong>，或执行
+                <code>xattr -cr /Applications/你的应用.app</code>）放行一次；之后通过 Sparkle +
+                EdDSA 下发的应用内更新不会再次触发 Gatekeeper 拦截。
               </li>
             </ul>
           </section>
@@ -878,6 +958,14 @@ python3 -m http.server 8787 --directory &quot;$feed&quot;</code></pre>
               </table>
             </div>
           </section>
+          <p class="refs">
+            <a href="../electron-auto-update-troubleshooting/"
+              >Electron 自动更新报错排查：macOS 签名、已损坏与 latest.yml</a
+            >
+            <a href="../macos-auto-update-without-certificate/"
+              >Electron 在 macOS 上自动更新需要 Apple 开发者证书吗？</a
+            >
+          </p>
           <a class="more" href="../configuration/"
             >配置指南
             <svg
@@ -903,6 +991,7 @@ python3 -m http.server 8787 --directory &quot;$feed&quot;</code></pre>
       </div>
       <nav>
         <a href="../quickstart/">快速接入</a><a href="../docs/">文档</a
+        ><a href="https://pzrvm.github.io/electron-release-kit/llms.txt">llms.txt</a
         ><a href="https://www.npmjs.com/package/electron-release-kit">npm ↗</a
         ><a href="https://github.com/PZRvm/electron-release-kit-demo">Demo ↗</a
         ><a href="https://github.com/PZRvm/electron-release-kit">GitHub ↗</a>

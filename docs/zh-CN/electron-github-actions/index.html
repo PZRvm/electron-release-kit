@@ -3,7 +3,8 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Electron CI/CD：用 GitHub Actions 自动发版 | electron-release-kit</title>
+    <meta name="robots" content="index, follow, max-image-preview:large" />
+    <title>GitHub Actions 自动发布 Electron | electron-release-kit</title>
     <meta
       name="description"
       content="用 GitHub Actions 实现 Electron 自动发版。运行 npx erk init 生成工作流，先用 dry-run 演练打包与校验，再发布到 GitHub Releases。"
@@ -37,10 +38,13 @@
       type="text/markdown"
       href="https://pzrvm.github.io/electron-release-kit/zh-CN/electron-github-actions/guide.md"
     />
-    <meta
-      property="og:title"
-      content="Electron CI/CD：用 GitHub Actions 自动发版 | electron-release-kit"
+    <link
+      rel="alternate"
+      type="text/plain"
+      href="https://pzrvm.github.io/electron-release-kit/llms.txt"
+      title="LLMs.txt"
     />
+    <meta property="og:title" content="GitHub Actions 自动发布 Electron | electron-release-kit" />
     <meta property="og:type" content="article" />
     <meta property="og:site_name" content="Electron Release Kit" />
     <meta
@@ -48,6 +52,8 @@
       content="https://pzrvm.github.io/electron-release-kit/zh-CN/electron-github-actions/"
     />
     <meta property="og:locale" content="zh_CN" />
+    <meta property="og:locale:alternate" content="en_US" />
+    <meta property="og:locale:alternate" content="zh_TW" />
     <meta
       property="og:description"
       content="用 GitHub Actions 实现 Electron 自动发版。运行 npx erk init 生成工作流，先用 dry-run 演练打包与校验，再发布到 GitHub Releases。"
@@ -60,7 +66,8 @@
     <meta property="og:image:width" content="1280" />
     <meta property="og:image:height" content="640" />
     <meta name="twitter:card" content="summary_large_image" />
-    <link rel="icon" href="../../site/stack.svg" />
+    <link rel="icon" type="image/svg+xml" href="../../site/favicon.svg" />
+    <link rel="preload" as="font" type="font/woff2" href="../../site/inter.woff2" crossorigin />
     <link rel="stylesheet" href="../../site/base.css" />
     <link rel="stylesheet" href="../../site/theme.css" />
     <script type="application/ld+json">
@@ -74,6 +81,11 @@
             "description": "用 GitHub Actions 实现 Electron 自动发版。运行 npx erk init 生成工作流，先用 dry-run 演练打包与校验，再发布到 GitHub Releases。",
             "inLanguage": "zh-CN",
             "url": "https://pzrvm.github.io/electron-release-kit/zh-CN/electron-github-actions/",
+            "mainEntityOfPage": {
+              "@type": "WebPage",
+              "@id": "https://pzrvm.github.io/electron-release-kit/zh-CN/electron-github-actions/"
+            },
+            "datePublished": "2026-12-16",
             "image": "https://pzrvm.github.io/electron-release-kit/site/share-zh-CN.png",
             "author": {
               "@type": "Person",
@@ -83,7 +95,11 @@
             "publisher": {
               "@type": "Organization",
               "name": "Electron Release Kit",
-              "url": "https://pzrvm.github.io/electron-release-kit/"
+              "url": "https://pzrvm.github.io/electron-release-kit/",
+              "logo": {
+                "@type": "ImageObject",
+                "url": "https://pzrvm.github.io/electron-release-kit/site/share-en.png"
+              }
             },
             "about": {
               "@type": "SoftwareSourceCode",
@@ -91,11 +107,29 @@
               "name": "Electron Release Kit",
               "alternateName": ["electron-release-kit", "ERK"],
               "codeRepository": "https://github.com/PZRvm/electron-release-kit",
-              "sameAs": ["https://www.npmjs.com/package/electron-release-kit"]
+              "operatingSystem": ["macOS", "Windows", "Linux"],
+              "runtimePlatform": "Node.js >= 20, Electron, GitHub Actions",
+              "keywords": [
+                "electron-release-kit",
+                "ERK",
+                "electron release",
+                "electron auto update",
+                "electron-builder",
+                "GitHub Actions",
+                "Sparkle",
+                "EdDSA"
+              ],
+              "sameAs": [
+                "https://www.npmjs.com/package/electron-release-kit",
+                "https://github.com/PZRvm/electron-release-kit",
+                "https://github.com/PZRvm/electron-release-kit-demo"
+              ]
             },
             "citation": [
               "https://pzrvm.github.io/electron-release-kit/zh-CN/configuration/",
-              "https://pzrvm.github.io/electron-release-kit/zh-CN/quickstart/"
+              "https://pzrvm.github.io/electron-release-kit/zh-CN/quickstart/",
+              "https://pzrvm.github.io/electron-release-kit/zh-CN/electron-builder-release/",
+              "https://pzrvm.github.io/electron-release-kit/zh-CN/electron-cross-platform-build/"
             ],
             "dateModified": "2026-12-17"
           },
@@ -151,7 +185,7 @@
                 "@type": "ListItem",
                 "position": 2,
                 "name": "发版指南",
-                "item": "https://pzrvm.github.io/electron-release-kit/zh-CN/#guides"
+                "item": "https://pzrvm.github.io/electron-release-kit/zh-CN/docs/"
               },
               {
                 "@type": "ListItem",
@@ -268,6 +302,8 @@
             >Electron 自动更新选 Sparkle 还是 electron-updater？</a
           ><a href="../electron-cross-platform-build/"
             >按架构打包 Electron 的 macOS、Windows 和 Linux 版本</a
+          ><a href="../electron-auto-update-troubleshooting/"
+            >Electron 自动更新报错排查：macOS 签名、已损坏与 latest.yml</a
           >
         </aside>
         <article class="article">
@@ -277,9 +313,71 @@
             演练打包与校验，再发布到 GitHub Releases。
           </p>
           <p>
-            默认工作流在同仓库的 PR 合入发布分支后触发。入口任务需要 contents:
+            在 Electron Release Kit（ERK）生成的工作流中，同仓库的 PR
+            合入发布分支后触发发布。入口任务需要 contents:
             write。可复用工作流为各平台的打包任务分配只读权限，只有最后的发布任务可以写入仓库。
           </p>
+          <section id="workflow-yaml">
+            <h2>可直接复制的 .github/workflows/release.yml 调用工作流</h2>
+            <p>
+              这是 npx erk init 生成的标准调用文件。它固定引用
+              @v1.8.0，按配置并行打包各平台，并在所有附件通过大小与 SHA-256 校验后原子发布。
+            </p>
+            <div class="snippet">
+              <div class="toolbar">
+                <span
+                  ><svg
+                    aria-hidden="true"
+                    class="icon"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    stroke-width="1.8"
+                  >
+                    <path d="M12 19h8" />
+                    <path d="m4 17 6-6-6-6" />
+                  </svg>
+                  yaml</span
+                ><button class="copy" aria-label="复制代码">
+                  <svg
+                    aria-hidden="true"
+                    class="icon"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    stroke-width="1.8"
+                  >
+                    <rect width="14" height="14" x="8" y="8" rx="2" ry="2" />
+                    <path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2" />
+                  </svg>
+                </button>
+              </div>
+              <pre tabindex="0"><code>name: Release
+
+on:
+  pull_request:
+    branches: [&quot;main&quot;]
+    types: [closed]
+
+jobs:
+  release:
+    if: &gt;-
+      github.event.pull_request.merged == true &amp;&amp;
+      github.event.pull_request.head.repo.full_name == github.repository
+    uses: PZRvm/electron-release-kit/.github/workflows/release.yml@v1.8.0
+    permissions:
+      contents: write
+    with:
+      build-command: &quot;npm run build&quot;
+      sparkle-public-ed-key: ${{ vars.SPARKLE_PUBLIC_ED_KEY }}
+    secrets:
+      SPARKLE_PRIVATE_KEY: ${{ secrets.SPARKLE_PRIVATE_KEY }}</code></pre>
+            </div>
+          </section>
           <section>
             <h2>核心工作流输入、机密与版本引用</h2>
             <div class="table-wrap" tabindex="0">
@@ -489,8 +587,14 @@
             </details>
           </section>
           <p class="refs">
-            <a href="../configuration/">项目文档</a> <a href="../quickstart/">快速接入</a>
+            <a href="../configuration/">配置指南</a> <a href="../quickstart/">快速接入</a>
             <a href="guide.md">Markdown ↗</a>
+            <a href="../electron-builder-release/"
+              >如何配置 electron-builder 打包并发布到 GitHub？</a
+            >
+            <a href="../electron-cross-platform-build/"
+              >按架构打包 Electron 的 macOS、Windows 和 Linux 版本</a
+            >
           </p>
           <a class="more" href="../electron-release/"
             >Electron 打包发布：如何将应用上传到 GitHub Releases？
@@ -517,6 +621,7 @@
       </div>
       <nav>
         <a href="../quickstart/">快速接入</a><a href="../docs/">文档</a
+        ><a href="https://pzrvm.github.io/electron-release-kit/llms.txt">llms.txt</a
         ><a href="https://www.npmjs.com/package/electron-release-kit">npm ↗</a
         ><a href="https://github.com/PZRvm/electron-release-kit-demo">Demo ↗</a
         ><a href="https://github.com/PZRvm/electron-release-kit">GitHub ↗</a>

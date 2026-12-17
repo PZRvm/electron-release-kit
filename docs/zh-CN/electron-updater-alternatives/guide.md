@@ -2,17 +2,35 @@
 
 Sparkle 面向 macOS，electron-updater 支持多个平台。Electron Release Kit 在 macOS 集成 Sparkle，在 Windows 和 Linux 沿用 electron-updater，并统一发布各平台的更新文件。
 
-选择 Sparkle 还是 electron-updater 不必非此即彼。electron-updater 在 macOS 底层使用 Squirrel.Mac，无法在无 Apple 开发者证书时自动更新；而 Sparkle 既提供原生 macOS 弹窗体验，又支持基于 EdDSA 的更新验签。Electron Release Kit 将两者组合在同一个工作流中，macOS 走 Sparkle，Windows 和 Linux 继续走 electron-updater，并在同一份 GitHub Release 中交叉校验所有清单。
+选择 Sparkle 还是 electron-updater 不必非此即彼。electron-updater、update-electron-app 和 Electron Forge 在 macOS 底层都使用 Squirrel.Mac，无法在无 Apple 开发者证书时自动更新；而 Sparkle 既提供原生 macOS 弹窗体验，又支持基于 EdDSA 的更新验签。Electron Release Kit（ERK）在 macOS 走 Sparkle，在 Windows 和 Linux 走 electron-updater，并在同一份 GitHub Release 中交叉校验所有清单。
 
-## 三种自动更新方案对比
+## 保留 Windows / Linux 更新的 ESM 路由封装
 
-| 评估维度                       | 纯 electron-updater         | 仅 Sparkle 桥接包     | electron-release-kit                                |
-| ------------------------------ | --------------------------- | --------------------- | --------------------------------------------------- |
-| 平台覆盖                       | macOS、Windows、Linux       | 仅限 macOS            | macOS（Sparkle）+ Windows/Linux（electron-updater） |
-| 无 Apple 证书实现 Mac 自动更新 | 不支持（Squirrel.Mac 拦截） | 支持（EdDSA 验签）    | 开箱支持（EdDSA + ad-hoc 签名）                     |
-| macOS 更新交互                 | 需自行编写前端更新提示      | 原生 Sparkle 更新弹窗 | 原生 Sparkle 弹窗 + 主进程事件回调                  |
-| 跨平台发布校验                 | 各平台清单需自行核对        | 不处理 Windows/Linux  | 单工作流统一校验 appcast-\*.xml 与 latest\*.yml     |
-| 主进程运行时依赖               | 需引入 electron-updater     | 视具体桥接库而定      | electron-release-kit/main 零运行时依赖              |
+Electron Release Kit 同时支持 ESM 与 CommonJS。仅在非 macOS 平台按需加载 electron-updater，确保 macOS 不会走到 Squirrel.Mac。
+
+```js
+import { initSparkle } from 'electron-release-kit/main'
+
+export async function checkAppUpdates() {
+  if (process.platform === 'darwin') {
+    const sparkle = initSparkle()
+    return sparkle.available ? sparkle.checkForUpdates() : false
+  }
+  const { autoUpdater } = await import('electron-updater')
+  await autoUpdater.checkForUpdatesAndNotify()
+  return true
+}
+```
+
+## electron-updater、update-electron-app、Electron Forge 与 ERK 对比
+
+| 评估维度                   | 纯 electron-updater         | update-electron-app              | Electron Forge              | electron-release-kit（ERK）                         |
+| -------------------------- | --------------------------- | -------------------------------- | --------------------------- | --------------------------------------------------- |
+| 平台覆盖                   | macOS、Windows、Linux       | macOS、Windows、Linux（deb/rpm） | macOS、Windows、Linux       | macOS（Sparkle）+ Windows/Linux（electron-updater） |
+| 无 Apple 证书实现 Mac 更新 | 不支持（Squirrel.Mac 拦截） | 不支持（需苹果签名与公证）       | 不支持（Squirrel.Mac 拦截） | 开箱支持（EdDSA + ad-hoc 签名）                     |
+| macOS 更新交互             | 需自行编写前端更新提示      | 系统通知 / 默认弹窗              | 需自行编写更新提示          | 原生 Sparkle 弹窗 + 主进程事件回调                  |
+| 跨平台发布校验             | 各平台清单需自行核对        | 依赖 update.electronjs.org 服务  | 各 Maker 分开发布到 GitHub  | 单工作流统一校验 appcast-\*.xml 与 latest\*.yml     |
+| 主进程运行时依赖           | 需引入 electron-updater     | 需引入 update-electron-app       | 依赖 Forge 运行时配置       | electron-release-kit/main 零运行时依赖              |
 
 ## 按操作系统分配更新检查
 
@@ -51,8 +69,10 @@ if (process.platform === 'darwin') {
 
 macOS 更新包由 Sparkle 使用 EdDSA 验签；Windows 和 Linux 依赖 latest\*.yml 中的 SHA-512 摘要与公开 GitHub Release 来源（Windows 可选配代码签名证书）。
 
-- [项目文档](https://pzrvm.github.io/electron-release-kit/zh-CN/how-it-works/)
+- [工作原理](https://pzrvm.github.io/electron-release-kit/zh-CN/how-it-works/)
 - [快速接入](https://pzrvm.github.io/electron-release-kit/zh-CN/quickstart/)
+- [Electron 在 macOS 上自动更新需要 Apple 开发者证书吗？](https://pzrvm.github.io/electron-release-kit/zh-CN/macos-auto-update-without-certificate/)
+- [Electron 自动更新报错排查：macOS 签名、已损坏与 latest.yml](https://pzrvm.github.io/electron-release-kit/zh-CN/electron-auto-update-troubleshooting/)
 - [electron-updater](https://www.electron.build/docs/features/auto-update/)
 - [Sparkle](https://sparkle-project.org/documentation/)
 

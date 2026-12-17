@@ -3,7 +3,8 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Electron 在 macOS 上自動更新需要 Apple 開發者憑證嗎？ | electron-release-kit</title>
+    <meta name="robots" content="index, follow, max-image-preview:large" />
+    <title>無蘋果憑證實現 Electron Mac 更新 | electron-release-kit</title>
     <meta
       name="description"
       content="使用 Sparkle 驗證更新套件時，無需 Apple 開發者憑證。已安裝的應用程式必須包含 Sparkle 並信任你的 EdDSA 公鑰。更新簽章不能代替 Apple 公證，也不會取消 Gatekeeper 檢查。"
@@ -37,10 +38,13 @@
       type="text/markdown"
       href="https://pzrvm.github.io/electron-release-kit/zh-TW/macos-auto-update-without-certificate/guide.md"
     />
-    <meta
-      property="og:title"
-      content="Electron 在 macOS 上自動更新需要 Apple 開發者憑證嗎？ | electron-release-kit"
+    <link
+      rel="alternate"
+      type="text/plain"
+      href="https://pzrvm.github.io/electron-release-kit/llms.txt"
+      title="LLMs.txt"
     />
+    <meta property="og:title" content="無蘋果憑證實現 Electron Mac 更新 | electron-release-kit" />
     <meta property="og:type" content="article" />
     <meta property="og:site_name" content="Electron Release Kit" />
     <meta
@@ -48,6 +52,8 @@
       content="https://pzrvm.github.io/electron-release-kit/zh-TW/macos-auto-update-without-certificate/"
     />
     <meta property="og:locale" content="zh_TW" />
+    <meta property="og:locale:alternate" content="en_US" />
+    <meta property="og:locale:alternate" content="zh_CN" />
     <meta
       property="og:description"
       content="使用 Sparkle 驗證更新套件時，無需 Apple 開發者憑證。已安裝的應用程式必須包含 Sparkle 並信任你的 EdDSA 公鑰。更新簽章不能代替 Apple 公證，也不會取消 Gatekeeper 檢查。"
@@ -60,7 +66,8 @@
     <meta property="og:image:width" content="1280" />
     <meta property="og:image:height" content="640" />
     <meta name="twitter:card" content="summary_large_image" />
-    <link rel="icon" href="../../site/stack.svg" />
+    <link rel="icon" type="image/svg+xml" href="../../site/favicon.svg" />
+    <link rel="preload" as="font" type="font/woff2" href="../../site/inter.woff2" crossorigin />
     <link rel="stylesheet" href="../../site/base.css" />
     <link rel="stylesheet" href="../../site/theme.css" />
     <script type="application/ld+json">
@@ -74,6 +81,11 @@
             "description": "使用 Sparkle 驗證更新套件時，無需 Apple 開發者憑證。已安裝的應用程式必須包含 Sparkle 並信任你的 EdDSA 公鑰。更新簽章不能代替 Apple 公證，也不會取消 Gatekeeper 檢查。",
             "inLanguage": "zh-TW",
             "url": "https://pzrvm.github.io/electron-release-kit/zh-TW/macos-auto-update-without-certificate/",
+            "mainEntityOfPage": {
+              "@type": "WebPage",
+              "@id": "https://pzrvm.github.io/electron-release-kit/zh-TW/macos-auto-update-without-certificate/"
+            },
+            "datePublished": "2026-12-16",
             "image": "https://pzrvm.github.io/electron-release-kit/site/share-zh-TW.png",
             "author": {
               "@type": "Person",
@@ -83,7 +95,11 @@
             "publisher": {
               "@type": "Organization",
               "name": "Electron Release Kit",
-              "url": "https://pzrvm.github.io/electron-release-kit/"
+              "url": "https://pzrvm.github.io/electron-release-kit/",
+              "logo": {
+                "@type": "ImageObject",
+                "url": "https://pzrvm.github.io/electron-release-kit/site/share-en.png"
+              }
             },
             "about": {
               "@type": "SoftwareSourceCode",
@@ -91,16 +107,34 @@
               "name": "Electron Release Kit",
               "alternateName": ["electron-release-kit", "ERK"],
               "codeRepository": "https://github.com/PZRvm/electron-release-kit",
-              "sameAs": ["https://www.npmjs.com/package/electron-release-kit"]
+              "operatingSystem": ["macOS", "Windows", "Linux"],
+              "runtimePlatform": "Node.js >= 20, Electron, GitHub Actions",
+              "keywords": [
+                "electron-release-kit",
+                "ERK",
+                "electron release",
+                "electron auto update",
+                "electron-builder",
+                "GitHub Actions",
+                "Sparkle",
+                "EdDSA"
+              ],
+              "sameAs": [
+                "https://www.npmjs.com/package/electron-release-kit",
+                "https://github.com/PZRvm/electron-release-kit",
+                "https://github.com/PZRvm/electron-release-kit-demo"
+              ]
             },
             "citation": [
               "https://pzrvm.github.io/electron-release-kit/zh-TW/faq/",
               "https://pzrvm.github.io/electron-release-kit/zh-TW/quickstart/",
+              "https://pzrvm.github.io/electron-release-kit/zh-TW/electron-auto-update-troubleshooting/",
+              "https://pzrvm.github.io/electron-release-kit/zh-TW/electron-updater-alternatives/",
               "https://github.com/PZRvm/electron-release-kit-demo/releases/tag/v1.0.0",
               "https://github.com/PZRvm/electron-release-kit-demo/releases/tag/v1.0.1",
               "https://github.com/PZRvm/electron-release-kit-demo/actions/runs/48626829485"
             ],
-            "dateModified": "2026-12-16"
+            "dateModified": "2026-12-17"
           },
           {
             "@type": "FAQPage",
@@ -138,6 +172,14 @@
                   "@type": "Answer",
                   "text": "Sparkle 會在安裝前拒絕該更新套件，不會觸發 will-install，而是發出帶有 signature: true 的 cycle-finished 事件。"
                 }
+              },
+              {
+                "@type": "Question",
+                "name": "首次開啟提示「已損壞，無法打開」或 Gatekeeper 攔截怎麼辦？",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "未公證應用程式首次透過瀏覽器下載的 DMG 會帶有隔離屬性。使用者只需在首次安裝時右鍵 → 打開（或執行一次 xattr -cr /Applications/你的應用.app）放行，之後透過 Sparkle + EdDSA 派發的應用程式內更新不會再次觸發攔截。"
+                }
               }
             ]
           },
@@ -154,7 +196,7 @@
                 "@type": "ListItem",
                 "position": 2,
                 "name": "發布指南",
-                "item": "https://pzrvm.github.io/electron-release-kit/zh-TW/#guides"
+                "item": "https://pzrvm.github.io/electron-release-kit/zh-TW/docs/"
               },
               {
                 "@type": "ListItem",
@@ -275,6 +317,8 @@
             >Electron 自動更新選 Sparkle 還是 electron-updater？</a
           ><a href="../electron-cross-platform-build/"
             >按架構打包 Electron 的 macOS、Windows 和 Linux 版本</a
+          ><a href="../electron-auto-update-troubleshooting/"
+            >Electron 自動更新報錯排查：macOS 簽章、已損壞與 latest.yml</a
           >
         </aside>
         <article class="article">
@@ -284,12 +328,59 @@
             並信任你的 EdDSA 公鑰。更新簽章不能代替 Apple 公證，也不會取消 Gatekeeper 檢查。
           </p>
           <p>
-            Electron 預設的 macOS 更新機制依賴 Squirrel.Mac，它在替換應用程式套件時強依賴 Apple
-            開發者簽章，導致僅使用 ad-hoc 簽章的應用程式無法自動更新。Electron Release Kit
-            透過嵌入官方 Sparkle 框架並使用 EdDSA（Ed25519）簽章驗證更新套件，讓應用程式本體只需免費
-            ad-hoc 簽章（identity:
+            Electron 預設的 macOS 更新機制依賴 Squirrel.Mac，在未購買蘋果簽章憑證或僅做 ad-hoc
+            簽章時會報 Could not get code signature for running application 而更新失敗。Electron
+            Release Kit（ERK）透過嵌入官方 Sparkle 框架並使用
+            EdDSA（Ed25519）簽章驗證更新套件，讓應用程式本體只需免費 ad-hoc 簽章（identity:
             &quot;-&quot;）即可完成下載、驗章與重新啟動升級；未來購買憑證後亦可無縫接入。
           </p>
+          <section id="keys-and-config">
+            <h2>為 ad-hoc 簽章的 macOS 應用產生 EdDSA 金鑰</h2>
+            <p>
+              在本地可信終端執行一次 npx erk keys generate --stdout。未傳入 Apple 憑證機密時，ERK
+              會自動採用 ad-hoc 簽章（identity: &quot;-&quot;），並將公鑰寫入 Info.plist。
+            </p>
+            <div class="snippet">
+              <div class="toolbar">
+                <span
+                  ><svg
+                    aria-hidden="true"
+                    class="icon"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    stroke-width="1.8"
+                  >
+                    <path d="M12 19h8" />
+                    <path d="m4 17 6-6-6-6" />
+                  </svg>
+                  bash</span
+                ><button class="copy" aria-label="複製程式碼">
+                  <svg
+                    aria-hidden="true"
+                    class="icon"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    stroke-width="1.8"
+                  >
+                    <rect width="14" height="14" x="8" y="8" rx="2" ry="2" />
+                    <path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2" />
+                  </svg>
+                </button>
+              </div>
+              <pre tabindex="0"><code># 1. Generate an EdDSA (Ed25519) keypair once
+npx erk keys generate --stdout
+
+# 2. Store line 1 in GitHub Variable SPARKLE_PUBLIC_ED_KEY
+# 3. Store line 2 in GitHub Secret SPARKLE_PRIVATE_KEY
+# Without CSC_LINK, erk build uses mac.identity: &quot;-&quot; (ad-hoc) automatically</code></pre>
+            </div>
+          </section>
           <section>
             <h2>Squirrel.Mac 與 Sparkle EdDSA 方案對比</h2>
             <div class="table-wrap" tabindex="0">
@@ -476,10 +567,38 @@
                 true 的 cycle-finished 事件。
               </p>
             </details>
+            <details>
+              <summary>
+                首次開啟提示「已損壞，無法打開」或 Gatekeeper 攔截怎麼辦？
+                <svg
+                  aria-hidden="true"
+                  class="icon"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  stroke-width="1.8"
+                >
+                  <path d="m6 9 6 6 6-6" />
+                </svg>
+              </summary>
+              <p>
+                未公證應用程式首次透過瀏覽器下載的 DMG 會帶有隔離屬性。使用者只需在首次安裝時右鍵 →
+                打開（或執行一次 xattr -cr /Applications/你的應用.app）放行，之後透過 Sparkle +
+                EdDSA 派發的應用程式內更新不會再次觸發攔截。
+              </p>
+            </details>
           </section>
           <p class="refs">
-            <a href="../faq/">專案文件</a> <a href="../quickstart/">快速接入</a>
+            <a href="../faq/">常見問題</a> <a href="../quickstart/">快速接入</a>
             <a href="guide.md">Markdown ↗</a>
+            <a href="../electron-auto-update-troubleshooting/"
+              >Electron 自動更新報錯排查：macOS 簽章、已損壞與 latest.yml</a
+            >
+            <a href="../electron-updater-alternatives/"
+              >Electron 自動更新選 Sparkle 還是 electron-updater？</a
+            >
             <a href="https://github.com/PZRvm/electron-release-kit-demo/releases/tag/v1.0.0"
               >Demo v1.0.0 ↗</a
             >
@@ -515,6 +634,7 @@
       </div>
       <nav>
         <a href="../quickstart/">快速接入</a><a href="../docs/">文件</a
+        ><a href="https://pzrvm.github.io/electron-release-kit/llms.txt">llms.txt</a
         ><a href="https://www.npmjs.com/package/electron-release-kit">npm ↗</a
         ><a href="https://github.com/PZRvm/electron-release-kit-demo">Demo ↗</a
         ><a href="https://github.com/PZRvm/electron-release-kit">GitHub ↗</a>

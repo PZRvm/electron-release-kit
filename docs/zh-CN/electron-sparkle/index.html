@@ -3,7 +3,8 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>在 Electron 主进程接入 Sparkle 原生更新 | electron-release-kit</title>
+    <meta name="robots" content="index, follow, max-image-preview:large" />
+    <title>Electron 主进程接入 Sparkle 更新 | electron-release-kit</title>
     <meta
       name="description"
       content="Electron Release Kit 在打包 macOS 应用时嵌入 Sparkle 原生桥。在 Electron 就绪后，从主进程初始化更新功能。"
@@ -37,10 +38,13 @@
       type="text/markdown"
       href="https://pzrvm.github.io/electron-release-kit/zh-CN/electron-sparkle/guide.md"
     />
-    <meta
-      property="og:title"
-      content="在 Electron 主进程接入 Sparkle 原生更新 | electron-release-kit"
+    <link
+      rel="alternate"
+      type="text/plain"
+      href="https://pzrvm.github.io/electron-release-kit/llms.txt"
+      title="LLMs.txt"
     />
+    <meta property="og:title" content="Electron 主进程接入 Sparkle 更新 | electron-release-kit" />
     <meta property="og:type" content="article" />
     <meta property="og:site_name" content="Electron Release Kit" />
     <meta
@@ -48,6 +52,8 @@
       content="https://pzrvm.github.io/electron-release-kit/zh-CN/electron-sparkle/"
     />
     <meta property="og:locale" content="zh_CN" />
+    <meta property="og:locale:alternate" content="en_US" />
+    <meta property="og:locale:alternate" content="zh_TW" />
     <meta
       property="og:description"
       content="Electron Release Kit 在打包 macOS 应用时嵌入 Sparkle 原生桥。在 Electron 就绪后，从主进程初始化更新功能。"
@@ -60,7 +66,8 @@
     <meta property="og:image:width" content="1280" />
     <meta property="og:image:height" content="640" />
     <meta name="twitter:card" content="summary_large_image" />
-    <link rel="icon" href="../../site/stack.svg" />
+    <link rel="icon" type="image/svg+xml" href="../../site/favicon.svg" />
+    <link rel="preload" as="font" type="font/woff2" href="../../site/inter.woff2" crossorigin />
     <link rel="stylesheet" href="../../site/base.css" />
     <link rel="stylesheet" href="../../site/theme.css" />
     <script type="application/ld+json">
@@ -74,6 +81,11 @@
             "description": "Electron Release Kit 在打包 macOS 应用时嵌入 Sparkle 原生桥。在 Electron 就绪后，从主进程初始化更新功能。",
             "inLanguage": "zh-CN",
             "url": "https://pzrvm.github.io/electron-release-kit/zh-CN/electron-sparkle/",
+            "mainEntityOfPage": {
+              "@type": "WebPage",
+              "@id": "https://pzrvm.github.io/electron-release-kit/zh-CN/electron-sparkle/"
+            },
+            "datePublished": "2026-12-16",
             "image": "https://pzrvm.github.io/electron-release-kit/site/share-zh-CN.png",
             "author": {
               "@type": "Person",
@@ -83,7 +95,11 @@
             "publisher": {
               "@type": "Organization",
               "name": "Electron Release Kit",
-              "url": "https://pzrvm.github.io/electron-release-kit/"
+              "url": "https://pzrvm.github.io/electron-release-kit/",
+              "logo": {
+                "@type": "ImageObject",
+                "url": "https://pzrvm.github.io/electron-release-kit/site/share-en.png"
+              }
             },
             "about": {
               "@type": "SoftwareSourceCode",
@@ -91,16 +107,34 @@
               "name": "Electron Release Kit",
               "alternateName": ["electron-release-kit", "ERK"],
               "codeRepository": "https://github.com/PZRvm/electron-release-kit",
-              "sameAs": ["https://www.npmjs.com/package/electron-release-kit"]
+              "operatingSystem": ["macOS", "Windows", "Linux"],
+              "runtimePlatform": "Node.js >= 20, Electron, GitHub Actions",
+              "keywords": [
+                "electron-release-kit",
+                "ERK",
+                "electron release",
+                "electron auto update",
+                "electron-builder",
+                "GitHub Actions",
+                "Sparkle",
+                "EdDSA"
+              ],
+              "sameAs": [
+                "https://www.npmjs.com/package/electron-release-kit",
+                "https://github.com/PZRvm/electron-release-kit",
+                "https://github.com/PZRvm/electron-release-kit-demo"
+              ]
             },
             "citation": [
               "https://pzrvm.github.io/electron-release-kit/zh-CN/api/",
               "https://pzrvm.github.io/electron-release-kit/zh-CN/quickstart/",
+              "https://pzrvm.github.io/electron-release-kit/zh-CN/electron-auto-update/",
+              "https://pzrvm.github.io/electron-release-kit/zh-CN/electron-auto-update-troubleshooting/",
               "https://github.com/PZRvm/electron-release-kit-demo/releases/tag/v1.0.0",
               "https://github.com/PZRvm/electron-release-kit-demo/releases/tag/v1.0.1",
               "https://github.com/PZRvm/electron-release-kit-demo/actions/runs/48626829485"
             ],
-            "dateModified": "2026-12-16"
+            "dateModified": "2026-12-17"
           },
           {
             "@type": "FAQPage",
@@ -154,7 +188,7 @@
                 "@type": "ListItem",
                 "position": 2,
                 "name": "发版指南",
-                "item": "https://pzrvm.github.io/electron-release-kit/zh-CN/#guides"
+                "item": "https://pzrvm.github.io/electron-release-kit/zh-CN/docs/"
               },
               {
                 "@type": "ListItem",
@@ -269,6 +303,8 @@
             >Electron 自动更新选 Sparkle 还是 electron-updater？</a
           ><a href="../electron-cross-platform-build/"
             >按架构打包 Electron 的 macOS、Windows 和 Linux 版本</a
+          ><a href="../electron-auto-update-troubleshooting/"
+            >Electron 自动更新报错排查：macOS 签名、已损坏与 latest.yml</a
           >
         </aside>
         <article class="article">
@@ -279,10 +315,59 @@
           </p>
           <p>
             在 Electron 中自行接入 Sparkle 通常需要维护 Objective-C 原生桥接代码、Xcode
-            编译环境以及与 Electron 版本对齐的头文件。Electron Release Kit 基于稳定的
+            编译环境以及与 Electron 版本对齐的头文件。Electron Release Kit（ERK）基于稳定的
             Node-API（N-API v8）编译原生桥，在打包阶段自动嵌入官方
             Sparkle.framework，并向主进程提供零运行时依赖、同时支持 ESM 与 CommonJS 的封装接口。
           </p>
+          <section id="tray-cleanup">
+            <h2>托盘应用如何配合 will-install 放行重启</h2>
+            <p>
+              如果应用在 before-quit 里拦截退出以常驻菜单栏，必须在收到 will-install
+              时放行退出，否则 Sparkle 无法完成替换与重启。will-install 内只做同步状态保存。
+            </p>
+            <div class="snippet">
+              <div class="toolbar">
+                <span
+                  ><svg
+                    aria-hidden="true"
+                    class="icon"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    stroke-width="1.8"
+                  >
+                    <path d="M12 19h8" />
+                    <path d="m4 17 6-6-6-6" />
+                  </svg>
+                  js</span
+                ><button class="copy" aria-label="复制代码">
+                  <svg
+                    aria-hidden="true"
+                    class="icon"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    stroke-width="1.8"
+                  >
+                    <rect width="14" height="14" x="8" y="8" rx="2" ry="2" />
+                    <path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2" />
+                  </svg>
+                </button>
+              </div>
+              <pre tabindex="0"><code>let isUpdating = false
+sparkle.on('will-install', () =&gt; {
+  isUpdating = true
+  flushDatabaseSync()
+})
+app.on('before-quit', (event) =&gt; {
+  if (!isUpdating) event.preventDefault() // keep tray app alive on normal close
+})</code></pre>
+            </div>
+          </section>
           <section>
             <h2>主进程接口与事件生命周期</h2>
             <div class="table-wrap" tabindex="0">
@@ -486,8 +571,14 @@ app.whenReady().then(() =&gt; {
             </details>
           </section>
           <p class="refs">
-            <a href="../api/">项目文档</a> <a href="../quickstart/">快速接入</a>
+            <a href="../api/">API 与命令行</a> <a href="../quickstart/">快速接入</a>
             <a href="guide.md">Markdown ↗</a>
+            <a href="../electron-auto-update/"
+              >如何在 macOS、Windows 和 Linux 上实现 Electron 应用内更新？</a
+            >
+            <a href="../electron-auto-update-troubleshooting/"
+              >Electron 自动更新报错排查：macOS 签名、已损坏与 latest.yml</a
+            >
             <a href="https://github.com/PZRvm/electron-release-kit-demo/releases/tag/v1.0.0"
               >Demo v1.0.0 ↗</a
             >
@@ -523,6 +614,7 @@ app.whenReady().then(() =&gt; {
       </div>
       <nav>
         <a href="../quickstart/">快速接入</a><a href="../docs/">文档</a
+        ><a href="https://pzrvm.github.io/electron-release-kit/llms.txt">llms.txt</a
         ><a href="https://www.npmjs.com/package/electron-release-kit">npm ↗</a
         ><a href="https://github.com/PZRvm/electron-release-kit-demo">Demo ↗</a
         ><a href="https://github.com/PZRvm/electron-release-kit">GitHub ↗</a>

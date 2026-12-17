@@ -1,15 +1,15 @@
 # electron-release-kit
 
-[English](https://github.com/PZRvm/electron-release-kit/blob/main/README.md) · [简体中文](https://github.com/PZRvm/electron-release-kit/blob/main/README.zh-CN.md) · [繁體中文](https://github.com/PZRvm/electron-release-kit/blob/main/README.zh-TW.md) | **[View on npm](https://www.npmjs.com/package/electron-release-kit)** · **[Project site](https://pzrvm.github.io/electron-release-kit/)**
+[English](https://github.com/PZRvm/electron-release-kit/blob/main/README.md) · [简体中文](https://github.com/PZRvm/electron-release-kit/blob/main/README.zh-CN.md) · [繁體中文](https://github.com/PZRvm/electron-release-kit/blob/main/README.zh-TW.md) | **[View on npm](https://www.npmjs.com/package/electron-release-kit)** · **[Project site](https://pzrvm.github.io/electron-release-kit/)** · [中文文档（Electron 自动更新与打包发布）](https://pzrvm.github.io/electron-release-kit/zh-CN/)
 
 [![npm version](https://img.shields.io/npm/v/electron-release-kit)](https://www.npmjs.com/package/electron-release-kit)
 [![Node.js >= 20](https://img.shields.io/badge/node-%3E%3D20-339933?logo=node.js&logoColor=white)](https://nodejs.org/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](https://github.com/PZRvm/electron-release-kit/blob/main/LICENSE)
 [![Kit self-test](https://github.com/PZRvm/electron-release-kit/actions/workflows/selftest.yml/badge.svg)](https://github.com/PZRvm/electron-release-kit/actions/workflows/selftest.yml)
 
-**Electron Release Kit (ERK) automates Electron releases and auto-updates with GitHub Actions and `electron-builder`.**
+**`electron-release-kit` (Electron Release Kit / ERK) is an installable npm package providing the `erk` CLI, the zero-dependency `electron-release-kit/main` Sparkle wrapper, and a reusable GitHub Actions workflow (`release.yml`) for existing `electron-builder` apps — not a starter or template repository.**
 
-Choose one or more platforms. A single reusable workflow builds and verifies every package before publishing them together in one GitHub Release.
+Choose one or more platforms (`macOS`, `Windows`, `Linux`). A single reusable workflow builds and verifies every package before publishing them together in one GitHub Release, replacing Squirrel.Mac on macOS so ad-hoc signed apps do not hit `Could not get code signature for running application`.
 
 - **macOS** — Sparkle verifies updates with EdDSA, even **without an Apple Developer certificate**.
 - **Windows** — Ship NSIS installers with automatic updates via `electron-updater`.
@@ -21,11 +21,11 @@ Choose one or more platforms. A single reusable workflow builds and verifies eve
 
 ## Live demo
 
-[electron-release-kit-demo](https://github.com/PZRvm/electron-release-kit-demo) uses the kit’s reusable `release.yml` workflow to publish a small Electron app. The app uses ad-hoc signing on macOS without an Apple Developer certificate. Sparkle verifies each update with EdDSA.
+[electron-release-kit-demo](https://github.com/PZRvm/electron-release-kit-demo) is a **separate example repository** that installs `electron-release-kit` and calls its reusable `release.yml` workflow to publish a minimal Electron app. The app uses ad-hoc signing on macOS without an Apple Developer certificate, and Sparkle verifies each update with EdDSA.
 
 - **Try it in 30 seconds**: download the v1.0.0 DMG ([Apple silicon](https://github.com/PZRvm/electron-release-kit-demo/releases/download/v1.0.0/erk-demo-1.0.0-mac-arm64.dmg) / [Intel](https://github.com/PZRvm/electron-release-kit-demo/releases/download/v1.0.0/erk-demo-1.0.0-mac-x64.dmg)) → allow it past Gatekeeper on first launch (Right-click → Open, or System Settings → Privacy & Security → Open Anyway) → click "Check for Updates" → Sparkle's native update window → automatic restart and upgrade to `v1.0.1`.
 - **Real release record**: inspect the [GitHub Actions run](https://github.com/PZRvm/electron-release-kit-demo/actions/runs/48626829485) that published `v1.0.0` and the corresponding [v1.0.0 Release](https://github.com/PZRvm/electron-release-kit-demo/releases/tag/v1.0.0).
-- **Start from the template**: the demo repository is set up as a GitHub Template—click **Use this template** to use it as a starting point.
+- **Optional sample starter**: that separate demo repository is marked as a GitHub Template if you want to explore a working sample via **Use this template**; for existing apps, install `electron-release-kit` directly via npm.
 
 ## Why electron-release-kit?
 
@@ -36,6 +36,17 @@ Choose one or more platforms. A single reusable workflow builds and verifies eve
 | **Partial uploads or overwritten releases on CI failure**    | **Atomic publishing**: uploads everything to a draft Release first, verifies remote file sizes and SHA-256 digests, and only then publishes; never overwrites an existing release |
 | **Framework or bundler lock-in**                             | Zero runtime dependencies in the main-process wrapper; works with ESM or CommonJS, React, Vue, Svelte, or plain HTML without touching your `electron-builder` config              |
 | **Doc-only PRs triggering redundant builds**                 | Runs a zero-dependency **version gate** before `npm ci` and skips packaging automatically when the tag already exists, that version is published, and only docs changed           |
+
+### Quick comparison & scope
+
+| Tool                                    | macOS auto-update without Apple Developer cert  | Windows / Linux updates              | Atomic GitHub Release verification        |
+| --------------------------------------- | ----------------------------------------------- | ------------------------------------ | ----------------------------------------- |
+| **`electron-release-kit` (ERK)**        | Yes — Sparkle + EdDSA (ad-hoc `identity: "-"`)  | NSIS + AppImage (`electron-updater`) | Yes — draft upload + size & SHA-256 check |
+| `electron-updater` alone (Squirrel.Mac) | No — Squirrel.Mac requires Apple code signature | NSIS / AppImage / deb                | No — per-job upload                       |
+| `update-electron-app`                   | No — requires Apple signing & notarization      | Squirrel.Windows / Linux deb/rpm     | No — `update.electronjs.org` service      |
+| Electron Forge                          | No — Squirrel.Mac requires Apple signing        | Squirrel.Windows / Linux             | No — `@electron-forge/publisher-github`   |
+
+> **Scope & trade-offs**: Requires a **public** GitHub repository and `electron-builder` 26.x (`Node.js >= 20`); Windows uses NSIS and Linux uses AppImage. Un-notarized first-time `.dmg` installs still trigger macOS Gatekeeper once, and your EdDSA key pair must be preserved for the lifetime of the app.
 
 ## Prerequisites
 
@@ -84,7 +95,7 @@ jobs:
     if: >-
       github.event.pull_request.merged == true &&
       github.event.pull_request.head.repo.full_name == github.repository
-    uses: PZRvm/electron-release-kit/.github/workflows/release.yml@v1.7.1
+    uses: PZRvm/electron-release-kit/.github/workflows/release.yml@v1.8.0
     permissions:
       contents: write
     with:
@@ -94,7 +105,7 @@ jobs:
       SPARKLE_PRIVATE_KEY: ${{ secrets.SPARKLE_PRIVATE_KEY }}
 ```
 
-> **Workflow ref**: `erk init` pins the ref to the **immutable version tag** matching your installed kit (e.g. `@v1.7.1`): after upgrading the kit, manually update the `uses:` line to the new version tag (`npm ls electron-release-kit` shows the installed version). To keep the previous behavior (auto-follow the moving `v<major>` tag), pass `--workflow-ref v1`. When the kit version is not a stable release (e.g. `1.4.0-beta.2`) there is no matching release tag, so `init` falls back to `@v<major>` and prints a notice. An existing `@v1` in your workflow can stay as-is: the `v<major>` tag still moves with each release — and the workflow then picks up each new kit version on its own, so upgrade the kit in your project's dependencies along with it, or the build job stops before packaging (see item 13 of the [FAQ](https://github.com/PZRvm/electron-release-kit/blob/main/docs/en/faq.md)).
+> **Workflow ref**: `erk init` pins the ref to the **immutable version tag** matching your installed kit (e.g. `@v1.8.0`): after upgrading the kit, manually update the `uses:` line to the new version tag (`npm ls electron-release-kit` shows the installed version). To keep the previous behavior (auto-follow the moving `v<major>` tag), pass `--workflow-ref v1`. When the kit version is not a stable release (e.g. `1.4.0-beta.2`) there is no matching release tag, so `init` falls back to `@v<major>` and prints a notice. An existing `@v1` in your workflow can stay as-is: the `v<major>` tag still moves with each release — and the workflow then picks up each new kit version on its own, so upgrade the kit in your project's dependencies along with it, or the build job stops before packaging (see item 13 of the [FAQ](https://github.com/PZRvm/electron-release-kit/blob/main/docs/en/faq.md)).
 
 Useful options (add `--print` to preview without writing a file):
 
@@ -160,6 +171,18 @@ app.whenReady().then(() => {
 CommonJS is also supported: `const { initSparkle } = require('electron-release-kit/main')`.  
 Sparkle handles the update UI, download, EdDSA verification, and relaunch automatically. On non-macOS platforms or in unpackaged local dev mode, `initSparkle()` safely returns `available: false` without throwing.
 
+To handle all three platforms from a single function, route `darwin` to Sparkle and `win32` / `linux` to `electron-updater`:
+
+```js
+if (process.platform === 'darwin') {
+  const sparkle = initSparkle()
+  if (sparkle.available) sparkle.checkForUpdates()
+} else {
+  const { autoUpdater } = await import('electron-updater')
+  autoUpdater.checkForUpdatesAndNotify()
+}
+```
+
 ### Step 5: Add release notes and merge a PR
 
 Run the release wizard from the directory containing the app's `package.json`. Choose `patch`, `minor`, `major`, or a specific version, then decide whether to generate a Markdown file for the release. Confirm to update the version and npm lockfiles. Use `--print` to preview.
@@ -168,9 +191,9 @@ Run the release wizard from the directory containing the app's `package.json`. C
 npx erk prepare-release
 ```
 
-The wizard reuses existing notes for the target version. With `releaseNotes.strict: false`, you can skip writing notes and use the default text. [Release wizard](./docs/en/api.md#prepare-release)
+The wizard reuses existing notes for the target version. With `releaseNotes.strict: false`, you can skip writing notes and use the default text. [Release wizard](https://github.com/PZRvm/electron-release-kit/blob/main/docs/en/api.md#prepare-release)
 
-For [localized release notes](./docs/en/configuration.md#localized-release-notes), write the default notes in English and commit a separate Markdown file for each translation. GitHub shows language links above the English text.
+For [localized release notes](https://github.com/PZRvm/electron-release-kit/blob/main/docs/en/configuration.md#localized-release-notes), write the default notes in English and commit a separate Markdown file for each translation. GitHub shows language links above the English text.
 
 1. If you write the notes by hand, name the file to match `package.json` (for example, `changelogs/release-notes-v1.2.0.md`):
 
@@ -265,13 +288,21 @@ See [Configuration](https://github.com/PZRvm/electron-release-kit/blob/main/docs
 
 ## Documentation
 
-| Guide                                                                                                      | When to read it                                                                                 |
-| ---------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
-| [Configuration](https://github.com/PZRvm/electron-release-kit/blob/main/docs/en/configuration.md)          | Customizing `release-kit.config.json`, monorepos, localized menu names, or workflow inputs      |
-| [Main-process API & CLI](https://github.com/PZRvm/electron-release-kit/blob/main/docs/en/api.md)           | Event lifecycle, `electron-release-kit/sparkle` helpers, and full `erk` CLI reference           |
-| [How it works](https://github.com/PZRvm/electron-release-kit/blob/main/docs/en/how-it-works.md)            | Deep dive into the 5-stage pipeline, security boundaries, local packaging, and Electron headers |
-| [FAQ & Local Debugging](https://github.com/PZRvm/electron-release-kit/blob/main/docs/en/faq.md)            | Troubleshooting signing, app quit behavior, Gatekeeper, and local update server testing         |
-| [Development & Publishing](https://github.com/PZRvm/electron-release-kit/blob/main/docs/en/development.md) | Contributing to the kit, CI self-tests, and npm Trusted Publisher release workflow              |
+| Guide                                                                 | Site                                                                         | Source                                                                                       |
+| --------------------------------------------------------------------- | ---------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
+| Quickstart & 5-step setup                                             | [Quickstart](https://pzrvm.github.io/electron-release-kit/quickstart/)       | [Docs overview](https://pzrvm.github.io/electron-release-kit/docs/)                          |
+| Configuration (`release-kit.config.json`, monorepos, workflow inputs) | [Configuration](https://pzrvm.github.io/electron-release-kit/configuration/) | [Markdown](https://github.com/PZRvm/electron-release-kit/blob/main/docs/en/configuration.md) |
+| Main-process API & `erk` CLI (`sparkle`, `prepare-release`)           | [API & CLI](https://pzrvm.github.io/electron-release-kit/api/)               | [Markdown](https://github.com/PZRvm/electron-release-kit/blob/main/docs/en/api.md)           |
+| How It Works (5-stage pipeline, security boundaries, headers)         | [How it works](https://pzrvm.github.io/electron-release-kit/how-it-works/)   | [Markdown](https://github.com/PZRvm/electron-release-kit/blob/main/docs/en/how-it-works.md)  |
+| FAQ & Local Debugging (signing, quit behavior, local feed test)       | [FAQ & Debugging](https://pzrvm.github.io/electron-release-kit/faq/)         | [Markdown](https://github.com/PZRvm/electron-release-kit/blob/main/docs/en/faq.md)           |
+| Development & Publishing (CI self-tests, npm Trusted Publisher)       | —                                                                            | [Markdown](https://github.com/PZRvm/electron-release-kit/blob/main/docs/en/development.md)   |
+
+### Topic Guides
+
+- [Electron Release on GitHub](https://pzrvm.github.io/electron-release-kit/electron-release/) · [GitHub Actions CI/CD](https://pzrvm.github.io/electron-release-kit/electron-github-actions/) · [`electron-builder` Publish Config](https://pzrvm.github.io/electron-release-kit/electron-builder-release/)
+- [Electron In-App Updates](https://pzrvm.github.io/electron-release-kit/electron-auto-update/) · [Sparkle Main-Process Guide](https://pzrvm.github.io/electron-release-kit/electron-sparkle/) · [macOS Updates Without Apple Cert](https://pzrvm.github.io/electron-release-kit/macos-auto-update-without-certificate/)
+- [Auto-Update Troubleshooting](https://pzrvm.github.io/electron-release-kit/electron-auto-update-troubleshooting/) · [Sparkle vs `electron-updater` vs Forge](https://pzrvm.github.io/electron-release-kit/electron-updater-alternatives/) · [Cross-Platform Multi-Arch Builds](https://pzrvm.github.io/electron-release-kit/electron-cross-platform-build/)
+- Machine-readable docs index: [`llms.txt`](https://pzrvm.github.io/electron-release-kit/llms.txt) · [`llms-full.txt`](https://pzrvm.github.io/electron-release-kit/llms-full.txt)
 
 ## License
 

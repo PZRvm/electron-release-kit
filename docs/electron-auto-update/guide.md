@@ -70,8 +70,10 @@ Windows x64 and arm64 share latest.yml for NSIS installers. Windows arm64 requir
 
 Configure releaseNotes.translations. Your app selects the matching macOS feed, such as appcast-arm64.zh-CN.xml, or reads localizedReleaseNotes from latest.yml on Windows. Fall back to the default notes if no translation is available.
 
-- [Project documentation](https://pzrvm.github.io/electron-release-kit/how-it-works/)
+- [How It Works](https://pzrvm.github.io/electron-release-kit/how-it-works/)
 - [Quickstart](https://pzrvm.github.io/electron-release-kit/quickstart/)
+- [Connect Sparkle to the Electron main process](https://pzrvm.github.io/electron-release-kit/electron-sparkle/)
+- [Fix Electron Auto-Update Errors: Squirrel.Mac, Gatekeeper & latest.yml](https://pzrvm.github.io/electron-release-kit/electron-auto-update-troubleshooting/)
 - [Demo releases v1.0.0](https://github.com/PZRvm/electron-release-kit-demo/releases/tag/v1.0.0)
 - [Demo releases v1.0.1](https://github.com/PZRvm/electron-release-kit-demo/releases/tag/v1.0.1)
 - [Successful build](https://github.com/PZRvm/electron-release-kit-demo/actions/runs/48626829485)

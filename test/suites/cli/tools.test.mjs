@@ -368,6 +368,7 @@ test('仓库里的工作流都能解析，action 全部钉到提交', () => {
   const dir = join(process.cwd(), '.github', 'workflows')
   const sources = readdirSync(dir).filter((file) => file.endsWith('.yml'))
   assert.deepEqual(sources.sort(), [
+    'pages.yml',
     'publish-npm.yml',
     'release.yml',
     'selftest-paths.yml',

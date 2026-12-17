@@ -3,10 +3,11 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Configuration &amp; Workflow Inputs | electron-release-kit</title>
+    <meta name="robots" content="index, follow, max-image-preview:large" />
+    <title>Electron Release Config &amp; Inputs | electron-release-kit</title>
     <meta
       name="description"
-      content="Complete reference for release-kit.config, multi-target recipes, reusable workflow inputs, and secrets."
+      content="Complete reference for release-kit.config.json, 6 build targets, electron-builder publish recipes, workflow inputs, and secrets."
     />
     <link rel="canonical" href="https://pzrvm.github.io/electron-release-kit/configuration/" />
     <link
@@ -29,17 +30,30 @@
       hreflang="x-default"
       href="https://pzrvm.github.io/electron-release-kit/configuration/"
     />
+    <link
+      rel="alternate"
+      type="text/markdown"
+      href="https://pzrvm.github.io/electron-release-kit/en/configuration.md"
+    />
+    <link
+      rel="alternate"
+      type="text/plain"
+      href="https://pzrvm.github.io/electron-release-kit/llms.txt"
+      title="LLMs.txt"
+    />
     <meta
       property="og:title"
-      content="Configuration &amp; Workflow Inputs | electron-release-kit"
+      content="Electron Release Config &amp; Inputs | electron-release-kit"
     />
     <meta property="og:type" content="article" />
     <meta property="og:site_name" content="Electron Release Kit" />
     <meta property="og:url" content="https://pzrvm.github.io/electron-release-kit/configuration/" />
     <meta property="og:locale" content="en_US" />
+    <meta property="og:locale:alternate" content="zh_CN" />
+    <meta property="og:locale:alternate" content="zh_TW" />
     <meta
       property="og:description"
-      content="Complete reference for release-kit.config, multi-target recipes, reusable workflow inputs, and secrets."
+      content="Complete reference for release-kit.config.json, 6 build targets, electron-builder publish recipes, workflow inputs, and secrets."
     />
     <meta
       property="og:image"
@@ -49,7 +63,8 @@
     <meta property="og:image:width" content="1280" />
     <meta property="og:image:height" content="640" />
     <meta name="twitter:card" content="summary_large_image" />
-    <link rel="icon" href="../site/stack.svg" />
+    <link rel="icon" type="image/svg+xml" href="../site/favicon.svg" />
+    <link rel="preload" as="font" type="font/woff2" href="../site/inter.woff2" crossorigin />
     <link rel="stylesheet" href="../site/base.css" />
     <link rel="stylesheet" href="../site/theme.css" />
     <script type="application/ld+json">
@@ -60,9 +75,14 @@
             "@type": "TechArticle",
             "@id": "https://pzrvm.github.io/electron-release-kit/configuration/#article",
             "headline": "Configuration Guide",
-            "description": "Complete reference for release-kit.config, multi-target recipes, reusable workflow inputs, and secrets.",
+            "description": "Complete reference for release-kit.config.json, 6 build targets, electron-builder publish recipes, workflow inputs, and secrets.",
             "inLanguage": "en",
             "url": "https://pzrvm.github.io/electron-release-kit/configuration/",
+            "mainEntityOfPage": {
+              "@type": "WebPage",
+              "@id": "https://pzrvm.github.io/electron-release-kit/configuration/"
+            },
+            "datePublished": "2026-12-16",
             "image": "https://pzrvm.github.io/electron-release-kit/site/share-en.png",
             "author": {
               "@type": "Person",
@@ -72,7 +92,11 @@
             "publisher": {
               "@type": "Organization",
               "name": "Electron Release Kit",
-              "url": "https://pzrvm.github.io/electron-release-kit/"
+              "url": "https://pzrvm.github.io/electron-release-kit/",
+              "logo": {
+                "@type": "ImageObject",
+                "url": "https://pzrvm.github.io/electron-release-kit/site/share-en.png"
+              }
             },
             "about": {
               "@type": "SoftwareSourceCode",
@@ -80,7 +104,23 @@
               "name": "Electron Release Kit",
               "alternateName": ["electron-release-kit", "ERK"],
               "codeRepository": "https://github.com/PZRvm/electron-release-kit",
-              "sameAs": ["https://www.npmjs.com/package/electron-release-kit"]
+              "operatingSystem": ["macOS", "Windows", "Linux"],
+              "runtimePlatform": "Node.js >= 20, Electron, GitHub Actions",
+              "keywords": [
+                "electron-release-kit",
+                "ERK",
+                "electron release",
+                "electron auto update",
+                "electron-builder",
+                "GitHub Actions",
+                "Sparkle",
+                "EdDSA"
+              ],
+              "sameAs": [
+                "https://www.npmjs.com/package/electron-release-kit",
+                "https://github.com/PZRvm/electron-release-kit",
+                "https://github.com/PZRvm/electron-release-kit-demo"
+              ]
             },
             "dateModified": "2026-12-17"
           },
@@ -229,8 +269,8 @@
         <article class="article">
           <h1>Configuration Guide</h1>
           <p class="lead">
-            Complete reference for release-kit.config, multi-target recipes, reusable workflow
-            inputs, and secrets.
+            Complete reference for release-kit.config.json, 6 build targets, electron-builder
+            publish recipes, workflow inputs, and secrets.
           </p>
           <div class="doc-preamble">
             <p>
@@ -1920,6 +1960,15 @@ buildNumber: '7' # CFBundleVersion becomes &quot;&lt;version&gt;.&lt;buildNumber
               </p>
             </blockquote>
           </section>
+          <p class="refs">
+            <a href="../electron-builder-release/"
+              >Configure electron-builder for GitHub Releases</a
+            >
+            <a href="../electron-github-actions/">Automate Electron releases with GitHub Actions</a>
+            <a href="../electron-cross-platform-build/"
+              >Build Electron for macOS, Windows and Linux by architecture</a
+            >
+          </p>
           <a class="more" href="../how-it-works/"
             >How It Works
             <svg
@@ -1945,6 +1994,7 @@ buildNumber: '7' # CFBundleVersion becomes &quot;&lt;version&gt;.&lt;buildNumber
       </div>
       <nav>
         <a href="../quickstart/">Quickstart</a><a href="../docs/">Docs</a
+        ><a href="https://pzrvm.github.io/electron-release-kit/llms.txt">llms.txt</a
         ><a href="https://www.npmjs.com/package/electron-release-kit">npm ↗</a
         ><a href="https://github.com/PZRvm/electron-release-kit-demo">Demo ↗</a
         ><a href="https://github.com/PZRvm/electron-release-kit">GitHub ↗</a>
