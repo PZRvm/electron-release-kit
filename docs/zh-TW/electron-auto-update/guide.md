@@ -1,6 +1,6 @@
 # 如何在 macOS、Windows 和 Linux 上實作 Electron 應用程式內更新？
 
-實作 Electron 自動更新時，macOS 使用 Sparkle，Windows 和 Linux 使用 electron-updater。Electron Release Kit（ERK）負責發布更新套件與清單，已安裝的應用程式負責檢查新版本。
+實作 Electron 自動更新時，macOS 用 Sparkle，Windows 和 Linux 用 electron-updater。Electron Release Kit（ERK）發布更新套件與清單，已安裝應用程式負責檢查新版本。
 
 在 Electron 主程序中整合更新程式。macOS 上等 app.whenReady() 完成後再呼叫 initSparkle()。Windows 和 Linux 上將 electron-updater 安裝為執行階段相依套件，呼叫它的 autoUpdater.checkForUpdates()。ERK 打包時會寫入 macOS 的更新來源網址，並在發布前核對 Windows 和 Linux 安裝套件中的儲存庫網址。
 
