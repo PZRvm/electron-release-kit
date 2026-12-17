@@ -30,6 +30,36 @@ test('官网两份站点地图与 robots.txt 覆盖所有语言、文档和专�
   assert.ok(robots.includes(`Sitemap: ${homepage}sitemap.xml`))
 })
 
+// sitemap 的 hreflang alternate 是搜索引擎的语言信号，生成器改坏不会有页面报错。
+test('站点地图每条网址的 hreflang alternate 完整指向对应语言路径', () => {
+  const xml = read('docs/sitemap.xml')
+  assert.ok(
+    xml.includes('xmlns:xhtml="http://www.w3.org/1999/xhtml"'),
+    'sitemap.xml missing xhtml namespace'
+  )
+  const entries = xml.match(/<url>[\s\S]*?<\/url>/g)
+  assert.ok(entries.length > 0, 'sitemap.xml has no <url> entries')
+  const dirs = { en: '', 'zh-CN': 'zh-CN/', 'zh-TW': 'zh-TW/', 'x-default': '' }
+  const locs = new Set(entries.map((entry) => entry.match(/<loc>(.*?)<\/loc>/)[1]))
+  for (const entry of entries) {
+    const loc = entry.match(/<loc>(.*?)<\/loc>/)[1]
+    // en 与 x-default 都指向无语言目录的路径，zh-CN/zh-TW 加各自目录前缀。
+    const path = loc.slice(homepage.length).replace(/^zh-(?:CN|TW)\//, '')
+    const alternates = [
+      ...entry.matchAll(/<xhtml:link rel="alternate" hreflang="([^"]+)" href="([^"]+)"/g)
+    ]
+    assert.deepEqual(
+      alternates.map(([, lang]) => lang).sort(),
+      ['en', 'x-default', 'zh-CN', 'zh-TW'],
+      loc + ' alternate 语言不全'
+    )
+    for (const [, lang, href] of alternates) {
+      assert.equal(href, homepage + dirs[lang] + path, `${loc} hreflang=${lang} 路径不对`)
+      assert.ok(locs.has(href), `${loc} 的 alternate ${href} 不在站点地图里`)
+    }
+  }
+})
+
 test('官网静态页面的包名、规范地址和结构化数据与 npm 元数据一致', () => {
   for (const folder of folders) {
     const rawHtml = read('docs/' + folder + 'index.html')
