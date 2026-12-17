@@ -45,9 +45,9 @@
 - **Cause**: Usually caused by bypassing `erk build` and invoking `electron-builder` directly, or missing `CSC_FOR_PULL_REQUEST=true` on PR-triggered workflows.
 - **Fix**: Ensure CI runs via `.github/workflows/release.yml` (or `npx erk build` locally), and double-check that the public key is in **Variables** (`SPARKLE_PUBLIC_ED_KEY`) and the private key is in **Secrets** (`SPARKLE_PRIVATE_KEY`).
 
-### 6. Error: `包名 "@scope/app" 不能用于安装包文件名`
+### 6. Error: Scoped package name `"@scope/app"` cannot be used in installer filenames
 
-- **Cause**: Scoped npm names (`@scope/name`) contain `/` and cannot be used directly in cross-platform installer filenames or URLs.
+- **Cause**: Scoped npm names (`@scope/name`) contain `/` and cannot be used directly in cross-platform installer filenames or URLs (when running with a Chinese locale, the CLI reports `包名 "@scope/app" 不能用于安装包文件名`).
 - **Fix**: Keep your `package.json` `name` unchanged and set `artifacts.baseName` in `release-kit.config.json` (letters, digits, `-`, `_`, `.` only):
 
 ```json
@@ -107,9 +107,14 @@ This release's `CFBundleVersion` is not greater than the previous public release
 
 ### 13. How do I upgrade electron-release-kit? Why does the build job stop and say the installed kit is not paired with this workflow?
 
-- **The dependency and the workflow ref are two separate things; change both**: the reusable workflow runs at the version named in `uses:`, while `erk build` and the other commands use the copy installed in the project. After upgrading the dependency (e.g. `npm install -D electron-release-kit@^1.7.0`), change `uses:` in `.github/workflows/release.yml` to the same version's tag (`npm ls electron-release-kit` shows the installed version).
-- **The build job stops before packaging because the workflow is newer than the installed CLI**: this bites projects that reference `@v<major>`. The tag moves with every kit release, so the workflow is already on the new version while the dependency is still on the old one. The stop is deliberate — the kit will not keep packaging with an old CLI. **Fix**: upgrade the kit in the project's dependencies, or change `uses:` back to the tag matching the installed version. Projects that reference an immutable version tag (e.g. `@v1.7.0`) upgrade the workflow and the dependency together and do not run into this.
+- **The dependency and the workflow ref are two separate things; change both**: the reusable workflow runs at the version named in `uses:`, while `erk build` and the other commands use the copy installed in the project. After upgrading the dependency (e.g. `npm install -D electron-release-kit@^1.8.0`), change `uses:` in `.github/workflows/release.yml` to the same version's tag (`npm ls electron-release-kit` shows the installed version).
+- **The build job stops before packaging because the workflow is newer than the installed CLI**: this bites projects that reference `@v<major>`. The tag moves with every kit release, so the workflow is already on the new version while the dependency is still on the old one. The stop is deliberate — the kit will not keep packaging with an old CLI. **Fix**: upgrade the kit in the project's dependencies, or change `uses:` back to the tag matching the installed version. Projects that reference an immutable version tag (e.g. `@v1.8.0`) upgrade the workflow and the dependency together and do not run into this.
 - **An upgrade needs a new release**: upgrading the dependency changes `package.json` and the lockfile, which are packaging inputs. With the version unchanged, the version gate refuses and asks you to bump the version first. Prepare the new version and its release notes with `npx erk prepare-release`, then release as usual.
+
+### 14. Squirrel.Mac `Could not get code signature for running application` & macOS `"is damaged"` Gatekeeper prompt
+
+- **Squirrel.Mac error (`Could not get code signature for running application` / `Code signature at URL ... did not pass validation`)**: `electron-updater` uses Squirrel.Mac on macOS, which refuses to install updates on ad-hoc signed or unsigned apps without a paid Apple Developer ID certificate. **Fix**: switch macOS updates to `electron-release-kit` (ERK), which embeds Sparkle and verifies update archives with an EdDSA (Ed25519) keypair so ad-hoc signed (`identity: "-"`) apps update natively without an Apple Developer certificate.
+- **First-launch Gatekeeper prompt (`"App" is damaged and can't be opened` / `cannot verify developer`)**: Without Apple notarization, macOS quarantines the **first** manually downloaded `.dmg` or `.app`. Tell users to **Right-click → Open** (or **System Settings → Privacy & Security → Open Anyway**, or run `xattr -cr /Applications/YourApp.app`) once on first launch; subsequent updates delivered through Sparkle + EdDSA do not re-trigger Gatekeeper.
 
 ---
 

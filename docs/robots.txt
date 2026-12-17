@@ -2,3 +2,4 @@ User-agent: *
 Allow: /
 
 Sitemap: https://pzrvm.github.io/electron-release-kit/sitemap.xml
+# LLMs: https://pzrvm.github.io/electron-release-kit/llms.txt

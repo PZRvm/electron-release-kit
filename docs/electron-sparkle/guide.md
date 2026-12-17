@@ -2,7 +2,22 @@
 
 Electron Release Kit embeds the native Sparkle bridge while packaging a macOS app. Initialize it in the main process after Electron is ready.
 
-Integrating Sparkle directly into Electron usually means maintaining native Objective-C bindings, Xcode build tooling, and Electron header versions on your own. Electron Release Kit compiles a Node-API (N-API v8) bridge against pinned Electron headers, embeds official Sparkle.framework during afterPack, and exposes a zero-dependency JavaScript wrapper that supports both ESM and CommonJS.
+Integrating Sparkle directly into Electron usually means maintaining native Objective-C bindings, Xcode build tooling, and Electron header versions on your own. Electron Release Kit (ERK) compiles a Node-API (N-API v8) bridge against pinned Electron headers, embeds official Sparkle.framework during afterPack, and exposes a zero-dependency JavaScript wrapper that supports both ESM and CommonJS.
+
+## Handle will-install for macOS tray or background apps
+
+Apps that intercept before-quit to stay in the menu bar will block Sparkle from replacing the bundle unless they allow the exit when will-install fires. Run only fast synchronous cleanup inside will-install.
+
+```js
+let isUpdating = false
+sparkle.on('will-install', () => {
+  isUpdating = true
+  flushDatabaseSync()
+})
+app.on('before-quit', (event) => {
+  if (!isUpdating) event.preventDefault() // keep tray app alive on normal close
+})
+```
 
 ## Main-process API and event lifecycle
 
@@ -52,8 +67,10 @@ Usually no. The native bridge uses stable C-layer Node-API (N-API v8) and defaul
 
 No. The main-process wrapper has zero runtime dependencies and degrades gracefully on Windows, Linux, and unpackaged local builds.
 
-- [Project documentation](https://github.com/PZRvm/electron-release-kit/blob/main/docs/en/api.md)
-- [Quickstart](https://pzrvm.github.io/electron-release-kit/#start)
+- [API & CLI](https://pzrvm.github.io/electron-release-kit/api/)
+- [Quickstart](https://pzrvm.github.io/electron-release-kit/quickstart/)
+- [How to add in-app updates to Electron on macOS, Windows and Linux](https://pzrvm.github.io/electron-release-kit/electron-auto-update/)
+- [Fix Electron Auto-Update Errors: Squirrel.Mac, Gatekeeper & latest.yml](https://pzrvm.github.io/electron-release-kit/electron-auto-update-troubleshooting/)
 - [Demo releases v1.0.0](https://github.com/PZRvm/electron-release-kit-demo/releases/tag/v1.0.0)
 - [Demo releases v1.0.1](https://github.com/PZRvm/electron-release-kit-demo/releases/tag/v1.0.1)
 - [Successful build](https://github.com/PZRvm/electron-release-kit-demo/actions/runs/48626829485)

@@ -2,14 +2,27 @@
 
 The default targets are macOS arm64, macOS x64 and Windows x64. A targets array replaces those defaults. Select exactly the installer combinations your app supports.
 
-Desktop teams rarely want an all-or-nothing build matrix: some apps ship only macOS Apple Silicon and Windows x64, while others add Windows arm64 or Linux AppImage builds. Electron Release Kit lets you declare any non-empty subset of six platform-architecture targets in release-kit.config.json and rejects unrequested outputs or accidental target drops before publication.
+Desktop teams rarely want an all-or-nothing build matrix: some apps ship only macOS Apple Silicon and Windows x64, while others add Windows arm64 or Linux AppImage builds. Electron Release Kit (ERK) lets you declare any non-empty subset of six platform-architecture targets in release-kit.config.json and rejects unrequested outputs or accidental target drops before publication.
+
+## Avoid Ubuntu 24.04 AppImage FUSE2 errors in electron-builder.yml
+
+Ubuntu 24.04 drops libfuse2 by default. Setting toolsets.appimage to 1.0.3 in electron-builder 26 uses the static-linked runtime so Linux AppImage builds launch cleanly on modern distributions.
+
+```yaml
+# electron-builder.yml (optional AppImage runtime for Ubuntu 24.04 without libfuse2)
+appImage:
+  # or in release-kit: toolsets.appimage: "1.0.3" inside electron-builder config
+  artifactName: '${productName}-${version}-linux-${arch}.${ext}'
+toolsets:
+  appimage: '1.0.3'
+```
 
 ## Supported build targets and requirements
 
 | Target ID   | Default  | Artifacts & Update Feed                         | Special Requirements                                       |
 | ----------- | -------- | ----------------------------------------------- | ---------------------------------------------------------- |
-| mac-arm64   | Included | _-mac-arm64.dmg, _.zip, appcast-arm64.xml       | Requires Sparkle EdDSA keys unless macOS is omitted        |
-| mac-x64     | Included | _-mac-x64.dmg, _.zip, appcast-x64.xml           | Runs on Intel/macOS runner; separate appcast from arm64    |
+| mac-arm64   | Included | \*-mac-arm64.dmg, \*.zip, appcast-arm64.xml     | Requires Sparkle EdDSA keys unless macOS is omitted        |
+| mac-x64     | Included | \*-mac-x64.dmg, \*.zip, appcast-x64.xml         | Runs on Intel/macOS runner; separate appcast from arm64    |
 | win-x64     | Included | \*-win-x64-setup.exe, latest.yml                | Uses NSIS + electron-updater; optional Windows certificate |
 | win-arm64   | Opt-in   | \*-win-arm64-setup.exe, shared latest.yml       | Requires electron-updater >= 6.6.4 in app dependencies     |
 | linux-x64   | Opt-in   | \*-linux-x86_64.AppImage, latest-linux.yml      | Requires electron-updater; checksum-verified release asset |
@@ -46,11 +59,13 @@ Yes. Any single-platform or single-architecture subset (such as ["mac-arm64"] or
 
 Run npx erk build --mac --arm64, npx erk build --win --x64, or npx erk build --linux --x64 from your app directory to reuse the same release config and afterPack hook.
 
-- [Project documentation](https://github.com/PZRvm/electron-release-kit/blob/main/docs/en/configuration.md)
-- [Quickstart](https://pzrvm.github.io/electron-release-kit/#start)
+- [Configuration](https://pzrvm.github.io/electron-release-kit/configuration/)
+- [Quickstart](https://pzrvm.github.io/electron-release-kit/quickstart/)
+- [Configure electron-builder for GitHub Releases](https://pzrvm.github.io/electron-release-kit/electron-builder-release/)
+- [How to add in-app updates to Electron on macOS, Windows and Linux](https://pzrvm.github.io/electron-release-kit/electron-auto-update/)
 
 ## Related guide
 
-[Publish a scoped electron-builder app](https://pzrvm.github.io/electron-release-kit/electron-builder-release/)
+[Fix Electron Auto-Update Errors: Squirrel.Mac, Gatekeeper & latest.yml](https://pzrvm.github.io/electron-release-kit/electron-auto-update-troubleshooting/)
 
 [HTML](https://pzrvm.github.io/electron-release-kit/electron-cross-platform-build/)

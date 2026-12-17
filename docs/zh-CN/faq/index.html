@@ -1,0 +1,1001 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="index, follow, max-image-preview:large" />
+    <title>Electron 自动更新常见问题与联调 | electron-release-kit</title>
+    <meta
+      name="description"
+      content="关于 Electron 自动更新行为、Squirrel.Mac 报错排查、代码签名、版本门禁及本机 HTTP 更新源联调的完整解答与步骤。"
+    />
+    <link rel="canonical" href="https://pzrvm.github.io/electron-release-kit/zh-CN/faq/" />
+    <link rel="alternate" hreflang="en" href="https://pzrvm.github.io/electron-release-kit/faq/" />
+    <link
+      rel="alternate"
+      hreflang="zh-CN"
+      href="https://pzrvm.github.io/electron-release-kit/zh-CN/faq/"
+    />
+    <link
+      rel="alternate"
+      hreflang="zh-TW"
+      href="https://pzrvm.github.io/electron-release-kit/zh-TW/faq/"
+    />
+    <link
+      rel="alternate"
+      hreflang="x-default"
+      href="https://pzrvm.github.io/electron-release-kit/faq/"
+    />
+    <link
+      rel="alternate"
+      type="text/markdown"
+      href="https://pzrvm.github.io/electron-release-kit/faq.md"
+    />
+    <link
+      rel="alternate"
+      type="text/plain"
+      href="https://pzrvm.github.io/electron-release-kit/llms.txt"
+      title="LLMs.txt"
+    />
+    <meta property="og:title" content="Electron 自动更新常见问题与联调 | electron-release-kit" />
+    <meta property="og:type" content="article" />
+    <meta property="og:site_name" content="Electron Release Kit" />
+    <meta property="og:url" content="https://pzrvm.github.io/electron-release-kit/zh-CN/faq/" />
+    <meta property="og:locale" content="zh_CN" />
+    <meta property="og:locale:alternate" content="en_US" />
+    <meta property="og:locale:alternate" content="zh_TW" />
+    <meta
+      property="og:description"
+      content="关于 Electron 自动更新行为、Squirrel.Mac 报错排查、代码签名、版本门禁及本机 HTTP 更新源联调的完整解答与步骤。"
+    />
+    <meta
+      property="og:image"
+      content="https://pzrvm.github.io/electron-release-kit/site/share-zh-CN.png"
+    />
+    <meta property="og:image:alt" content="Electron Release Kit · macOS / Windows / Linux" />
+    <meta property="og:image:width" content="1280" />
+    <meta property="og:image:height" content="640" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="icon" type="image/svg+xml" href="../../site/favicon.svg" />
+    <link rel="preload" as="font" type="font/woff2" href="../../site/inter.woff2" crossorigin />
+    <link rel="stylesheet" href="../../site/base.css" />
+    <link rel="stylesheet" href="../../site/theme.css" />
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@graph": [
+          {
+            "@type": "TechArticle",
+            "@id": "https://pzrvm.github.io/electron-release-kit/zh-CN/faq/#article",
+            "headline": "常见问题与本地联调",
+            "description": "关于 Electron 自动更新行为、Squirrel.Mac 报错排查、代码签名、版本门禁及本机 HTTP 更新源联调的完整解答与步骤。",
+            "inLanguage": "zh-CN",
+            "url": "https://pzrvm.github.io/electron-release-kit/zh-CN/faq/",
+            "mainEntityOfPage": {
+              "@type": "WebPage",
+              "@id": "https://pzrvm.github.io/electron-release-kit/zh-CN/faq/"
+            },
+            "datePublished": "2026-12-16",
+            "image": "https://pzrvm.github.io/electron-release-kit/site/share-zh-CN.png",
+            "author": {
+              "@type": "Person",
+              "name": "Zerui Pang",
+              "url": "https://github.com/PZRvm"
+            },
+            "publisher": {
+              "@type": "Organization",
+              "name": "Electron Release Kit",
+              "url": "https://pzrvm.github.io/electron-release-kit/",
+              "logo": {
+                "@type": "ImageObject",
+                "url": "https://pzrvm.github.io/electron-release-kit/site/share-en.png"
+              }
+            },
+            "about": {
+              "@type": "SoftwareSourceCode",
+              "@id": "https://pzrvm.github.io/electron-release-kit/#kit",
+              "name": "Electron Release Kit",
+              "alternateName": ["electron-release-kit", "ERK"],
+              "codeRepository": "https://github.com/PZRvm/electron-release-kit",
+              "operatingSystem": ["macOS", "Windows", "Linux"],
+              "runtimePlatform": "Node.js >= 20, Electron, GitHub Actions",
+              "keywords": [
+                "electron-release-kit",
+                "ERK",
+                "electron release",
+                "electron auto update",
+                "electron-builder",
+                "GitHub Actions",
+                "Sparkle",
+                "EdDSA"
+              ],
+              "sameAs": [
+                "https://www.npmjs.com/package/electron-release-kit",
+                "https://github.com/PZRvm/electron-release-kit",
+                "https://github.com/PZRvm/electron-release-kit-demo"
+              ]
+            },
+            "dateModified": "2026-12-17"
+          },
+          {
+            "@type": "BreadcrumbList",
+            "itemListElement": [
+              {
+                "@type": "ListItem",
+                "position": 1,
+                "name": "首页",
+                "item": "https://pzrvm.github.io/electron-release-kit/zh-CN/"
+              },
+              {
+                "@type": "ListItem",
+                "position": 2,
+                "name": "项目文档",
+                "item": "https://pzrvm.github.io/electron-release-kit/zh-CN/docs/"
+              },
+              {
+                "@type": "ListItem",
+                "position": 3,
+                "name": "常见问题与本地联调",
+                "item": "https://pzrvm.github.io/electron-release-kit/zh-CN/faq/"
+              }
+            ]
+          },
+          {
+            "@type": "FAQPage",
+            "@id": "https://pzrvm.github.io/electron-release-kit/zh-CN/faq/#faq",
+            "inLanguage": "zh-CN",
+            "mainEntity": [
+              {
+                "@type": "Question",
+                "name": "安装更新时应用不退出，卡在重启前",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "原因：Electron 主进程的 before-quit 事件里如果无条件调用了 event.preventDefault()（例如常见托盘应用“点关闭只隐藏不退出”的拦截写法），会阻断 Sparkle 发起重启替换。 解决方法：不要在 before-quit 里无条件 preventDefault()。需要在更新前保存状态时，监听 sparkle.on('will-install', () => flushState()) 做同步收尾即可。 kit 内置桥采用极简设计，在更新触发安装后不支持取消或延迟。如果应用必须在安装前弹出自定义拦截或延迟确认逻辑，请改用项目自己的原生桥。"
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "为什么带 Sparkle 的第一个版本还是需要手动安装？",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "原因：Sparkle 的 EdDSA 签名验证的是更新包来源是否可信，它无法消除 macOS 对未公证（un-notarized）应用首次下载打开时的 Gatekeeper 限制。 说明：用户手动安装第一个包含 Sparkle 的版本后，后续所有新版本都会通过 appcast 静默验证并无缝升级。"
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "本地开发运行 electron . 时点击「检查更新」没反应",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "原因：未打包的本地开发模式下，.app/Contents/Resources/sparkle/bridge.node 不存在，initSparkle() 会安全降级，返回 sparkle.available === false 且 sparkle.reason === 'bridge-missing'。 解决方法：这是正常设计，避免开发模式报错中断调试。如需真实测试 Sparkle 更新弹窗和升级流程，请按下方本地联调更新完整指南打包后运行。"
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "我有 Apple 开发者证书，怎么配合本工具使用？",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "解决方法：在项目的 electron-builder 配置里设置 mac.identity。本地打包时按 electron-builder 文档设置证书环境变量（CSC_LINK、CSC_KEY_PASSWORD）；在 GitHub Actions 里，仓库 Secret 不会自动变成环境变量——把证书（p12 的 Base64）与密码填进仓库 Secrets，再在调用可复用工作流时通过 secrets.macos-certificate / secrets.macos-certificate-password 传入，它们只会注入 macOS 的打包步骤。Windows 证书同理（windows-certificate / windows-certificate-password）。kit 只在 macOS 没有提供证书材料时才默认使用 mac.identity: \"-\"（ad-hoc 签名）；只提供 Windows 证书不影响 macOS。"
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "CI 里 macOS 签名校验失败",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "原因：常见原因是在工作流或脚本里绕过了 erk build 直接调用 electron-builder，或未正确设置 CSC_FOR_PULL_REQUEST=true 导致 PR 触发场景跳过了签名。 解决方法：确认通过 .github/workflows/release.yml（或本地 npx erk build）打包，且密钥填写在了正确的仓库标签页（公钥在 Variables，私钥在 Secrets）。"
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "报错：包名 \"@scope/app\" 不能用于安装包文件名",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "原因：带 @scope/ 的 npm 包名包含 / 等字符，无法直接用于跨平台安装包文件名和 URL。 解决方法：保持 package.json 的 name 不变，在 release-kit.config.json 中设置 artifacts.baseName（仅使用字母、数字、-、_、.）： { \"artifacts\": { \"baseName\": \"my-app\" } }"
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "自签证书能验证打包签名吗？",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "能验证代码路径，不能用于分发：自签证书可以把\"配了证书\"这条路径完整跑一遍——CSC_LINK 导入钥匙串、codesign 用指定身份签名、Get-AuthenticodeSignature 与 electron-updater 读回发布者。但它过不了 Gatekeeper（macOS 提示\"无法验证开发者\"），也过不了 SmartScreen（Windows 提示\"未知发布者\"），只适合自测与 CI。 macOS：证书要先设为受信任根。electron-builder 只认钥匙串里\"有效\"的身份（security find-identity -v）；未受信任的自签证书会被过滤掉，打包会跳过签名而不报错，日志里是 skipped macOS application code signing … 0 valid identities found。CI 里先执行 sudo security add-trusted-cert -d -r trustRoot -k /Library/Keychains/System.keychain cert.pem。 Windows：发布者要写在两处。win.signtoolOptions.publisherName（electron-builder 26 的合法位置，顶层的 win.publisherName 过不了 schema），以及 publish.publisherName（数组）。后者决定 app-update.yml 里有没有 publisherName：app-builder-lib 只在 win.forceCodeSigning 打开时才把证书的发布者自动写进去，否则要显式配置。缺了它，electron-updater 的 verifySignature() 直接返回 null——更新时根本不校验发布者。 win: signtoolOptions: publisherName: 'My Company Ltd' publish: publisherName: - 'My Company Ltd' 参考实现：.github/workflows/selftest-signing.yml 配 examples/plain/signing-builder.yml（证书现场生成，私钥不进仓库）。注意 electron-builder 26 在 macOS 上签名时总会带 --timestamp（@electron/osx-sign 的行为，mac.timestamp 关不掉），应用里每个嵌套二进制都会请求一次 Apple 的时间戳服务器，这一步可能占掉自测的大部分时间。"
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "如何自定义下载镜像（例如 .npmrc）？",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "说明：Sparkle 框架与编译期 headers 分别从 GitHub Releases 和 Electron 官方地址下载（可通过 release-kit.config.json 的 sparkle.headers.url 自定义）；应用依赖安装和 Electron 二进制下载完全遵循项目自己的 .npmrc 镜像设置，kit 不会强行覆盖任何镜像变量。"
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "只改了 README 或文档，合并 PR 会重复发版吗？",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "不会，前提是这个版本已经发布过。如果 package.json 当前版本对应的 tag（如 v1.2.0）已存在，版本门禁会比对变更文件；若全部改动都位于 **/*.md、docs/、.github/、LICENSE（可通过 releaseInputs 自定义），门禁再去读 GitHub 上这个 tag 的 Release 状态： 已公开：跳过打包与发布，工作流直接绿灯通过。 只有标签，或 Release 还是草稿：上一次发布建好标签后中断了。门禁不跳过：后面的任务检出标签所在的提交，重新构建并续发，已有的草稿只补传缺的附件，然后公开。 读 Release 状态需要 GitHub 的读取权限：工作流只把只读的令牌交给版本门禁这一步。本地手动运行 erk version 需要 GH_TOKEN 或已登录的 gh；只想核对版本号可以用 erk version --dry-run。读不到状态时门禁报错，不会按“跳过”处理。 在自己的工作流里调用 erk version 时同理：给这一步带上只读的 GH_TOKEN（GitHub Actions 里用 ${{ github.token }}）。版本发出去之后再合并纯文档的 PR，门禁要靠它读 Release 的状态才能跳过；演练用的 --dry-run 走不到这一步，容易漏掉。 标签指向的提交不在当前分支的历史里，或那个提交里的版本号与标签不符时，门禁拒绝补发，并提示删除标签后重新运行。"
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "版本门禁报错：package.json 与 package-lock.json 版本不一致",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "解决方法：不要只手改 package.json，使用 npm version --no-git-tag-version 同时更新 package.json 和 package-lock.json 后提交。"
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "发布时被拒绝：仓库是私有的（或成品里的更新源与发布计划不一致）",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "私有仓库：自动更新要求仓库公开。Sparkle 与 electron-updater 的更新源都是公开下载地址（…/releases/latest/download/），对私有仓库返回 404，已安装的客户端将收不到任何更新；把访问令牌写进更新源配置又会随安装包分发，kit 不会这样做。erk collect 在汇总阶段查询仓库可见性（只需读权限），私有即失败。解决方法：把发布目标换成公开仓库。 成品更新源不一致（Windows / Linux）：erk artifact-list 会从 win-unpacked / linux-unpacked 读出实际写进应用的 resources/app-update.yml 并与发布计划比对；不一致或文件缺失（electron-builder 没有解析出 GitHub 更新源）都会让构建任务失败。解决方法：检查 electron-builder 配置的 publish（github 必须是第一项、带 owner/repo），或让 package.json 的 repository 指向 GitHub，再重新打包。"
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "发布时被拒绝：macOS 构建版本（CFBundleVersion）不高于上一版",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "这次发布的 CFBundleVersion 没有比上一个公开版本的大。Sparkle 只在 appcast 的 sparkle:version 比已安装应用的大时才提示更新，这样的版本发出去，上一版的用户也收不到，所以 kit 直接拒绝，没有放行开关。解决方法：把构建号提到比上一版大（见配置指南第 10 条）。常见原因：纯计数的 buildVersion 比上一版小或相等（例如配置写过一次忘了改）、构建机的计数被重置、上一版带构建号而这一版去掉了。接在版本号后面的写法（buildNumber，如 1.2.3.7）不会出现这个问题。"
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "怎样升级 electron-release-kit？构建任务提示“与这份工作流不配套”是什么原因？",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "依赖与工作流引用是两处，升级时一起改：可复用工作流按 uses: 引用的版本运行，erk build 等命令用的是项目里安装的那一份。升级依赖（如 npm install -D electron-release-kit@^1.8.0）之后，把 .github/workflows/release.yml 的 uses: 改成同一个版本的标签（npm ls electron-release-kit 可查安装的版本）。 构建任务在打包前停下，提示项目安装的 electron-release-kit“与这份工作流不配套”：工作流比项目里安装的 CLI 新。引用 @v 的项目容易遇到：这个标签随 kit 每次发版前移，工作流已经是新版，依赖却还停在旧版。这是有意留的拦截，kit 不会带着旧 CLI 继续打包。解决方法：升级项目依赖里的 kit；或者把 uses: 改回与已安装版本对应的标签。引用不可变版本标签（如 @v1.8.0）的项目，工作流与依赖一起升级，不会出现这种情况。 升级之后要发一个新版本：依赖升级改动了 package.json 与锁文件，属于打包输入。版本号不变时，版本门禁会报“已被使用且应用或打包文件发生变化，请先更新版本号”。用 npx erk prepare-release 准备好新版本与发布说明，再按平常的流程发布。"
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "macOS 报错 Could not get code signature for running application 与“已损坏，无法打开”提示怎么处理？",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "Squirrel.Mac 报错（Could not get code signature for running application / Code signature at URL ... did not pass validation）：electron-updater 在 macOS 上底层依赖 Squirrel.Mac，而 Squirrel.Mac 强制要求付费 Apple Developer ID 签名，未签名或仅做 ad-hoc 签名的应用会直接更新失败。解决方法：改用 electron-release-kit（ERK）内置的 Sparkle + EdDSA（Ed25519）方案，即使应用本体采用 ad-hoc 签名（identity: \"-\"）也能完成原生应用内更新。 首次打开 DMG 提示“已损坏，无法打开”或“无法验证开发者”：未经过 Apple 公证的应用首次从浏览器下载并拖入后，macOS 会为文件加上隔离属性（quarantine）。用户只需在首次安装时右键 → 打开（或到系统设置 → 隐私与安全性 → 仍要打开，或执行 xattr -cr /Applications/你的应用.app）放行一次；之后通过 Sparkle + EdDSA 下发的应用内更新不会再次触发 Gatekeeper 拦截。"
+                }
+              }
+            ]
+          }
+        ]
+      }
+    </script>
+    <script defer src="../../site/ui.js"></script>
+  </head>
+  <body class="reference">
+    <header class="site-header">
+      <div class="bar wrap">
+        <a class="brand" href="../"
+          ><img src="../../site/stack.svg" width="44" height="40" alt="" />Electron Release Kit</a
+        >
+        <nav class="nav">
+          <a href="../#workflow">发布流程</a><a href="../quickstart/">快速接入</a
+          ><a href="../docs/" class="active">文档</a><a href="../#guides">发版指南</a
+          ><a href="../#faq">常见问题</a>
+        </nav>
+        <div class="utilities">
+          <details class="languages">
+            <summary aria-label="语言">
+              <svg
+                aria-hidden="true"
+                class="icon"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                stroke-width="1.8"
+              >
+                <circle cx="12" cy="12" r="10" />
+                <path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20" />
+                <path d="M2 12h20" /></svg
+              ><span>简体中文</span
+              ><svg
+                aria-hidden="true"
+                class="icon"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                stroke-width="1.8"
+              >
+                <path d="m6 9 6 6 6-6" />
+              </svg>
+            </summary>
+            <div>
+              <a hreflang="en" lang="en" href="../../faq/">English</a
+              ><a hreflang="zh-CN" lang="zh-CN" href="../../zh-CN/faq/" aria-current="page"
+                >简体中文</a
+              ><a hreflang="zh-TW" lang="zh-TW" href="../../zh-TW/faq/">繁體中文</a>
+            </div>
+          </details>
+          <a class="git" aria-label="GitHub" href="https://github.com/PZRvm/electron-release-kit"
+            ><svg aria-hidden="true" class="icon" viewBox="0 0 24 24" fill="currentColor">
+              <path
+                d="M12 .297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729 1.205.084 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.998.108-.776.417-1.305.76-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.31.465-2.38 1.235-3.22-.135-.303-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23.96-.267 1.98-.399 3-.405 1.02.006 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23.645 1.653.24 2.873.12 3.176.765.84 1.23 1.91 1.23 3.22 0 4.61-2.805 5.625-5.475 5.92.42.36.81 1.096.81 2.22 0 1.606-.015 2.896-.015 3.286 0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12"
+              /></svg
+          ></a>
+          <button class="hamburger" aria-controls="mobile" aria-expanded="false" aria-label="菜单">
+            <svg
+              aria-hidden="true"
+              class="icon"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              stroke-width="1.8"
+            >
+              <path d="M4 5h16" />
+              <path d="M4 12h16" />
+              <path d="M4 19h16" />
+            </svg>
+          </button>
+        </div>
+        <nav class="nav-mobile" id="mobile" hidden>
+          <a href="../#workflow">发布流程</a><a href="../quickstart/">快速接入</a
+          ><a href="../docs/" class="active">文档</a><a href="../#guides">发版指南</a
+          ><a href="../#faq">常见问题</a>
+        </nav>
+      </div>
+    </header>
+    <main class="wrap">
+      <div class="crumb"><a href="../">首页</a> / <a href="../docs/">项目文档</a></div>
+      <div class="doc">
+        <aside class="toc">
+          <div class="toc-docs">
+            <span class="kicker">项目文档</span>
+            <nav aria-label="项目文档">
+              <a href="../docs/">文档总览</a><a href="../faq/" aria-current="page">常见问题</a
+              ><a href="../configuration/">配置指南</a><a href="../how-it-works/">工作原理</a
+              ><a href="../api/">API 与命令行</a>
+            </nav>
+          </div>
+          <details class="toc-mobile" open>
+            <summary>
+              <span class="kicker">本页目录</span
+              ><svg
+                aria-hidden="true"
+                class="icon"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                stroke-width="1.8"
+              >
+                <path d="m6 9 6 6 6-6" />
+              </svg>
+            </summary>
+            <nav class="toc-outline" aria-label="本页目录">
+              <a href="#更新与安装体验">更新与安装体验</a
+              ><a href="#签名与包名问题">签名与包名问题</a
+              ><a href="#网络与版本门禁">网络与版本门禁</a
+              ><a href="#本地联调更新完整指南">本地联调更新完整指南</a>
+            </nav>
+          </details>
+        </aside>
+        <article class="article">
+          <h1>常见问题与本地联调</h1>
+          <p class="lead">
+            关于 Electron 自动更新行为、Squirrel.Mac 报错排查、代码签名、版本门禁及本机 HTTP
+            更新源联调的完整解答与步骤。
+          </p>
+          <section id="更新与安装体验">
+            <h2>更新与安装体验</h2>
+            <h3 id="1-安装更新时应用不退出卡在重启前">1. 安装更新时应用不退出，卡在重启前</h3>
+            <ul>
+              <li>
+                <strong>原因</strong>：Electron 主进程的
+                <code>before-quit</code> 事件里如果无条件调用了
+                <code>event.preventDefault()</code
+                >（例如常见托盘应用“点关闭只隐藏不退出”的拦截写法），会阻断 Sparkle 发起重启替换。
+              </li>
+              <li>
+                <strong>解决方法</strong>：不要在 <code>before-quit</code> 里无条件
+                <code>preventDefault()</code>。需要在更新前保存状态时，监听
+                <code>sparkle.on('will-install', () =&gt; flushState())</code> 做同步收尾即可。
+              </li>
+            </ul>
+            <blockquote class="note">
+              <p>
+                kit
+                内置桥采用极简设计，在更新触发安装后不支持取消或延迟。如果应用必须在安装前弹出自定义拦截或延迟确认逻辑，请改用<a
+                  href="../configuration/#4-使用项目自己的原生桥"
+                  >项目自己的原生桥</a
+                >。
+              </p>
+            </blockquote>
+            <h3 id="2-为什么带-sparkle-的第一个版本还是需要手动安装">
+              2. 为什么带 Sparkle 的第一个版本还是需要手动安装？
+            </h3>
+            <ul>
+              <li>
+                <strong>原因</strong>：Sparkle 的 EdDSA
+                签名验证的是<strong>更新包来源是否可信</strong>，它无法消除 macOS
+                对<strong>未公证（un-notarized）应用首次下载打开时</strong>的 Gatekeeper 限制。
+              </li>
+              <li>
+                <strong>说明</strong>：用户手动安装第一个包含 Sparkle
+                的版本后，后续所有新版本都会通过 <code>appcast</code> 静默验证并无缝升级。
+              </li>
+            </ul>
+            <h3 id="3-本地开发运行-electron--时点击检查更新没反应">
+              3. 本地开发运行 <code>electron .</code> 时点击「检查更新」没反应
+            </h3>
+            <ul>
+              <li>
+                <strong>原因</strong>：未打包的本地开发模式下，<code
+                  >.app/Contents/Resources/sparkle/bridge.node</code
+                >
+                不存在，<code>initSparkle()</code> 会安全降级，返回
+                <code>sparkle.available === false</code> 且
+                <code>sparkle.reason === 'bridge-missing'</code>。
+              </li>
+              <li>
+                <strong>解决方法</strong>：这是正常设计，避免开发模式报错中断调试。如需真实测试
+                Sparkle 更新弹窗和升级流程，请按下方<a href="#本地联调更新完整指南"
+                  >本地联调更新完整指南</a
+                >打包后运行。
+              </li>
+            </ul>
+          </section>
+          <section id="签名与包名问题">
+            <h2>签名与包名问题</h2>
+            <h3 id="4-我有-apple-开发者证书怎么配合本工具使用">
+              4. 我有 Apple 开发者证书，怎么配合本工具使用？
+            </h3>
+            <ul>
+              <li>
+                <strong>解决方法</strong>：在项目的 <code>electron-builder</code> 配置里设置
+                <code>mac.identity</code>。本地打包时按
+                <code>electron-builder</code>
+                文档设置证书环境变量（<code>CSC_LINK</code>、<code>CSC_KEY_PASSWORD</code>）；在
+                GitHub Actions 里，仓库 Secret 不会自动变成环境变量——把证书（p12 的
+                Base64）与密码填进仓库 Secrets，再在调用可复用工作流时通过
+                <code>secrets.macos-certificate</code> /
+                <code>secrets.macos-certificate-password</code> 传入，它们只会注入 macOS
+                的打包步骤。Windows 证书同理（<code>windows-certificate</code> /
+                <code>windows-certificate-password</code>）。kit 只在
+                <strong>macOS 没有提供证书材料</strong>时才默认使用
+                <code>mac.identity: &quot;-&quot;</code>（ad-hoc 签名）；只提供 Windows 证书不影响
+                macOS。
+              </li>
+            </ul>
+            <h3 id="5-ci-里-macos-签名校验失败">5. CI 里 macOS 签名校验失败</h3>
+            <ul>
+              <li>
+                <strong>原因</strong>：常见原因是在工作流或脚本里绕过了
+                <code>erk build</code> 直接调用 <code>electron-builder</code>，或未正确设置
+                <code>CSC_FOR_PULL_REQUEST=true</code> 导致 PR 触发场景跳过了签名。
+              </li>
+              <li>
+                <strong>解决方法</strong>：确认通过
+                <code>.github/workflows/release.yml</code>（或本地
+                <code>npx erk build</code>）打包，且密钥填写在了正确的仓库标签页（公钥在
+                <strong>Variables</strong>，私钥在 <strong>Secrets</strong>）。
+              </li>
+            </ul>
+            <h3 id="6-报错包名-scopeapp-不能用于安装包文件名">
+              6. 报错：<code>包名 &quot;@scope/app&quot; 不能用于安装包文件名</code>
+            </h3>
+            <ul>
+              <li>
+                <strong>原因</strong>：带 <code>@scope/</code> 的 npm 包名包含
+                <code>/</code> 等字符，无法直接用于跨平台安装包文件名和 URL。
+              </li>
+              <li>
+                <strong>解决方法</strong>：保持 <code>package.json</code> 的
+                <code>name</code> 不变，在 <code>release-kit.config.json</code> 中设置
+                <code>artifacts.baseName</code
+                >（仅使用字母、数字、<code>-</code>、<code>_</code>、<code>.</code>）：
+              </li>
+            </ul>
+            <div class="snippet">
+              <div class="toolbar">
+                <span
+                  ><svg
+                    aria-hidden="true"
+                    class="icon"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    stroke-width="1.8"
+                  >
+                    <path d="M12 19h8" />
+                    <path d="m4 17 6-6-6-6" />
+                  </svg>
+                  json</span
+                ><button class="copy" aria-label="复制代码">
+                  <svg
+                    aria-hidden="true"
+                    class="icon"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    stroke-width="1.8"
+                  >
+                    <rect width="14" height="14" x="8" y="8" rx="2" ry="2" />
+                    <path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2" />
+                  </svg>
+                </button>
+              </div>
+              <pre tabindex="0"><code>{
+  &quot;artifacts&quot;: {
+    &quot;baseName&quot;: &quot;my-app&quot;
+  }
+}</code></pre>
+            </div>
+            <h3 id="7-自签证书能验证打包签名吗">7. 自签证书能验证打包签名吗？</h3>
+            <ul>
+              <li>
+                <strong>能验证代码路径，不能用于分发</strong
+                >：自签证书可以把&quot;配了证书&quot;这条路径完整跑一遍——<code>CSC_LINK</code>
+                导入钥匙串、<code>codesign</code> 用指定身份签名、<code
+                  >Get-AuthenticodeSignature</code
+                >
+                与 electron-updater 读回发布者。但它过不了 Gatekeeper（macOS
+                提示&quot;无法验证开发者&quot;），也过不了 SmartScreen（Windows
+                提示&quot;未知发布者&quot;），只适合自测与 CI。
+              </li>
+              <li>
+                <strong>macOS：证书要先设为受信任根</strong>。electron-builder
+                只认钥匙串里&quot;有效&quot;的身份（<code>security find-identity -v</code
+                >）；未受信任的自签证书会被过滤掉，打包会<strong>跳过签名而不报错</strong>，日志里是
+                <code>skipped macOS application code signing … 0 valid identities found</code>。CI
+                里先执行
+                <code
+                  >sudo security add-trusted-cert -d -r trustRoot -k
+                  /Library/Keychains/System.keychain cert.pem</code
+                >。
+              </li>
+              <li>
+                <strong>Windows：发布者要写在两处</strong
+                >。<code>win.signtoolOptions.publisherName</code>（electron-builder 26
+                的合法位置，顶层的 <code>win.publisherName</code> 过不了 schema），以及
+                <code>publish.publisherName</code>（<strong>数组</strong>）。后者决定
+                <code>app-update.yml</code> 里有没有 <code>publisherName</code>：app-builder-lib
+                只在
+                <code>win.forceCodeSigning</code>
+                打开时才把证书的发布者自动写进去，否则要显式配置。缺了它，electron-updater 的
+                <code>verifySignature()</code> 直接返回
+                <code>null</code>——<strong>更新时根本不校验发布者</strong>。
+              </li>
+            </ul>
+            <div class="snippet">
+              <div class="toolbar">
+                <span
+                  ><svg
+                    aria-hidden="true"
+                    class="icon"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    stroke-width="1.8"
+                  >
+                    <path d="M12 19h8" />
+                    <path d="m4 17 6-6-6-6" />
+                  </svg>
+                  yaml</span
+                ><button class="copy" aria-label="复制代码">
+                  <svg
+                    aria-hidden="true"
+                    class="icon"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    stroke-width="1.8"
+                  >
+                    <rect width="14" height="14" x="8" y="8" rx="2" ry="2" />
+                    <path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2" />
+                  </svg>
+                </button>
+              </div>
+              <pre tabindex="0"><code>win:
+  signtoolOptions:
+    publisherName: 'My Company Ltd'
+publish:
+  publisherName:
+    - 'My Company Ltd'</code></pre>
+            </div>
+            <ul>
+              <li>
+                <strong>参考实现</strong>：<code>.github/workflows/selftest-signing.yml</code> 配
+                <code>examples/plain/signing-builder.yml</code>（证书现场生成，私钥不进仓库）。注意
+                electron-builder 26 在 macOS 上签名时总会带 <code>--timestamp</code>（<code
+                  >@electron/osx-sign</code
+                >
+                的行为，<code>mac.timestamp</code> 关不掉），应用里每个嵌套二进制都会请求一次 Apple
+                的时间戳服务器，这一步可能占掉自测的大部分时间。
+              </li>
+            </ul>
+          </section>
+          <section id="网络与版本门禁">
+            <h2>网络与版本门禁</h2>
+            <h3 id="8-如何自定义下载镜像例如-npmrc">
+              8. 如何自定义下载镜像（例如 <code>.npmrc</code>）？
+            </h3>
+            <ul>
+              <li>
+                <strong>说明</strong>：Sparkle 框架与编译期 headers 分别从 GitHub Releases 和
+                Electron 官方地址下载（可通过 <code>release-kit.config.json</code> 的
+                <code>sparkle.headers.url</code> 自定义）；应用依赖安装和 Electron
+                二进制下载完全遵循项目自己的 <code>.npmrc</code> 镜像设置，kit
+                不会强行覆盖任何镜像变量。
+              </li>
+            </ul>
+            <h3 id="9-只改了-readme-或文档合并-pr-会重复发版吗">
+              9. 只改了 README 或文档，合并 PR 会重复发版吗？
+            </h3>
+            <ul>
+              <li>
+                <strong>不会</strong>，前提是这个版本已经发布过。如果
+                <code>package.json</code> 当前版本对应的 tag（如
+                <code>v1.2.0</code>）已存在，版本门禁会比对变更文件；若全部改动都位于
+                <code>**/*.md</code
+                >、<code>docs/**</code>、<code>.github/**</code>、<code>LICENSE</code>（可通过
+                <code>releaseInputs</code> 自定义），门禁再去读 GitHub 上这个 tag 的 Release 状态：
+                <ul>
+                  <li><strong>已公开</strong>：跳过打包与发布，工作流直接绿灯通过。</li>
+                  <li>
+                    <strong>只有标签，或 Release 还是草稿</strong
+                    >：上一次发布建好标签后中断了。门禁不跳过：后面的任务检出标签所在的提交，重新构建并续发，已有的草稿只补传缺的附件，然后公开。
+                  </li>
+                </ul>
+              </li>
+              <li>
+                读 Release 状态需要 GitHub
+                的读取权限：工作流只把只读的令牌交给版本门禁这一步。本地手动运行
+                <code>erk version</code> 需要 <code>GH_TOKEN</code> 或已登录的
+                <code>gh</code>；只想核对版本号可以用
+                <code>erk version --dry-run</code>。读不到状态时门禁报错，不会按“跳过”处理。
+              </li>
+              <li>
+                在自己的工作流里调用 <code>erk version</code> 时同理：给这一步带上只读的
+                <code>GH_TOKEN</code>（GitHub Actions 里用
+                <code>${{ github.token }}</code>）。版本发出去之后再合并纯文档的 PR，门禁要靠它读
+                Release 的状态才能跳过；演练用的 <code>--dry-run</code> 走不到这一步，容易漏掉。
+              </li>
+              <li>
+                标签指向的提交不在当前分支的历史里，或那个提交里的版本号与标签不符时，门禁拒绝补发，并提示删除标签后重新运行。
+              </li>
+            </ul>
+            <h3 id="10-版本门禁报错packagejson-与-package-lockjson-版本不一致">
+              10. 版本门禁报错：<code>package.json 与 package-lock.json 版本不一致</code>
+            </h3>
+            <ul>
+              <li>
+                <strong>解决方法</strong>：不要只手改 <code>package.json</code>，使用
+                <code>npm version &lt;新版本&gt; --no-git-tag-version</code> 同时更新
+                <code>package.json</code> 和 <code>package-lock.json</code> 后提交。
+              </li>
+            </ul>
+            <h3 id="11-发布时被拒绝仓库是私有的或成品里的更新源与发布计划不一致">
+              11. 发布时被拒绝：仓库是私有的（或成品里的更新源与发布计划不一致）
+            </h3>
+            <ul>
+              <li>
+                <strong>私有仓库</strong>：自动更新要求仓库公开。Sparkle 与 electron-updater
+                的更新源都是公开下载地址（<code>…/releases/latest/download/&lt;文件&gt;</code>），对私有仓库返回
+                404，已安装的客户端将收不到任何更新；把访问令牌写进更新源配置又会随安装包分发，kit
+                不会这样做。<code>erk collect</code>
+                在汇总阶段查询仓库可见性（只需读权限），私有即失败。<strong>解决方法</strong>：把发布目标换成公开仓库。
+              </li>
+              <li>
+                <strong>成品更新源不一致（Windows / Linux）</strong>：<code>erk artifact-list</code>
+                会从 <code>win-unpacked</code> / <code>linux-unpacked</code> 读出实际写进应用的
+                <code>resources/app-update.yml</code>
+                并与发布计划比对；不一致或文件缺失（electron-builder 没有解析出 GitHub
+                更新源）都会让构建任务失败。<strong>解决方法</strong>：检查 electron-builder 配置的
+                <code>publish</code>（github 必须是第一项、带 owner/repo），或让 package.json 的
+                <code>repository</code> 指向 GitHub，再重新打包。
+              </li>
+            </ul>
+            <h3 id="12-发布时被拒绝macos-构建版本cfbundleversion不高于上一版">
+              12. 发布时被拒绝：<code>macOS 构建版本（CFBundleVersion）不高于上一版</code>
+            </h3>
+            <p>
+              这次发布的 <code>CFBundleVersion</code> 没有比上一个公开版本的大。Sparkle 只在 appcast
+              的
+              <code>sparkle:version</code>
+              比已安装应用的大时才提示更新，这样的版本发出去，上一版的用户也收不到，所以 kit
+              直接拒绝，没有放行开关。<strong>解决方法</strong>：把构建号提到比上一版大（见<a
+                href="../configuration/#10-给-macos-安装包加构建号"
+                >配置指南第 10 条</a
+              >）。常见原因：纯计数的
+              <code>buildVersion</code>
+              比上一版小或相等（例如配置写过一次忘了改）、构建机的计数被重置、上一版带构建号而这一版去掉了。接在版本号后面的写法（<code>buildNumber</code>，如
+              <code>1.2.3.7</code>）不会出现这个问题。
+            </p>
+            <h3 id="13-怎样升级-electron-release-kit构建任务提示与这份工作流不配套是什么原因">
+              13. 怎样升级 electron-release-kit？构建任务提示“与这份工作流不配套”是什么原因？
+            </h3>
+            <ul>
+              <li>
+                <strong>依赖与工作流引用是两处，升级时一起改</strong>：可复用工作流按
+                <code>uses:</code> 引用的版本运行，<code>erk build</code>
+                等命令用的是项目里安装的那一份。升级依赖（如
+                <code>npm install -D electron-release-kit@^1.8.0</code>）之后，把
+                <code>.github/workflows/release.yml</code> 的
+                <code>uses:</code> 改成同一个版本的标签（<code>npm ls electron-release-kit</code>
+                可查安装的版本）。
+              </li>
+              <li>
+                <strong
+                  >构建任务在打包前停下，提示项目安装的
+                  electron-release-kit“与这份工作流不配套”</strong
+                >：工作流比项目里安装的 CLI 新。引用
+                <code>@v&lt;major&gt;</code> 的项目容易遇到：这个标签随 kit
+                每次发版前移，工作流已经是新版，依赖却还停在旧版。这是有意留的拦截，kit 不会带着旧
+                CLI 继续打包。<strong>解决方法</strong>：升级项目依赖里的 kit；或者把
+                <code>uses:</code> 改回与已安装版本对应的标签。引用不可变版本标签（如
+                <code>@v1.8.0</code>）的项目，工作流与依赖一起升级，不会出现这种情况。
+              </li>
+              <li>
+                <strong>升级之后要发一个新版本</strong>：依赖升级改动了
+                <code>package.json</code>
+                与锁文件，属于打包输入。版本号不变时，版本门禁会报“已被使用且应用或打包文件发生变化，请先更新版本号”。用
+                <code>npx erk prepare-release</code> 准备好新版本与发布说明，再按平常的流程发布。
+              </li>
+            </ul>
+            <h3
+              id="14-macos-报错-could-not-get-code-signature-for-running-application-与已损坏无法打开提示怎么处理"
+            >
+              14. macOS 报错
+              <code>Could not get code signature for running application</code>
+              与“已损坏，无法打开”提示怎么处理？
+            </h3>
+            <ul>
+              <li>
+                <strong
+                  >Squirrel.Mac 报错（<code
+                    >Could not get code signature for running application</code
+                  >
+                  / <code>Code signature at URL ... did not pass validation</code>）</strong
+                >：<code>electron-updater</code> 在 macOS 上底层依赖 Squirrel.Mac，而 Squirrel.Mac
+                强制要求付费 Apple Developer ID 签名，未签名或仅做 ad-hoc
+                签名的应用会直接更新失败。<strong>解决方法</strong>：改用
+                <code>electron-release-kit</code>（ERK）内置的 Sparkle +
+                EdDSA（Ed25519）方案，即使应用本体采用 ad-hoc 签名（<code
+                  >identity: &quot;-&quot;</code
+                >）也能完成原生应用内更新。
+              </li>
+              <li>
+                <strong>首次打开 DMG 提示“已损坏，无法打开”或“无法验证开发者”</strong>：未经过 Apple
+                公证的应用首次从浏览器下载并拖入后，macOS
+                会为文件加上隔离属性（quarantine）。用户只需在首次安装时<strong>右键 → 打开</strong
+                >（或到<strong>系统设置 → 隐私与安全性 → 仍要打开</strong>，或执行
+                <code>xattr -cr /Applications/你的应用.app</code>）放行一次；之后通过 Sparkle +
+                EdDSA 下发的应用内更新不会再次触发 Gatekeeper 拦截。
+              </li>
+            </ul>
+          </section>
+          <section id="本地联调更新完整指南">
+            <h2>本地联调更新完整指南</h2>
+            <p>
+              不需要推送到 GitHub，你可以在本机启动一个 HTTP 服务，演练「旧版本发现更新 → 下载 →
+              EdDSA 验签 → 替换重启 → 新版本启动」全流程：
+            </p>
+            <h3 id="第-1-步准备试用配置与临时密钥">第 1 步：准备试用配置与临时密钥</h3>
+            <p>
+              在项目外或临时目录生成测试用密钥，并新建试用配置文件
+              <code>release-kit.trial.json</code>：
+            </p>
+            <div class="snippet">
+              <div class="toolbar">
+                <span
+                  ><svg
+                    aria-hidden="true"
+                    class="icon"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    stroke-width="1.8"
+                  >
+                    <path d="M12 19h8" />
+                    <path d="m4 17 6-6-6-6" />
+                  </svg>
+                  json</span
+                ><button class="copy" aria-label="复制代码">
+                  <svg
+                    aria-hidden="true"
+                    class="icon"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    stroke-width="1.8"
+                  >
+                    <rect width="14" height="14" x="8" y="8" rx="2" ry="2" />
+                    <path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2" />
+                  </svg>
+                </button>
+              </div>
+              <pre tabindex="0"><code>{
+  &quot;artifacts&quot;: { &quot;allowVersionOverride&quot;: true },
+  &quot;sparkle&quot;: {
+    &quot;allowInsecureFeed&quot;: true,
+    &quot;infoPlist&quot;: { &quot;MSBSparkleTestBuild&quot;: true }
+  }
+}</code></pre>
+            </div>
+            <h3 id="第-2-步构建旧版本与新版本">第 2 步：构建旧版本与新版本</h3>
+            <p>
+              <code>SPARKLE_FEED_URL</code>（模板支持
+              <code>&lt;arch&gt;</code> 占位符）让应用读取本地的更新源，<code
+                >SPARKLE_DOWNLOAD_URL</code
+              >
+              让 appcast 里的附件地址（更新包与发布说明）也指向本地服务，<code>ERK_KIT_CONFIG</code>
+              指定试用配置：
+            </p>
+            <div class="snippet">
+              <div class="toolbar">
+                <span
+                  ><svg
+                    aria-hidden="true"
+                    class="icon"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    stroke-width="1.8"
+                  >
+                    <path d="M12 19h8" />
+                    <path d="m4 17 6-6-6-6" />
+                  </svg>
+                  bash</span
+                ><button class="copy" aria-label="复制代码">
+                  <svg
+                    aria-hidden="true"
+                    class="icon"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    stroke-width="1.8"
+                  >
+                    <rect width="14" height="14" x="8" y="8" rx="2" ry="2" />
+                    <path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2" />
+                  </svg>
+                </button>
+              </div>
+              <pre tabindex="0"><code>export ERK_KIT_CONFIG=./release-kit.trial.json
+export SPARKLE_PUBLIC_ED_KEY=&quot;&lt;你的测试公钥&gt;&quot;
+export SPARKLE_PRIVATE_KEY=&quot;&lt;你的测试私钥&gt;&quot;
+export SPARKLE_FEED_URL=&quot;http://127.0.0.1:8787/appcast-&lt;arch&gt;.xml&quot;
+export SPARKLE_DOWNLOAD_URL=&quot;http://127.0.0.1:8787&quot;
+feed=$(mktemp -d)   # 本地服务目录；appcast 里的附件地址是 &lt;SPARKLE_DOWNLOAD_URL&gt;/v&lt;版本&gt;/…
+
+# 旧版（例如 1.0.0）：安装它，用来演练“发现更新 → 下载 → 验签 → 替换重启”
+npx erk build --mac --arm64 -c.extraMetadata.version=1.0.0
+npx erk mac-artifacts arm64
+
+# 新版（例如 1.0.1）：打包、签发 appcast，再把新版的产物放进本地服务目录
+npx erk build --mac --arm64 -c.extraMetadata.version=1.0.1
+npx erk mac-artifacts arm64
+mkdir -p &quot;$feed/v1.0.1&quot;
+cp dist/appcast-arm64.xml &quot;$feed/&quot;
+cp dist/&lt;包名&gt;-1.0.1-mac-arm64.zip dist/release-notes-v1.0.1.md &quot;$feed/v1.0.1/&quot;
+
+# 在 8787 端口启动服务：服务根目录就是 appcast 里附件地址的基址
+python3 -m http.server 8787 --directory &quot;$feed&quot;</code></pre>
+            </div>
+            <p>
+              <code>SPARKLE_DOWNLOAD_URL</code> 不可省略：只改
+              <code>SPARKLE_FEED_URL</code> 的话，应用会从本地拿到 appcast，却按里面指向 GitHub
+              的地址去下载一个并不存在的版本。
+            </p>
+            <p>
+              如需在自定义脚本中为打补丁后的测试归档重新签名与生成 <code>appcast</code>，可使用
+              <a href="../api/#本地试用底层接口electron-release-kitsparkle"
+                ><code>electron-release-kit/sparkle</code></a
+              >。
+            </p>
+            <h3 id="第-3-步使用示例应用联调开关可选">第 3 步：使用示例应用联调开关（可选）</h3>
+            <p>
+              仓库内置的
+              <code>examples/plain</code> 提供了五个环境变量开关，方便自动化观察完整升级事件：
+            </p>
+            <div class="table-wrap" tabindex="0">
+              <table>
+                <thead>
+                  <tr>
+                    <th>环境变量</th>
+                    <th>作用</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td><code>ERK_EXAMPLE_CHECK=1</code></td>
+                    <td>应用启动就绪后自动调用 <code>sparkle.checkForUpdates()</code></td>
+                  </tr>
+                  <tr>
+                    <td><code>ERK_EXAMPLE_HEADLESS=1</code></td>
+                    <td>
+                      无界面模式：所有 Sparkle
+                      询问自动应答“安装”，不弹更新窗口；脚本化升级演练用（本地与 CI 同一路径）
+                    </td>
+                  </tr>
+                  <tr>
+                    <td><code>ERK_EXAMPLE_EU_FEED=&lt;url&gt;</code></td>
+                    <td>
+                      只在 Windows / Linux 生效：让应用里的 electron-updater
+                      指向这个更新服务，自动检查、下载，下载完成后静默安装并重启。不设置时不会加载
+                      electron-updater
+                    </td>
+                  </tr>
+                  <tr>
+                    <td><code>ERK_EXAMPLE_QUIT_ON=&lt;事件名&gt;</code></td>
+                    <td>
+                      收到指定事件（如
+                      <code>downloaded</code
+                      >）后自动退出。注意：退出会丢弃尚未确认的更新，不会触发安装——安装要走标准窗口的“安装更新”按钮，或用上面的无界面模式
+                    </td>
+                  </tr>
+                  <tr>
+                    <td><code>ERK_EXAMPLE_EVENT_LOG=&lt;文件路径&gt;</code></td>
+                    <td>
+                      将每个 Sparkle 事件同步追加写入文件（因重启时终端输出可能丢失，落盘更可靠）
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </section>
+          <p class="refs">
+            <a href="../electron-auto-update-troubleshooting/"
+              >Electron 自动更新报错排查：macOS 签名、已损坏与 latest.yml</a
+            >
+            <a href="../macos-auto-update-without-certificate/"
+              >Electron 在 macOS 上自动更新需要 Apple 开发者证书吗？</a
+            >
+          </p>
+          <a class="more" href="../configuration/"
+            >配置指南
+            <svg
+              aria-hidden="true"
+              class="icon"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              stroke-width="1.8"
+            >
+              <path d="M5 12h14" />
+              <path d="m12 5 7 7-7 7" /></svg
+          ></a>
+        </article>
+      </div>
+    </main>
+    <footer class="footer wrap">
+      <div>
+        <strong>Electron Release Kit</strong> ·
+        <a href="https://www.npmjs.com/package/electron-release-kit">electron-release-kit</a> · MIT
+      </div>
+      <nav>
+        <a href="../quickstart/">快速接入</a><a href="../docs/">文档</a
+        ><a href="https://pzrvm.github.io/electron-release-kit/llms.txt">llms.txt</a
+        ><a href="https://www.npmjs.com/package/electron-release-kit">npm ↗</a
+        ><a href="https://github.com/PZRvm/electron-release-kit-demo">Demo ↗</a
+        ><a href="https://github.com/PZRvm/electron-release-kit">GitHub ↗</a>
+      </nav>
+    </footer>
+  </body>
+</html>

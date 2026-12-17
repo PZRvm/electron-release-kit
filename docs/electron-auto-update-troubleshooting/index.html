@@ -1,0 +1,656 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="index, follow, max-image-preview:large" />
+    <title>Electron Auto-Update Error Fixes | electron-release-kit</title>
+    <meta
+      name="description"
+      content="Diagnose common Electron auto-update and packaging errors across macOS, Windows, and Linux—including Squirrel.Mac code signature failures, Gatekeeper damaged prompts, 404 latest.yml feeds, and Ubuntu 24.04 AppImage FUSE2 errors."
+    />
+    <link
+      rel="canonical"
+      href="https://pzrvm.github.io/electron-release-kit/electron-auto-update-troubleshooting/"
+    />
+    <link
+      rel="alternate"
+      hreflang="en"
+      href="https://pzrvm.github.io/electron-release-kit/electron-auto-update-troubleshooting/"
+    />
+    <link
+      rel="alternate"
+      hreflang="zh-CN"
+      href="https://pzrvm.github.io/electron-release-kit/zh-CN/electron-auto-update-troubleshooting/"
+    />
+    <link
+      rel="alternate"
+      hreflang="zh-TW"
+      href="https://pzrvm.github.io/electron-release-kit/zh-TW/electron-auto-update-troubleshooting/"
+    />
+    <link
+      rel="alternate"
+      hreflang="x-default"
+      href="https://pzrvm.github.io/electron-release-kit/electron-auto-update-troubleshooting/"
+    />
+    <link
+      rel="alternate"
+      type="text/markdown"
+      href="https://pzrvm.github.io/electron-release-kit/electron-auto-update-troubleshooting/guide.md"
+    />
+    <link
+      rel="alternate"
+      type="text/plain"
+      href="https://pzrvm.github.io/electron-release-kit/llms.txt"
+      title="LLMs.txt"
+    />
+    <meta property="og:title" content="Electron Auto-Update Error Fixes | electron-release-kit" />
+    <meta property="og:type" content="article" />
+    <meta property="og:site_name" content="Electron Release Kit" />
+    <meta
+      property="og:url"
+      content="https://pzrvm.github.io/electron-release-kit/electron-auto-update-troubleshooting/"
+    />
+    <meta property="og:locale" content="en_US" />
+    <meta property="og:locale:alternate" content="zh_CN" />
+    <meta property="og:locale:alternate" content="zh_TW" />
+    <meta
+      property="og:description"
+      content="Diagnose common Electron auto-update and packaging errors across macOS, Windows, and Linux—including Squirrel.Mac code signature failures, Gatekeeper damaged prompts, 404 latest.yml feeds, and Ubuntu 24.04 AppImage FUSE2 errors."
+    />
+    <meta
+      property="og:image"
+      content="https://pzrvm.github.io/electron-release-kit/site/share-en.png"
+    />
+    <meta property="og:image:alt" content="Electron Release Kit · macOS / Windows / Linux" />
+    <meta property="og:image:width" content="1280" />
+    <meta property="og:image:height" content="640" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="icon" type="image/svg+xml" href="../site/favicon.svg" />
+    <link rel="preload" as="font" type="font/woff2" href="../site/inter.woff2" crossorigin />
+    <link rel="stylesheet" href="../site/base.css" />
+    <link rel="stylesheet" href="../site/theme.css" />
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@graph": [
+          {
+            "@type": "TechArticle",
+            "@id": "https://pzrvm.github.io/electron-release-kit/electron-auto-update-troubleshooting/#article",
+            "headline": "Fix Electron Auto-Update Errors: Squirrel.Mac, Gatekeeper & latest.yml",
+            "description": "Diagnose common Electron auto-update and packaging errors across macOS, Windows, and Linux—including Squirrel.Mac code signature failures, Gatekeeper damaged prompts, 404 latest.yml feeds, and Ubuntu 24.04 AppImage FUSE2 errors.",
+            "inLanguage": "en",
+            "url": "https://pzrvm.github.io/electron-release-kit/electron-auto-update-troubleshooting/",
+            "mainEntityOfPage": {
+              "@type": "WebPage",
+              "@id": "https://pzrvm.github.io/electron-release-kit/electron-auto-update-troubleshooting/"
+            },
+            "datePublished": "2026-12-16",
+            "image": "https://pzrvm.github.io/electron-release-kit/site/share-en.png",
+            "author": {
+              "@type": "Person",
+              "name": "Zerui Pang",
+              "url": "https://github.com/PZRvm"
+            },
+            "publisher": {
+              "@type": "Organization",
+              "name": "Electron Release Kit",
+              "url": "https://pzrvm.github.io/electron-release-kit/",
+              "logo": {
+                "@type": "ImageObject",
+                "url": "https://pzrvm.github.io/electron-release-kit/site/share-en.png"
+              }
+            },
+            "about": {
+              "@type": "SoftwareSourceCode",
+              "@id": "https://pzrvm.github.io/electron-release-kit/#kit",
+              "name": "Electron Release Kit",
+              "alternateName": ["electron-release-kit", "ERK"],
+              "codeRepository": "https://github.com/PZRvm/electron-release-kit",
+              "operatingSystem": ["macOS", "Windows", "Linux"],
+              "runtimePlatform": "Node.js >= 20, Electron, GitHub Actions",
+              "keywords": [
+                "electron-release-kit",
+                "ERK",
+                "electron release",
+                "electron auto update",
+                "electron-builder",
+                "GitHub Actions",
+                "Sparkle",
+                "EdDSA"
+              ],
+              "sameAs": [
+                "https://www.npmjs.com/package/electron-release-kit",
+                "https://github.com/PZRvm/electron-release-kit",
+                "https://github.com/PZRvm/electron-release-kit-demo"
+              ]
+            },
+            "citation": [
+              "https://pzrvm.github.io/electron-release-kit/faq/",
+              "https://pzrvm.github.io/electron-release-kit/quickstart/",
+              "https://pzrvm.github.io/electron-release-kit/electron-auto-update/",
+              "https://pzrvm.github.io/electron-release-kit/electron-sparkle/"
+            ],
+            "dateModified": "2026-12-17"
+          },
+          {
+            "@type": "FAQPage",
+            "@id": "https://pzrvm.github.io/electron-release-kit/electron-auto-update-troubleshooting/#faq",
+            "inLanguage": "en",
+            "mainEntity": [
+              {
+                "@type": "Question",
+                "name": "Why does electron-updater fail with Could not get code signature for running application?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "electron-updater invokes Squirrel.Mac on macOS, which refuses to update unsigned or ad-hoc signed apps without a paid Apple Developer certificate. ERK replaces Squirrel.Mac with Sparkle and EdDSA signatures so ad-hoc signed apps update reliably."
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "Why does macOS say the app is damaged on first launch, and do updates trigger it again?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "Without Apple notarization, browsers attach com.apple.quarantine to the first downloaded DMG. After users open it once via Right-click -> Open or xattr -cr, subsequent in-app updates verified by Sparkle + EdDSA replace the bundle directly without re-triggering Gatekeeper."
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "Why does Ubuntu 24.04 fail to launch a Linux AppImage?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "Ubuntu 24.04 removed libfuse2 by default. Setting toolsets: { appimage: \"1.0.3\" } in your electron-builder 26 configuration switches to the static AppImage runtime that runs without installing libfuse2."
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "Why did Windows ARM64 download the x64 installer instead of arm64?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "Both Windows installers share latest.yml. Upgrade electron-updater to 6.6.4 or later in your app dependencies so ARM64 devices resolve the arm64 entry correctly."
+                }
+              }
+            ]
+          },
+          {
+            "@type": "BreadcrumbList",
+            "itemListElement": [
+              {
+                "@type": "ListItem",
+                "position": 1,
+                "name": "Home",
+                "item": "https://pzrvm.github.io/electron-release-kit/"
+              },
+              {
+                "@type": "ListItem",
+                "position": 2,
+                "name": "Release guides",
+                "item": "https://pzrvm.github.io/electron-release-kit/docs/"
+              },
+              {
+                "@type": "ListItem",
+                "position": 3,
+                "name": "Fix Electron Auto-Update Errors: Squirrel.Mac, Gatekeeper & latest.yml",
+                "item": "https://pzrvm.github.io/electron-release-kit/electron-auto-update-troubleshooting/"
+              }
+            ]
+          }
+        ]
+      }
+    </script>
+    <script defer src="../site/ui.js"></script>
+  </head>
+  <body class="topic">
+    <header class="site-header">
+      <div class="bar wrap">
+        <a class="brand" href="../"
+          ><img src="../site/stack.svg" width="44" height="40" alt="" />Electron Release Kit</a
+        >
+        <nav class="nav">
+          <a href="../#workflow">Workflow</a><a href="../quickstart/">Quickstart</a
+          ><a href="../docs/">Docs</a><a href="../#guides">Release guides</a
+          ><a href="../#faq">FAQ</a>
+        </nav>
+        <div class="utilities">
+          <details class="languages">
+            <summary aria-label="Language">
+              <svg
+                aria-hidden="true"
+                class="icon"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                stroke-width="1.8"
+              >
+                <circle cx="12" cy="12" r="10" />
+                <path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20" />
+                <path d="M2 12h20" /></svg
+              ><span>English</span
+              ><svg
+                aria-hidden="true"
+                class="icon"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                stroke-width="1.8"
+              >
+                <path d="m6 9 6 6 6-6" />
+              </svg>
+            </summary>
+            <div>
+              <a
+                hreflang="en"
+                lang="en"
+                href="../electron-auto-update-troubleshooting/"
+                aria-current="page"
+                >English</a
+              ><a
+                hreflang="zh-CN"
+                lang="zh-CN"
+                href="../zh-CN/electron-auto-update-troubleshooting/"
+                >简体中文</a
+              ><a
+                hreflang="zh-TW"
+                lang="zh-TW"
+                href="../zh-TW/electron-auto-update-troubleshooting/"
+                >繁體中文</a
+              >
+            </div>
+          </details>
+          <a class="git" aria-label="GitHub" href="https://github.com/PZRvm/electron-release-kit"
+            ><svg aria-hidden="true" class="icon" viewBox="0 0 24 24" fill="currentColor">
+              <path
+                d="M12 .297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729 1.205.084 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.998.108-.776.417-1.305.76-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.31.465-2.38 1.235-3.22-.135-.303-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23.96-.267 1.98-.399 3-.405 1.02.006 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23.645 1.653.24 2.873.12 3.176.765.84 1.23 1.91 1.23 3.22 0 4.61-2.805 5.625-5.475 5.92.42.36.81 1.096.81 2.22 0 1.606-.015 2.896-.015 3.286 0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12"
+              /></svg
+          ></a>
+          <button class="hamburger" aria-controls="mobile" aria-expanded="false" aria-label="Menu">
+            <svg
+              aria-hidden="true"
+              class="icon"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              stroke-width="1.8"
+            >
+              <path d="M4 5h16" />
+              <path d="M4 12h16" />
+              <path d="M4 19h16" />
+            </svg>
+          </button>
+        </div>
+        <nav class="nav-mobile" id="mobile" hidden>
+          <a href="../#workflow">Workflow</a><a href="../quickstart/">Quickstart</a
+          ><a href="../docs/">Docs</a><a href="../#guides">Release guides</a
+          ><a href="../#faq">FAQ</a>
+        </nav>
+      </div>
+    </header>
+    <main class="wrap">
+      <div class="crumb"><a href="../">Home</a> / Release guides</div>
+      <div class="doc">
+        <aside class="toc">
+          <span class="kicker">Release guides</span
+          ><a href="../electron-release/">How to publish an Electron app to GitHub Releases</a
+          ><a href="../electron-auto-update/"
+            >How to add in-app updates to Electron on macOS, Windows and Linux</a
+          ><a href="../electron-sparkle/">Connect Sparkle to the Electron main process</a
+          ><a href="../electron-github-actions/">Automate Electron releases with GitHub Actions</a
+          ><a href="../macos-auto-update-without-certificate/"
+            >Can Electron update on macOS without an Apple Developer certificate?</a
+          ><a href="../electron-builder-release/">Configure electron-builder for GitHub Releases</a
+          ><a href="../electron-updater-alternatives/">Sparkle or electron-updater for Electron?</a
+          ><a href="../electron-cross-platform-build/"
+            >Build Electron for macOS, Windows and Linux by architecture</a
+          ><a href="../electron-auto-update-troubleshooting/" aria-current="page"
+            >Fix Electron Auto-Update Errors: Squirrel.Mac, Gatekeeper &amp; latest.yml</a
+          >
+        </aside>
+        <article class="article">
+          <h1>Fix Electron Auto-Update Errors: Squirrel.Mac, Gatekeeper &amp; latest.yml</h1>
+          <p class="lead">
+            Diagnose common Electron auto-update and packaging errors across macOS, Windows, and
+            Linux—including Squirrel.Mac code signature failures, Gatekeeper damaged prompts, 404
+            latest.yml feeds, and Ubuntu 24.04 AppImage FUSE2 errors.
+          </p>
+          <p>
+            Most Electron auto-update failures trace back to four mismatches: Squirrel.Mac rejecting
+            unsigned macOS apps, macOS Gatekeeper quarantining a first-time un-notarized DMG,
+            private GitHub repos or mismatched publish feeds returning 404 on latest.yml, or Linux
+            AppImage builds missing libfuse2 on Ubuntu 24.04. Electron Release Kit (ERK) prevents
+            most CI and manifest mismatches during erk collect and replaces Squirrel.Mac with
+            Sparkle + EdDSA.
+          </p>
+          <section id="diagnostics">
+            <h2>Minimal release-kit.config.json verified by erk collect</h2>
+            <p>
+              ERK validates artifacts.baseName, target outputs, latest*.yml update sources, and
+              appcast signatures before publishing so broken update feeds never reach users.
+            </p>
+            <div class="snippet">
+              <div class="toolbar">
+                <span
+                  ><svg
+                    aria-hidden="true"
+                    class="icon"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    stroke-width="1.8"
+                  >
+                    <path d="M12 19h8" />
+                    <path d="m4 17 6-6-6-6" />
+                  </svg>
+                  json</span
+                ><button class="copy" aria-label="Copy code">
+                  <svg
+                    aria-hidden="true"
+                    class="icon"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    stroke-width="1.8"
+                  >
+                    <rect width="14" height="14" x="8" y="8" rx="2" ry="2" />
+                    <path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2" />
+                  </svg>
+                </button>
+              </div>
+              <pre tabindex="0"><code>{
+  &quot;targets&quot;: [&quot;mac-arm64&quot;, &quot;mac-x64&quot;, &quot;win-x64&quot;, &quot;linux-x64&quot;],
+  &quot;artifacts&quot;: { &quot;baseName&quot;: &quot;my-electron-app&quot; },
+  &quot;releaseNotes&quot;: { &quot;strict&quot;: true }
+}</code></pre>
+            </div>
+          </section>
+          <section>
+            <h2>Common Electron update &amp; build errors and verified fixes</h2>
+            <div class="table-wrap" tabindex="0">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Error message / Symptom</th>
+                    <th>Root cause</th>
+                    <th>Verified fix</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td>Could not get code signature for running application</td>
+                    <td>
+                      Squirrel.Mac (electron-updater) requires an Apple Developer ID signature on
+                      macOS
+                    </td>
+                    <td>
+                      Use ERK with Sparkle + EdDSA so ad-hoc signed builds (identity: &quot;-&quot;)
+                      update natively
+                    </td>
+                  </tr>
+                  <tr>
+                    <td>
+                      &quot;App&quot; is damaged and can't be opened / cannot verify developer
+                    </td>
+                    <td>
+                      First manual install of an un-notarized macOS DMG carries com.apple.quarantine
+                    </td>
+                    <td>
+                      Right-click -&gt; Open once (or xattr -cr /Applications/App.app); later
+                      Sparkle updates skip this prompt
+                    </td>
+                  </tr>
+                  <tr>
+                    <td>Cannot find latest.yml / HttpError: 404</td>
+                    <td>
+                      Private GitHub repo, missing publish.provider: github, or incomplete CI upload
+                    </td>
+                    <td>
+                      Publish from a public repo and ensure publish[0].provider is github matching
+                      package.json
+                    </td>
+                  </tr>
+                  <tr>
+                    <td>dlopen(): error loading libfuse.so.2 (Ubuntu 24.04)</td>
+                    <td>Default AppImage type-2 runtime requires FUSE2, absent on Ubuntu 24.04+</td>
+                    <td>Set toolsets.appimage: &quot;1.0.3&quot; in electron-builder 26 config</td>
+                  </tr>
+                  <tr>
+                    <td>skipped macOS application code signing ... 0 valid identities</td>
+                    <td>
+                      Self-signed or untrusted certificate in Keychain, or PR build missing
+                      CSC_FOR_PULL_REQUEST=true
+                    </td>
+                    <td>
+                      Run builds through erk build (sets CSC_FOR_PULL_REQUEST=true) or trust cert in
+                      System.keychain
+                    </td>
+                  </tr>
+                  <tr>
+                    <td>App stays open and never restarts after Sparkle downloads update</td>
+                    <td>
+                      A before-quit listener calls event.preventDefault() unconditionally (common in
+                      tray apps)
+                    </td>
+                    <td>
+                      Set an updating flag inside sparkle.on('will-install', ...) and allow quit to
+                      proceed
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </section>
+          <section>
+            <h2>Verify keys, quarantine state, and live update feeds</h2>
+            <p>
+              Run these commands to confirm your Sparkle key setup, inspect how users clear
+              quarantine on a first un-notarized macOS install, and verify that GitHub Releases
+              contains every expected manifest and archive.
+            </p>
+            <div class="snippet">
+              <div class="toolbar">
+                <span
+                  ><svg
+                    aria-hidden="true"
+                    class="icon"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    stroke-width="1.8"
+                  >
+                    <path d="M12 19h8" />
+                    <path d="m4 17 6-6-6-6" />
+                  </svg>
+                  bash</span
+                ><button class="copy" aria-label="Copy code">
+                  <svg
+                    aria-hidden="true"
+                    class="icon"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    stroke-width="1.8"
+                  >
+                    <rect width="14" height="14" x="8" y="8" rx="2" ry="2" />
+                    <path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2" />
+                  </svg>
+                </button>
+              </div>
+              <pre tabindex="0"><code># 1. Verify EdDSA keys &amp; Info.plist settings
+npx erk keys check
+
+# 2. Strip quarantine once on un-notarized first-launch macOS DMG installs (user side)
+xattr -cr /Applications/YourApp.app
+
+# 3. Inspect published GitHub Release assets and update manifests
+gh release view v1.0.1 --repo owner/repo --json assets --jq '.assets[].name'</code></pre>
+            </div>
+          </section>
+          <section>
+            <h2>Auto-update debugging checklist</h2>
+            <ul>
+              <li>
+                Confirm the repository is public and unauthenticated curl gets HTTP 200 on
+                appcast-arm64.xml and latest.yml.
+              </li>
+              <li>
+                Check resources/app-update.yml inside win-unpacked / linux-unpacked and SUFeedURL +
+                SUPublicEDKey inside macOS Info.plist.
+              </li>
+              <li>
+                Ensure SPARKLE_PUBLIC_ED_KEY is stored in GitHub Variables (not Secrets) and
+                SPARKLE_PRIVATE_KEY is in Secrets.
+              </li>
+              <li>
+                Verify macOS CFBundleVersion increases on every release so Sparkle detects
+                sparkle:version &gt; installed version.
+              </li>
+            </ul>
+          </section>
+          <section class="faq">
+            <h2>Frequently asked questions</h2>
+            <details>
+              <summary>
+                Why does electron-updater fail with Could not get code signature for running
+                application?
+                <svg
+                  aria-hidden="true"
+                  class="icon"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  stroke-width="1.8"
+                >
+                  <path d="m6 9 6 6 6-6" />
+                </svg>
+              </summary>
+              <p>
+                electron-updater invokes Squirrel.Mac on macOS, which refuses to update unsigned or
+                ad-hoc signed apps without a paid Apple Developer certificate. ERK replaces
+                Squirrel.Mac with Sparkle and EdDSA signatures so ad-hoc signed apps update
+                reliably.
+              </p>
+            </details>
+            <details>
+              <summary>
+                Why does macOS say the app is damaged on first launch, and do updates trigger it
+                again?
+                <svg
+                  aria-hidden="true"
+                  class="icon"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  stroke-width="1.8"
+                >
+                  <path d="m6 9 6 6 6-6" />
+                </svg>
+              </summary>
+              <p>
+                Without Apple notarization, browsers attach com.apple.quarantine to the first
+                downloaded DMG. After users open it once via Right-click -&gt; Open or xattr -cr,
+                subsequent in-app updates verified by Sparkle + EdDSA replace the bundle directly
+                without re-triggering Gatekeeper.
+              </p>
+            </details>
+            <details>
+              <summary>
+                Why does Ubuntu 24.04 fail to launch a Linux AppImage?
+                <svg
+                  aria-hidden="true"
+                  class="icon"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  stroke-width="1.8"
+                >
+                  <path d="m6 9 6 6 6-6" />
+                </svg>
+              </summary>
+              <p>
+                Ubuntu 24.04 removed libfuse2 by default. Setting toolsets: { appimage:
+                &quot;1.0.3&quot; } in your electron-builder 26 configuration switches to the static
+                AppImage runtime that runs without installing libfuse2.
+              </p>
+            </details>
+            <details>
+              <summary>
+                Why did Windows ARM64 download the x64 installer instead of arm64?
+                <svg
+                  aria-hidden="true"
+                  class="icon"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  stroke-width="1.8"
+                >
+                  <path d="m6 9 6 6 6-6" />
+                </svg>
+              </summary>
+              <p>
+                Both Windows installers share latest.yml. Upgrade electron-updater to 6.6.4 or later
+                in your app dependencies so ARM64 devices resolve the arm64 entry correctly.
+              </p>
+            </details>
+          </section>
+          <p class="refs">
+            <a href="../faq/">FAQ &amp; Debugging</a> <a href="../quickstart/">Quickstart</a>
+            <a href="guide.md">Markdown ↗</a>
+            <a href="../electron-auto-update/"
+              >How to add in-app updates to Electron on macOS, Windows and Linux</a
+            >
+            <a href="../electron-sparkle/">Connect Sparkle to the Electron main process</a>
+          </p>
+          <a class="more" href="../macos-auto-update-without-certificate/"
+            >Can Electron update on macOS without an Apple Developer certificate?
+            <svg
+              aria-hidden="true"
+              class="icon"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              stroke-width="1.8"
+            >
+              <path d="M5 12h14" />
+              <path d="m12 5 7 7-7 7" /></svg
+          ></a>
+        </article>
+      </div>
+    </main>
+    <footer class="footer wrap">
+      <div>
+        <strong>Electron Release Kit</strong> ·
+        <a href="https://www.npmjs.com/package/electron-release-kit">electron-release-kit</a> · MIT
+      </div>
+      <nav>
+        <a href="../quickstart/">Quickstart</a><a href="../docs/">Docs</a
+        ><a href="https://pzrvm.github.io/electron-release-kit/llms.txt">llms.txt</a
+        ><a href="https://www.npmjs.com/package/electron-release-kit">npm ↗</a
+        ><a href="https://github.com/PZRvm/electron-release-kit-demo">Demo ↗</a
+        ><a href="https://github.com/PZRvm/electron-release-kit">GitHub ↗</a>
+      </nav>
+    </footer>
+  </body>
+</html>

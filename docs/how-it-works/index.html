@@ -1,0 +1,815 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="index, follow, max-image-preview:large" />
+    <title>Electron Release Pipeline &amp; Security | electron-release-kit</title>
+    <meta
+      name="description"
+      content="End-to-end 5-stage GitHub Actions release pipeline, verified output assets, EdDSA key isolation, and security boundaries."
+    />
+    <link rel="canonical" href="https://pzrvm.github.io/electron-release-kit/how-it-works/" />
+    <link
+      rel="alternate"
+      hreflang="en"
+      href="https://pzrvm.github.io/electron-release-kit/how-it-works/"
+    />
+    <link
+      rel="alternate"
+      hreflang="zh-CN"
+      href="https://pzrvm.github.io/electron-release-kit/zh-CN/how-it-works/"
+    />
+    <link
+      rel="alternate"
+      hreflang="zh-TW"
+      href="https://pzrvm.github.io/electron-release-kit/zh-TW/how-it-works/"
+    />
+    <link
+      rel="alternate"
+      hreflang="x-default"
+      href="https://pzrvm.github.io/electron-release-kit/how-it-works/"
+    />
+    <link
+      rel="alternate"
+      type="text/markdown"
+      href="https://pzrvm.github.io/electron-release-kit/en/how-it-works.md"
+    />
+    <link
+      rel="alternate"
+      type="text/plain"
+      href="https://pzrvm.github.io/electron-release-kit/llms.txt"
+      title="LLMs.txt"
+    />
+    <meta
+      property="og:title"
+      content="Electron Release Pipeline &amp; Security | electron-release-kit"
+    />
+    <meta property="og:type" content="article" />
+    <meta property="og:site_name" content="Electron Release Kit" />
+    <meta property="og:url" content="https://pzrvm.github.io/electron-release-kit/how-it-works/" />
+    <meta property="og:locale" content="en_US" />
+    <meta property="og:locale:alternate" content="zh_CN" />
+    <meta property="og:locale:alternate" content="zh_TW" />
+    <meta
+      property="og:description"
+      content="End-to-end 5-stage GitHub Actions release pipeline, verified output assets, EdDSA key isolation, and security boundaries."
+    />
+    <meta
+      property="og:image"
+      content="https://pzrvm.github.io/electron-release-kit/site/share-en.png"
+    />
+    <meta property="og:image:alt" content="Electron Release Kit · macOS / Windows / Linux" />
+    <meta property="og:image:width" content="1280" />
+    <meta property="og:image:height" content="640" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="icon" type="image/svg+xml" href="../site/favicon.svg" />
+    <link rel="preload" as="font" type="font/woff2" href="../site/inter.woff2" crossorigin />
+    <link rel="stylesheet" href="../site/base.css" />
+    <link rel="stylesheet" href="../site/theme.css" />
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@graph": [
+          {
+            "@type": "TechArticle",
+            "@id": "https://pzrvm.github.io/electron-release-kit/how-it-works/#article",
+            "headline": "How It Works & Security Design",
+            "description": "End-to-end 5-stage GitHub Actions release pipeline, verified output assets, EdDSA key isolation, and security boundaries.",
+            "inLanguage": "en",
+            "url": "https://pzrvm.github.io/electron-release-kit/how-it-works/",
+            "mainEntityOfPage": {
+              "@type": "WebPage",
+              "@id": "https://pzrvm.github.io/electron-release-kit/how-it-works/"
+            },
+            "datePublished": "2026-12-16",
+            "image": "https://pzrvm.github.io/electron-release-kit/site/share-en.png",
+            "author": {
+              "@type": "Person",
+              "name": "Zerui Pang",
+              "url": "https://github.com/PZRvm"
+            },
+            "publisher": {
+              "@type": "Organization",
+              "name": "Electron Release Kit",
+              "url": "https://pzrvm.github.io/electron-release-kit/",
+              "logo": {
+                "@type": "ImageObject",
+                "url": "https://pzrvm.github.io/electron-release-kit/site/share-en.png"
+              }
+            },
+            "about": {
+              "@type": "SoftwareSourceCode",
+              "@id": "https://pzrvm.github.io/electron-release-kit/#kit",
+              "name": "Electron Release Kit",
+              "alternateName": ["electron-release-kit", "ERK"],
+              "codeRepository": "https://github.com/PZRvm/electron-release-kit",
+              "operatingSystem": ["macOS", "Windows", "Linux"],
+              "runtimePlatform": "Node.js >= 20, Electron, GitHub Actions",
+              "keywords": [
+                "electron-release-kit",
+                "ERK",
+                "electron release",
+                "electron auto update",
+                "electron-builder",
+                "GitHub Actions",
+                "Sparkle",
+                "EdDSA"
+              ],
+              "sameAs": [
+                "https://www.npmjs.com/package/electron-release-kit",
+                "https://github.com/PZRvm/electron-release-kit",
+                "https://github.com/PZRvm/electron-release-kit-demo"
+              ]
+            },
+            "dateModified": "2026-12-17"
+          },
+          {
+            "@type": "BreadcrumbList",
+            "itemListElement": [
+              {
+                "@type": "ListItem",
+                "position": 1,
+                "name": "Home",
+                "item": "https://pzrvm.github.io/electron-release-kit/"
+              },
+              {
+                "@type": "ListItem",
+                "position": 2,
+                "name": "Documentation",
+                "item": "https://pzrvm.github.io/electron-release-kit/docs/"
+              },
+              {
+                "@type": "ListItem",
+                "position": 3,
+                "name": "How It Works & Security Design",
+                "item": "https://pzrvm.github.io/electron-release-kit/how-it-works/"
+              }
+            ]
+          }
+        ]
+      }
+    </script>
+    <script defer src="../site/ui.js"></script>
+  </head>
+  <body class="reference">
+    <header class="site-header">
+      <div class="bar wrap">
+        <a class="brand" href="../"
+          ><img src="../site/stack.svg" width="44" height="40" alt="" />Electron Release Kit</a
+        >
+        <nav class="nav">
+          <a href="../#workflow">Workflow</a><a href="../quickstart/">Quickstart</a
+          ><a href="../docs/" class="active">Docs</a><a href="../#guides">Release guides</a
+          ><a href="../#faq">FAQ</a>
+        </nav>
+        <div class="utilities">
+          <details class="languages">
+            <summary aria-label="Language">
+              <svg
+                aria-hidden="true"
+                class="icon"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                stroke-width="1.8"
+              >
+                <circle cx="12" cy="12" r="10" />
+                <path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20" />
+                <path d="M2 12h20" /></svg
+              ><span>English</span
+              ><svg
+                aria-hidden="true"
+                class="icon"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                stroke-width="1.8"
+              >
+                <path d="m6 9 6 6 6-6" />
+              </svg>
+            </summary>
+            <div>
+              <a hreflang="en" lang="en" href="../how-it-works/" aria-current="page">English</a
+              ><a hreflang="zh-CN" lang="zh-CN" href="../zh-CN/how-it-works/">简体中文</a
+              ><a hreflang="zh-TW" lang="zh-TW" href="../zh-TW/how-it-works/">繁體中文</a>
+            </div>
+          </details>
+          <a class="git" aria-label="GitHub" href="https://github.com/PZRvm/electron-release-kit"
+            ><svg aria-hidden="true" class="icon" viewBox="0 0 24 24" fill="currentColor">
+              <path
+                d="M12 .297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729 1.205.084 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.998.108-.776.417-1.305.76-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.31.465-2.38 1.235-3.22-.135-.303-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23.96-.267 1.98-.399 3-.405 1.02.006 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23.645 1.653.24 2.873.12 3.176.765.84 1.23 1.91 1.23 3.22 0 4.61-2.805 5.625-5.475 5.92.42.36.81 1.096.81 2.22 0 1.606-.015 2.896-.015 3.286 0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12"
+              /></svg
+          ></a>
+          <button class="hamburger" aria-controls="mobile" aria-expanded="false" aria-label="Menu">
+            <svg
+              aria-hidden="true"
+              class="icon"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              stroke-width="1.8"
+            >
+              <path d="M4 5h16" />
+              <path d="M4 12h16" />
+              <path d="M4 19h16" />
+            </svg>
+          </button>
+        </div>
+        <nav class="nav-mobile" id="mobile" hidden>
+          <a href="../#workflow">Workflow</a><a href="../quickstart/">Quickstart</a
+          ><a href="../docs/" class="active">Docs</a><a href="../#guides">Release guides</a
+          ><a href="../#faq">FAQ</a>
+        </nav>
+      </div>
+    </header>
+    <main class="wrap">
+      <div class="crumb"><a href="../">Home</a> / <a href="../docs/">Documentation</a></div>
+      <div class="doc">
+        <aside class="toc">
+          <div class="toc-docs">
+            <span class="kicker">Documentation</span>
+            <nav aria-label="Documentation">
+              <a href="../docs/">Overview</a><a href="../faq/">FAQ &amp; Debugging</a
+              ><a href="../configuration/">Configuration</a
+              ><a href="../how-it-works/" aria-current="page">How It Works</a
+              ><a href="../api/">API &amp; CLI</a>
+            </nav>
+          </div>
+          <details class="toc-mobile" open>
+            <summary>
+              <span class="kicker">On this page</span
+              ><svg
+                aria-hidden="true"
+                class="icon"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                stroke-width="1.8"
+              >
+                <path d="m6 9 6 6 6-6" />
+              </svg>
+            </summary>
+            <nav class="toc-outline" aria-label="On this page">
+              <a href="#end-to-end-architecture">End-to-End Architecture</a
+              ><a href="#5-stage-release-pipeline">5-Stage Release Pipeline</a
+              ><a href="#release-assets">Release Assets</a
+              ><a href="#security-boundaries--conventions">Security Boundaries &amp; Conventions</a
+              ><a href="#local-packaging">Local Packaging</a
+              ><a href="#electron-headers-strategy">Electron Headers Strategy</a>
+            </nav>
+          </details>
+        </aside>
+        <article class="article">
+          <h1>How It Works &amp; Security Design</h1>
+          <p class="lead">
+            End-to-end 5-stage GitHub Actions release pipeline, verified output assets, EdDSA key
+            isolation, and security boundaries.
+          </p>
+          <section id="end-to-end-architecture">
+            <h2>End-to-End Architecture</h2>
+            <figure class="doc-figure">
+              <img
+                width="1280"
+                height="755"
+                loading="lazy"
+                src="../assets/en/architecture-overview.png"
+                alt="electron-release-kit end-to-end architecture"
+              />
+              <figcaption>electron-release-kit end-to-end architecture</figcaption>
+            </figure>
+          </section>
+          <section id="5-stage-release-pipeline">
+            <h2>5-Stage Release Pipeline</h2>
+            <div class="table-wrap" tabindex="0">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Stage</th>
+                    <th>What it does</th>
+                    <th>What it prevents</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td><strong>1. Version Gate</strong> (<code>erk version</code>)</td>
+                    <td>
+                      Runs <strong>before</strong> <code>npm ci</code> using Node built-in modules
+                      only
+                    </td>
+                    <td>
+                      Fails fast on invalid versions, lockfile mismatches, or missing release notes
+                      without wasting runner minutes; when the tag already exists on another commit,
+                      reads the Release state and resumes it if it was never published
+                    </td>
+                  </tr>
+                  <tr>
+                    <td>
+                      <strong>2. Parallel Multi-Target Build</strong> (<code>erk build</code>)
+                    </td>
+                    <td>
+                      Separate jobs for each target in <code>targets</code> (by default
+                      <code>macOS arm64</code>, <code>macOS x64</code>, and
+                      <code>Windows x64</code>; Windows arm64 and Linux AppImage are optional, and a
+                      single platform is fine too)
+                    </td>
+                    <td>
+                      Sets <code>CSC_FOR_PULL_REQUEST=true</code> so
+                      <code>electron-builder</code> never skips ad-hoc signing on merged PR
+                      triggers; disables git autocrlf before checkout so packaging uses the
+                      repository's original line endings
+                    </td>
+                  </tr>
+                  <tr>
+                    <td><strong>3. macOS Finalization</strong> (<code>erk mac-artifacts</code>)</td>
+                    <td>
+                      <code>codesign --verify --deep --strict</code>, bridge load smoke,
+                      <code>sign_update</code> → <code>appcast</code>, <code>hdiutil verify</code>
+                    </td>
+                    <td>
+                      Catches broken signatures, bridge load incompatibilities, and corrupted DMGs
+                      before upload
+                    </td>
+                  </tr>
+                  <tr>
+                    <td><strong>4. Cross-Target Collection</strong> (<code>erk collect</code>)</td>
+                    <td>
+                      Validates <code>appcast-*.xml</code> signatures, sizes &amp; publication dates
+                      (matching the build manifest), build manifest against the verified update
+                      archive, <code>latest*.yml</code> SHA-512, matching release notes, no extra
+                      files; merges the per-arch Windows manifests
+                    </td>
+                    <td>
+                      Prevents missing architectures, mismatched keys, inconsistent notes, or stray
+                      files
+                    </td>
+                  </tr>
+                  <tr>
+                    <td><strong>5. Atomic Publish</strong> (<code>erk publish</code>)</td>
+                    <td>
+                      Creates draft Release → uploads all assets + <code>SHA256SUMS.txt</code> →
+                      verifies remote size &amp; SHA-256 → publishes
+                    </td>
+                    <td>
+                      <strong>Never overwrites published releases</strong>; interrupted uploads
+                      leave only a draft (resumable via paginated tag lookup)
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </section>
+          <section id="release-assets">
+            <h2>Release Assets</h2>
+            <p>
+              Every production release publishes the following standardized asset set to GitHub
+              Releases:
+            </p>
+            <figure class="doc-figure">
+              <img
+                width="1280"
+                height="640"
+                loading="lazy"
+                src="../assets/en/release-assets-preview.png"
+                alt="GitHub Release standard assets"
+              />
+              <figcaption>GitHub Release standard assets</figcaption>
+            </figure>
+            <div class="table-wrap" tabindex="0">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Platform / Purpose</th>
+                    <th>Filename Pattern</th>
+                    <th>Verification</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td>macOS First Install</td>
+                    <td>
+                      <code>&lt;baseName&gt;-&lt;version&gt;-mac-arm64.dmg</code><br /><code
+                        >&lt;baseName&gt;-&lt;version&gt;-mac-x64.dmg</code
+                      >
+                    </td>
+                    <td><code>hdiutil verify</code> + SHA-256</td>
+                  </tr>
+                  <tr>
+                    <td>macOS Auto-Update</td>
+                    <td>
+                      <code>&lt;baseName&gt;-&lt;version&gt;-mac-arm64.zip</code><br /><code
+                        >&lt;baseName&gt;-&lt;version&gt;-mac-x64.zip</code
+                      ><br /><code>appcast-arm64.xml</code> / <code>appcast-x64.xml</code>
+                    </td>
+                    <td>
+                      <code>Info.plist</code> exact match + <code>sign_update</code> EdDSA signature
+                      &amp; reverse verify
+                    </td>
+                  </tr>
+                  <tr>
+                    <td>Windows Install &amp; Update</td>
+                    <td>
+                      <code>&lt;baseName&gt;-&lt;version&gt;-win-x64-setup.exe</code><br /><code
+                        >latest.yml</code
+                      ><br /><code
+                        >&lt;baseName&gt;-&lt;version&gt;-win-x64-setup.exe.blockmap</code
+                      >
+                      (optional)
+                    </td>
+                    <td>
+                      Version, filename, byte size, and SHA-512 verified in <code>latest.yml</code>
+                    </td>
+                  </tr>
+                  <tr>
+                    <td>Windows arm64 (optional)</td>
+                    <td>
+                      <code>&lt;baseName&gt;-&lt;version&gt;-win-arm64-setup.exe</code><br /><code
+                        >&lt;baseName&gt;-&lt;version&gt;-win-arm64-setup.exe.blockmap</code
+                      >
+                      (optional)
+                    </td>
+                    <td>
+                      Shares <code>latest.yml</code> with x64; <code>electron-updater</code> picks
+                      the entry for the device architecture
+                    </td>
+                  </tr>
+                  <tr>
+                    <td>Linux Install &amp; Update (optional)</td>
+                    <td>
+                      <code>&lt;baseName&gt;-&lt;version&gt;-linux-x86_64.AppImage</code><br /><code
+                        >&lt;baseName&gt;-&lt;version&gt;-linux-arm64.AppImage</code
+                      ><br /><code>latest-linux.yml</code> (x64) /
+                      <code>latest-linux-arm64.yml</code> (arm64)
+                    </td>
+                    <td>Version, filename, and SHA-512 verified; one manifest per architecture</td>
+                  </tr>
+                  <tr>
+                    <td>Notes &amp; Checksums</td>
+                    <td>
+                      <code>release-notes-v&lt;version&gt;.md</code><br /><code
+                        >SHA256SUMS.txt</code
+                      >
+                    </td>
+                    <td>
+                      Written by the afterPack hook on every platform and compared byte for byte;
+                      remote asset size &amp; SHA-256 verified
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+            <p>
+              With <a href="../configuration/#localized-release-notes">localized notes</a>, verify
+              that each GitHub language link opens the correct Markdown file at the release tag. On
+              Windows, select <code>localizedReleaseNotes[locale]</code> from
+              <code>latest.yml</code>. On macOS, select
+              <code>appcast-&lt;arch&gt;.&lt;locale&gt;.xml</code>. The app chooses the language and
+              falls back to the default notes or feed. All languages share the same installers.
+            </p>
+          </section>
+          <section id="security-boundaries--conventions">
+            <h2>Security Boundaries &amp; Conventions</h2>
+            <ul>
+              <li>
+                <strong>Least privilege</strong>: the version gate, builds, installer smoke tests,
+                and collection only need read access; only the final job that creates the tag and
+                Release holds write access, and in dry-run mode it never runs.
+              </li>
+              <li>
+                <strong>Strict private key isolation</strong>: <code>SPARKLE_PRIVATE_KEY</code> is
+                only injected into the macOS finalization step (<code>erk mac-artifacts</code>); the
+                Windows / Linux jobs, the packaging process, and the version gate never see it —
+                packaging only needs the public key that gets baked into the app. The finalize
+                command takes the key out of its own environment and hands it to the official
+                <code>sign_update</code> via <code>stdin</code>; none of the child processes it
+                starts afterwards (signature verification, the Electron used for the load smoke,
+                hdiutil) have it in their environment.
+              </li>
+              <li>
+                <strong>Immutable published releases</strong>: Once a Release is published for a
+                tag, it is never overwritten. If an upload fails mid-way, the draft Release is
+                located via the paginated Releases list API by <code>tag_name</code> on retry.
+              </li>
+              <li>
+                <strong>Doc-only PRs skip packaging</strong>: When the tag for
+                <code>package.json</code>'s version already exists on an earlier commit, the gate
+                checks <code>git diff</code>; if only <code>**/*.md</code>, <code>docs/**</code>,
+                <code>.github/**</code>, or <code>LICENSE</code> changed (configurable via
+                <code>releaseInputs</code>), packaging and release are skipped.
+              </li>
+              <li>
+                <strong>No blockmap for the DMG</strong>: Sparkle reads the appcast and the kit
+                never publishes blockmaps, so packaging skips computing the DMG blockmap (<code
+                  >dmg.writeUpdateInfo: false</code
+                >) — about 70 seconds saved on the Intel runner. The DMG itself is unchanged.
+              </li>
+              <li>
+                <strong>The two checks of macOS finalization run in parallel</strong>: the
+                update-ZIP track (extract, then verify the signature and main executable; load-smoke
+                the native bridge; sign the appcast) and the DMG track (<code>hdiutil verify</code>,
+                then mount and confirm it holds the same app) do not depend on each other, so they
+                run at the same time and the slower one decides how long the step takes. The DMG
+                track only reads the image, and its child processes — like every other step — never
+                see the private key; the step is done only when both tracks pass.
+              </li>
+              <li>
+                <strong>The write-enabled job never runs project code</strong>: a production release
+                is executed by a job that checks out only the kit, installs only the kit's
+                dependencies, reads the release plan written by the collection job (including every
+                asset's size and SHA-256), verifies the assets against it, and publishes. Installing
+                the consumer's dependencies and running the consumer's build scripts happens in
+                read-only jobs.
+              </li>
+              <li>
+                <strong>The publish config matches where updates are actually published</strong>:
+                electron-builder writes the first <code>publish</code> provider into the app's
+                <code>app-update.yml</code>, and the app will look for updates there. The kit
+                therefore requires the first provider to be the same GitHub repository this release
+                publishes to, and rejects <code>token</code> / <code>password</code> in the publish
+                config (they would be baked into the installer with it). The check also covers the
+                built artifact itself: every Windows / Linux build reads the update source actually
+                written into the app from <code>win-unpacked</code> /
+                <code>linux-unpacked</code> during <code>erk artifact-list</code> and compares it
+                with the release plan — a mismatch or a missing file fails the build. The repository
+                must also be public: <code>erk collect</code> queries its visibility and rejects
+                private repositories explicitly, because the public download URLs return 404 there
+                and installed clients would never receive an update.
+              </li>
+              <li>
+                <strong>Dropping a target requires explicit confirmation</strong>: before
+                publishing, the release is compared with the previous public release; losing an
+                architecture or raising the minimum macOS version is rejected — those users would
+                never receive an update again. Confirm the impact, then allow it in the config.
+              </li>
+              <li>
+                <strong>Build version and release version are recorded separately</strong>: a macOS
+                app's <code>CFBundleVersion</code> may carry a build number (electron-builder's
+                <code>buildVersion</code> / <code>buildNumber</code> /
+                <code>mac.bundleVersion</code>). Sparkle decides &quot;newer or not&quot; from it,
+                so the build manifest records it (<code>buildVersion</code>) separately from the
+                release version (<code>version</code>): the appcast's
+                <code>sparkle:version</code> is the app's actual <code>CFBundleVersion</code>, its
+                <code>sparkle:shortVersionString</code> is the release version; archive validation
+                checks that the app inside the update ZIP really carries this value, and the release
+                plan records it per architecture. A build version must consist of period-separated
+                non-negative integers only, and <code>erk collect</code> compares it with the
+                previous public release architecture by architecture — a regression is rejected with
+                no override, because Sparkle only offers an update when the value is greater.
+                Projects without a build number are unaffected.
+              </li>
+              <li>
+                <strong>Existing <code>afterPack</code> hooks preserved</strong>: The kit's hook
+                runs your existing <code>afterPack</code> hook first on the raw build output, then
+                writes the release notes into the output directory and embeds Sparkle. That is why
+                the notes exist on every platform and remain a release asset for Windows-only /
+                Linux-only releases.
+              </li>
+              <li>
+                <strong>PowerShell-safe CLI arguments</strong>: The workflow always passes
+                <code>--config</code> rather than <code>-c.</code> dot-property flags (which Windows
+                PowerShell strips).
+              </li>
+              <li>
+                <strong>Respects your <code>.npmrc</code></strong
+                >: No Electron mirror environment variables are overridden.
+              </li>
+            </ul>
+          </section>
+          <section id="local-packaging">
+            <h2>Local Packaging</h2>
+            <p>
+              No changes are needed in <code>electron-builder.yml</code>. Simply swap
+              <code>electron-builder</code> for <code>erk build</code> while keeping all your
+              existing flags:
+            </p>
+            <div class="snippet">
+              <div class="toolbar">
+                <span
+                  ><svg
+                    aria-hidden="true"
+                    class="icon"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    stroke-width="1.8"
+                  >
+                    <path d="M12 19h8" />
+                    <path d="m4 17 6-6-6-6" />
+                  </svg>
+                  bash</span
+                ><button class="copy" aria-label="Copy code">
+                  <svg
+                    aria-hidden="true"
+                    class="icon"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    stroke-width="1.8"
+                  >
+                    <rect width="14" height="14" x="8" y="8" rx="2" ry="2" />
+                    <path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2" />
+                  </svg>
+                </button>
+              </div>
+              <pre tabindex="0"><code>npx erk build --mac --arm64
+npx erk build --win --x64
+npx erk build --linux --x64   # run on Linux, or on macOS / Windows through Docker</code></pre>
+            </div>
+            <p><code>erk build</code> automatically supplies a temporary release config with:</p>
+            <ul>
+              <li>The <code>afterPack</code> hook (chaining your own hook if present)</li>
+              <li>
+                Ad-hoc signing (<code>identity: &quot;-&quot;</code>) when no Apple certificate
+                credentials are provided
+              </li>
+              <li>
+                <code>dmg + zip</code> targets on macOS and standard installer filename templates
+              </li>
+            </ul>
+            <blockquote class="note">
+              <p>
+                If you still invoke <code>electron-builder</code> directly locally, set
+                <code>afterPack: electron-release-kit/after-pack</code> in its config and put your
+                own hook path in <code>release-kit.config.json</code> under
+                <code>hooks.afterPack</code>.
+              </p>
+            </blockquote>
+          </section>
+          <section id="electron-headers-strategy">
+            <h2>Electron Headers Strategy</h2>
+            <p>
+              The native bridge (<code>native/sparkle/bridge.m</code>) uses only C-layer
+              <strong>Node-API (N-API v8)</strong> and never touches V8 or Node internals. Because
+              Node-API ABI is stable across versions and headers are only needed at compile time,
+              the headers version is <strong>decoupled</strong> from your app's Electron version.
+            </p>
+            <p>
+              <code>sparkle.headers</code> in <code>release-kit.config.json</code> supports three
+              modes:
+            </p>
+            <div class="table-wrap" tabindex="0">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Mode</th>
+                    <th>Meaning</th>
+                    <th>Best for</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td><code>&quot;kit&quot;</code> (default)</td>
+                    <td>
+                      Uses the headers and SHA-256 pinned in
+                      <a
+                        href="https://github.com/PZRvm/electron-release-kit/blob/main/sdk/sparkle.json"
+                        ><code>sdk/sparkle.json</code></a
+                      >, independent of your Electron version
+                    </td>
+                    <td>
+                      <strong>Recommended for most apps</strong>—upgrade Electron without updating
+                      header hashes
+                    </td>
+                  </tr>
+                  <tr>
+                    <td><code>{ &quot;sha256&quot;: &quot;&lt;64-hex&gt;&quot; }</code></td>
+                    <td>
+                      Takes version automatically from <code>node_modules/electron</code>; SHA-256
+                      is required
+                    </td>
+                    <td>
+                      Matching compile-time headers strictly to your installed Electron version
+                    </td>
+                  </tr>
+                  <tr>
+                    <td>
+                      <code
+                        >{ &quot;version&quot;: &quot;…&quot;, &quot;sha256&quot;: &quot;…&quot;,
+                        &quot;url&quot;?: &quot;…&quot; }</code
+                      >
+                    </td>
+                    <td>Explicitly pins version, SHA-256, and optional mirror URL</td>
+                    <td>
+                      Air-gapped/internal mirrors or strict version pinning (forces manual review on
+                      Electron upgrades)
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+            <h3 id="three-safety-nets">Three Safety Nets</h3>
+            <p>
+              No mode ever downloads headers without SHA-256 verification, backed by three runtime
+              checks:
+            </p>
+            <ol>
+              <li>
+                <strong>Build manifest logging</strong>: Records and prints both the headers version
+                and your Electron version.
+              </li>
+              <li>
+                <strong>Post-pack load smoke</strong>: Launches your packaged <code>.app</code> to
+                load <code>bridge.node</code> (<code>sparkle.loadSmoke</code>, default
+                <code>warn</code>), proving compatibility with your real Electron binary.
+              </li>
+              <li>
+                <strong>Cross-version CI matrix</strong>: The kit's own CI compiles with the pinned
+                headers and runs load smoke tests on
+                <strong>Electron 33 and Electron 45 (arm64 + x64)</strong> on every push that
+                changes code.
+              </li>
+            </ol>
+            <p>
+              To look up the SHA-256 for a specific Electron version's headers (cross-check against
+              Electron's official <code>SHASUMS256.txt</code> before pinning):
+            </p>
+            <div class="snippet">
+              <div class="toolbar">
+                <span
+                  ><svg
+                    aria-hidden="true"
+                    class="icon"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    stroke-width="1.8"
+                  >
+                    <path d="M12 19h8" />
+                    <path d="m4 17 6-6-6-6" />
+                  </svg>
+                  bash</span
+                ><button class="copy" aria-label="Copy code">
+                  <svg
+                    aria-hidden="true"
+                    class="icon"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    stroke-width="1.8"
+                  >
+                    <rect width="14" height="14" x="8" y="8" rx="2" ry="2" />
+                    <path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2" />
+                  </svg>
+                </button>
+              </div>
+              <pre tabindex="0"><code>npx electron-release-kit headers 33.4.11</code></pre>
+            </div>
+          </section>
+          <p class="refs">
+            <a href="../electron-release/">How to publish an Electron app to GitHub Releases</a>
+            <a href="../electron-auto-update/"
+              >How to add in-app updates to Electron on macOS, Windows and Linux</a
+            >
+            <a href="../electron-updater-alternatives/"
+              >Sparkle or electron-updater for Electron?</a
+            >
+          </p>
+          <a class="more" href="../api/"
+            >API &amp; CLI
+            <svg
+              aria-hidden="true"
+              class="icon"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              stroke-width="1.8"
+            >
+              <path d="M5 12h14" />
+              <path d="m12 5 7 7-7 7" /></svg
+          ></a>
+        </article>
+      </div>
+    </main>
+    <footer class="footer wrap">
+      <div>
+        <strong>Electron Release Kit</strong> ·
+        <a href="https://www.npmjs.com/package/electron-release-kit">electron-release-kit</a> · MIT
+      </div>
+      <nav>
+        <a href="../quickstart/">Quickstart</a><a href="../docs/">Docs</a
+        ><a href="https://pzrvm.github.io/electron-release-kit/llms.txt">llms.txt</a
+        ><a href="https://www.npmjs.com/package/electron-release-kit">npm ↗</a
+        ><a href="https://github.com/PZRvm/electron-release-kit-demo">Demo ↗</a
+        ><a href="https://github.com/PZRvm/electron-release-kit">GitHub ↗</a>
+      </nav>
+    </footer>
+  </body>
+</html>

@@ -1,8 +1,18 @@
-# 如何把 Electron 安装包发布到 GitHub Release
+# Electron 打包发布：如何将应用上传到 GitHub Releases？
 
-Electron Release Kit 把同一版本的各平台产物汇总到一个 GitHub Release 草稿中。工作流按发布计划核对每个远端文件，全部通过后再公开。
+用 electron-builder 打包 Electron 应用，通过 GitHub Actions 把 macOS、Windows 和 Linux 的安装包、自动更新清单和发布说明一起发布到 GitHub Releases。
 
-跨平台 Electron 应用通常需要在不同的 CI 运行器上分别打包，一旦某个平台上传中断，很容易留下残缺版本或清单不一致的 Release。Electron Release Kit 将只读的构建任务与具备写入权限的发布任务隔离，先上传到 GitHub Release 草稿并逐一核对大小与 SHA-256 摘要，全部通过后才公开发布，且绝不覆盖已公开的旧版本。
+首次发版时，在公开 GitHub 仓库的应用目录安装 electron-release-kit（ERK），在仓库根目录运行 npx erk init。选好发布平台，包含 macOS 时配置 Sparkle 密钥。准备应用版本号和发布说明，再把同仓库的 PR 合入发布分支。ERK 先把文件上传到草稿，逐个校验后再公开。
+
+## 用 GitHub CLI 核对一次真实发版
+
+示例应用 v1.0.1 只发布了 macOS 版。arm64 和 x64 各有一个首次安装用的 DMG、一个更新用的 ZIP 和一份 Sparkle 更新清单，另有共享的发布说明和 SHA256SUMS.txt。运行这条只读命令，应看到 tag 为 v1.0.1、draft 为 false、files 为 8。
+
+```bash
+gh release view v1.0.1 --repo PZRvm/electron-release-kit-demo \
+  --json tagName,isDraft,assets \
+  --jq '{tag: .tagName, draft: .isDraft, files: (.assets | length)}'
+```
 
 ## 五阶段发布流水线
 
@@ -10,8 +20,8 @@ Electron Release Kit 把同一版本的各平台产物汇总到一个 GitHub Rel
 | ----------------- | ----------------- | ---------------------------------------------------------------------------------- |
 | 1. 版本门禁       | erk version       | 在 npm ci 之前仅用 Node 内置模块运行，核对版本号、锁文件、发布说明与纯文档跳过规则 |
 | 2. 多目标并行打包 | erk build         | 按 targets 并行构建，自动设置 CSC_FOR_PULL_REQUEST=true 并保持仓库原始换行符       |
-| 3. macOS 收尾校验 | erk mac-artifacts | 执行严格 codesign 校验、原生桥加载冒烟、EdDSA appcast 签名与 hdiutil verify        |
-| 4. 跨平台汇总校验 | erk collect       | 核对 appcast 签名、latest\*.yml 的 SHA-512、发布说明完整性，并合并 Windows 清单    |
+| 3. macOS 收尾校验 | erk mac-artifacts | 校验代码签名和 DMG，测试原生桥加载，用 EdDSA 签名更新 ZIP                          |
+| 4. 跨平台汇总校验 | erk collect       | 核对 appcast 中的 ZIP 签名、latest\*.yml 中的文件摘要和发布说明，合并 Windows 清单 |
 | 5. 原子公开发布   | erk publish       | 上传全部产物与 SHA256SUMS.txt 到草稿 Release，远端核对大小与 SHA-256 后公开        |
 
 ## 先预览版本变更
@@ -39,18 +49,21 @@ npx erk prepare-release --print
 
 ## 上传到一半 CI 失败会覆盖线上版本吗？
 
-不会。已发布的 Release 永远不会被覆盖。中断的附件会留在草稿 Release 中，重试工作流时会自动定位该草稿并仅补传缺失附件，校验通过后再公开。
+已公开的版本不会被覆盖。重试时，ERK 保留草稿中校验一致的附件，补传缺失或不匹配的文件，删除发布计划外的附件。重试前请检查草稿里是否有手动上传的文件。
 
 ## 只改文档的 PR 合并后会触发重新打包吗？
 
-当当前版本号已经发布时不会触发。版本门禁在 npm ci 之前检查 git diff，若仅改动 Markdown、docs/**、.github/** 或 LICENSE，会自动跳过构建并直接通过。
+按默认 releaseInputs 规则，如果该标签已有公开版本，且打包所需的文件没有变化，工作流会跳过打包。只有标签或草稿时，仍可能从标签对应的提交重新构建并补发。
 
 ## Electron Release Kit 发布的是 Electron 本身吗？
 
-它发布的是你的应用。以示例应用 v1.0.1 为例，这次只发布 macOS 版，共有 8 个文件。两种架构各有一个首次安装用的 DMG、一个更新用的 ZIP 和一个 Sparkle 更新源，另有共享的发布说明 release-notes-v1.0.1.md 和校验清单 SHA256SUMS.txt。
+ERK 发布你自己的应用。例如应用的版本是 1.0.1，运行时可以是 Electron 45。package.json 的 version 决定发布标签 v1.0.1，项目安装的 Electron 依赖决定打包使用的运行时版本。
 
-- [项目文档](https://github.com/PZRvm/electron-release-kit/blob/main/docs/how-it-works.md)
-- [快速接入](https://pzrvm.github.io/electron-release-kit/zh-CN/#start)
+- [工作原理](https://pzrvm.github.io/electron-release-kit/zh-CN/how-it-works/)
+- [快速接入](https://pzrvm.github.io/electron-release-kit/zh-CN/quickstart/)
+- [如何配置 electron-builder 打包并发布到 GitHub？](https://pzrvm.github.io/electron-release-kit/zh-CN/electron-builder-release/)
+- [按架构打包 Electron 的 macOS、Windows 和 Linux 版本](https://pzrvm.github.io/electron-release-kit/zh-CN/electron-cross-platform-build/)
+- [如何在 macOS、Windows 和 Linux 上实现 Electron 应用内更新？](https://pzrvm.github.io/electron-release-kit/zh-CN/electron-auto-update/)
 - [示例应用版本 v1.0.0](https://github.com/PZRvm/electron-release-kit-demo/releases/tag/v1.0.0)
 - [示例应用版本 v1.0.1](https://github.com/PZRvm/electron-release-kit-demo/releases/tag/v1.0.1)
 - [发布记录](https://github.com/PZRvm/electron-release-kit-demo/actions/runs/48626829485)

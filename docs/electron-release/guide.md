@@ -1,18 +1,28 @@
-# How to publish an Electron release on GitHub
+# How to publish an Electron app to GitHub Releases
 
-Electron Release Kit collects the packages for a version into one draft GitHub Release. It checks each uploaded file against the release plan before making the release public.
+Build your Electron app with electron-builder and publish installers and update feeds to GitHub Releases with one GitHub Actions workflow.
 
-Cross-platform Electron builds often run on separate CI runners, so a partial failure can leave a half-uploaded release or mismatched update manifests. Electron Release Kit separates read-only build jobs from a dedicated atomic publish job. The pipeline verifies every installer, update feed, and SHA-256 digest in a draft Release before publishing, and never overwrites an existing public release.
+For your first Electron release, install electron-release-kit (ERK) in a public GitHub repository and run npx erk init at the repository root. Choose your targets and set up the Sparkle keys if you ship macOS builds. Prepare the app version and release notes, then merge a pull request from the same repository into your release branch. ERK checks every uploaded file in a draft before publishing.
+
+## Inspect a real Electron release with GitHub CLI
+
+The demo’s v1.0.1 release contains eight assets. Each Mac architecture has a DMG for installation, a ZIP for updates and a Sparkle appcast. Both share release notes and SHA256SUMS.txt. Run this read-only command to check the tag, draft status (false) and asset count (8).
+
+```bash
+gh release view v1.0.1 --repo PZRvm/electron-release-kit-demo \
+  --json tagName,isDraft,assets \
+  --jq '{tag: .tagName, draft: .isDraft, files: (.assets | length)}'
+```
 
 ## Five-stage release pipeline
 
-| Stage                    | Command           | What it verifies                                                                                           |
-| ------------------------ | ----------------- | ---------------------------------------------------------------------------------------------------------- |
-| 1. Version Gate          | erk version       | Runs before npm ci with Node built-ins; checks semver, lockfile sync, release notes, and doc-only PR skips |
-| 2. Parallel Build        | erk build         | Builds each declared target in parallel with CSC_FOR_PULL_REQUEST=true and consistent line endings         |
-| 3. macOS Finalization    | erk mac-artifacts | Runs strict codesign verify, native bridge load smoke, EdDSA appcast signing, and hdiutil verify           |
-| 4. Collect & Cross-Check | erk collect       | Validates appcast signatures, latest\*.yml SHA-512 hashes, release notes, and merges Windows manifests     |
-| 5. Atomic Publish        | erk publish       | Uploads all files + SHA256SUMS.txt to a draft Release, verifies remote size and SHA-256, then publishes    |
+| Stage                    | Command           | What it verifies                                                                                              |
+| ------------------------ | ----------------- | ------------------------------------------------------------------------------------------------------------- |
+| 1. Version Gate          | erk version       | Runs before npm ci with Node built-ins; checks semver, lockfile sync, release notes, and doc-only PR skips    |
+| 2. Parallel Build        | erk build         | Builds each declared target in parallel with CSC_FOR_PULL_REQUEST=true and consistent line endings            |
+| 3. macOS Finalization    | erk mac-artifacts | Checks code signing and the DMG, tests the native bridge and signs the update ZIP with EdDSA                  |
+| 4. Collect & Cross-Check | erk collect       | Checks the ZIP signature in the appcast, latest\*.yml hashes and release notes, then merges Windows manifests |
+| 5. Atomic Publish        | erk publish       | Uploads all files + SHA256SUMS.txt to a draft Release, verifies remote size and SHA-256, then publishes       |
 
 ## Preview a version change
 
@@ -39,18 +49,21 @@ Check the merged PR, the configured source branch and the version gate first. An
 
 ## What happens if CI fails mid-upload?
 
-Existing public releases remain untouched. Uploaded assets stay in a draft Release on GitHub, and retrying the workflow locates that draft by tag name, uploads only missing files, verifies SHA-256 checksums, and completes publication.
+Published releases stay intact. When ERK resumes the draft, it keeps matching files, uploads missing or mismatched files and removes assets outside the release plan. Check the draft for manual uploads before retrying.
 
 ## Do documentation-only PRs trigger a full build?
 
-No, if the package.json version is already published. The version gate inspects git diff before npm ci and skips packaging automatically when only Markdown, docs/**, .github/**, or LICENSE files changed.
+With the default releaseInputs, ERK skips rebuilding when the tag already has a public release and none of the packaging inputs changed. A tag with an unfinished draft can still trigger a recovery build.
 
 ## Does Electron Release Kit publish Electron itself?
 
-No. It publishes your app. For example, the v1.0.1 demo workflow shipped eight files for macOS. Each architecture has a DMG for installation, a ZIP for updates and a Sparkle appcast. The two shared files are release-notes-v1.0.1.md and SHA256SUMS.txt.
+ERK publishes your application. For example, your app can ship as v1.0.1 while using Electron 45. The app version in package.json determines the release tag. The Electron dependency determines the runtime packaged with the app.
 
-- [Project documentation](https://github.com/PZRvm/electron-release-kit/blob/main/docs/en/how-it-works.md)
-- [Quickstart](https://pzrvm.github.io/electron-release-kit/#start)
+- [How It Works](https://pzrvm.github.io/electron-release-kit/how-it-works/)
+- [Quickstart](https://pzrvm.github.io/electron-release-kit/quickstart/)
+- [Configure electron-builder for GitHub Releases](https://pzrvm.github.io/electron-release-kit/electron-builder-release/)
+- [Build Electron for macOS, Windows and Linux by architecture](https://pzrvm.github.io/electron-release-kit/electron-cross-platform-build/)
+- [How to add in-app updates to Electron on macOS, Windows and Linux](https://pzrvm.github.io/electron-release-kit/electron-auto-update/)
 - [Demo releases v1.0.0](https://github.com/PZRvm/electron-release-kit-demo/releases/tag/v1.0.0)
 - [Demo releases v1.0.1](https://github.com/PZRvm/electron-release-kit-demo/releases/tag/v1.0.1)
 - [Successful build](https://github.com/PZRvm/electron-release-kit-demo/actions/runs/48626829485)

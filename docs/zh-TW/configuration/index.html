@@ -1,0 +1,1951 @@
+<!doctype html>
+<html lang="zh-TW">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="index, follow, max-image-preview:large" />
+    <title>Electron 發布設定與工作流程參數 | electron-release-kit</title>
+    <meta
+      name="description"
+      content="release-kit.config.json 設定結構、6 個平台目標與建置號配方、electron-builder 發布設定及可重複使用工作流程參數完整參考。"
+    />
+    <link
+      rel="canonical"
+      href="https://pzrvm.github.io/electron-release-kit/zh-TW/configuration/"
+    />
+    <link
+      rel="alternate"
+      hreflang="en"
+      href="https://pzrvm.github.io/electron-release-kit/configuration/"
+    />
+    <link
+      rel="alternate"
+      hreflang="zh-CN"
+      href="https://pzrvm.github.io/electron-release-kit/zh-CN/configuration/"
+    />
+    <link
+      rel="alternate"
+      hreflang="zh-TW"
+      href="https://pzrvm.github.io/electron-release-kit/zh-TW/configuration/"
+    />
+    <link
+      rel="alternate"
+      hreflang="x-default"
+      href="https://pzrvm.github.io/electron-release-kit/configuration/"
+    />
+    <link
+      rel="alternate"
+      type="text/markdown"
+      href="https://pzrvm.github.io/electron-release-kit/zh-TW/configuration.md"
+    />
+    <link
+      rel="alternate"
+      type="text/plain"
+      href="https://pzrvm.github.io/electron-release-kit/llms.txt"
+      title="LLMs.txt"
+    />
+    <meta property="og:title" content="Electron 發布設定與工作流程參數 | electron-release-kit" />
+    <meta property="og:type" content="article" />
+    <meta property="og:site_name" content="Electron Release Kit" />
+    <meta
+      property="og:url"
+      content="https://pzrvm.github.io/electron-release-kit/zh-TW/configuration/"
+    />
+    <meta property="og:locale" content="zh_TW" />
+    <meta property="og:locale:alternate" content="en_US" />
+    <meta property="og:locale:alternate" content="zh_CN" />
+    <meta
+      property="og:description"
+      content="release-kit.config.json 設定結構、6 個平台目標與建置號配方、electron-builder 發布設定及可重複使用工作流程參數完整參考。"
+    />
+    <meta
+      property="og:image"
+      content="https://pzrvm.github.io/electron-release-kit/site/share-zh-TW.png"
+    />
+    <meta property="og:image:alt" content="Electron Release Kit · macOS / Windows / Linux" />
+    <meta property="og:image:width" content="1280" />
+    <meta property="og:image:height" content="640" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="icon" type="image/svg+xml" href="../../site/favicon.svg" />
+    <link rel="preload" as="font" type="font/woff2" href="../../site/inter.woff2" crossorigin />
+    <link rel="stylesheet" href="../../site/base.css" />
+    <link rel="stylesheet" href="../../site/theme.css" />
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@graph": [
+          {
+            "@type": "TechArticle",
+            "@id": "https://pzrvm.github.io/electron-release-kit/zh-TW/configuration/#article",
+            "headline": "設定指南",
+            "description": "release-kit.config.json 設定結構、6 個平台目標與建置號配方、electron-builder 發布設定及可重複使用工作流程參數完整參考。",
+            "inLanguage": "zh-TW",
+            "url": "https://pzrvm.github.io/electron-release-kit/zh-TW/configuration/",
+            "mainEntityOfPage": {
+              "@type": "WebPage",
+              "@id": "https://pzrvm.github.io/electron-release-kit/zh-TW/configuration/"
+            },
+            "datePublished": "2026-12-16",
+            "image": "https://pzrvm.github.io/electron-release-kit/site/share-zh-TW.png",
+            "author": {
+              "@type": "Person",
+              "name": "Zerui Pang",
+              "url": "https://github.com/PZRvm"
+            },
+            "publisher": {
+              "@type": "Organization",
+              "name": "Electron Release Kit",
+              "url": "https://pzrvm.github.io/electron-release-kit/",
+              "logo": {
+                "@type": "ImageObject",
+                "url": "https://pzrvm.github.io/electron-release-kit/site/share-en.png"
+              }
+            },
+            "about": {
+              "@type": "SoftwareSourceCode",
+              "@id": "https://pzrvm.github.io/electron-release-kit/#kit",
+              "name": "Electron Release Kit",
+              "alternateName": ["electron-release-kit", "ERK"],
+              "codeRepository": "https://github.com/PZRvm/electron-release-kit",
+              "operatingSystem": ["macOS", "Windows", "Linux"],
+              "runtimePlatform": "Node.js >= 20, Electron, GitHub Actions",
+              "keywords": [
+                "electron-release-kit",
+                "ERK",
+                "electron release",
+                "electron auto update",
+                "electron-builder",
+                "GitHub Actions",
+                "Sparkle",
+                "EdDSA"
+              ],
+              "sameAs": [
+                "https://www.npmjs.com/package/electron-release-kit",
+                "https://github.com/PZRvm/electron-release-kit",
+                "https://github.com/PZRvm/electron-release-kit-demo"
+              ]
+            },
+            "dateModified": "2026-12-17"
+          },
+          {
+            "@type": "BreadcrumbList",
+            "itemListElement": [
+              {
+                "@type": "ListItem",
+                "position": 1,
+                "name": "首頁",
+                "item": "https://pzrvm.github.io/electron-release-kit/zh-TW/"
+              },
+              {
+                "@type": "ListItem",
+                "position": 2,
+                "name": "專案文件",
+                "item": "https://pzrvm.github.io/electron-release-kit/zh-TW/docs/"
+              },
+              {
+                "@type": "ListItem",
+                "position": 3,
+                "name": "設定指南",
+                "item": "https://pzrvm.github.io/electron-release-kit/zh-TW/configuration/"
+              }
+            ]
+          }
+        ]
+      }
+    </script>
+    <script defer src="../../site/ui.js"></script>
+  </head>
+  <body class="reference">
+    <header class="site-header">
+      <div class="bar wrap">
+        <a class="brand" href="../"
+          ><img src="../../site/stack.svg" width="44" height="40" alt="" />Electron Release Kit</a
+        >
+        <nav class="nav">
+          <a href="../#workflow">發布流程</a><a href="../quickstart/">快速接入</a
+          ><a href="../docs/" class="active">文件</a><a href="../#guides">發布指南</a
+          ><a href="../#faq">常見問題</a>
+        </nav>
+        <div class="utilities">
+          <details class="languages">
+            <summary aria-label="語言">
+              <svg
+                aria-hidden="true"
+                class="icon"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                stroke-width="1.8"
+              >
+                <circle cx="12" cy="12" r="10" />
+                <path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20" />
+                <path d="M2 12h20" /></svg
+              ><span>繁體中文</span
+              ><svg
+                aria-hidden="true"
+                class="icon"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                stroke-width="1.8"
+              >
+                <path d="m6 9 6 6 6-6" />
+              </svg>
+            </summary>
+            <div>
+              <a hreflang="en" lang="en" href="../../configuration/">English</a
+              ><a hreflang="zh-CN" lang="zh-CN" href="../../zh-CN/configuration/">简体中文</a
+              ><a
+                hreflang="zh-TW"
+                lang="zh-TW"
+                href="../../zh-TW/configuration/"
+                aria-current="page"
+                >繁體中文</a
+              >
+            </div>
+          </details>
+          <a class="git" aria-label="GitHub" href="https://github.com/PZRvm/electron-release-kit"
+            ><svg aria-hidden="true" class="icon" viewBox="0 0 24 24" fill="currentColor">
+              <path
+                d="M12 .297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729 1.205.084 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.998.108-.776.417-1.305.76-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.31.465-2.38 1.235-3.22-.135-.303-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23.96-.267 1.98-.399 3-.405 1.02.006 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23.645 1.653.24 2.873.12 3.176.765.84 1.23 1.91 1.23 3.22 0 4.61-2.805 5.625-5.475 5.92.42.36.81 1.096.81 2.22 0 1.606-.015 2.896-.015 3.286 0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12"
+              /></svg
+          ></a>
+          <button class="hamburger" aria-controls="mobile" aria-expanded="false" aria-label="選單">
+            <svg
+              aria-hidden="true"
+              class="icon"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              stroke-width="1.8"
+            >
+              <path d="M4 5h16" />
+              <path d="M4 12h16" />
+              <path d="M4 19h16" />
+            </svg>
+          </button>
+        </div>
+        <nav class="nav-mobile" id="mobile" hidden>
+          <a href="../#workflow">發布流程</a><a href="../quickstart/">快速接入</a
+          ><a href="../docs/" class="active">文件</a><a href="../#guides">發布指南</a
+          ><a href="../#faq">常見問題</a>
+        </nav>
+      </div>
+    </header>
+    <main class="wrap">
+      <div class="crumb"><a href="../">首頁</a> / <a href="../docs/">專案文件</a></div>
+      <div class="doc">
+        <aside class="toc">
+          <div class="toc-docs">
+            <span class="kicker">專案文件</span>
+            <nav aria-label="專案文件">
+              <a href="../docs/">文件總覽</a><a href="../faq/">常見問題</a
+              ><a href="../configuration/" aria-current="page">設定指南</a
+              ><a href="../how-it-works/">工作原理</a><a href="../api/">API 與命令列</a>
+            </nav>
+          </div>
+          <details class="toc-mobile" open>
+            <summary>
+              <span class="kicker">本頁目錄</span
+              ><svg
+                aria-hidden="true"
+                class="icon"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                stroke-width="1.8"
+              >
+                <path d="m6 9 6 6 6-6" />
+              </svg>
+            </summary>
+            <nav class="toc-outline" aria-label="本頁目錄">
+              <a href="#完整設定結構">完整設定結構</a
+              ><a href="#相依版本支援矩陣">相依版本支援矩陣</a><a href="#設定項詳解">設定項詳解</a
+              ><a href="#常見場景設定配方">常見場景設定配方</a
+              ><a href="#工作流程輸入與機密">工作流程輸入與機密</a>
+            </nav>
+          </details>
+        </aside>
+        <article class="article">
+          <h1>設定指南</h1>
+          <p class="lead">
+            release-kit.config.json 設定結構、6 個平台目標與建置號配方、electron-builder
+            發布設定及可重複使用工作流程參數完整參考。
+          </p>
+          <div class="doc-preamble">
+            <p>
+              <strong>零設定即可起步</strong
+              >：在絕大多數專案中，你完全不需要建立任何設定檔，直接依照預設約定即可發布。
+              需要自訂行為時，在<strong>應用程式根目錄</strong>（即工作流程輸入
+              <code>working-directory</code> 指向的目錄）放置設定檔即可，會依以下順序自動尋找：
+            </p>
+            <ol>
+              <li><code>release-kit.config.mjs</code></li>
+              <li><code>release-kit.config.cjs</code></li>
+              <li><code>release-kit.config.json</code></li>
+            </ol>
+            <p>
+              本地試用或演練時，也可以透過環境變數
+              <code>ERK_KIT_CONFIG</code>
+              指定另一份設定檔路徑（會覆蓋上述自動尋找）；工作流程中對應的輸入是
+              <code>kit-config</code>。
+            </p>
+            <p>
+              這份指南裡說的 electron-builder 設定（<code>electron-builder.yml</code>、<code
+                >package.json</code
+              >
+              的 <code>build</code> 欄位等）同理：<code>erk build --config &lt;檔案&gt;</code>
+              指定的設定，後續的 <code>erk mac-artifacts</code> /
+              <code>erk artifact-list</code> 可以用同樣的 <code>--config</code> 參數或環境變數
+              <code>ERK_BUILDER_CONFIG</code> 沿用；不指定時按 electron-builder 自己的順序尋找（先看
+              <code>package.json</code> 的 <code>build</code> 欄位，再找
+              <code>electron-builder.yml</code> 等檔案）。
+            </p>
+            <p>
+              <strong>同一個檢出裡並行建置（需要 1.4.0 或更高版本）</strong>：<code
+                >erk build --build-id &lt;識別碼&gt;</code
+              >
+              讓這次建置的產物進入輸出目錄下的獨佔子目錄（例如
+              <code>dist/build-1/</code>），並行的兩次建置（比如一個打 macOS、一個打
+              Windows）互不覆蓋；後續的 <code>erk mac-artifacts</code> /
+              <code>erk artifact-list</code> 用同樣的
+              <code>--build-id</code>
+              找到這一次的產物。識別碼只能用字母、數字、<code>-</code>、<code>_</code>、<code>.</code>（字母或數字開頭，64
+              字元以內），不能是 Windows
+              保留裝置名稱（con、prn、aux、nul、com1–9、lpt1–9），也不能以句點結尾。不給
+              <code>--build-id</code> 時行為與以前完全一樣。
+              在不區分大小寫的檔案系統上，只有大小寫不同的建置識別碼會指向同一目錄。
+            </p>
+            <p>
+              <strong>支援的設定格式（需要 1.4.0 或更高版本）</strong>：kit 直接複用專案裡
+              electron-builder 自己的設定載入器，<code>extends</code> 繼承、JSON5、TOML、TypeScript
+              設定與工廠函式都支援，kit 讀到的有效設定與實際打包用的完全相同。注意兩點：<code
+                >.toml</code
+              >
+              需要 <code>toml</code> 套件，electron-builder 26.x
+              沒有自帶（裝到自己的專案裡）；合併後的設定包含函式值（比如 <code>extends</code> 的 JS
+              父設定裡的鉤子函式）且設定檔不是 JS 模組時，kit
+              產生的發布設定無法保留它，會明確報錯——把鉤子寫成模組路徑字串即可。專案沒裝
+              electron-builder 時（比如還沒有 <code>npm install</code>），kit 退回內建載入器，只支援
+              yml/yaml/json/js/cjs/mjs，遇到 <code>extends</code> 與新格式會明確報錯。
+            </p>
+          </div>
+          <section id="完整設定結構">
+            <h2>完整設定結構</h2>
+            <p>
+              所有欄位都可以省略，未填寫的欄位自動使用以下預設值（未知欄位或型別不符會直接報錯，避免拼字錯誤被靜默忽略）：
+            </p>
+            <div class="snippet">
+              <div class="toolbar">
+                <span
+                  ><svg
+                    aria-hidden="true"
+                    class="icon"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    stroke-width="1.8"
+                  >
+                    <path d="M12 19h8" />
+                    <path d="m4 17 6-6-6-6" />
+                  </svg>
+                  jsonc</span
+                ><button class="copy" aria-label="複製程式碼">
+                  <svg
+                    aria-hidden="true"
+                    class="icon"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    stroke-width="1.8"
+                  >
+                    <rect width="14" height="14" x="8" y="8" rx="2" ry="2" />
+                    <path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2" />
+                  </svg>
+                </button>
+              </div>
+              <pre tabindex="0"><code>{
+  &quot;targets&quot;: [&quot;mac-arm64&quot;, &quot;mac-x64&quot;, &quot;win-x64&quot;],
+  &quot;releaseNotes&quot;: {
+    &quot;file&quot;: &quot;changelogs/**/release-notes-v&lt;version&gt;.md&quot;,
+    &quot;strict&quot;: true,
+    &quot;maxLength&quot;: 12000,
+    &quot;translations&quot;: []
+  },
+  &quot;releaseInputs&quot;: {
+    &quot;paths&quot;: [],
+    &quot;ignore&quot;: [&quot;**/*.md&quot;, &quot;docs/**&quot;, &quot;.github/**&quot;, &quot;LICENSE&quot;]
+  },
+  &quot;hooks&quot;: {
+    &quot;afterPack&quot;: &quot;&quot;
+  },
+  &quot;artifacts&quot;: {
+    &quot;baseName&quot;: &quot;&quot;,
+    &quot;allowVersionOverride&quot;: false
+  },
+  &quot;release&quot;: {
+    &quot;displayName&quot;: &quot;&quot;,
+    &quot;bodyFooter&quot;: &quot;&quot;,
+    &quot;allowDroppedTargets&quot;: false,
+    &quot;allowRaisedMinimumSystemVersion&quot;: false
+  },
+  &quot;sparkle&quot;: {
+    &quot;bridge&quot;: &quot;&quot;,
+    &quot;deploymentTarget&quot;: &quot;13.0&quot;,
+    &quot;patchExecutableUUID&quot;: true,
+    &quot;localizedDisplayNames&quot;: {},
+    &quot;infoPlist&quot;: {},
+    &quot;headers&quot;: &quot;kit&quot;,
+    &quot;loadSmoke&quot;: &quot;warn&quot;,
+    &quot;allowInsecureFeed&quot;: false,
+    &quot;signedFeed&quot;: false
+  },
+  &quot;sparkleOnly&quot;: false
+}</code></pre>
+            </div>
+          </section>
+          <section id="相依版本支援矩陣">
+            <h2>相依版本支援矩陣</h2>
+            <p>
+              kit 在
+              <code>erk build</code> 開始時檢查相依的大版本，超出已驗證範圍時給出提醒（不阻斷）。
+            </p>
+            <div class="table-wrap" tabindex="0">
+              <table>
+                <thead>
+                  <tr>
+                    <th>相依</th>
+                    <th>支援範圍</th>
+                    <th>已驗證版本</th>
+                    <th>說明</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td>Node.js（建置機）</td>
+                    <td>≥ 20</td>
+                    <td>22（CI）、26</td>
+                    <td>版本門禁等指令只相依 Node 內建模組，可在 <code>npm ci</code> 之前執行</td>
+                  </tr>
+                  <tr>
+                    <td>electron-builder</td>
+                    <td>26.x</td>
+                    <td>26.18.0</td>
+                    <td>其它大版本的打包設定、更新清單格式可能與約定不一致</td>
+                  </tr>
+                  <tr>
+                    <td>Electron</td>
+                    <td>33 – 45</td>
+                    <td>33、45（原生橋載入冒煙）；45.3.0（全流程）</td>
+                    <td>原生橋用釘死的 headers 編譯，與 Electron 版本解耦</td>
+                  </tr>
+                  <tr>
+                    <td>electron-updater（應用程式內）</td>
+                    <td>≥ 6.6.4（發布 <code>win-arm64</code> 時）</td>
+                    <td>6.6.4</td>
+                    <td>
+                      更早的版本在 ARM 裝置上會裝成 x64 安裝套件，<code
+                        >erk build --win --arm64</code
+                      >
+                      會直接報錯
+                    </td>
+                  </tr>
+                  <tr>
+                    <td>Sparkle</td>
+                    <td>2.10.1（釘死）</td>
+                    <td>2.10.1</td>
+                    <td>版本與 SHA-256 記錄在 <code>sdk/sparkle.json</code></td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </section>
+          <section id="設定項詳解">
+            <h2>設定項詳解</h2>
+            <h3 id="targets--發布目標"><code>targets</code> · 發布目標</h3>
+            <div class="table-wrap" tabindex="0">
+              <table>
+                <thead>
+                  <tr>
+                    <th>欄位</th>
+                    <th>預設值</th>
+                    <th>說明</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td><code>targets</code></td>
+                    <td>
+                      <code>[&quot;mac-arm64&quot;, &quot;mac-x64&quot;, &quot;win-x64&quot;]</code>
+                    </td>
+                    <td>
+                      本次發布要建置的目標，六個裡任選，順序不影響結果。可以只發 macOS、只發
+                      Windows，或只發其中某個架構；唯一的要求是不能為空。Windows arm64 與 Linux
+                      預設不建置，需要在這裡宣告（見配方 6、7、8）
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+            <h3 id="releasenotes--發布說明"><code>releaseNotes</code> · 發布說明</h3>
+            <div class="table-wrap" tabindex="0">
+              <table>
+                <thead>
+                  <tr>
+                    <th>欄位</th>
+                    <th>預設值</th>
+                    <th>說明</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td><code>file</code></td>
+                    <td><code>changelogs/**/release-notes-v&lt;version&gt;.md</code></td>
+                    <td>更新說明檔案路徑範本，必須包含 <code>&lt;version&gt;</code> 佔位符</td>
+                  </tr>
+                  <tr>
+                    <td><code>strict</code></td>
+                    <td><code>true</code></td>
+                    <td>
+                      <code>true</code> 時缺少檔案會在版本門禁直接阻斷；<code>false</code>
+                      時退回為帶 Release 頁面連結的預設說明
+                    </td>
+                  </tr>
+                  <tr>
+                    <td><code>maxLength</code></td>
+                    <td><code>12000</code></td>
+                    <td>發布說明最大字元數（正數），避免過長內文截斷或超限</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+            <p>
+              可使用
+              <code>npx erk prepare-release</code>
+              依照相同的範本沿用或產生說明。若想省略手寫說明，將應用程式的
+              <code>releaseNotes.strict</code> 設為 <code>false</code>，並在引導指令中選擇略過。
+            </p>
+            <h4 id="多語言發行說明">多語言發行說明</h4>
+            <p>
+              預設檔案使用英文，另備簡繁中文。GitHub
+              在英文正文上方依設定順序列出語言連結，頁尾使用英文。每個連結開啟該版本標籤下的
+              Markdown 檔案。請用語言自稱作為
+              label。彙整前須將譯文納入發行提交，檔案缺少或內容不同會阻止彙整。可用
+              release.bodyFooter 自訂頁尾。<code>release.displayName</code> 只更改 GitHub
+              標題與內文的產品名稱。省略 <code>releaseNotes.translations</code> 時沿用單語行為。
+            </p>
+            <p>
+              每個語言代碼須唯一。prepare-release
+              只產生預設檔案，請自行準備譯文。每種語言依版本獨立檢查唯一性與長度，範本不可重疊。需要
+              strict 為 true。彙整時沒有簽署私鑰，無法與 sparkle.signedFeed
+              同時啟用，請勿為翻譯停用既有簽署要求。
+            </p>
+            <p>
+              collect 保留原有清單和預設說明，另產生 release-notes-v1.2.3.zh-CN.md 和
+              appcast-arm64.zh-CN.xml 等附件。Windows latest.yml 新增
+              localizedReleaseNotes，以語言代碼為鍵。用戶端自行選擇譯文或對應架構的清單，缺少時使用預設語言。
+            </p>
+            <div class="snippet">
+              <div class="toolbar">
+                <span
+                  ><svg
+                    aria-hidden="true"
+                    class="icon"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    stroke-width="1.8"
+                  >
+                    <path d="M12 19h8" />
+                    <path d="m4 17 6-6-6-6" />
+                  </svg>
+                  json</span
+                ><button class="copy" aria-label="複製程式碼">
+                  <svg
+                    aria-hidden="true"
+                    class="icon"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    stroke-width="1.8"
+                  >
+                    <rect width="14" height="14" x="8" y="8" rx="2" ry="2" />
+                    <path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2" />
+                  </svg>
+                </button>
+              </div>
+              <pre tabindex="0"><code>{
+  &quot;releaseNotes&quot;: {
+    &quot;file&quot;: &quot;changelogs/*/release-notes-v&lt;version&gt;.md&quot;,
+    &quot;translations&quot;: [
+      {
+        &quot;locale&quot;: &quot;zh-CN&quot;,
+        &quot;label&quot;: &quot;简体中文&quot;,
+        &quot;file&quot;: &quot;changelogs/*/zh-CN/release-notes-v&lt;version&gt;.md&quot;
+      },
+      {
+        &quot;locale&quot;: &quot;zh-TW&quot;,
+        &quot;label&quot;: &quot;繁體中文&quot;,
+        &quot;file&quot;: &quot;changelogs/*/zh-TW/release-notes-v&lt;version&gt;.md&quot;
+      }
+    ]
+  },
+  &quot;release&quot;: { &quot;displayName&quot;: &quot;Demo App&quot; }
+}</code></pre>
+            </div>
+            <h3 id="releaseinputs--觸發版本更新的輸入範圍">
+              <code>releaseInputs</code> · 觸發版本更新的輸入範圍
+            </h3>
+            <div class="table-wrap" tabindex="0">
+              <table>
+                <thead>
+                  <tr>
+                    <th>欄位</th>
+                    <th>預設值</th>
+                    <th>說明</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td><code>paths</code></td>
+                    <td><code>[]</code></td>
+                    <td>
+                      打包輸入路徑白名單，相對倉庫根目錄；留空表示除
+                      <code>ignore</code> 外的倉庫全部檔案。變更偵測覆蓋整個倉庫（Monorepo
+                      裡共享套件、根 lockfile
+                      變了也要重新發布），只想把偵測限定到某個應用程式自己的輸入時在這裡列出它的路徑
+                    </td>
+                  </tr>
+                  <tr>
+                    <td><code>ignore</code></td>
+                    <td>
+                      <code
+                        >[&quot;**/*.md&quot;, &quot;docs/**&quot;, &quot;.github/**&quot;,
+                        &quot;LICENSE&quot;]</code
+                      >
+                    </td>
+                    <td>僅這些路徑發生變更且版本 tag 已存在時，視為純文件異動，跳過建置與發布</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+            <h3 id="artifacts--安裝檔命名與版本策略">
+              <code>artifacts</code> · 安裝檔命名與版本策略
+            </h3>
+            <div class="table-wrap" tabindex="0">
+              <table>
+                <thead>
+                  <tr>
+                    <th>欄位</th>
+                    <th>預設值</th>
+                    <th>說明</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td><code>baseName</code></td>
+                    <td><code>&quot;&quot;</code></td>
+                    <td>
+                      安裝檔檔名前綴（僅允許字母、數字、<code>-</code>、<code>_</code>、<code>.</code>）。當
+                      <code>package.json</code> 的 <code>name</code> 帶
+                      <code>@scope/</code> 或含特殊字元時必填
+                    </td>
+                  </tr>
+                  <tr>
+                    <td><code>allowVersionOverride</code></td>
+                    <td><code>false</code></td>
+                    <td>
+                      允許實際打包版本號與 <code>package.json</code> 不一致（例如用
+                      <code>extraMetadata.version</code> 產生測試包），<strong
+                        >僅用於本地試用建置</strong
+                      >
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+            <h3 id="hooks-與-release"><code>hooks</code> 與 <code>release</code></h3>
+            <div class="table-wrap" tabindex="0">
+              <table>
+                <thead>
+                  <tr>
+                    <th>欄位</th>
+                    <th>預設值</th>
+                    <th>說明</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td><code>hooks.afterPack</code></td>
+                    <td><code>&quot;&quot;</code></td>
+                    <td>
+                      僅在直接執行 <code>electron-builder</code> 時用於串接專案原有的
+                      <code>afterPack</code> 鉤子；使用
+                      <code>erk build</code> 時自動串接，無需填寫。與 electron-builder
+                      原有的鉤子同時設定時，本項先執行
+                    </td>
+                  </tr>
+                  <tr>
+                    <td><code>release.bodyFooter</code></td>
+                    <td><code>&quot;&quot;</code></td>
+                    <td>
+                      自訂 GitHub Release 內文頁尾，支援
+                      <code>&lt;version&gt;</code>、<code>&lt;commit&gt;</code>、<code
+                        >&lt;repository&gt;</code
+                      >
+                      佔位符
+                    </td>
+                  </tr>
+                  <tr>
+                    <td><code>release.allowDroppedTargets</code></td>
+                    <td><code>false</code></td>
+                    <td>
+                      確認停發某個架構。上一版發布過、這次不再發布的目標會被拒絕；放行後 kit
+                      會把上一版該架構的更新來源（macOS 的 appcast 與更新
+                      ZIP）或安裝套件與清單條目（Windows / Linux）按摘要核對後原樣帶進這次
+                      Release，舊用戶端照舊讀到自己的更新來源，不會再拿到
+                      404；停發之後的每一次發布都會繼續帶著，這個開關要保持打開
+                    </td>
+                  </tr>
+                  <tr>
+                    <td><code>release.allowRaisedMinimumSystemVersion</code></td>
+                    <td><code>false</code></td>
+                    <td>
+                      確認提高 macOS 的最低系統版本。比上一版高時被拒絕；放行後 kit 會把上一版
+                      appcast
+                      裡的全部條目帶進這次發布，舊系統上的用戶端挑到的就是它裝得上的那一條（Sparkle
+                      在相容條目裡挑最高的），不會被推一個裝不上的版本；之後再提高也照樣成立。與
+                      <code>sparkle.signedFeed</code>
+                      不能同時使用（插入條目需要重簽更新來源，彙總步驟沒有私鑰）
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+            <h3 id="sparkle--macos-sparkle-與原生橋">
+              <code>sparkle</code> · macOS Sparkle 與原生橋
+            </h3>
+            <div class="table-wrap" tabindex="0">
+              <table>
+                <thead>
+                  <tr>
+                    <th>欄位</th>
+                    <th>預設值</th>
+                    <th>說明</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td><code>bridge</code></td>
+                    <td><code>&quot;&quot;</code></td>
+                    <td>
+                      自訂 Objective-C
+                      原生橋原始碼路徑（<code>.m</code>，相對於應用程式目錄）；留空則使用 kit
+                      內建的最小橋
+                    </td>
+                  </tr>
+                  <tr>
+                    <td><code>deploymentTarget</code></td>
+                    <td><code>&quot;13.0&quot;</code></td>
+                    <td>
+                      macOS 最低支援版本（形如
+                      <code>13.0</code>）。實際取三個值的最高者——應用程式自帶的最低系統版本（由
+                      Electron 決定）、這個設定、kit 的下限（13.0）——同一個值寫入編譯參數、<code
+                        >Info.plist</code
+                      >
+                      與 appcast
+                    </td>
+                  </tr>
+                  <tr>
+                    <td><code>patchExecutableUUID</code></td>
+                    <td><code>true</code></td>
+                    <td>
+                      依據 <code>appId</code> 派生穩定的 <code>LC_UUID</code>，避免 ad-hoc
+                      簽章在版本升級後遺失 macOS 本地網路等權限
+                    </td>
+                  </tr>
+                  <tr>
+                    <td><code>localizedDisplayNames</code></td>
+                    <td><code>{}</code></td>
+                    <td>
+                      寫入應用程式 <code>*.lproj/InfoPlist.strings</code> 的在地化名稱，例：<code
+                        >{ &quot;zh_TW&quot;: &quot;範例應用&quot;, &quot;en&quot;: &quot;Example
+                        App&quot; }</code
+                      >
+                    </td>
+                  </tr>
+                  <tr>
+                    <td><code>infoPlist</code></td>
+                    <td><code>{}</code></td>
+                    <td>
+                      追加或覆蓋 <code>Info.plist</code> 中的鍵（值支援字串 / 布林 /
+                      數字）；<code>SUPublicEDKey</code>、<code>SUFeedURL</code>、<code
+                        >LSMinimumSystemVersion</code
+                      >
+                      為保留鍵，不能覆蓋；<code>SURequireSignedFeed</code> 由
+                      <code>signedFeed</code> 託管，不能手動設定；<code>signedFeed</code> 打開時
+                      <code>SUVerifyUpdateBeforeExtraction</code> 也不能設為 <code>false</code>
+                    </td>
+                  </tr>
+                  <tr>
+                    <td><code>headers</code></td>
+                    <td><code>&quot;kit&quot;</code></td>
+                    <td>
+                      編譯原生橋使用的 Electron headers 來源，詳見
+                      <a href="../how-it-works/#electron-headers-策略">Electron headers 策略</a>
+                    </td>
+                  </tr>
+                  <tr>
+                    <td><code>loadSmoke</code></td>
+                    <td><code>&quot;warn&quot;</code></td>
+                    <td>
+                      打包後用成品 <code>.app</code> 載入 <code>bridge.node</code> 的冒煙策略：<code
+                        >warn</code
+                      >
+                      | <code>required</code> | <code>off</code>
+                    </td>
+                  </tr>
+                  <tr>
+                    <td><code>allowInsecureFeed</code></td>
+                    <td><code>false</code></td>
+                    <td>
+                      允許建置期透過 <code>SPARKLE_FEED_URL</code> 指定非 HTTPS（如
+                      <code>http://127.0.0.1</code>）更新來源，僅用於<a
+                        href="../faq/#本地聯調更新完整指南"
+                        >本地聯調更新</a
+                      >
+                    </td>
+                  </tr>
+                  <tr>
+                    <td><code>signedFeed</code></td>
+                    <td><code>false</code></td>
+                    <td>
+                      讓 kit 簽發 appcast 與發布說明，並把 <code>SURequireSignedFeed</code> 與
+                      <code>SUVerifyUpdateBeforeExtraction</code> 寫進應用程式（Sparkle
+                      要求成對啟用，缺了後者更新器起不來）：應用程式只認有 kit
+                      簽名的更新來源，被竄改的更新來源會被拒絕。預設關閉；需要 macOS 收尾步驟能取到
+                      Sparkle 私鑰（<code>SPARKLE_PRIVATE_KEY</code>）
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+            <h3 id="sparkleonly--只借用-sparkle-能力">
+              <code>sparkleOnly</code> · 只借用 Sparkle 能力
+            </h3>
+            <div class="table-wrap" tabindex="0">
+              <table>
+                <thead>
+                  <tr>
+                    <th>欄位</th>
+                    <th>預設值</th>
+                    <th>說明</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td><code>sparkleOnly</code></td>
+                    <td><code>false</code></td>
+                    <td>
+                      專案已經有自己的發布流程和更新伺服器時開啟。kit 只做一件事：在 afterPack 裡把
+                      Sparkle 嵌進 macOS
+                      應用程式；其他平台上什麼都不做，也不寫發布說明和建置清單。見「常見場景設定配方」第
+                      11 條
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </section>
+          <section id="常見場景設定配方">
+            <h2>常見場景設定配方</h2>
+            <h3 id="1-套件名稱帶作用域如-acmedesktop">
+              1. 套件名稱帶作用域（如 <code>@acme/desktop</code>）
+            </h3>
+            <p>
+              npm scoped 套件名稱不能直接作為安裝檔檔名，透過
+              <code>artifacts.baseName</code> 指定前綴即可：
+            </p>
+            <div class="snippet">
+              <div class="toolbar">
+                <span
+                  ><svg
+                    aria-hidden="true"
+                    class="icon"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    stroke-width="1.8"
+                  >
+                    <path d="M12 19h8" />
+                    <path d="m4 17 6-6-6-6" />
+                  </svg>
+                  json</span
+                ><button class="copy" aria-label="複製程式碼">
+                  <svg
+                    aria-hidden="true"
+                    class="icon"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    stroke-width="1.8"
+                  >
+                    <rect width="14" height="14" x="8" y="8" rx="2" ry="2" />
+                    <path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2" />
+                  </svg>
+                </button>
+              </div>
+              <pre tabindex="0"><code>{
+  &quot;artifacts&quot;: {
+    &quot;baseName&quot;: &quot;acme-desktop&quot;
+  }
+}</code></pre>
+            </div>
+            <h3 id="2-monorepo-專案">2. Monorepo 專案</h3>
+            <p>
+              將 <code>release-kit.config.json</code> 放在應用程式子目錄（如
+              <code>apps/desktop/release-kit.config.json</code>），並在
+              <code>.github/workflows/release.yml</code> 傳入 <code>working-directory</code>：
+            </p>
+            <div class="snippet">
+              <div class="toolbar">
+                <span
+                  ><svg
+                    aria-hidden="true"
+                    class="icon"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    stroke-width="1.8"
+                  >
+                    <path d="M12 19h8" />
+                    <path d="m4 17 6-6-6-6" />
+                  </svg>
+                  yaml</span
+                ><button class="copy" aria-label="複製程式碼">
+                  <svg
+                    aria-hidden="true"
+                    class="icon"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    stroke-width="1.8"
+                  >
+                    <rect width="14" height="14" x="8" y="8" rx="2" ry="2" />
+                    <path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2" />
+                  </svg>
+                </button>
+              </div>
+              <pre tabindex="0"><code>with:
+  working-directory: 'apps/desktop'
+  build-command: 'npm run build'
+  sparkle-public-ed-key: ${{ vars.SPARKLE_PUBLIC_ED_KEY }}</code></pre>
+            </div>
+            <h3 id="3-直接執行-electron-builder-時串接原有-afterpack">
+              3. 直接執行 <code>electron-builder</code> 時串接原有 <code>afterPack</code>
+            </h3>
+            <p>
+              平時推薦用 <code>npx erk build</code> 打包，它會自動串聯你原有設定裡的
+              <code>afterPack</code> 鉤子。 如果本地仍須直接執行
+              <code>electron-builder</code>，依以下方式設定：
+            </p>
+            <ol>
+              <li>
+                在 <code>electron-builder</code> 設定中指定
+                <code>afterPack: electron-release-kit/after-pack</code>
+              </li>
+              <li>在 <code>release-kit.config.json</code> 中填寫你原本的鉤子路徑：</li>
+            </ol>
+            <div class="snippet">
+              <div class="toolbar">
+                <span
+                  ><svg
+                    aria-hidden="true"
+                    class="icon"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    stroke-width="1.8"
+                  >
+                    <path d="M12 19h8" />
+                    <path d="m4 17 6-6-6-6" />
+                  </svg>
+                  json</span
+                ><button class="copy" aria-label="複製程式碼">
+                  <svg
+                    aria-hidden="true"
+                    class="icon"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    stroke-width="1.8"
+                  >
+                    <rect width="14" height="14" x="8" y="8" rx="2" ry="2" />
+                    <path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2" />
+                  </svg>
+                </button>
+              </div>
+              <pre tabindex="0"><code>{
+  &quot;hooks&quot;: {
+    &quot;afterPack&quot;: &quot;./scripts/my-after-pack.cjs&quot;
+  }
+}</code></pre>
+            </div>
+            <p>kit 會先執行你自己的鉤子，再嵌入 <code>Sparkle.framework</code> 並產生建置清單。</p>
+            <h3 id="4-使用專案自己的原生橋">4. 使用專案自己的原生橋</h3>
+            <p>
+              kit 內建橋採用極簡設計：使用官方
+              <code>SPUStandardUserDriver</code> 標準更新視窗，只上報 5
+              個關鍵事件。如果應用程式需要在<strong>安裝前做自己的放行或取消控制</strong>，可以實作
+              <code>SPUUserDriver</code> 並在
+              <code>sparkle.bridge</code> 指定原始碼路徑（相對於應用程式目錄的
+              <code>.m</code> 檔案）：
+            </p>
+            <div class="snippet">
+              <div class="toolbar">
+                <span
+                  ><svg
+                    aria-hidden="true"
+                    class="icon"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    stroke-width="1.8"
+                  >
+                    <path d="M12 19h8" />
+                    <path d="m4 17 6-6-6-6" />
+                  </svg>
+                  json</span
+                ><button class="copy" aria-label="複製程式碼">
+                  <svg
+                    aria-hidden="true"
+                    class="icon"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    stroke-width="1.8"
+                  >
+                    <rect width="14" height="14" x="8" y="8" rx="2" ry="2" />
+                    <path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2" />
+                  </svg>
+                </button>
+              </div>
+              <pre tabindex="0"><code>{
+  &quot;sparkle&quot;: {
+    &quot;bridge&quot;: &quot;./native/custom-sparkle-bridge.m&quot;
+  }
+}</code></pre>
+            </div>
+            <p>
+              使用自訂橋時，kit 依然負責下載並驗證 Sparkle SDK 與 headers、編譯（連結
+              <code>Cocoa</code> 與 <code>Sparkle</code> 框架）、嵌入
+              <code>Sparkle.framework</code>、寫入 <code>Info.plist</code> 與簽章。橋產物會放置到
+              <code>Contents/Resources/sparkle/bridge.node</code
+              >，打包後的載入冒煙只驗證它能否被成品 Electron 正常載入，不限制匯出符號。
+            </p>
+            <h3 id="5-本地試用建置演練從舊版升級到新版">5. 本地試用建置（演練從舊版升級到新版）</h3>
+            <p>
+              需要臨時製作舊版與新版兩個安裝檔並指向本地 HTTP 更新來源時，可單獨建立一份
+              <code>release-kit.trial.json</code>（勿提交到正式發布設定中）：
+            </p>
+            <div class="snippet">
+              <div class="toolbar">
+                <span
+                  ><svg
+                    aria-hidden="true"
+                    class="icon"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    stroke-width="1.8"
+                  >
+                    <path d="M12 19h8" />
+                    <path d="m4 17 6-6-6-6" />
+                  </svg>
+                  json</span
+                ><button class="copy" aria-label="複製程式碼">
+                  <svg
+                    aria-hidden="true"
+                    class="icon"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    stroke-width="1.8"
+                  >
+                    <rect width="14" height="14" x="8" y="8" rx="2" ry="2" />
+                    <path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2" />
+                  </svg>
+                </button>
+              </div>
+              <pre tabindex="0"><code>{
+  &quot;artifacts&quot;: {
+    &quot;allowVersionOverride&quot;: true
+  },
+  &quot;sparkle&quot;: {
+    &quot;allowInsecureFeed&quot;: true,
+    &quot;infoPlist&quot;: {
+      &quot;MSBSparkleTestBuild&quot;: true
+    }
+  }
+}</code></pre>
+            </div>
+            <p>
+              打包時透過環境變數指向這份設定。<code>SPARKLE_FEED_URL</code>
+              改應用程式讀取的更新來源；<code>SPARKLE_DOWNLOAD_URL</code> 讓 appcast
+              裡的附件位址（更新套件與發布說明）也指向本地服務——只改前者的話，應用程式會從本地拿到
+              appcast、卻按裡面的位址去 GitHub 下載一個並不存在的版本：
+            </p>
+            <div class="snippet">
+              <div class="toolbar">
+                <span
+                  ><svg
+                    aria-hidden="true"
+                    class="icon"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    stroke-width="1.8"
+                  >
+                    <path d="M12 19h8" />
+                    <path d="m4 17 6-6-6-6" />
+                  </svg>
+                  bash</span
+                ><button class="copy" aria-label="複製程式碼">
+                  <svg
+                    aria-hidden="true"
+                    class="icon"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    stroke-width="1.8"
+                  >
+                    <rect width="14" height="14" x="8" y="8" rx="2" ry="2" />
+                    <path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2" />
+                  </svg>
+                </button>
+              </div>
+              <pre tabindex="0"><code>ERK_KIT_CONFIG=./release-kit.trial.json \
+SPARKLE_FEED_URL=&quot;http://127.0.0.1:8787/appcast-&lt;arch&gt;.xml&quot; \
+SPARKLE_DOWNLOAD_URL=&quot;http://127.0.0.1:8787&quot; \
+npx erk build --mac --arm64</code></pre>
+            </div>
+            <p>
+              開啟 <code>allowVersionOverride</code> 後，建置清單、appcast
+              與發布說明都會以應用程式實際寫入的版本號（如
+              <code>extraMetadata.version</code>）為準。
+            </p>
+            <h3 id="6-尚不支援-intel-mac只發-apple-silicon-與-windows">
+              6. 尚不支援 Intel Mac：只發 Apple Silicon 與 Windows
+            </h3>
+            <p>
+              去掉 <code>mac-x64</code> 後，工作流程不再啟動 Intel 建置任務，<code>collect</code> 與
+              <code>publish</code>
+              也只按宣告的目標驗證。產物目錄裡如果出現未宣告目標的建置，會直接報錯而不是被悄悄發布。
+            </p>
+            <div class="snippet">
+              <div class="toolbar">
+                <span
+                  ><svg
+                    aria-hidden="true"
+                    class="icon"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    stroke-width="1.8"
+                  >
+                    <path d="M12 19h8" />
+                    <path d="m4 17 6-6-6-6" />
+                  </svg>
+                  json</span
+                ><button class="copy" aria-label="複製程式碼">
+                  <svg
+                    aria-hidden="true"
+                    class="icon"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    stroke-width="1.8"
+                  >
+                    <rect width="14" height="14" x="8" y="8" rx="2" ry="2" />
+                    <path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2" />
+                  </svg>
+                </button>
+              </div>
+              <pre tabindex="0"><code>{
+  &quot;targets&quot;: [&quot;mac-arm64&quot;, &quot;win-x64&quot;]
+}</code></pre>
+            </div>
+            <h3 id="7-加上-windows-arm64-與-linux">7. 加上 Windows arm64 與 Linux</h3>
+            <p>
+              在 <code>targets</code> 裡宣告需要建置的目標（以下新增目標需要 1.3.0
+              或更高版本）。啟用 <code>release.allowDroppedTargets</code> 後，Release
+              仍可攜帶停發目標上一次發布的更新附件：
+            </p>
+            <div class="snippet">
+              <div class="toolbar">
+                <span
+                  ><svg
+                    aria-hidden="true"
+                    class="icon"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    stroke-width="1.8"
+                  >
+                    <path d="M12 19h8" />
+                    <path d="m4 17 6-6-6-6" />
+                  </svg>
+                  json</span
+                ><button class="copy" aria-label="複製程式碼">
+                  <svg
+                    aria-hidden="true"
+                    class="icon"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    stroke-width="1.8"
+                  >
+                    <rect width="14" height="14" x="8" y="8" rx="2" ry="2" />
+                    <path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2" />
+                  </svg>
+                </button>
+              </div>
+              <pre tabindex="0"><code>{
+  &quot;targets&quot;: [&quot;mac-arm64&quot;, &quot;mac-x64&quot;, &quot;win-x64&quot;, &quot;win-arm64&quot;, &quot;linux-x64&quot;, &quot;linux-arm64&quot;]
+}</code></pre>
+            </div>
+            <ul>
+              <li>
+                <strong>Linux 只發布 AppImage</strong>：它是 <code>electron-updater</code> 在 Linux
+                上能自動更新、又不依賴具體發行版的格式。<code>electron-builder</code> 設定裡的其它
+                Linux 目標會被忽略，建置 Linux 目標時有提示；只打 macOS 或 Windows 時，不為這些
+                Linux 設定提示。
+              </li>
+              <li>
+                <strong>更新清單</strong>：Windows 的兩個安裝包共用一份
+                <code>latest.yml</code>（<code>x64</code> 排在前面），<code>electron-updater</code>
+                依裝置架構選擇安裝包，應用裡的版本需要是 6.6.4 或更高（更早的版本在 ARM 裝置上會裝成
+                x64，<code>erk build --win --arm64</code> 會直接報錯）；Linux
+                的每個架構各有一份（<code>latest-linux.yml</code>、<code>latest-linux-arm64.yml</code>）。
+              </li>
+              <li>
+                <strong>建議 Linux 使用靜態執行環境</strong>：在
+                <code>electron-builder</code> 設定裡加上
+                <code>toolsets: { appimage: &quot;1.0.3&quot; }</code>，產出的 AppImage 不依賴
+                FUSE2，在 Ubuntu 24.04+、Fedora、Arch 上可以直接啟動。
+              </li>
+              <li>
+                <strong>自動更新</strong>：Windows 與 Linux 都由應用裡的
+                <code>electron-updater</code> 完成，kit 只負責產出安裝包與清單；<code
+                  >initSparkle()</code
+                >
+                在這兩個平台照舊回報不可用。
+              </li>
+              <li>
+                <strong>執行環境</strong>：三個新目標預設使用 GitHub 託管的
+                <code>windows-11-arm</code
+                >、<code>ubuntu-24.04</code>、<code>ubuntu-24.04-arm</code>，公開儲存庫免費；私有儲存庫依對應費率計入方案的分鐘數。
+              </li>
+            </ul>
+            <h3 id="8-只發-windows或只發-macos">8. 只發 Windows，或只發 macOS</h3>
+            <p>
+              <code>targets</code> 不要求一定有 macOS 或 Windows，只寫一個平台也可以（需要 1.4.0
+              或更新版本）。只發 Windows 時沒有 macOS 目標，工作流程不需要任何 Sparkle 金鑰：<code
+                >sparkle-public-ed-key</code
+              >
+              與 <code>SPARKLE_PRIVATE_KEY</code> 留空即可。宣告了 macOS
+              目標卻沒有提供金鑰時，版本門禁會直接報錯，不會佔用 macOS 建置機。
+            </p>
+            <div class="snippet">
+              <div class="toolbar">
+                <span
+                  ><svg
+                    aria-hidden="true"
+                    class="icon"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    stroke-width="1.8"
+                  >
+                    <path d="M12 19h8" />
+                    <path d="m4 17 6-6-6-6" />
+                  </svg>
+                  json</span
+                ><button class="copy" aria-label="複製程式碼">
+                  <svg
+                    aria-hidden="true"
+                    class="icon"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    stroke-width="1.8"
+                  >
+                    <rect width="14" height="14" x="8" y="8" rx="2" ry="2" />
+                    <path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2" />
+                  </svg>
+                </button>
+              </div>
+              <pre tabindex="0"><code>{
+  &quot;targets&quot;: [&quot;win-x64&quot;, &quot;win-arm64&quot;]
+}</code></pre>
+            </div>
+            <ul>
+              <li>
+                <strong>發布說明照常是發布附件</strong>：它由 afterPack
+                鉤子在每個平台的輸出目錄裡寫出，不依賴 macOS 收尾步驟；各平台的內容必須逐字一致。
+              </li>
+              <li>
+                <strong>沒有 macOS 時</strong>：Release 裡沒有 <code>.dmg</code>、<code>.zip</code>
+                與 <code>appcast-*.xml</code>，<code>initSparkle()</code> 在 Windows / Linux
+                上照舊回報不可用。
+              </li>
+              <li>
+                <strong>停發某個架構前請確認</strong
+                >：已經安裝了該架構舊版本的使用者將收不到後續更新。
+              </li>
+            </ul>
+            <h3 id="9-更新來源與私有儲存庫">9. 更新來源與私有儲存庫</h3>
+            <p>kit 從兩個方向保證「應用程式裡的更新來源 = 實際發布位置」：</p>
+            <ul>
+              <li>
+                <strong>成品校驗（需要 1.4.0 或更高版本）</strong>：每個 Windows / Linux 建置工作在
+                <code>erk artifact-list</code> 時讀取 <code>win-unpacked</code> /
+                <code>linux-unpacked</code> 下
+                <code>resources/app-update.yml</code>（electron-builder 把
+                <code>publish</code> 的第一個 provider
+                寫在那裡，應用程式之後就去那裡查更新），與發布計劃比對；不一致或檔案缺失都會讓建置失敗，不會悄悄放過。
+              </li>
+              <li>
+                <strong>私有儲存庫明確拒絕（需要 1.4.0 或更高版本）</strong>：<code
+                  >erk collect</code
+                >
+                會查詢儲存庫可見性（只需讀權限）。私有儲存庫無法提供自動更新：Sparkle 與
+                electron-updater
+                的更新來源都是公開下載位址（<code>…/releases/latest/download/&lt;檔案&gt;</code>），對私有儲存庫回傳
+                404，已安裝的用戶端收不到任何更新；把存取權杖寫進更新來源設定又會隨安裝套件散布，kit
+                不會這樣做。演練模式同樣拒絕。
+              </li>
+            </ul>
+            <h3 id="10-給-macos-安裝套件加建置號">10. 給 macOS 安裝套件加建置號</h3>
+            <p>
+              Sparkle 判斷「有沒有新版本」，比較的是應用程式裡的
+              <code>CFBundleVersion</code>（appcast 裡的
+              <code>sparkle:version</code
+              >）；顯示給使用者的是發布版本（<code>sparkle:shortVersionString</code>）。不帶建置號時兩者都是
+              <code>package.json</code> 的版本號（如 <code>1.2.3</code>），不需要任何設定，kit
+              的行為與以前完全一樣。想讓每次建置的 <code>CFBundleVersion</code> 都不同（例如與 CI
+              的建置次數對齊），用 electron-builder 自己的設定（需要 1.4.0 或更高版本）：
+            </p>
+            <div class="snippet">
+              <div class="toolbar">
+                <span
+                  ><svg
+                    aria-hidden="true"
+                    class="icon"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    stroke-width="1.8"
+                  >
+                    <path d="M12 19h8" />
+                    <path d="m4 17 6-6-6-6" />
+                  </svg>
+                  yaml</span
+                ><button class="copy" aria-label="複製程式碼">
+                  <svg
+                    aria-hidden="true"
+                    class="icon"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    stroke-width="1.8"
+                  >
+                    <rect width="14" height="14" x="8" y="8" rx="2" ry="2" />
+                    <path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2" />
+                  </svg>
+                </button>
+              </div>
+              <pre tabindex="0"><code># electron-builder.yml
+buildNumber: '7' # CFBundleVersion 是「版本號.建置號」：1.2.3.7
+# 也可以完全自己指定，原樣寫進 CFBundleVersion：
+# buildVersion: &quot;20261207&quot;
+# mac:
+#   bundleVersion: &quot;20261207&quot; # 只影響 macOS，優先於上面兩項</code></pre>
+            </div>
+            <ul>
+              <li>
+                <strong>來源與優先順序和 electron-builder 一致</strong>：<code
+                  >mac.bundleVersion</code
+                >
+                → <code>buildVersion</code> → <code>buildNumber</code>（設定裡的，或建置機環境變數
+                <code>BUILD_NUMBER</code
+                >、<code>TRAVIS_BUILD_NUMBER</code>、<code>APPVEYOR_BUILD_NUMBER</code>、<code>CIRCLE_BUILD_NUM</code>、<code>BUILD_BUILDNUMBER</code>、<code
+                  >CI_PIPELINE_IID</code
+                >
+                中第一個非空的）。GitHub Actions 不設定這些變數；想用執行序號，在
+                <code>build-command</code> 裡寫
+                <code
+                  >echo &quot;BUILD_NUMBER=$GITHUB_RUN_NUMBER&quot; &gt;&gt;
+                  &quot;$GITHUB_ENV&quot;</code
+                >，後面的打包步驟就能讀到。多個 macOS
+                架構的建置號建議取自設定或整個執行共有的值，各架構才一致。
+              </li>
+              <li>
+                <strong>格式受控</strong
+                >：建置版本只能由以點分隔的非負整數組成，每個分量不帶前導零、不超過
+                <code>9223372036854775807</code>（Sparkle 用 64 位元整數逐段比較）。例如
+                <code>7</code
+                >、<code>1.2.3.7</code>、<code>20261207</code>；<code>1.2.3-rc.7</code>、<code
+                  >01</code
+                >
+                這類值在 <code>erk build</code> 打包之前就被拒絕，寫在命令列上的（如
+                <code>-c.buildNumber=…</code>）在 afterPack 鉤子裡、編譯原生橋之前拒絕。Apple 對
+                <code>CFBundleVersion</code> 的約定是一至三個以點分隔的整數；<code
+                  >buildNumber</code
+                >
+                的寫法是四個分量（electron-builder 的預設行為，kit
+                的真實升級測試覆蓋的就是它），要嚴格符合約定就用 <code>buildVersion</code> 或
+                <code>mac.bundleVersion</code>。
+              </li>
+              <li>
+                <strong>kit 怎麼用它</strong
+                >：建置清單裡分開記錄發布版本（<code>version</code>）與應用程式實際的
+                <code>CFBundleVersion</code>（<code>buildVersion</code>）。appcast 的
+                <code>sparkle:version</code> 用後者，<code>sparkle:shortVersionString</code>
+                與標題用前者；封存校驗核對更新 ZIP
+                裡的應用程式確實寫著清單記的建置版本；發布計劃（<code>erk collect --plan</code>）在
+                <code>buildVersions</code> 裡按架構記下它，發布時再與附件裡的 appcast 核對一次。
+              </li>
+              <li>
+                <strong>不許回退</strong>：<code>erk collect</code> 把這次的建置版本與上一個公開版本
+                appcast 裡的
+                <code>sparkle:version</code>
+                逐個架構比較，不高於上一版就拒絕，<strong>沒有放行開關</strong>——Sparkle
+                只在它更大時才提示更新，回退的版本對上一版的使用者等於不存在。常見原因：純計數的
+                <code>buildVersion</code>
+                比上一版小或相等（例如設定寫過一次忘了改）、建置機的計數被重置、上一版帶建置號而這一版去掉了。接在版本號後面的寫法（<code>buildNumber</code>）不會出現這個問題。
+              </li>
+            </ul>
+            <h3 id="11-專案已有發布流程和更新伺服器只借用-sparkle">
+              11. 專案已有發布流程和更新伺服器：只借用 Sparkle
+            </h3>
+            <p>
+              有的專案不走 kit 的發布流程：CI
+              自己建置、自己發布，更新套件放在自己的伺服器上（物件儲存、CDN 或自架站台），只是想借
+              kit 的 Sparkle 解決 macOS 不買 Apple 憑證也能應用程式內更新的問題。這時不用改
+              <code>publish</code>，也不用補發布說明檔案：
+            </p>
+            <ol>
+              <li>
+                在 <code>electron-builder</code> 設定裡設定
+                <code>afterPack: electron-release-kit/after-pack</code>（與配方 3 相同）。
+              </li>
+              <li>
+                在 <code>release-kit.config.json</code> 裡開啟
+                <code>sparkleOnly</code>，原來串接的鉤子照舊寫在 <code>hooks.afterPack</code>：
+              </li>
+            </ol>
+            <div class="snippet">
+              <div class="toolbar">
+                <span
+                  ><svg
+                    aria-hidden="true"
+                    class="icon"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    stroke-width="1.8"
+                  >
+                    <path d="M12 19h8" />
+                    <path d="m4 17 6-6-6-6" />
+                  </svg>
+                  json</span
+                ><button class="copy" aria-label="複製程式碼">
+                  <svg
+                    aria-hidden="true"
+                    class="icon"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    stroke-width="1.8"
+                  >
+                    <rect width="14" height="14" x="8" y="8" rx="2" ry="2" />
+                    <path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2" />
+                  </svg>
+                </button>
+              </div>
+              <pre tabindex="0"><code>   {
+     &quot;sparkleOnly&quot;: true,
+     &quot;hooks&quot;: { &quot;afterPack&quot;: &quot;./scripts/my-after-pack.cjs&quot; }
+   }</code></pre>
+            </div>
+            <ol>
+              <li>
+                建置時給出公鑰和兩個位址：<code>SPARKLE_PUBLIC_ED_KEY</code>、<code>SPARKLE_FEED_URL</code>（應用程式讀取的更新清單，可用
+                <code>&lt;arch&gt;</code> 佔位符）和
+                <code>SPARKLE_DOWNLOAD_URL</code>（更新套件所在目錄的根位址）。
+              </li>
+            </ol>
+            <p>開啟之後：</p>
+            <ul>
+              <li>
+                <strong>其他平台什麼都不做</strong>：Windows、Linux 的輸出目錄裡不會多出 kit
+                的檔案，只執行你自己串接的鉤子。
+              </li>
+              <li>
+                <strong>macOS 只嵌入 Sparkle</strong>：不寫發布說明，也不寫建置清單，輸出目錄裡只有
+                electron-builder 自己的產物。
+              </li>
+              <li>
+                <strong>不要求 GitHub</strong>：只要更新來源和下載基址都給出了，<code>publish</code>
+                可以是任何 provider，也不需要儲存庫位址；能從 <code>GITHUB_REPOSITORY</code> 或
+                <code>package.json</code> 得到儲存庫時照舊帶上。兩個位址缺一個時，kit
+                仍按原來的規則要求 GitHub。
+              </li>
+              <li>
+                <strong>套件名稱不再受限於檔案名稱</strong>：帶作用域的套件名稱（如
+                <code>@scope/desktop</code>）不需要再設 <code>artifacts.baseName</code>。
+              </li>
+              <li>
+                <strong>打包之後用 <code>erk appcast</code> 收尾</strong>：簽章與產生 appcast
+                不用自己寫腳本呼叫底層函式，一條指令完成「校驗更新包與發布說明 → 簽章 → 產生 appcast
+                → 自校驗」：
+              </li>
+            </ul>
+            <div class="snippet">
+              <div class="toolbar">
+                <span
+                  ><svg
+                    aria-hidden="true"
+                    class="icon"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    stroke-width="1.8"
+                  >
+                    <path d="M12 19h8" />
+                    <path d="m4 17 6-6-6-6" />
+                  </svg>
+                  bash</span
+                ><button class="copy" aria-label="複製程式碼">
+                  <svg
+                    aria-hidden="true"
+                    class="icon"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    stroke-width="1.8"
+                  >
+                    <rect width="14" height="14" x="8" y="8" rx="2" ry="2" />
+                    <path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2" />
+                  </svg>
+                </button>
+              </div>
+              <pre tabindex="0"><code>  SPARKLE_PRIVATE_KEY=&quot;$SPARKLE_PRIVATE_KEY&quot; \
+  npx erk appcast dist/MyApp-1.2.3-mac-arm64.zip \
+    --notes changelogs/release-notes-1.2.3.md \
+    --base &quot;$SPARKLE_DOWNLOAD_URL&quot; \
+    --releases &quot;https://example.com/releases&quot; # 可選：「完整更新說明」連結</code></pre>
+            </div>
+            <p>
+              appcast
+              裡的附件位址用更新包與發布說明的真實檔名（<code>&lt;基址&gt;/v&lt;版本&gt;/&lt;檔名&gt;</code>）：產物叫什麼名字都行，不用在伺服器上另放一份改名的檔案；<code
+                >--notes</code
+              >
+              必須給一個本版的 Markdown 說明檔。上傳順序由指令最後列出：先把更新包和發布說明傳到
+              <code>&lt;基址&gt;/v&lt;版本&gt;/</code>，最後用新的
+              <code>appcast-&lt;arch&gt;.xml</code>
+              取代更新源根目錄裡的舊檔——切換時機仍由你的流程保證。<code>erk appcast</code> 不要求
+              <code>sparkleOnly</code>，驗證清單見 <a href="../api/#erk-appcast">API 與命令列</a>。
+            </p>
+            <ul>
+              <li>
+                <strong><code>erk build</code> 和發布命令不可用</strong>：<code>erk build</code
+                >、<code>erk mac-artifacts</code>、<code>erk artifact-list</code>、<code
+                  >erk collect</code
+                >、<code>erk checksums</code>、<code>erk publish</code> 都假定附件發到
+                GitHub，這個模式下會直接說明原因；<code>erk keys generate</code> 與
+                <code>erk appcast</code> 照常可用。
+              </li>
+            </ul>
+          </section>
+          <section id="工作流程輸入與機密">
+            <h2>工作流程輸入與機密</h2>
+            <p>
+              呼叫
+              <code>PZRvm/electron-release-kit/.github/workflows/release.yml@&lt;引用&gt;</code>
+              時支援以下參數。引用可以是移動的 <code>v&lt;major&gt;</code> 標籤（如
+              <code>@v1</code>），也可以是發版時打出的不可變版本標籤（如
+              <code>@v1.7.0</code>）：<code>erk init</code> 預設產生後者（kit 版本號非穩定版時退回
+              <code>@v&lt;major&gt;</code> 並列印提醒），<code>--workflow-ref</code>
+              可顯式指定。移動標籤會隨每次發版指到最新小版本，不可變標籤需要升級 kit
+              後手動更新（遷移辦法見 README 第 2 步）。兩種引用都支援。打包前，<code
+                >workflow-check</code
+              >
+              確認已安裝的 kit 與工作流程主版本一致，並確認 CLI 具備工作流程宣告的能力。
+            </p>
+            <h3 id="必填參數與機密">必填參數與機密</h3>
+            <div class="table-wrap" tabindex="0">
+              <table>
+                <thead>
+                  <tr>
+                    <th>名稱</th>
+                    <th>型別</th>
+                    <th>預設值</th>
+                    <th>說明</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td><code>build-command</code></td>
+                    <td>Input</td>
+                    <td>必填</td>
+                    <td>產出正式建置的指令，例如 <code>npm run build</code></td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+            <h3 id="宣告了-macos-目標時必填">宣告了 macOS 目標時必填</h3>
+            <div class="table-wrap" tabindex="0">
+              <table>
+                <thead>
+                  <tr>
+                    <th>名稱</th>
+                    <th>型別</th>
+                    <th>預設值</th>
+                    <th>說明</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td><code>sparkle-public-ed-key</code></td>
+                    <td>Input</td>
+                    <td>空</td>
+                    <td>
+                      Sparkle EdDSA 公鑰（32 位元組 Base64），非機密，建議放在儲存庫
+                      <strong>Variables</strong>
+                    </td>
+                  </tr>
+                  <tr>
+                    <td><code>SPARKLE_PRIVATE_KEY</code></td>
+                    <td><strong>Secret</strong></td>
+                    <td>空</td>
+                    <td>
+                      Sparkle EdDSA 私鑰（32 位元組 seed Base64），放在儲存庫
+                      <strong>Secrets</strong>，僅注入 macOS 任務
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+            <p>
+              <code>targets</code> 裡沒有 macOS 目標時這兩項留空即可；宣告了 macOS
+              目標卻缺少任意一項時，版本門禁會報錯並指出缺的是哪一個。
+            </p>
+            <h3 id="選用的程式碼簽章憑證secret">選用的程式碼簽章憑證（Secret）</h3>
+            <div class="table-wrap" tabindex="0">
+              <table>
+                <thead>
+                  <tr>
+                    <th>名稱</th>
+                    <th>平台</th>
+                    <th>說明</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td><code>macos-certificate</code></td>
+                    <td>macOS</td>
+                    <td>p12 憑證的 Base64，作為 <code>CSC_LINK</code> 注入 macOS 的打包步驟</td>
+                  </tr>
+                  <tr>
+                    <td><code>macos-certificate-password</code></td>
+                    <td>macOS</td>
+                    <td>憑證密碼（<code>CSC_KEY_PASSWORD</code>）</td>
+                  </tr>
+                  <tr>
+                    <td><code>windows-certificate</code></td>
+                    <td>Windows</td>
+                    <td>
+                      p12 憑證的 Base64，作為 <code>WIN_CSC_LINK</code> 注入 Windows / Linux
+                      的打包步驟
+                    </td>
+                  </tr>
+                  <tr>
+                    <td><code>windows-certificate-password</code></td>
+                    <td>Windows</td>
+                    <td>憑證密碼（<code>WIN_CSC_KEY_PASSWORD</code>）</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+            <p>
+              留空時 macOS 做 ad-hoc 簽章，Windows 不簽章。憑證只注入對應平台的打包步驟，互不可見。
+            </p>
+            <p>
+              Windows 的更新校驗還取決於發行者：把憑證的發行者寫進
+              <code>publish.publisherName</code>（陣列），它才會進
+              <code>app-update.yml</code>，electron-updater 才會在更新時核對安裝檔的 Authenticode
+              簽章；不寫就跳過這一步。自簽憑證能做什麼、不能做什麼（過不了 Gatekeeper /
+              SmartScreen）、以及 <code>win.signtoolOptions.publisherName</code> 該寫在哪，見<a
+                href="../faq/#7-自簽憑證能驗證打包簽章嗎"
+                >常見問題</a
+              >。
+            </p>
+            <h3 id="選用參數">選用參數</h3>
+            <div class="table-wrap" tabindex="0">
+              <table>
+                <thead>
+                  <tr>
+                    <th>輸入</th>
+                    <th>預設值</th>
+                    <th>說明</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td><code>lint-command</code></td>
+                    <td><code>&quot;&quot;</code></td>
+                    <td>建置前執行的檢查指令（如 <code>npm run lint</code>），留空則跳過</td>
+                  </tr>
+                  <tr>
+                    <td><code>install-command</code></td>
+                    <td><code>&quot;npm ci&quot;</code></td>
+                    <td>
+                      安裝相依套件的指令（支援替換為
+                      <code>pnpm install --frozen-lockfile</code> 等）
+                    </td>
+                  </tr>
+                  <tr>
+                    <td><code>node-version</code></td>
+                    <td><code>&quot;22&quot;</code></td>
+                    <td>傳給 <code>actions/setup-node</code> 的 Node.js 版本</td>
+                  </tr>
+                  <tr>
+                    <td><code>node-cache</code></td>
+                    <td><code>&quot;npm&quot;</code></td>
+                    <td>
+                      傳給
+                      <code>actions/setup-node</code>
+                      的相依套件快取類型。從應用程式目錄向上尋找對應的鎖定檔，留空或找不到鎖定檔時跳過相依套件快取
+                    </td>
+                  </tr>
+                  <tr>
+                    <td><code>working-directory</code></td>
+                    <td><code>&quot;.&quot;</code></td>
+                    <td>應用程式所在目錄，Monorepo 專案使用</td>
+                  </tr>
+                  <tr>
+                    <td><code>output-directory</code></td>
+                    <td><code>&quot;dist&quot;</code></td>
+                    <td><code>electron-builder</code> 的輸出目錄</td>
+                  </tr>
+                  <tr>
+                    <td><code>artifact-name-prefix</code></td>
+                    <td><code>&quot;&quot;</code></td>
+                    <td>
+                      為工作流程成品加上前綴。同一次執行多次呼叫發布工作流程時，每次使用不同前綴，例如
+                      <code>win-only-</code>。留空時使用預設成品名稱
+                    </td>
+                  </tr>
+                  <tr>
+                    <td><code>head-branch</code></td>
+                    <td><code>&quot;&quot;</code></td>
+                    <td>只允許來自該分支的已合併 PR 觸發發布，留空則不限制來源分支</td>
+                  </tr>
+                  <tr>
+                    <td><code>kit-config</code></td>
+                    <td><code>&quot;&quot;</code></td>
+                    <td>
+                      另一份 release-kit 設定檔的路徑（相對
+                      <code>working-directory</code>），對應環境變數
+                      <code>ERK_KIT_CONFIG</code>；留空用專案自己的設定
+                    </td>
+                  </tr>
+                  <tr>
+                    <td><code>smoke-command</code></td>
+                    <td><code>&quot;&quot;</code></td>
+                    <td>
+                      選用的安裝包冒煙指令：工作流程把每個 Windows / Linux
+                      安裝包下載到對應架構的機器上，帶著環境變數
+                      <code>ERK_INSTALLER_PATH</code>（安裝包路徑）與
+                      <code>ERK_EXPECT_ARCH</code>（期望的程序架構）執行它，例如
+                      <code>node scripts/smoke.mjs</code
+                      >。留空則跳過；設定後正式發布會等冒煙通過才公開 Release
+                    </td>
+                  </tr>
+                  <tr>
+                    <td><code>macos-arm64-runner</code></td>
+                    <td><code>&quot;macos-15&quot;</code></td>
+                    <td>macOS arm64 建置 runner</td>
+                  </tr>
+                  <tr>
+                    <td><code>macos-x64-runner</code></td>
+                    <td><code>&quot;macos-15-intel&quot;</code></td>
+                    <td>
+                      macOS x64 建置 runner；<code>targets</code> 未包含
+                      <code>mac-x64</code> 時不建置；宣告了而此處留空，版本門禁會報錯
+                    </td>
+                  </tr>
+                  <tr>
+                    <td><code>windows-runner</code></td>
+                    <td><code>&quot;windows-2025&quot;</code></td>
+                    <td>Windows x64 建置 runner</td>
+                  </tr>
+                  <tr>
+                    <td><code>windows-arm64-runner</code></td>
+                    <td><code>&quot;windows-11-arm&quot;</code></td>
+                    <td>
+                      Windows arm64 建置 runner；<code>targets</code> 未包含
+                      <code>win-arm64</code> 時不建置；宣告了而此處留空，版本門禁會報錯
+                    </td>
+                  </tr>
+                  <tr>
+                    <td><code>linux-x64-runner</code></td>
+                    <td><code>&quot;ubuntu-24.04&quot;</code></td>
+                    <td>
+                      Linux x64 建置 runner；<code>targets</code> 未包含
+                      <code>linux-x64</code> 時不建置；宣告了而此處留空，版本門禁會報錯
+                    </td>
+                  </tr>
+                  <tr>
+                    <td><code>linux-arm64-runner</code></td>
+                    <td><code>&quot;ubuntu-24.04-arm&quot;</code></td>
+                    <td>
+                      Linux arm64 建置 runner；<code>targets</code> 未包含
+                      <code>linux-arm64</code> 時不建置；宣告了而此處留空，版本門禁會報錯
+                    </td>
+                  </tr>
+                  <tr>
+                    <td><code>dry-run</code></td>
+                    <td><code>false</code></td>
+                    <td>只執行版本門禁、各目標建置與產物驗證，不建立 tag 和 GitHub Release</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+            <blockquote class="note">
+              <p>
+                <strong>指令的執行環境</strong
+                >：<code>install-command</code>、<code>lint-command</code>、<code
+                  >build-command</code
+                >
+                都在 <code>bash</code> 中執行（Windows runner 上是 Git
+                Bash），跨平台只需寫一種語法，也可以用
+                <code>VAR=value command</code> 給單條指令傳環境變數。
+              </p>
+            </blockquote>
+            <blockquote class="note">
+              <p>
+                <strong>觸發保護機制</strong>：正式發布僅認<strong
+                  >本儲存庫內部發起並已合併的 PR</strong
+                >（拒絕 Fork PR 觸發發布）；<code>head-branch</code> 留空時不限制來源分支名稱。
+              </p>
+            </blockquote>
+          </section>
+          <p class="refs">
+            <a href="../electron-builder-release/"
+              >如何設定 electron-builder 打包並發布到 GitHub？</a
+            >
+            <a href="../electron-github-actions/">用 GitHub Actions 自動發布 Electron 應用程式</a>
+            <a href="../electron-cross-platform-build/"
+              >按架構打包 Electron 的 macOS、Windows 和 Linux 版本</a
+            >
+          </p>
+          <a class="more" href="../how-it-works/"
+            >工作原理
+            <svg
+              aria-hidden="true"
+              class="icon"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              stroke-width="1.8"
+            >
+              <path d="M5 12h14" />
+              <path d="m12 5 7 7-7 7" /></svg
+          ></a>
+        </article>
+      </div>
+    </main>
+    <footer class="footer wrap">
+      <div>
+        <strong>Electron Release Kit</strong> ·
+        <a href="https://www.npmjs.com/package/electron-release-kit">electron-release-kit</a> · MIT
+      </div>
+      <nav>
+        <a href="../quickstart/">快速接入</a><a href="../docs/">文件</a
+        ><a href="https://pzrvm.github.io/electron-release-kit/llms.txt">llms.txt</a
+        ><a href="https://www.npmjs.com/package/electron-release-kit">npm ↗</a
+        ><a href="https://github.com/PZRvm/electron-release-kit-demo">Demo ↗</a
+        ><a href="https://github.com/PZRvm/electron-release-kit">GitHub ↗</a>
+      </nav>
+    </footer>
+  </body>
+</html>
