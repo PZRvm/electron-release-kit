@@ -21,6 +21,14 @@ function fakeNative(state = {}) {
   }
 }
 
+// custom 模式的新桥形态：带 JS 应答命令面。
+function customNative(state = {}) {
+  const native = fakeNative(state)
+  native.acceptUpdate = () => state.accept ?? false
+  native.cancelUpdate = () => state.cancel ?? false
+  return native
+}
+
 test('属性：initSparkle 立即委托更新检查，按顺序转发原生桥事件', () => {
   const event = fc.record({
     type: fc.constantFrom('found', 'no-update', 'downloaded', 'error'),
@@ -106,7 +114,7 @@ test('加载成功后事件分发给 init 的回调与 on 的订阅者', () => {
   assert.deepEqual(loaded, ['/app/Resources/sparkle/bridge.node'])
 })
 
-test('initSparkle 把 interactive 选项透传给原生桥：缺省 true，false 交给无界面驱动', () => {
+test('initSparkle 把 ui 选项透传给原生桥：缺省 standard，interactive:false 等价 none，custom 原样透传', () => {
   const headless = {}
   initSparkle({
     platform: 'darwin',
@@ -114,14 +122,93 @@ test('initSparkle 把 interactive 选项透传给原生桥：缺省 true，false
     load: () => fakeNative(headless),
     interactive: false
   })
-  assert.deepEqual(headless.initOptions, { interactive: false })
+  assert.deepEqual(headless.initOptions, { ui: 'none', interactive: false })
   const interactive = {}
   initSparkle({
     platform: 'darwin',
     bridgePath: () => '/app/Resources/sparkle/bridge.node',
     load: () => fakeNative(interactive)
   })
-  assert.deepEqual(interactive.initOptions, { interactive: true })
+  assert.deepEqual(interactive.initOptions, { ui: 'standard', interactive: true })
+  const custom = {}
+  initSparkle({
+    platform: 'darwin',
+    bridgePath: () => '/app/Resources/sparkle/bridge.node',
+    load: () => customNative(custom),
+    ui: 'custom'
+  })
+  assert.deepEqual(custom.initOptions, { ui: 'custom', interactive: true })
+})
+
+test('createSparkle 对非法 ui 选项立即抛错，不进入 init', () => {
+  assert.throws(() => createSparkle({ platform: 'darwin', ui: 'sometimes' }), /ui 必须是/)
+})
+
+test('custom 模式要求原生桥支持 acceptUpdate/cancelUpdate，旧桥按 bridge-invalid 拒绝', (t) => {
+  const original = console.error
+  console.error = () => {}
+  t.after(() => {
+    console.error = original
+  })
+  const sparkle = createSparkle({
+    platform: 'darwin',
+    ui: 'custom',
+    bridgePath: () => '/app/bridge.node',
+    // 1.8.x 旧桥：没有 acceptUpdate/cancelUpdate。
+    load: () => fakeNative({})
+  })
+  assert.equal(sparkle.init(), false)
+  assert.equal(sparkle.reason, 'bridge-invalid')
+})
+
+test('custom 模式的命令面：acceptUpdate/cancelUpdate 代理原生桥，不可用时安全返回 false', () => {
+  const state = { accept: false, cancel: false }
+  const native = fakeNative(state)
+  native.acceptUpdate = () => state.accept
+  native.cancelUpdate = () => state.cancel
+  const sparkle = createSparkle({
+    platform: 'darwin',
+    ui: 'custom',
+    bridgePath: () => '/app/Resources/sparkle/bridge.node',
+    load: () => native
+  })
+  assert.equal(sparkle.init(), true)
+  assert.equal(sparkle.acceptUpdate(), false)
+  assert.equal(sparkle.cancelUpdate(), false)
+  state.accept = true
+  state.cancel = true
+  assert.equal(sparkle.acceptUpdate(), true)
+  assert.equal(sparkle.cancelUpdate(), true)
+})
+
+test('不可用实例的 acceptUpdate/cancelUpdate 是安全空操作', () => {
+  const sparkle = createSparkle({ platform: 'linux', ui: 'custom' })
+  assert.equal(sparkle.init(), false)
+  assert.equal(sparkle.acceptUpdate(), false)
+  assert.equal(sparkle.cancelUpdate(), false)
+})
+
+test('custom 模式新增事件（进度与就绪）照常分发给 on 的订阅者', () => {
+  const state = {}
+  const received = []
+  const sparkle = createSparkle({
+    platform: 'darwin',
+    ui: 'custom',
+    bridgePath: () => '/app/Resources/sparkle/bridge.node',
+    load: () => customNative(state),
+    onEvent: (event) => received.push(event.type)
+  })
+  assert.equal(sparkle.init(), true)
+  state.emit('{"type":"download-progress","receivedBytes":10,"expectedBytes":100,"percent":10}')
+  state.emit('{"type":"extraction-progress","percent":42.5}')
+  state.emit('{"type":"ready-to-install","version":"9.9.9"}')
+  state.emit('{"type":"found","version":"9.9.9","date":1,"stage":"not-downloaded"}')
+  assert.deepEqual(received, [
+    'download-progress',
+    'extraction-progress',
+    'ready-to-install',
+    'found'
+  ])
 })
 
 test('原生模块接口不完整或加载失败时标记原因，不抛错', (t) => {

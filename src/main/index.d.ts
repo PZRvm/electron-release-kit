@@ -1,8 +1,30 @@
 export type SparkleEvent =
-  | { type: 'found'; version: string; date: number }
+  | {
+      type: 'found'
+      version: string
+      date: number
+      /**
+       * Present in `custom` UI mode: whether the update is already downloaded
+       * (e.g. automatic downloads) — `acceptUpdate()` then installs directly.
+       */
+      stage?: 'not-downloaded' | 'downloaded'
+    }
+  | {
+      type: 'download-progress'
+      receivedBytes: number
+      expectedBytes: number
+      /** 0-100; `0` when the total size is unknown. */
+      percent: number
+    }
+  | { type: 'extraction-progress'; percent: number }
   | { type: 'not-found' }
   /** Download completed; EdDSA signature is NOT verified yet until `will-install` fires. */
   | { type: 'downloaded'; version: string }
+  /**
+   * `custom` mode only: download and EdDSA verification finished; the update is
+   * ready. Call `acceptUpdate()` to install now or `cancelUpdate()` to postpone.
+   */
+  | { type: 'ready-to-install'; version: string }
   /** EdDSA verification succeeded and Sparkle is about to replace the app and relaunch. */
   | { type: 'will-install'; version: string }
   | { type: 'cycle-finished'; message?: string; signature?: boolean }
@@ -37,6 +59,16 @@ export interface Sparkle {
   /** Whether the updater is ready for a new check (useful to enable/disable menu items). */
   canCheckForUpdates(): boolean
   /**
+   * `custom` mode only: answer the stashed found / ready-to-install prompt with
+   * "install". Returns `false` when there is nothing pending or when unavailable.
+   */
+  acceptUpdate(): boolean
+  /**
+   * `custom` mode only: answer the stashed prompt with "dismiss" or cancel an
+   * in-flight download. Returns `false` when there is nothing pending.
+   */
+  cancelUpdate(): boolean
+  /**
    * Subscribe to Sparkle update events; returns an unsubscribe function.
    * Listener exceptions are logged with `console.error` without interrupting updates or the app.
    */
@@ -64,8 +96,19 @@ export interface SparkleOptions {
   /** Override `process.platform` check (for tests only). */
   platform?: string
   /**
-   * Interactive UI mode (default `true`). When `false`, automatically confirms install prompts
-   * without showing UI (used for automated upgrade tests while still emitting events).
+   * UI driver mode (default `'standard'`):
+   * - `'standard'`: Sparkle's native update dialogs (previous `interactive: true` behavior).
+   * - `'custom'`: no native windows at all — the host renders its own update UI.
+   *   Found / ready-to-install prompts are stashed until the host answers via
+   *   `acceptUpdate()` / `cancelUpdate()`; download and extraction progress are
+   *   emitted as `download-progress` / `extraction-progress` events.
+   * - `'none'`: headless, auto-answers every prompt with "install" (previous
+   *   `interactive: false` behavior, kept for automated upgrade drills).
+   */
+  ui?: 'standard' | 'custom' | 'none'
+  /**
+   * @deprecated Legacy alias for `ui`. `false` maps to `ui: 'none'`; otherwise
+   * `ui: 'standard'`. Ignored when `ui` is given.
    */
   interactive?: boolean
 }

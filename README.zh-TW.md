@@ -172,6 +172,20 @@ app.whenReady().then(() => {
 CommonJS 專案同樣支援：`const { initSparkle } = require('electron-release-kit/main')`。  
 更新視窗、進度條、下載、EdDSA 驗簽與重新啟動皆由官方 Sparkle 標準介面自動接管；在非 macOS 或未打包的本地開發模式下，`initSparkle()` 會安全回傳 `available: false` 而不會拋出錯誤。
 
+**應用程式內自繪更新介面**（無原生視窗）：傳入 `ui: 'custom'` 即可自繪更新對話框，下載、EdDSA 驗簽與重新啟動仍由 Sparkle 負責。發現更新與「可安裝」的詢問會暫存等待 `acceptUpdate()` / `cancelUpdate()`，下載與解壓進度以事件外發：
+
+```js
+const sparkle = initSparkle({ ui: 'custom' })
+
+sparkle.on('found', () => sparkle.acceptUpdate()) // 開始下載
+sparkle.on('download-progress', (e) => setProgressBar(e.percent))
+sparkle.on('extraction-progress', (e) => setExtractingLabel(e.percent))
+sparkle.on('ready-to-install', () => showInstallButton()) // -> acceptUpdate() 安裝並重啟
+sparkle.on('cycle-finished', () => resetUi())
+```
+
+完整事件表與 `standard` / `custom` / `none` 三檔對比見 [`docs/api.md`](docs/api.md)。
+
 若要在同一函式統一三端更新入口，可依平台分流：
 
 ```js
