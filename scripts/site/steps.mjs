@@ -41,7 +41,7 @@ on:
 jobs:
   release:
     if: github.event.pull_request.merged == true && github.event.pull_request.head.repo.full_name == github.repository
-    uses: PZRvm/electron-release-kit/.github/workflows/release.yml@v1.9.0
+    uses: PZRvm/electron-release-kit/.github/workflows/release.yml@v1.9.1
     permissions:
       contents: write
     with:

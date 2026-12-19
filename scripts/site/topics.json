@@ -846,7 +846,7 @@
             "Builds, signs, and validates everything without creating a git tag or GitHub Release (default false)"
           ],
           [
-            "uses: ...@v1.9.0 vs @v1",
+            "uses: ...@v1.9.1 vs @v1",
             "Caller job",
             "erk init pins the installed immutable version tag by default; --workflow-ref v1 follows minor updates"
           ]
@@ -913,7 +913,7 @@
             "设为 true 时完整执行打包、签名和校验，但不打 tag 也不创建 Release（默认 false）"
           ],
           [
-            "uses: ...@v1.9.0 与 @v1",
+            "uses: ...@v1.9.1 与 @v1",
             "调用任务",
             "erk init 默认固定与依赖一致的版本标签；加 --workflow-ref v1 可跟随小版本自动前移"
           ]
@@ -981,7 +981,7 @@
             "設為 true 時完整執行打包、簽章和驗證，但不打 tag 也不建立 Release（預設 false）"
           ],
           [
-            "uses: ...@v1.9.0 與 @v1",
+            "uses: ...@v1.9.1 與 @v1",
             "呼叫任務",
             "erk init 預設固定與相依套件一致的版本標籤；加 --workflow-ref v1 可跟隨小版本自動前移"
           ]
@@ -1021,18 +1021,18 @@
     "example": {
       "id": "workflow-yaml",
       "syntax": "yaml",
-      "code": "name: Release\n\non:\n  pull_request:\n    branches: [\"main\"]\n    types: [closed]\n\njobs:\n  release:\n    if: >-\n      github.event.pull_request.merged == true &&\n      github.event.pull_request.head.repo.full_name == github.repository\n    uses: PZRvm/electron-release-kit/.github/workflows/release.yml@v1.9.0\n    permissions:\n      contents: write\n    with:\n      build-command: \"npm run build\"\n      sparkle-public-ed-key: ${{ vars.SPARKLE_PUBLIC_ED_KEY }}\n    secrets:\n      SPARKLE_PRIVATE_KEY: ${{ secrets.SPARKLE_PRIVATE_KEY }}",
+      "code": "name: Release\n\non:\n  pull_request:\n    branches: [\"main\"]\n    types: [closed]\n\njobs:\n  release:\n    if: >-\n      github.event.pull_request.merged == true &&\n      github.event.pull_request.head.repo.full_name == github.repository\n    uses: PZRvm/electron-release-kit/.github/workflows/release.yml@v1.9.1\n    permissions:\n      contents: write\n    with:\n      build-command: \"npm run build\"\n      sparkle-public-ed-key: ${{ vars.SPARKLE_PUBLIC_ED_KEY }}\n    secrets:\n      SPARKLE_PRIVATE_KEY: ${{ secrets.SPARKLE_PRIVATE_KEY }}",
       "en": {
         "heading": "Copyable .github/workflows/release.yml caller workflow",
-        "intro": "This is the standard caller workflow created by npx erk init. It pins the immutable tag @v1.9.0, builds selected platforms in parallel, and publishes only after every asset passes size and SHA-256 verification."
+        "intro": "This is the standard caller workflow created by npx erk init. It pins the immutable tag @v1.9.1, builds selected platforms in parallel, and publishes only after every asset passes size and SHA-256 verification."
       },
       "zh-CN": {
         "heading": "可直接复制的 .github/workflows/release.yml 调用工作流",
-        "intro": "这是 npx erk init 生成的标准调用文件。它固定引用 @v1.9.0，按配置并行打包各平台，并在所有附件通过大小与 SHA-256 校验后原子发布。"
+        "intro": "这是 npx erk init 生成的标准调用文件。它固定引用 @v1.9.1，按配置并行打包各平台，并在所有附件通过大小与 SHA-256 校验后原子发布。"
       },
       "zh-TW": {
         "heading": "可直接複製的 .github/workflows/release.yml 呼叫工作流程",
-        "intro": "這是 npx erk init 產生的標準呼叫檔案。它固定引用 @v1.9.0，依設定平行打包各平台，並在所有附件通過大小與 SHA-256 驗證後原子發布。"
+        "intro": "這是 npx erk init 產生的標準呼叫檔案。它固定引用 @v1.9.1，依設定平行打包各平台，並在所有附件通過大小與 SHA-256 驗證後原子發布。"
       }
     }
   },
