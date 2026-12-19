@@ -834,32 +834,38 @@ app.whenReady().then(() =&gt; {
                   </svg>
                 </button>
               </div>
-              <pre tabindex="0"><code>import { initSparkle } from 'electron-release-kit/main'
+              <pre tabindex="0"><code>import { app } from 'electron'
+import { initSparkle } from 'electron-release-kit/main'
 
-const sparkle = initSparkle({ ui: 'custom' })
+app.whenReady().then(() =&gt; {
+  const sparkle = initSparkle({ ui: 'custom' })
 
-// No native window: every prompt waits for the host's answer.
-sparkle.on('found', ({ version, stage }) =&gt; {
-  // stage: 'not-downloaded' | 'downloaded' | 'installing'
-  showDialog(version, {
-    onAccept: () =&gt; sparkle.acceptUpdate(), // start download, or install
-    onCancel: () =&gt; sparkle.cancelUpdate()
+  // No native window: every prompt waits for the host's answer.
+  sparkle.on('found', ({ version, stage }) =&gt; {
+    // What accepting does depends on stage: 'not-downloaded' starts the download,
+    // 'downloaded' only extracts, 'installing' resumes an interrupted install and quits right away.
+    showDialog(version, stage, {
+      onAccept: () =&gt; sparkle.acceptUpdate(),
+      onCancel: () =&gt; sparkle.cancelUpdate()
+    })
   })
-})
 
-sparkle.on('download-progress', ({ percent, receivedBytes, expectedBytes }) =&gt; {
-  setProgress(percent, receivedBytes, expectedBytes)
-})
-sparkle.on('extraction-progress', ({ percent }) =&gt; setProgress(percent))
-
-sparkle.on('ready-to-install', ({ version }) =&gt; {
-  showReady(version, {
-    onAccept: () =&gt; sparkle.acceptUpdate(), // install and relaunch
-    onCancel: () =&gt; sparkle.cancelUpdate() // postpone
+  sparkle.on('download-progress', ({ percent, receivedBytes, expectedBytes }) =&gt; {
+    setProgress(percent, receivedBytes, expectedBytes)
   })
+  sparkle.on('extraction-progress', ({ percent }) =&gt; setProgress(percent))
+
+  sparkle.on('ready-to-install', ({ version }) =&gt; {
+    showReady(version, {
+      onAccept: () =&gt; sparkle.acceptUpdate(), // install and relaunch
+      onCancel: () =&gt; sparkle.cancelUpdate() // postpone
+    })
+  })
+
+  sparkle.on('will-install', () =&gt; flushState()) // synchronous cleanup only
 })
 
-sparkle.on('will-install', () =&gt; flushState()) // synchronous cleanup only</code></pre>
+</code></pre>
             </div>
 
             <h3>Windows NSIS 与 Linux AppImage：继续使用 electron-updater</h3>

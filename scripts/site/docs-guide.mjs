@@ -391,32 +391,38 @@ export function buildDocsGuide({
     )}</p>
   </section>`
 
-  const customUiCode = `import { initSparkle } from 'electron-release-kit/main'
+  const customUiCode = `import { app } from 'electron'
+import { initSparkle } from 'electron-release-kit/main'
 
-const sparkle = initSparkle({ ui: 'custom' })
+app.whenReady().then(() => {
+  const sparkle = initSparkle({ ui: 'custom' })
 
-// No native window: every prompt waits for the host's answer.
-sparkle.on('found', ({ version, stage }) => {
-  // stage: 'not-downloaded' | 'downloaded' | 'installing'
-  showDialog(version, {
-    onAccept: () => sparkle.acceptUpdate(), // start download, or install
-    onCancel: () => sparkle.cancelUpdate()
+  // No native window: every prompt waits for the host's answer.
+  sparkle.on('found', ({ version, stage }) => {
+    // What accepting does depends on stage: 'not-downloaded' starts the download,
+    // 'downloaded' only extracts, 'installing' resumes an interrupted install and quits right away.
+    showDialog(version, stage, {
+      onAccept: () => sparkle.acceptUpdate(),
+      onCancel: () => sparkle.cancelUpdate()
+    })
   })
-})
 
-sparkle.on('download-progress', ({ percent, receivedBytes, expectedBytes }) => {
-  setProgress(percent, receivedBytes, expectedBytes)
-})
-sparkle.on('extraction-progress', ({ percent }) => setProgress(percent))
-
-sparkle.on('ready-to-install', ({ version }) => {
-  showReady(version, {
-    onAccept: () => sparkle.acceptUpdate(), // install and relaunch
-    onCancel: () => sparkle.cancelUpdate() // postpone
+  sparkle.on('download-progress', ({ percent, receivedBytes, expectedBytes }) => {
+    setProgress(percent, receivedBytes, expectedBytes)
   })
+  sparkle.on('extraction-progress', ({ percent }) => setProgress(percent))
+
+  sparkle.on('ready-to-install', ({ version }) => {
+    showReady(version, {
+      onAccept: () => sparkle.acceptUpdate(), // install and relaunch
+      onCancel: () => sparkle.cancelUpdate() // postpone
+    })
+  })
+
+  sparkle.on('will-install', () => flushState()) // synchronous cleanup only
 })
 
-sparkle.on('will-install', () => flushState()) // synchronous cleanup only`
+`
 
   const sparkleCode = `import { app, Menu } from 'electron'
 import { initSparkle } from 'electron-release-kit/main'

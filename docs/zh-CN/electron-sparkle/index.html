@@ -417,28 +417,32 @@ app.on('before-quit', (event) =&gt; {
                   </svg>
                 </button>
               </div>
-              <pre tabindex="0"><code>import { initSparkle } from 'electron-release-kit/main'
+              <pre tabindex="0"><code>import { app } from 'electron'
+import { initSparkle } from 'electron-release-kit/main'
 
 // No native update window at all: your app draws its own dialog.
-const sparkle = initSparkle({ ui: 'custom' })
+app.whenReady().then(() =&gt; {
+  const sparkle = initSparkle({ ui: 'custom' })
 
-sparkle.on('found', ({ version, stage }) =&gt; {
-  // stage: 'not-downloaded' | 'downloaded' | 'installing'
-  showUpdateDialog(version, {
-    onAccept: () =&gt; sparkle.acceptUpdate(), // download, then install
-    onCancel: () =&gt; sparkle.cancelUpdate()
+  sparkle.on('found', ({ version, stage }) =&gt; {
+    // What accepting does depends on stage: 'not-downloaded' starts the download,
+    // 'downloaded' only extracts, 'installing' resumes an interrupted install and quits right away.
+    showUpdateDialog(version, stage, {
+      onAccept: () =&gt; sparkle.acceptUpdate(),
+      onCancel: () =&gt; sparkle.cancelUpdate()
+    })
   })
-})
 
-sparkle.on('download-progress', ({ percent, receivedBytes, expectedBytes }) =&gt; {
-  setProgress(percent, receivedBytes, expectedBytes) // your progress bar
-})
-sparkle.on('extraction-progress', ({ percent }) =&gt; setProgress(percent))
+  sparkle.on('download-progress', ({ percent, receivedBytes, expectedBytes }) =&gt; {
+    setProgress(percent, receivedBytes, expectedBytes) // your progress bar
+  })
+  sparkle.on('extraction-progress', ({ percent }) =&gt; setProgress(percent))
 
-sparkle.on('ready-to-install', () =&gt; {
-  showReadyDialog({
-    onAccept: () =&gt; sparkle.acceptUpdate(), // install and relaunch
-    onCancel: () =&gt; sparkle.cancelUpdate() // postpone
+  sparkle.on('ready-to-install', () =&gt; {
+    showReadyDialog({
+      onAccept: () =&gt; sparkle.acceptUpdate(), // install and relaunch
+      onCancel: () =&gt; sparkle.cancelUpdate() // postpone
+    })
   })
 })
 // showUpdateDialog, setProgress and showReadyDialog are your own UI.</code></pre>

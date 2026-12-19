@@ -24,28 +24,32 @@ app.on('before-quit', (event) => {
 传 ui: 'custom' 后 Sparkle 不弹任何窗口：found 与 ready-to-install 停下来等你调用 acceptUpdate() 或 cancelUpdate()，下载与解压进度以事件给出（1.9.0 起）。
 
 ```js
+import { app } from 'electron'
 import { initSparkle } from 'electron-release-kit/main'
 
 // No native update window at all: your app draws its own dialog.
-const sparkle = initSparkle({ ui: 'custom' })
+app.whenReady().then(() => {
+  const sparkle = initSparkle({ ui: 'custom' })
 
-sparkle.on('found', ({ version, stage }) => {
-  // stage: 'not-downloaded' | 'downloaded' | 'installing'
-  showUpdateDialog(version, {
-    onAccept: () => sparkle.acceptUpdate(), // download, then install
-    onCancel: () => sparkle.cancelUpdate()
+  sparkle.on('found', ({ version, stage }) => {
+    // What accepting does depends on stage: 'not-downloaded' starts the download,
+    // 'downloaded' only extracts, 'installing' resumes an interrupted install and quits right away.
+    showUpdateDialog(version, stage, {
+      onAccept: () => sparkle.acceptUpdate(),
+      onCancel: () => sparkle.cancelUpdate()
+    })
   })
-})
 
-sparkle.on('download-progress', ({ percent, receivedBytes, expectedBytes }) => {
-  setProgress(percent, receivedBytes, expectedBytes) // your progress bar
-})
-sparkle.on('extraction-progress', ({ percent }) => setProgress(percent))
+  sparkle.on('download-progress', ({ percent, receivedBytes, expectedBytes }) => {
+    setProgress(percent, receivedBytes, expectedBytes) // your progress bar
+  })
+  sparkle.on('extraction-progress', ({ percent }) => setProgress(percent))
 
-sparkle.on('ready-to-install', () => {
-  showReadyDialog({
-    onAccept: () => sparkle.acceptUpdate(), // install and relaunch
-    onCancel: () => sparkle.cancelUpdate() // postpone
+  sparkle.on('ready-to-install', () => {
+    showReadyDialog({
+      onAccept: () => sparkle.acceptUpdate(), // install and relaunch
+      onCancel: () => sparkle.cancelUpdate() // postpone
+    })
   })
 })
 // showUpdateDialog, setProgress and showReadyDialog are your own UI.

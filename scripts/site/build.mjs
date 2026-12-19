@@ -1090,20 +1090,35 @@ app.whenReady().then(async () => {
 \`\`\``,
   `### 4. Custom in-app update UI on macOS (ERK 1.9.0+, optional)
 
-Pass \`ui: 'custom'\` to draw your own update dialog; Sparkle then opens no native window:
+Pass \`ui: 'custom'\` to draw your own update dialog; Sparkle then opens no native window. Call it on the main thread after \`app.whenReady()\`, like the snippet in step 3:
 
 \`\`\`js
-const sparkle = initSparkle({ ui: 'custom' })
-sparkle.on('found', ({ version, stage }) => showUpdateDialog(version, {
-  onAccept: () => sparkle.acceptUpdate(), // stage: 'not-downloaded' | 'downloaded' | 'installing'
-  onCancel: () => sparkle.cancelUpdate()
-}))
-sparkle.on('download-progress', ({ percent, receivedBytes, expectedBytes }) => setProgress(percent))
-sparkle.on('extraction-progress', ({ percent }) => setProgress(percent))
-sparkle.on('ready-to-install', () => showReadyDialog({
-  onAccept: () => sparkle.acceptUpdate(), // install and relaunch
-  onCancel: () => sparkle.cancelUpdate() // postpone
-}))
+import { app } from 'electron'
+import { initSparkle } from 'electron-release-kit/main'
+
+app.whenReady().then(() => {
+  const sparkle = initSparkle({ ui: 'custom' })
+
+  // stage tells what accepting does: 'not-downloaded' starts the download,
+  // 'downloaded' only extracts, 'installing' resumes an interrupted install and quits right away.
+  sparkle.on('found', ({ version, stage }) =>
+    showUpdateDialog(version, stage, {
+      onAccept: () => sparkle.acceptUpdate(),
+      onCancel: () => sparkle.cancelUpdate()
+    })
+  )
+  sparkle.on('download-progress', ({ percent, receivedBytes, expectedBytes }) =>
+    setProgress(percent, receivedBytes, expectedBytes)
+  )
+  sparkle.on('extraction-progress', ({ percent }) => setProgress(percent))
+  sparkle.on('ready-to-install', ({ version }) =>
+    showReadyDialog(version, {
+      onAccept: () => sparkle.acceptUpdate(), // install and relaunch
+      onCancel: () => sparkle.cancelUpdate() // postpone
+    })
+  )
+})
+// showUpdateDialog / setProgress / showReadyDialog are your own UI.
 \`\`\`
 
 Answer every \`found\` / \`ready-to-install\` event with \`acceptUpdate()\` or \`cancelUpdate()\`; \`found\` carries \`stage\`, and \`download-progress\` / \`extraction-progress\` carry percentages for a progress bar.`,
