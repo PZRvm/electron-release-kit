@@ -20,7 +20,7 @@
 - **原因**：Electron 主进程的 `before-quit` 事件里如果无条件调用了 `event.preventDefault()`（例如常见托盘应用“点关闭只隐藏不退出”的拦截写法），会阻断 Sparkle 发起重启替换。
 - **解决方法**：不要在 `before-quit` 里无条件 `preventDefault()`。需要在更新前保存状态时，监听 `sparkle.on('will-install', () => flushState())` 做同步收尾即可。
 
-> kit 内置桥采用极简设计，在更新触发安装后不支持取消或延迟。如果应用必须在安装前弹出自定义拦截或延迟确认逻辑，请改用[项目自己的原生桥](./configuration.md#4-使用项目自己的原生桥)。
+> 想在安装前让用户确认、取消或暂缓？1.9.0 起给 `initSparkle` 传 `ui: 'custom'`：没有任何原生窗口，发现更新与“可以安装”时等你调用 `acceptUpdate()` / `cancelUpdate()`，下载与解压进度以事件给出（见 [API 参考](./api.md#sparkleoptions)）。应用延迟退出时，安装会等应用自行退出。只有需要更深的原生定制才用[项目自己的原生桥](./configuration.md#4-使用项目自己的原生桥)。
 
 ### 2. 为什么带 Sparkle 的第一个版本还是需要手动安装？
 

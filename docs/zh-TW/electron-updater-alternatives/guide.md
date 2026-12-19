@@ -24,13 +24,13 @@ export async function checkAppUpdates() {
 
 ## electron-updater、update-electron-app、Electron Forge 與 ERK 對比
 
-| 評估維度                   | 純 electron-updater         | update-electron-app              | Electron Forge              | electron-release-kit（ERK）                         |
-| -------------------------- | --------------------------- | -------------------------------- | --------------------------- | --------------------------------------------------- |
-| 平台涵蓋                   | macOS、Windows、Linux       | macOS、Windows、Linux（deb/rpm） | macOS、Windows、Linux       | macOS（Sparkle）+ Windows/Linux（electron-updater） |
-| 無 Apple 憑證實現 Mac 更新 | 不支援（Squirrel.Mac 攔截） | 不支援（需蘋果簽章與公證）       | 不支援（Squirrel.Mac 攔截） | 開箱支援（EdDSA + ad-hoc 簽章）                     |
-| macOS 更新互動             | 需自行編寫前端更新提示      | 系統通知 / 預設彈窗              | 需自行編寫更新提示          | 原生 Sparkle 視窗 + 主程序事件回呼                  |
-| 跨平台發布驗證             | 各平台清單需自行核對        | 依賴 update.electronjs.org 服務  | 各 Maker 分別發布至 GitHub  | 單工作流程統一驗證 appcast-\*.xml 與 latest\*.yml   |
-| 主程序執行期相依           | 需引入 electron-updater     | 需引入 update-electron-app       | 依賴 Forge 執行期設定       | electron-release-kit/main 零執行期相依              |
+| 評估維度                   | 純 electron-updater         | update-electron-app              | Electron Forge              | electron-release-kit（ERK）                                                      |
+| -------------------------- | --------------------------- | -------------------------------- | --------------------------- | -------------------------------------------------------------------------------- |
+| 平台涵蓋                   | macOS、Windows、Linux       | macOS、Windows、Linux（deb/rpm） | macOS、Windows、Linux       | macOS（Sparkle）+ Windows/Linux（electron-updater）                              |
+| 無 Apple 憑證實現 Mac 更新 | 不支援（Squirrel.Mac 攔截） | 不支援（需蘋果簽章與公證）       | 不支援（Squirrel.Mac 攔截） | 開箱支援（EdDSA + ad-hoc 簽章）                                                  |
+| macOS 更新互動             | 需自行編寫前端更新提示      | 系統通知 / 預設彈窗              | 需自行編寫更新提示          | 原生 Sparkle 視窗，或由應用程式完全自繪（含下載 / 解壓即時進度）+ 主程序事件回呼 |
+| 跨平台發布驗證             | 各平台清單需自行核對        | 依賴 update.electronjs.org 服務  | 各 Maker 分別發布至 GitHub  | 單工作流程統一驗證 appcast-\*.xml 與 latest\*.yml                                |
+| 主程序執行期相依           | 需引入 electron-updater     | 需引入 update-electron-app       | 依賴 Forge 執行期設定       | electron-release-kit/main 零執行期相依                                           |
 
 ## 按作業系統分配更新檢查
 

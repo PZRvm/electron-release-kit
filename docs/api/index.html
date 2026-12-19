@@ -115,7 +115,7 @@
                 "https://github.com/PZRvm/electron-release-kit-demo"
               ]
             },
-            "dateModified": "2026-12-19"
+            "dateModified": "2026-12-20"
           },
           {
             "@type": "BreadcrumbList",
@@ -493,6 +493,22 @@ const { initSparkle } = require('electron-release-kit/main')</code></pre>
                 </tbody>
               </table>
             </div>
+            <p>
+              With <code>ui: 'custom'</code> the host draws its own update UI, so the flow gains two
+              prompts that wait for the host and two progress events:
+            </p>
+            <figure class="doc-figure">
+              <img
+                width="1280"
+                height="664"
+                loading="lazy"
+                src="../assets/en/sparkle-custom-ui-lifecycle.png"
+                alt="Sparkle event lifecycle with a custom update UI (ui: 'custom')"
+              />
+              <figcaption>
+                Sparkle event lifecycle with a custom update UI (ui: 'custom')
+              </figcaption>
+            </figure>
           </section>
           <section id="api-reference">
             <h2>API Reference</h2>

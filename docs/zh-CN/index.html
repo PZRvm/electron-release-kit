@@ -102,7 +102,7 @@
             "license": "https://github.com/PZRvm/electron-release-kit/blob/main/LICENSE",
             "programmingLanguage": "JavaScript",
             "image": "https://pzrvm.github.io/electron-release-kit/site/share-zh-CN.png",
-            "dateModified": "2026-12-17"
+            "dateModified": "2026-12-20"
           },
           {
             "@type": "FAQPage",
@@ -127,10 +127,26 @@
               },
               {
                 "@type": "Question",
+                "name": "能用自己的更新弹窗和进度条吗？",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "可以。macOS 上给 initSparkle 传 ui: 'custom'，Sparkle 不再弹任何原生窗口：发现更新和可以安装时等你的界面应答，下载与解压进度以事件给出，带字节数和百分比。"
+                }
+              },
+              {
+                "@type": "Question",
                 "name": "可以只发布一个平台吗？",
                 "acceptedAnswer": {
                   "@type": "Answer",
                   "text": "可以。在 targets 中选择平台和架构。Windows 使用 NSIS，Linux 使用 AppImage，两者均通过 electron-updater 更新。"
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "必须用公开的 GitHub 仓库发布吗？",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "走 ERK 的发布流程（GitHub Actions + GitHub Releases）时，仓库必须是公开的，已安装的应用才能读取更新源。已有自己的发布流程和更新服务器的 macOS 应用，可以只借 Sparkle：打开 sparkleOnly，打包后用 erk appcast 签名并生成更新源，不依赖 GitHub。"
                 }
               },
               {
@@ -1100,6 +1116,28 @@ npx erk init</code></pre>
             <a href="faq/">macOS 签名与 Gatekeeper 说明</a>
           </p>
         </details>
+        <details id="custom-ui">
+          <summary>
+            能用自己的更新弹窗和进度条吗？
+            <svg
+              aria-hidden="true"
+              class="icon"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              stroke-width="1.8"
+            >
+              <path d="m6 9 6 6 6-6" />
+            </svg>
+          </summary>
+          <p>
+            可以。macOS 上给 initSparkle 传 ui: 'custom'，Sparkle
+            不再弹任何原生窗口：发现更新和可以安装时等你的界面应答，下载与解压进度以事件给出，带字节数和百分比。
+            <a href="api/">查看事件与应答方法</a>
+          </p>
+        </details>
         <details id="configuration">
           <summary>
             可以只发布一个平台吗？
@@ -1119,6 +1157,29 @@ npx erk init</code></pre>
           <p>
             可以。在 targets 中选择平台和架构。Windows 使用 NSIS，Linux 使用 AppImage，两者均通过
             electron-updater 更新。 <a href="configuration/">配置发布目标</a>
+          </p>
+        </details>
+        <details id="self-hosted">
+          <summary>
+            必须用公开的 GitHub 仓库发布吗？
+            <svg
+              aria-hidden="true"
+              class="icon"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              stroke-width="1.8"
+            >
+              <path d="m6 9 6 6 6-6" />
+            </svg>
+          </summary>
+          <p>
+            走 ERK 的发布流程（GitHub Actions + GitHub
+            Releases）时，仓库必须是公开的，已安装的应用才能读取更新源。已有自己的发布流程和更新服务器的
+            macOS 应用，可以只借 Sparkle：打开 sparkleOnly，打包后用 erk appcast
+            签名并生成更新源，不依赖 GitHub。 <a href="configuration/">只借用 Sparkle 的配置</a>
           </p>
         </details>
         <details id="how-it-works">

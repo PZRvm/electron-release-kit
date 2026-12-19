@@ -24,13 +24,13 @@ export async function checkAppUpdates() {
 
 ## Comparison: electron-updater, update-electron-app, Electron Forge & ERK
 
-| Criterion                        | electron-updater only     | update-electron-app                  | Electron Forge                        | electron-release-kit (ERK)                              |
-| -------------------------------- | ------------------------- | ------------------------------------ | ------------------------------------- | ------------------------------------------------------- |
-| Supported platforms              | macOS, Windows, Linux     | macOS, Windows, Linux (deb/rpm)      | macOS, Windows, Linux                 | macOS (Sparkle) + Windows/Linux (electron-updater)      |
-| macOS updates without Apple cert | Blocked (Squirrel.Mac)    | Blocked (Apple signing required)     | Blocked (Squirrel.Mac)                | Supported via EdDSA + ad-hoc signing                    |
-| macOS update UI                  | Custom renderer UI needed | System notification / dialog         | Custom dialog                         | Native Sparkle dialog + event lifecycle                 |
-| Cross-platform CI validation     | Separate manifests per OS | Public update.electronjs.org service | Per-maker upload via publisher-github | Single workflow validates appcast-\*.xml + latest\*.yml |
-| Runtime dependencies             | electron-updater bundle   | update-electron-app                  | Electron Forge runtime                | Zero runtime deps in electron-release-kit/main          |
+| Criterion                        | electron-updater only     | update-electron-app                  | Electron Forge                        | electron-release-kit (ERK)                                                     |
+| -------------------------------- | ------------------------- | ------------------------------------ | ------------------------------------- | ------------------------------------------------------------------------------ |
+| Supported platforms              | macOS, Windows, Linux     | macOS, Windows, Linux (deb/rpm)      | macOS, Windows, Linux                 | macOS (Sparkle) + Windows/Linux (electron-updater)                             |
+| macOS updates without Apple cert | Blocked (Squirrel.Mac)    | Blocked (Apple signing required)     | Blocked (Squirrel.Mac)                | Supported via EdDSA + ad-hoc signing                                           |
+| macOS update UI                  | Custom renderer UI needed | System notification / dialog         | Custom dialog                         | Native Sparkle dialog, or fully custom UI with live progress + event lifecycle |
+| Cross-platform CI validation     | Separate manifests per OS | Public update.electronjs.org service | Per-maker upload via publisher-github | Single workflow validates appcast-\*.xml + latest\*.yml                        |
+| Runtime dependencies             | electron-updater bundle   | update-electron-app                  | Electron Forge runtime                | Zero runtime deps in electron-release-kit/main                                 |
 
 ## Route checks by platform
 

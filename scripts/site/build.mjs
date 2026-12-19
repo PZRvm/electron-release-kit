@@ -23,20 +23,20 @@ const npm = 'https://www.npmjs.com/package/' + name
 // Dates describe content changes, not a rebuild or an unrelated package commit.
 // The new site went live on Dec 16. Keep the same dates across translations.
 const contentDates = {
-  '': '2026-12-17',
-  'quickstart/': '2026-12-17',
-  'docs/': '2026-12-19',
+  '': '2026-12-20',
+  'quickstart/': '2026-12-20',
+  'docs/': '2026-12-20',
   'faq/': '2026-12-20',
-  'configuration/': '2026-12-17',
+  'configuration/': '2026-12-20',
   'how-it-works/': '2026-12-17',
-  'api/': '2026-12-19',
+  'api/': '2026-12-20',
   'electron-release/': '2026-12-17',
   'electron-auto-update/': '2026-12-17',
-  'electron-sparkle/': '2026-12-17',
+  'electron-sparkle/': '2026-12-20',
   'electron-github-actions/': '2026-12-17',
   'macos-auto-update-without-certificate/': '2026-12-17',
   'electron-builder-release/': '2026-12-17',
-  'electron-updater-alternatives/': '2026-12-17',
+  'electron-updater-alternatives/': '2026-12-20',
   'electron-cross-platform-build/': '2026-12-17',
   'electron-auto-update-troubleshooting/': '2026-12-17'
 }
@@ -678,10 +678,14 @@ for (const locale of locales) {
       ]
     }
 
-    const example = topic.example
-    const exampleHtml = example
-      ? `<section id="${esc(example.id)}"><h2>${esc(example[lang].heading)}</h2><p>${esc(example[lang].intro)}</p>${snippet(example.code, example.syntax)}</section>`
-      : ''
+    // example 可以是一个对象，也可以是数组：一个专题要放多个示例时用数组。
+    const examples = [topic.example].flat().filter(Boolean)
+    const exampleHtml = examples
+      .map(
+        (example) =>
+          `<section id="${esc(example.id)}"><h2>${esc(example[lang].heading)}</h2><p>${esc(example[lang].intro)}</p>${snippet(example.code, example.syntax)}</section>`
+      )
+      .join('')
     const body = `<p>${esc(overview)}</p>${exampleHtml}<section><h2>${esc(table.heading)}</h2><div class="table-wrap" tabindex="0"><table><thead>${row(table.headers, 'th')}</thead><tbody>${table.rows.map((r) => row(r, 'td')).join('')}</tbody></table></div></section>
     <section><h2>${esc(step)}</h2><p>${esc(instructions)}</p>${snippet(code, syntax)}</section>
     <section><h2>${esc(checklist.heading)}</h2><ul>${checklist.items.map((item) => `<li>${esc(item)}</li>`).join('')}</ul></section>
@@ -710,13 +714,11 @@ for (const locale of locales) {
       '# ' + title,
       summary,
       overview,
-      ...(example
-        ? [
-            '## ' + example[lang].heading,
-            example[lang].intro,
-            '```' + example.syntax + '\n' + example.code + '\n```'
-          ]
-        : []),
+      ...examples.flatMap((example) => [
+        '## ' + example[lang].heading,
+        example[lang].intro,
+        '```' + example.syntax + '\n' + example.code + '\n```'
+      ]),
       ...renderTableMarkdown(table),
       '## ' + step,
       instructions,
@@ -1032,7 +1034,7 @@ const llmsFullTxt = [
 - Sparkle SDK: pinned in sdk/sparkle.json (2.10.1, SHA-256 verified)
 - electron-updater: >= 6.6.4 required when publishing \`win-arm64\`
 - Supported targets: \`mac-arm64\`, \`mac-x64\`, \`win-x64\` (default 3) + optional \`win-arm64\`, \`linux-x64\`, \`linux-arm64\`
-- Scope & constraints: Public GitHub repository required; Windows uses NSIS, Linux uses AppImage; first manual un-notarized macOS DMG still triggers Gatekeeper once; EdDSA key pair must be preserved across app lifetime.`,
+- Scope & constraints: the GitHub release flow requires a public repository (a macOS app with its own pipeline and update server can borrow Sparkle alone via \`sparkleOnly\` + \`erk appcast\`); Windows uses NSIS, Linux uses AppImage; first manual un-notarized macOS DMG still triggers Gatekeeper once; EdDSA key pair must be preserved across app lifetime.`,
   `## Copyable Minimal Setup
 
 ### 1. \`.github/workflows/release.yml\`
@@ -1086,6 +1088,25 @@ app.whenReady().then(async () => {
   }
 })
 \`\`\``,
+  `### 4. Custom in-app update UI on macOS (ERK 1.9.0+, optional)
+
+Pass \`ui: 'custom'\` to draw your own update dialog; Sparkle then opens no native window:
+
+\`\`\`js
+const sparkle = initSparkle({ ui: 'custom' })
+sparkle.on('found', ({ version, stage }) => showUpdateDialog(version, {
+  onAccept: () => sparkle.acceptUpdate(), // stage: 'not-downloaded' | 'downloaded' | 'installing'
+  onCancel: () => sparkle.cancelUpdate()
+}))
+sparkle.on('download-progress', ({ percent, receivedBytes, expectedBytes }) => setProgress(percent))
+sparkle.on('extraction-progress', ({ percent }) => setProgress(percent))
+sparkle.on('ready-to-install', () => showReadyDialog({
+  onAccept: () => sparkle.acceptUpdate(), // install and relaunch
+  onCancel: () => sparkle.cancelUpdate() // postpone
+}))
+\`\`\`
+
+Answer every \`found\` / \`ready-to-install\` event with \`acceptUpdate()\` or \`cancelUpdate()\`; \`found\` carries \`stage\`, and \`download-progress\` / \`extraction-progress\` carry percentages for a progress bar.`,
   `## Top Error-to-Solution Q&A
 
 - **\`Could not get code signature for running application\` (Squirrel.Mac / \`electron-updater\` on macOS)**: Squirrel.Mac rejects unsigned or ad-hoc signed apps without a paid Apple Developer certificate. ERK embeds Sparkle + EdDSA (Ed25519) so ad-hoc signed apps (\`identity: "-"\`) update natively without an Apple Developer certificate.

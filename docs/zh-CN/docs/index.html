@@ -118,7 +118,7 @@
                 "https://github.com/PZRvm/electron-release-kit-demo"
               ]
             },
-            "dateModified": "2026-12-19"
+            "dateModified": "2026-12-20"
           },
           {
             "@type": "BreadcrumbList",
@@ -439,10 +439,13 @@
             <h3>前置条件与依赖支持矩阵</h3>
             <p>
               自动更新源指向 GitHub Releases
-              公开下载地址（<code>…/releases/latest/download/&lt;file&gt;</code>），因此目标仓库必须为<strong>公开仓库</strong>，<code
-                >erk collect</code
-              >
-              会明确拒绝私有仓库。<code>erk build</code> 启动时会核对主要依赖版本：
+              公开下载地址（<code>…/releases/latest/download/&lt;file&gt;</code>），因此走 GitHub
+              发布流程的项目，仓库必须为<strong>公开仓库</strong>，<code>erk collect</code>
+              会明确拒绝私有仓库。例外是已有自己的发布流程和更新服务器的 macOS 应用：打开
+              <code>sparkleOnly</code> 只借 Sparkle，打包后运行 <code>erk appcast</code>，全程不依赖
+              GitHub，见
+              <a href="../configuration/#11-项目已有发布流程和更新服务器只借用-sparkle">配方 11</a
+              >。<code>erk build</code> 启动时会核对主要依赖版本：
             </p>
             <div class="table-wrap" tabindex="0">
               <table>
@@ -709,7 +712,14 @@ app.whenReady().then(() =&gt; {
               </p>
             </blockquote>
 
-            <h3>Sparkle 五类更新事件</h3>
+            <h3>Sparkle 更新事件</h3>
+            <p>
+              <code>ui: 'standard'</code>（默认）由 Sparkle 弹官方原生更新窗口。<code
+                >ui: 'custom'</code
+              >
+              不弹任何原生窗口：应用自己画更新界面，用 <code>acceptUpdate()</code> /
+              <code>cancelUpdate()</code> 应答询问，并多出三个事件（下表标注了 <em>custom</em>）。
+            </p>
             <div class="table-wrap" tabindex="0">
               <table>
                 <thead>
@@ -722,8 +732,14 @@ app.whenReady().then(() =&gt; {
                 <tbody>
                   <tr>
                     <td><code>found</code></td>
-                    <td><code>{ type: 'found', version, date }</code></td>
-                    <td>发现新版本，Sparkle 弹出官方标准更新提示窗口。</td>
+                    <td><code>{ type: 'found', version, date, stage? }</code></td>
+                    <td>
+                      发现新版本。<code>standard</code> 模式由 Sparkle 弹出更新提示；<code
+                        >custom</code
+                      >
+                      模式停在原地，等宿主调用 <code>acceptUpdate()</code> /
+                      <code>cancelUpdate()</code>，<code>stage</code> 说明应答“安装”会发生什么。
+                    </td>
                   </tr>
                   <tr>
                     <td><code>not-found</code></td>
@@ -731,11 +747,36 @@ app.whenReady().then(() =&gt; {
                     <td>当前已是最新版本，随后进入 <code>cycle-finished</code>。</td>
                   </tr>
                   <tr>
+                    <td><code>download-progress</code><br /><em>custom</em></td>
+                    <td>
+                      <code
+                        >{ type: 'download-progress', receivedBytes, expectedBytes, percent }</code
+                      >
+                    </td>
+                    <td>
+                      下载进度（字节与百分比）。总大小未知时 <code>expectedBytes</code> 为
+                      <code>0</code>，<code>percent</code> 也保持 <code>0</code>。
+                    </td>
+                  </tr>
+                  <tr>
+                    <td><code>extraction-progress</code><br /><em>custom</em></td>
+                    <td><code>{ type: 'extraction-progress', percent }</code></td>
+                    <td>解压进度，0–100。</td>
+                  </tr>
+                  <tr>
                     <td><code>downloaded</code></td>
                     <td><code>{ type: 'downloaded', version }</code></td>
                     <td>
                       更新包下载完成。<strong>此时尚未验签</strong>，验签失败会直接进入
                       <code>cycle-finished</code>，不会触发 <code>will-install</code>。
+                    </td>
+                  </tr>
+                  <tr>
+                    <td><code>ready-to-install</code><br /><em>custom</em></td>
+                    <td><code>{ type: 'ready-to-install', version }</code></td>
+                    <td>
+                      验签与解压完成。等宿主调用 <code>acceptUpdate()</code>（安装并重启）或
+                      <code>cancelUpdate()</code>（暂缓）。
                     </td>
                   </tr>
                   <tr>
@@ -755,6 +796,70 @@ app.whenReady().then(() =&gt; {
                   </tr>
                 </tbody>
               </table>
+            </div>
+            <p>
+              用 <code>ui: 'custom'</code> 画自己的进度弹窗（showDialog、setProgress、showReady
+              代表应用自己的界面）：
+            </p>
+            <div class="snippet">
+              <div class="toolbar">
+                <span
+                  ><svg
+                    aria-hidden="true"
+                    class="icon"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    stroke-width="1.8"
+                  >
+                    <path d="M12 19h8" />
+                    <path d="m4 17 6-6-6-6" />
+                  </svg>
+                  js</span
+                ><button class="copy" aria-label="复制代码">
+                  <svg
+                    aria-hidden="true"
+                    class="icon"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    stroke-width="1.8"
+                  >
+                    <rect width="14" height="14" x="8" y="8" rx="2" ry="2" />
+                    <path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2" />
+                  </svg>
+                </button>
+              </div>
+              <pre tabindex="0"><code>import { initSparkle } from 'electron-release-kit/main'
+
+const sparkle = initSparkle({ ui: 'custom' })
+
+// No native window: every prompt waits for the host's answer.
+sparkle.on('found', ({ version, stage }) =&gt; {
+  // stage: 'not-downloaded' | 'downloaded' | 'installing'
+  showDialog(version, {
+    onAccept: () =&gt; sparkle.acceptUpdate(), // start download, or install
+    onCancel: () =&gt; sparkle.cancelUpdate()
+  })
+})
+
+sparkle.on('download-progress', ({ percent, receivedBytes, expectedBytes }) =&gt; {
+  setProgress(percent, receivedBytes, expectedBytes)
+})
+sparkle.on('extraction-progress', ({ percent }) =&gt; setProgress(percent))
+
+sparkle.on('ready-to-install', ({ version }) =&gt; {
+  showReady(version, {
+    onAccept: () =&gt; sparkle.acceptUpdate(), // install and relaunch
+    onCancel: () =&gt; sparkle.cancelUpdate() // postpone
+  })
+})
+
+sparkle.on('will-install', () =&gt; flushState()) // synchronous cleanup only</code></pre>
             </div>
 
             <h3>Windows NSIS 与 Linux AppImage：继续使用 electron-updater</h3>
@@ -889,6 +994,14 @@ app.whenReady().then(() =&gt; {
                 会逐架构拦截不高于上一公开版本的回退，详见
                 <a href="../configuration/#10-给-macos-安装包加构建号">给 macOS 安装包加构建号</a>。
               </li>
+              <li>
+                <strong>已有发布流程和更新服务器：</strong>打开 <code>sparkleOnly</code>，kit 只把
+                Sparkle 嵌进 macOS 应用；打包后运行 <code>erk appcast</code> 给更新包签名并生成
+                <code>appcast-&lt;arch&gt;.xml</code
+                >（需要私钥、下载基址和一份本版的发布说明），不要求 GitHub 仓库，详见
+                <a href="../configuration/#11-项目已有发布流程和更新服务器只借用-sparkle">配方 11</a
+                >。
+              </li>
             </ul>
             <div class="snippet">
               <div class="toolbar">
@@ -1020,6 +1133,17 @@ app.whenReady().then(() =&gt; {
                     <td>
                       <code>--arch &lt;arch&gt;</code>, <code>--electron &lt;path&gt;</code>,
                       <code>--bridge &lt;file&gt;</code>
+                    </td>
+                  </tr>
+                  <tr>
+                    <td><code>erk appcast &lt;update.zip&gt;</code></td>
+                    <td>
+                      自托管发布：校验更新包与发布说明，签名并生成
+                      <code>appcast-&lt;arch&gt;.xml</code>；不依赖 GitHub 仓库，也不需要构建清单。
+                    </td>
+                    <td>
+                      <code>--notes &lt;file&gt;</code>, <code>--base &lt;url&gt;</code>,
+                      <code>--releases &lt;url&gt;</code>, <code>--out &lt;dir&gt;</code>
                     </td>
                   </tr>
                 </tbody>

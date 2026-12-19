@@ -125,7 +125,7 @@
                 "https://github.com/PZRvm/electron-release-kit-demo"
               ]
             },
-            "dateModified": "2026-12-17"
+            "dateModified": "2026-12-20"
           },
           {
             "@type": "BreadcrumbList",
@@ -1022,9 +1022,18 @@
             <p>kit 会先执行你自己的钩子，再嵌入 <code>Sparkle.framework</code> 并生成构建清单。</p>
             <h3 id="4-使用项目自己的原生桥">4. 使用项目自己的原生桥</h3>
             <p>
-              kit 内置桥采用极简设计：使用官方
-              <code>SPUStandardUserDriver</code> 标准更新窗口，只上报 5
-              个关键事件。如果应用需要在<strong>安装前做自己的放行或取消控制</strong>，可以实现
+              kit 内置桥有三档更新界面，由
+              <code>initSparkle({ ui })</code> 选择：<code>'standard'</code>（默认）使用官方
+              <code>SPUStandardUserDriver</code> 标准更新窗口；<code>'custom'</code>（1.9.0
+              起）不弹任何原生窗口，由应用自己画更新界面——发现更新与“可以安装”两次询问等应用调用
+              <code>acceptUpdate()</code> /
+              <code>cancelUpdate()</code>，下载与解压进度以事件给出；<code>'none'</code>
+              无界面，供脚本化演练。<strong
+                >想在安装前放行、取消或暂缓，用 <code>ui: 'custom'</code> 就够了</strong
+              >，不用自己写桥，见 <a href="../api/#sparkleoptions">API 参考</a>。
+            </p>
+            <p>
+              只有需要更深的原生定制时（例如 Sparkle 的标准窗口和事件都满足不了的交互），才实现
               <code>SPUUserDriver</code> 并在
               <code>sparkle.bridge</code> 指定源码路径（相对于应用目录的 <code>.m</code> 文件）：
             </p>

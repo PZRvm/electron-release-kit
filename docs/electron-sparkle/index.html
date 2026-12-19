@@ -131,7 +131,7 @@
               "https://github.com/PZRvm/electron-release-kit-demo/releases/tag/v1.0.1",
               "https://github.com/PZRvm/electron-release-kit-demo/actions/runs/48626829485"
             ],
-            "dateModified": "2026-12-17"
+            "dateModified": "2026-12-20"
           },
           {
             "@type": "FAQPage",
@@ -168,6 +168,14 @@
                 "acceptedAnswer": {
                   "@type": "Answer",
                   "text": "No. The main-process wrapper has zero runtime dependencies and degrades gracefully on Windows, Linux, and unpackaged local builds."
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "Can I use my own update dialog and progress bar?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "Yes. Pass ui: 'custom' to initSparkle and Sparkle shows no native window: after the found and ready-to-install events the flow waits for acceptUpdate() or cancelUpdate(), while download-progress and extraction-progress deliver bytes and percentages for your progress bar. Sparkle still handles the download, EdDSA verification, and the relaunch."
                 }
               }
             ]
@@ -309,7 +317,9 @@
             bindings, Xcode build tooling, and Electron header versions on your own. Electron
             Release Kit (ERK) compiles a Node-API (N-API v8) bridge against pinned Electron headers,
             embeds official Sparkle.framework during afterPack, and exposes a zero-dependency
-            JavaScript wrapper that supports both ESM and CommonJS.
+            JavaScript wrapper that supports both ESM and CommonJS. The update UI defaults to
+            Sparkle’s official window, or the app can draw it entirely itself with live download and
+            extraction progress.
           </p>
           <section id="tray-cleanup">
             <h2>Handle will-install for macOS tray or background apps</h2>
@@ -361,6 +371,73 @@ app.on('before-quit', (event) =&gt; {
 })</code></pre>
             </div>
           </section>
+          <section id="custom-update-ui">
+            <h2>Draw your own update dialog with a progress bar</h2>
+            <p>
+              Pass ui: 'custom' and Sparkle opens no window: the found and ready-to-install prompts
+              wait until you call acceptUpdate() or cancelUpdate(), and download / extraction
+              progress arrives as events (since 1.9.0).
+            </p>
+            <div class="snippet">
+              <div class="toolbar">
+                <span
+                  ><svg
+                    aria-hidden="true"
+                    class="icon"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    stroke-width="1.8"
+                  >
+                    <path d="M12 19h8" />
+                    <path d="m4 17 6-6-6-6" />
+                  </svg>
+                  js</span
+                ><button class="copy" aria-label="Copy code">
+                  <svg
+                    aria-hidden="true"
+                    class="icon"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    stroke-width="1.8"
+                  >
+                    <rect width="14" height="14" x="8" y="8" rx="2" ry="2" />
+                    <path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2" />
+                  </svg>
+                </button>
+              </div>
+              <pre tabindex="0"><code>import { initSparkle } from 'electron-release-kit/main'
+
+// No native update window at all: your app draws its own dialog.
+const sparkle = initSparkle({ ui: 'custom' })
+
+sparkle.on('found', ({ version, stage }) =&gt; {
+  // stage: 'not-downloaded' | 'downloaded' | 'installing'
+  showUpdateDialog(version, {
+    onAccept: () =&gt; sparkle.acceptUpdate(), // download, then install
+    onCancel: () =&gt; sparkle.cancelUpdate()
+  })
+})
+
+sparkle.on('download-progress', ({ percent, receivedBytes, expectedBytes }) =&gt; {
+  setProgress(percent, receivedBytes, expectedBytes) // your progress bar
+})
+sparkle.on('extraction-progress', ({ percent }) =&gt; setProgress(percent))
+
+sparkle.on('ready-to-install', () =&gt; {
+  showReadyDialog({
+    onAccept: () =&gt; sparkle.acceptUpdate(), // install and relaunch
+    onCancel: () =&gt; sparkle.cancelUpdate() // postpone
+  })
+})
+// showUpdateDialog, setProgress and showReadyDialog are your own UI.</code></pre>
+            </div>
+          </section>
           <section>
             <h2>Main-process API and event lifecycle</h2>
             <div class="table-wrap" tabindex="0">
@@ -393,8 +470,9 @@ app.on('before-quit', (event) =&gt; {
                     <td>sparkle.checkForUpdates()</td>
                     <td>Method</td>
                     <td>
-                      Opens Sparkle's native macOS update window; safely returns false when
-                      unavailable or already active
+                      Starts an update check: in standard mode Sparkle opens its native macOS
+                      window, in custom mode only events reach the main process; safely returns
+                      false when unavailable or already active
                     </td>
                   </tr>
                   <tr>
@@ -403,6 +481,39 @@ app.on('before-quit', (event) =&gt; {
                     <td>
                       Signals whether a newer version exists in appcast; not-found transitions to
                       cycle-finished
+                    </td>
+                  </tr>
+                  <tr>
+                    <td>ui: 'standard' | 'custom' | 'none'</td>
+                    <td>Option</td>
+                    <td>
+                      The update UI for initSparkle: standard opens the official native window
+                      (default); custom opens no native window and the app draws its own UI; none is
+                      headless, for scripted rehearsals
+                    </td>
+                  </tr>
+                  <tr>
+                    <td>acceptUpdate() / cancelUpdate()</td>
+                    <td>Method</td>
+                    <td>
+                      custom mode only: answer the stashed found / ready-to-install prompt with
+                      “install” or “dismiss”; cancelUpdate() also aborts an in-flight download
+                    </td>
+                  </tr>
+                  <tr>
+                    <td>download-progress / extraction-progress</td>
+                    <td>Events</td>
+                    <td>
+                      custom mode only: download progress (receivedBytes, expectedBytes, percent)
+                      and extraction progress (percent, 0–100)
+                    </td>
+                  </tr>
+                  <tr>
+                    <td>ready-to-install</td>
+                    <td>Event</td>
+                    <td>
+                      custom mode only: verification and extraction finished; waits for
+                      acceptUpdate() to install or cancelUpdate() to postpone
                     </td>
                   </tr>
                   <tr>
@@ -488,6 +599,10 @@ app.whenReady().then(() =&gt; {
               <li>
                 Use sparkle.available to enable or disable the Check for Updates menu item cleanly
                 across platforms.
+              </li>
+              <li>
+                With ui: 'custom', answer every found and ready-to-install event with acceptUpdate()
+                or cancelUpdate(); otherwise the update flow keeps waiting.
               </li>
             </ul>
           </section>
@@ -575,6 +690,30 @@ app.whenReady().then(() =&gt; {
               <p>
                 No. The main-process wrapper has zero runtime dependencies and degrades gracefully
                 on Windows, Linux, and unpackaged local builds.
+              </p>
+            </details>
+            <details>
+              <summary>
+                Can I use my own update dialog and progress bar?
+                <svg
+                  aria-hidden="true"
+                  class="icon"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  stroke-width="1.8"
+                >
+                  <path d="m6 9 6 6 6-6" />
+                </svg>
+              </summary>
+              <p>
+                Yes. Pass ui: 'custom' to initSparkle and Sparkle shows no native window: after the
+                found and ready-to-install events the flow waits for acceptUpdate() or
+                cancelUpdate(), while download-progress and extraction-progress deliver bytes and
+                percentages for your progress bar. Sparkle still handles the download, EdDSA
+                verification, and the relaunch.
               </p>
             </details>
           </section>

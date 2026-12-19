@@ -89,6 +89,8 @@ app.whenReady().then(() => {
 })
 ```
 
+> Want your own update dialog? Pass ui: 'custom' to initSparkle() : Sparkle then shows no native window, download and extraction progress arrive as events, and you answer prompts with acceptUpdate() / cancelUpdate() . See the API & CLI reference .
+
 Test with a packaged macOS build. In local development and on other platforms, sparkle.available returns false . For Windows and Linux, keep calling autoUpdater.checkForUpdatesAndNotify() from electron-updater when process.platform !== 'darwin' .
 
 ## 5. Merge and publish

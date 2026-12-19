@@ -89,6 +89,8 @@ app.whenReady().then(() => {
 })
 ```
 
+> 想用自己的更新弹窗？给 initSparkle() 传 ui: 'custom' ：Sparkle 不再弹原生窗口，下载与解压进度以事件给出，用 acceptUpdate() / cancelUpdate() 应答。详见 API 与命令行 。
+
 用打包后的 macOS 应用测试。未打包的开发环境和其他平台上， sparkle.available 会返回 false 。在 process.platform !== 'darwin' 的 Windows 和 Linux 上，继续调用 electron-updater 的 autoUpdater.checkForUpdatesAndNotify() 。
 
 ## 5. 合并 PR 并发布

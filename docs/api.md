@@ -79,6 +79,10 @@ const { initSparkle } = require('electron-release-kit/main')
 | `will-install`        | `{ type: 'will-install', version: string }`                                                                  | EdDSA 验签通过，Sparkle 即将替换应用并重启。请在此做**同步收尾**（如写入状态文件）                              |
 | `cycle-finished`      | `{ type: 'cycle-finished', message?: string, signature?: boolean }`                                          | 本次更新检查会话结束；若 `signature: true` 表示 EdDSA 验签失败被拒绝                                            |
 
+传 `ui: 'custom'` 由应用自己画更新界面时，流程多出两次“等宿主应答”和两个进度事件：
+
+![Sparkle 自绘更新界面的事件生命周期（ui: 'custom'）](./assets/sparkle-custom-ui-lifecycle.png)
+
 ---
 
 ## API 参考
