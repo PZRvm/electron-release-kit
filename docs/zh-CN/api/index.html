@@ -115,7 +115,7 @@
                 "https://github.com/PZRvm/electron-release-kit-demo"
               ]
             },
-            "dateModified": "2026-12-17"
+            "dateModified": "2026-12-19"
           },
           {
             "@type": "BreadcrumbList",
@@ -414,8 +414,18 @@ const { initSparkle } = require('electron-release-kit/main')</code></pre>
                 <tbody>
                   <tr>
                     <td><code>found</code></td>
-                    <td><code>{ type: 'found', version: string, date: number }</code></td>
-                    <td>发现新版本，Sparkle 弹出更新提示窗口</td>
+                    <td>
+                      <code
+                        >{ type: 'found', version: string, date: number, stage?: 'not-downloaded' |
+                        'downloaded' | 'installing' }</code
+                      >
+                    </td>
+                    <td>
+                      发现新版本。standard 模式弹原生窗口；custom 模式由宿主自绘 UI，<code
+                        >stage</code
+                      >
+                      仅 custom 模式提供，含义见下方 <code>ui</code> 选项
+                    </td>
                   </tr>
                   <tr>
                     <td><code>not-found</code></td>
@@ -423,11 +433,39 @@ const { initSparkle } = require('electron-release-kit/main')</code></pre>
                     <td>当前已是最新版本，随后触发 <code>cycle-finished</code></td>
                   </tr>
                   <tr>
+                    <td><code>download-progress</code></td>
+                    <td>
+                      <code
+                        >{ type: 'download-progress', receivedBytes: number, expectedBytes: number,
+                        percent: number }</code
+                      >
+                    </td>
+                    <td>
+                      <strong>仅 custom 模式</strong>：下载进度（字节与百分比）；<code
+                        >expectedBytes</code
+                      >
+                      为 0 表示总大小未知
+                    </td>
+                  </tr>
+                  <tr>
+                    <td><code>extraction-progress</code></td>
+                    <td><code>{ type: 'extraction-progress', percent: number }</code></td>
+                    <td><strong>仅 custom 模式</strong>：解压进度（0-100）</td>
+                  </tr>
+                  <tr>
                     <td><code>downloaded</code></td>
                     <td><code>{ type: 'downloaded', version: string }</code></td>
                     <td>
                       更新包下载完成。<strong>⚠️ 此时尚未验签</strong>，验签失败会直接进入
                       <code>cycle-finished</code>，不会触发 <code>will-install</code>
+                    </td>
+                  </tr>
+                  <tr>
+                    <td><code>ready-to-install</code></td>
+                    <td><code>{ type: 'ready-to-install', version: string }</code></td>
+                    <td>
+                      <strong>仅 custom 模式</strong>：验签解压完成，等待
+                      <code>acceptUpdate()</code> 安装或 <code>cancelUpdate()</code> 暂缓
                     </td>
                   </tr>
                   <tr>
@@ -496,9 +534,62 @@ const { initSparkle } = require('electron-release-kit/main')</code></pre>
                 订阅）。监听器抛出的异常会被打印（<code>console.error</code>，含堆栈），其余监听器照常执行。
               </li>
               <li>
-                <code>interactive?: boolean</code>：无界面模式（默认 <code>true</code>）。为
-                <code>false</code> 时所有 Sparkle 询问自动应答“安装”，不发出任何 UI；供 CI
-                的升级测试与脚本化演练使用，事件照常发出。无界面模式应答不了操作系统弹出的授权对话框（它们不经用户驱动）；应用延迟退出时驱动会立即重试退出请求，应用持续阻止退出则流程一直等待——升级演练要求应用不阻止退出。只在第一次初始化时生效；多个实例共用更新器时以首个实例为准。
+                <code>ui?: 'standard' | 'custom' | 'none'</code>：更新 UI 驱动档位（默认
+                <code>'standard'</code>）。
+                <ul>
+                  <li>
+                    <code>'standard'</code>：官方标准原生更新窗口（原
+                    <code>interactive: true</code> 的行为）。
+                  </li>
+                  <li>
+                    <code>'custom'</code>：<strong>无任何原生窗口</strong>，宿主应用完全自绘更新
+                    UI。发现更新与“可以安装”的询问不再自动应答，而是暂存并向 JavaScript 发
+                    <code>found</code>（多带 <code>stage</code> 字段）/
+                    <code>ready-to-install</code> 事件，等宿主调用
+                    <code>acceptUpdate()</code>（安装）或
+                    <code>cancelUpdate()</code>（暂缓/取消下载）再继续；下载与解压进度经
+                    <code>download-progress</code> /
+                    <code>extraction-progress</code>
+                    事件外发（带字节数与百分比）。要求桥支持命令面：旧桥（1.8.x）会按
+                    <code>bridge-invalid</code> 拒绝初始化。
+                  </li>
+                  <li>
+                    <code>found</code> 的 <code>stage</code> 决定
+                    <code>acceptUpdate()</code> 的效果：<code>'not-downloaded'</code>
+                    开始下载；<code>'downloaded'</code> 已在后台下载完，直接解压；<code
+                      >'installing'</code
+                    >
+                    表示上次安装在应用退出前没完成，应答“安装”会<strong>立即继续安装并退出应用</strong>，应当作“已就绪”等用户确认。
+                  </li>
+                  <li>
+                    何时检查由宿主决定（调用 <code>checkForUpdates()</code>）：Sparkle
+                    的“自动检查更新？”权限询问按“不自动检查”应答，不会在后台静默下载更新包；确需自动检查的应用在
+                    <code>Info.plist</code> 里设置 <code>SUEnableAutomaticChecks</code>。
+                  </li>
+                  <li>
+                    应用取消或延迟退出时安装会一直等待，直到应用自行退出，何时再次退出由宿主自己决定。
+                  </li>
+                  <li>与无界面档位一样应答不了操作系统弹出的授权对话框。</li>
+                  <li>
+                    <code>'none'</code>：无界面自动应答“安装”（原
+                    <code>interactive: false</code> 的行为，保持兼容）；供 CI
+                    升级测试与脚本化演练使用。
+                  </li>
+                  <li>
+                    <code>none</code>
+                    档位：应用延迟退出时驱动会立即重试退出请求，应用持续阻止退出则流程一直等待——升级演练要求应用不阻止退出。
+                  </li>
+                  <li>
+                    <code>ui</code> 只在第一次初始化时生效；多个实例共用更新器时以首个实例为准。
+                  </li>
+                </ul>
+              </li>
+              <li>
+                <code>interactive?: boolean</code>：<strong>已废弃</strong>的旧选项，<code
+                  >false</code
+                >
+                等价于 <code>ui: 'none'</code>，其余等价于 <code>ui: 'standard'</code>；显式给出
+                <code>ui</code> 时被忽略。仅为兼容保留。
               </li>
               <li>
                 <code>bridgePath?: () =&gt; string</code>：自定义桥文件路径（默认
@@ -554,6 +645,23 @@ const { initSparkle } = require('electron-release-kit/main')</code></pre>
                     </td>
                   </tr>
                   <tr>
+                    <td><code>sparkle.acceptUpdate()</code></td>
+                    <td><code>boolean</code></td>
+                    <td>
+                      <strong>仅 custom 模式</strong>：应答暂存的 found / ready-to-install
+                      询问，选择“安装”。无可应答项时返回 <code>false</code>，不抛错
+                    </td>
+                  </tr>
+                  <tr>
+                    <td><code>sparkle.cancelUpdate()</code></td>
+                    <td><code>boolean</code></td>
+                    <td>
+                      <strong>仅 custom 模式</strong
+                      >：应答暂存询问选择“暂不”（Dismiss），或中止进行中的下载。无可操作项时返回
+                      <code>false</code>，不抛错
+                    </td>
+                  </tr>
+                  <tr>
                     <td><code>sparkle.on(type, listener)</code></td>
                     <td><code>() =&gt; void</code></td>
                     <td>
@@ -574,10 +682,12 @@ const { initSparkle } = require('electron-release-kit/main')</code></pre>
             </div>
             <blockquote class="note">
               <p>
-                原生桥只导出 <code>init</code>、<code>checkForUpdates</code>、<code
-                  >canCheckForUpdates</code
+                原生桥只导出
+                <code>init</code
+                >、<code>checkForUpdates</code>、<code>canCheckForUpdates</code>、<code>acceptUpdate</code>、<code
+                  >cancelUpdate</code
                 >
-                三个底层函数及只读的
+                几个底层函数及只读的
                 <code>buildInfo</code> 字符串，更新界面、下载、验签和替换重启均由官方
                 <code>Sparkle.framework</code> 完成。
               </p>

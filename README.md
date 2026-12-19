@@ -171,6 +171,27 @@ app.whenReady().then(() => {
 CommonJS is also supported: `const { initSparkle } = require('electron-release-kit/main')`.  
 Sparkle handles the update UI, download, EdDSA verification, and relaunch automatically. On non-macOS platforms or in unpackaged local dev mode, `initSparkle()` safely returns `available: false` without throwing.
 
+**Custom in-app update UI** (no native windows): pass `ui: 'custom'` to render your own update dialog while Sparkle keeps handling download, EdDSA verification and relaunch. The stashed found / ready-to-install prompts wait for `acceptUpdate()` / `cancelUpdate()`, and download & extraction progress arrive as events:
+
+```js
+const sparkle = initSparkle({ ui: 'custom' })
+
+sparkle.on('found', (e) => {
+  // 'installing' = an earlier install never finished: accepting would install and quit right away,
+  // so treat it like 'ready-to-install' and wait for the user.
+  if (e.stage === 'installing') return showInstallButton()
+  sparkle.acceptUpdate() // start the download
+})
+sparkle.on('download-progress', (e) => setProgressBar(e.percent))
+sparkle.on('extraction-progress', (e) => setExtractingLabel(e.percent))
+sparkle.on('ready-to-install', () => showInstallButton()) // -> acceptUpdate() to install & relaunch
+sparkle.on('cycle-finished', () => resetUi())
+```
+
+In `custom` mode the host decides when to check: Sparkle's "check for updates automatically?" prompt is answered with "no", so nothing downloads in the background (opt in with `SUEnableAutomaticChecks` in `Info.plist`), and if the app cancels or delays quitting, the install simply waits until the app quits.
+
+See [`docs/api.md`](docs/api.md) for the full event table and the `standard` / `custom` / `none` mode comparison.
+
 To handle all three platforms from a single function, route `darwin` to Sparkle and `win32` / `linux` to `electron-updater`:
 
 ```js

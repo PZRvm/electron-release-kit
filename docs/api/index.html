@@ -115,7 +115,7 @@
                 "https://github.com/PZRvm/electron-release-kit-demo"
               ]
             },
-            "dateModified": "2026-12-17"
+            "dateModified": "2026-12-19"
           },
           {
             "@type": "BreadcrumbList",
@@ -414,8 +414,17 @@ const { initSparkle } = require('electron-release-kit/main')</code></pre>
                 <tbody>
                   <tr>
                     <td><code>found</code></td>
-                    <td><code>{ type: 'found', version: string, date: number }</code></td>
-                    <td>A new version is available; Sparkle displays its prompt</td>
+                    <td>
+                      <code
+                        >{ type: 'found', version: string, date: number, stage?: 'not-downloaded' |
+                        'downloaded' | 'installing' }</code
+                      >
+                    </td>
+                    <td>
+                      A new version is available. <code>standard</code> mode shows Sparkle's prompt;
+                      in <code>custom</code> mode the host draws its own UI. <code>stage</code> is
+                      provided in <code>custom</code> mode only; see the <code>ui</code> option
+                    </td>
                   </tr>
                   <tr>
                     <td><code>not-found</code></td>
@@ -425,12 +434,42 @@ const { initSparkle } = require('electron-release-kit/main')</code></pre>
                     </td>
                   </tr>
                   <tr>
+                    <td><code>download-progress</code></td>
+                    <td>
+                      <code
+                        >{ type: 'download-progress', receivedBytes: number, expectedBytes: number,
+                        percent: number }</code
+                      >
+                    </td>
+                    <td>
+                      <strong><code>custom</code> mode only</strong>: download progress in bytes and
+                      percent; <code>expectedBytes</code> of <code>0</code> means the total size is
+                      unknown
+                    </td>
+                  </tr>
+                  <tr>
+                    <td><code>extraction-progress</code></td>
+                    <td><code>{ type: 'extraction-progress', percent: number }</code></td>
+                    <td>
+                      <strong><code>custom</code> mode only</strong>: extraction progress (0-100)
+                    </td>
+                  </tr>
+                  <tr>
                     <td><code>downloaded</code></td>
                     <td><code>{ type: 'downloaded', version: string }</code></td>
                     <td>
                       Download finished. <strong>⚠️ Not verified yet</strong>—signature failures
                       transition to <code>cycle-finished</code> and never emit
                       <code>will-install</code>
+                    </td>
+                  </tr>
+                  <tr>
+                    <td><code>ready-to-install</code></td>
+                    <td><code>{ type: 'ready-to-install', version: string }</code></td>
+                    <td>
+                      <strong><code>custom</code> mode only</strong>: verification and extraction
+                      finished; call <code>acceptUpdate()</code> to install or
+                      <code>cancelUpdate()</code> to postpone
                     </td>
                   </tr>
                   <tr>
@@ -499,15 +538,66 @@ const { initSparkle } = require('electron-release-kit/main')</code></pre>
                 the remaining listeners still run.
               </li>
               <li>
-                <code>interactive?: boolean</code> — Headless mode (default <code>true</code>). When
-                <code>false</code>, every Sparkle prompt is answered with “Install” automatically
-                and no UI is shown; it is intended for the CI upgrade test and scripted rehearsals.
-                Events are still emitted. Headless mode cannot answer OS authorization dialogs (they
-                do not go through the user driver); when the app delays termination, the driver
-                retries the quit request immediately, and an app that keeps blocking termination
-                stalls the flow — upgrade rehearsals require apps that do not block quitting. It
-                only takes effect on the first initialization; when multiple instances share the
-                updater, the first instance wins.
+                <code>ui?: 'standard' | 'custom' | 'none'</code> — Update UI driver (default
+                <code>'standard'</code>).
+                <ul>
+                  <li>
+                    <code>'standard'</code>: Sparkle's native update dialogs (the previous
+                    <code>interactive: true</code> behavior).
+                  </li>
+                  <li>
+                    <code>'custom'</code>: <strong>no native windows at all</strong>; the host app
+                    draws its entire update UI. The update-found and ready-to-install prompts are no
+                    longer auto-answered. They are stashed and announced to JavaScript as
+                    <code>found</code> (with an extra <code>stage</code> field) /
+                    <code>ready-to-install</code>, and Sparkle waits for the host to call
+                    <code>acceptUpdate()</code> (install) or <code>cancelUpdate()</code> (postpone /
+                    cancel the download). Download and extraction progress arrive as
+                    <code>download-progress</code> / <code>extraction-progress</code> events (bytes
+                    and percent). The bridge must support the command surface: an old bridge (1.8.x)
+                    is rejected with <code>bridge-invalid</code>.
+                  </li>
+                  <li>
+                    <code>stage</code> on <code>found</code> decides what
+                    <code>acceptUpdate()</code> does: <code>'not-downloaded'</code> starts the
+                    download; <code>'downloaded'</code> means the update was already downloaded and
+                    only needs extracting; <code>'installing'</code> means an earlier install did
+                    not finish before the app quit, so answering &quot;install&quot;
+                    <strong>resumes installation and quits right away</strong> — treat it like
+                    &quot;ready&quot; and wait for the user.
+                  </li>
+                  <li>
+                    The host decides when to check (via <code>checkForUpdates()</code>): Sparkle's
+                    &quot;check for updates automatically?&quot; permission prompt is answered with
+                    &quot;no&quot;, so nothing is downloaded silently in the background. Apps that
+                    do want automatic checks set <code>SUEnableAutomaticChecks</code> in
+                    <code>Info.plist</code>.
+                  </li>
+                  <li>
+                    If the app cancels or delays quitting, the install simply waits until the app
+                    quits on its own; when to quit again is up to the host.
+                  </li>
+                  <li>Like the headless mode, it cannot answer OS authorization dialogs.</li>
+                  <li>
+                    <code>'none'</code>: headless, auto-answers every prompt with
+                    &quot;Install&quot; (the previous <code>interactive: false</code> behavior, kept
+                    for compatibility); intended for CI upgrade tests and scripted rehearsals.
+                  </li>
+                  <li>
+                    <code>none</code>: when the app delays termination the driver retries the quit
+                    request immediately, and an app that keeps blocking termination stalls the flow
+                    — upgrade rehearsals require apps that do not block quitting.
+                  </li>
+                  <li>
+                    <code>ui</code> only takes effect on the first initialization; when multiple
+                    instances share the updater, the first instance wins.
+                  </li>
+                </ul>
+              </li>
+              <li>
+                <code>interactive?: boolean</code> — <strong>Deprecated</strong> legacy option:
+                <code>false</code> is equivalent to <code>ui: 'none'</code>, anything else to
+                <code>ui: 'standard'</code>. It is ignored when <code>ui</code> is given.
               </li>
               <li>
                 <code>bridgePath?: () =&gt; string</code> — Override path to
@@ -567,6 +657,24 @@ const { initSparkle } = require('electron-release-kit/main')</code></pre>
                     </td>
                   </tr>
                   <tr>
+                    <td><code>sparkle.acceptUpdate()</code></td>
+                    <td><code>boolean</code></td>
+                    <td>
+                      <strong><code>custom</code> mode only</strong>: answers the stashed found /
+                      ready-to-install prompt with &quot;Install&quot;. Returns
+                      <code>false</code> (no throw) when nothing is pending
+                    </td>
+                  </tr>
+                  <tr>
+                    <td><code>sparkle.cancelUpdate()</code></td>
+                    <td><code>boolean</code></td>
+                    <td>
+                      <strong><code>custom</code> mode only</strong>: answers the stashed prompt
+                      with &quot;Dismiss&quot;, or cancels an in-flight download. Returns
+                      <code>false</code> (no throw) when nothing is pending
+                    </td>
+                  </tr>
+                  <tr>
                     <td><code>sparkle.on(type, listener)</code></td>
                     <td><code>() =&gt; void</code></td>
                     <td>
@@ -591,9 +699,10 @@ const { initSparkle } = require('electron-release-kit/main')</code></pre>
             </div>
             <blockquote class="note">
               <p>
-                The native bridge only exports <code>init</code>, <code>checkForUpdates</code>, and
-                <code>canCheckForUpdates</code>, plus the read-only <code>buildInfo</code> string;
-                UI, download, EdDSA verification, and app replacement are all handled by official
+                The native bridge only exports <code>init</code>, <code>checkForUpdates</code>,
+                <code>canCheckForUpdates</code>, <code>acceptUpdate</code>, and
+                <code>cancelUpdate</code>, plus the read-only <code>buildInfo</code> string; UI,
+                download, EdDSA verification, and app replacement are all handled by official
                 <code>Sparkle.framework</code>.
               </p>
             </blockquote>

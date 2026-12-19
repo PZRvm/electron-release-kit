@@ -172,6 +172,26 @@ app.whenReady().then(() => {
 CommonJS 项目同样支持：`const { initSparkle } = require('electron-release-kit/main')`。  
 更新提示窗口、进度条、下载、EdDSA 验签与重启均由官方 Sparkle 标准界面自动接管；在非 macOS 或未打包的本地开发模式下，`initSparkle()` 会安全返回 `available: false` 而不会抛错。
 
+**应用内自绘更新界面**（无原生窗口）：传 `ui: 'custom'` 即可自绘更新对话框，下载、EdDSA 验签与重启仍由 Sparkle 负责。发现更新与“可以安装”的询问会暂存等待 `acceptUpdate()` / `cancelUpdate()`，下载与解压进度以事件外发：
+
+```js
+const sparkle = initSparkle({ ui: 'custom' })
+
+sparkle.on('found', (e) => {
+  // 'installing' = 上次安装在应用退出前没完成：应答会立即安装并退出，按“已就绪”等用户确认
+  if (e.stage === 'installing') return showInstallButton()
+  sparkle.acceptUpdate() // 开始下载
+})
+sparkle.on('download-progress', (e) => setProgressBar(e.percent))
+sparkle.on('extraction-progress', (e) => setExtractingLabel(e.percent))
+sparkle.on('ready-to-install', () => showInstallButton()) // -> acceptUpdate() 安装并重启
+sparkle.on('cycle-finished', () => resetUi())
+```
+
+`custom` 模式下何时检查由宿主决定：Sparkle 的“自动检查更新？”询问按“不自动检查”应答，不会在后台静默下载更新包（确需自动检查时在 `Info.plist` 里设置 `SUEnableAutomaticChecks`）；应用取消或延迟退出时，安装会一直等到应用自行退出。
+
+完整事件表与 `standard` / `custom` / `none` 三档对比见 [`docs/api.md`](docs/api.md)。
+
 如果要在同一函数里统一三端更新入口，可按平台分流：
 
 ```js

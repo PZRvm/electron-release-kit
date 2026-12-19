@@ -68,13 +68,16 @@ const { initSparkle } = require('electron-release-kit/main')
 
 ![Sparkle 主程序事件生命週期](../assets/zh-TW/sparkle-event-lifecycle.png)
 
-| 事件名稱         | 載荷欄位                                                            | 觸發時機與注意事項                                                                                |
-| ---------------- | ------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
-| `found`          | `{ type: 'found', version: string, date: number }`                  | 發現新版本，Sparkle 彈出更新提示視窗                                                              |
-| `not-found`      | `{ type: 'not-found' }`                                             | 目前已是最新版本，隨後觸發 `cycle-finished`                                                       |
-| `downloaded`     | `{ type: 'downloaded', version: string }`                           | 更新檔下載完成。**⚠️ 此時尚未驗簽**，驗簽失敗會直接進入 `cycle-finished`，不會觸發 `will-install` |
-| `will-install`   | `{ type: 'will-install', version: string }`                         | EdDSA 驗簽通過，Sparkle 即將替換應用程式並重新啟動。請在此做**同步收尾**（如寫入狀態檔）          |
-| `cycle-finished` | `{ type: 'cycle-finished', message?: string, signature?: boolean }` | 本次更新檢查會話結束；若 `signature: true` 表示 EdDSA 驗簽失敗遭拒絕                              |
+| 事件名稱              | 載荷欄位                                                                                                     | 觸發時機與注意事項                                                                                                  |
+| --------------------- | ------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------- |
+| `found`               | `{ type: 'found', version: string, date: number, stage?: 'not-downloaded' \| 'downloaded' \| 'installing' }` | 發現新版本。`standard` 模式彈出原生視窗；`custom` 模式由宿主自繪 UI，`stage` 僅 `custom` 模式提供，含義見 `ui` 選項 |
+| `not-found`           | `{ type: 'not-found' }`                                                                                      | 目前已是最新版本，隨後觸發 `cycle-finished`                                                                         |
+| `download-progress`   | `{ type: 'download-progress', receivedBytes: number, expectedBytes: number, percent: number }`               | **僅 `custom` 模式**：下載進度（位元組與百分比）；`expectedBytes` 為 0 表示總大小未知                               |
+| `extraction-progress` | `{ type: 'extraction-progress', percent: number }`                                                           | **僅 `custom` 模式**：解壓進度（0-100）                                                                             |
+| `downloaded`          | `{ type: 'downloaded', version: string }`                                                                    | 更新檔下載完成。**⚠️ 此時尚未驗簽**，驗簽失敗會直接進入 `cycle-finished`，不會觸發 `will-install`                   |
+| `ready-to-install`    | `{ type: 'ready-to-install', version: string }`                                                              | **僅 `custom` 模式**：驗簽與解壓完成，等待 `acceptUpdate()` 安裝或 `cancelUpdate()` 暫緩                            |
+| `will-install`        | `{ type: 'will-install', version: string }`                                                                  | EdDSA 驗簽通過，Sparkle 即將替換應用程式並重新啟動。請在此做**同步收尾**（如寫入狀態檔）                            |
+| `cycle-finished`      | `{ type: 'cycle-finished', message?: string, signature?: boolean }`                                          | 本次更新檢查會話結束；若 `signature: true` 表示 EdDSA 驗簽失敗遭拒絕                                                |
 
 ---
 
@@ -92,7 +95,17 @@ const { initSparkle } = require('electron-release-kit/main')
 ### `SparkleOptions`
 
 - `onEvent?: (event: SparkleEvent) => void`：監聽所有更新事件（也可以之後透過 `sparkle.on()` 訂閱）。監聽器拋出的例外會被印出（`console.error`，含堆疊），其餘監聽器照常執行。
-- `interactive?: boolean`：無介面模式（預設 `true`）。為 `false` 時所有 Sparkle 詢問自動應答「安裝」，不發出任何 UI；供 CI 的升級測試與腳本化演練使用，事件照常發出。無介面模式應答不了作業系統彈出的授權對話框（它們不經使用者驅動）；應用延遲退出時驅動會立即重試退出請求，應用持續阻止退出則流程一直等待——升級演練要求應用不阻止退出。只在第一次初始化時生效；多個實例共用更新器時以首個實例為準。
+- `ui?: 'standard' | 'custom' | 'none'`：更新 UI 驅動檔位（預設 `'standard'`）。
+  - `'standard'`：官方標準原生更新視窗（原 `interactive: true` 的行為）。
+  - `'custom'`：**無任何原生視窗**，宿主應用程式完全自繪更新 UI。發現更新與「可以安裝」的詢問不再自動應答，而是暫存並向 JavaScript 發 `found`（多帶 `stage` 欄位）/ `ready-to-install` 事件，等宿主呼叫 `acceptUpdate()`（安裝）或 `cancelUpdate()`（暫緩／取消下載）再繼續；下載與解壓進度經 `download-progress` / `extraction-progress` 事件外發（帶位元組數與百分比）。要求橋支援命令面：舊橋（1.8.x）會按 `bridge-invalid` 拒絕初始化。
+    - `found` 的 `stage` 決定 `acceptUpdate()` 的效果：`'not-downloaded'` 開始下載；`'downloaded'` 已在背景下載完，直接解壓；`'installing'` 表示上次安裝在應用程式退出前沒完成，應答「安裝」會**立即繼續安裝並退出應用程式**，應當作「已就緒」等使用者確認。
+    - 何時檢查由宿主決定（呼叫 `checkForUpdates()`）：Sparkle 的「自動檢查更新？」權限詢問按「不自動檢查」應答，不會在背景靜默下載更新檔；確需自動檢查的應用程式在 `Info.plist` 裡設定 `SUEnableAutomaticChecks`。
+    - 應用程式取消或延遲退出時安裝會一直等待，直到應用程式自行退出，何時再次退出由宿主自己決定。
+    - 與無介面檔位一樣應答不了作業系統彈出的授權對話框。
+  - `'none'`：無介面自動應答「安裝」（原 `interactive: false` 的行為，保持相容）；供 CI 升級測試與腳本化演練使用。
+  - `none` 檔位：應用延遲退出時驅動會立即重試退出請求，應用持續阻止退出則流程一直等待——升級演練要求應用不阻止退出。
+  - `ui` 只在第一次初始化時生效；多個實例共用更新器時以首個實例為準。
+- `interactive?: boolean`：**已廢棄**的舊選項，`false` 等價於 `ui: 'none'`，其餘等價於 `ui: 'standard'`；明確給出 `ui` 時被忽略。僅為相容保留。
 - `bridgePath?: () => string`：自訂橋檔案路徑（預設 `process.resourcesPath/sparkle/bridge.node`）。
 - `load?: (bridgePath: string) => unknown` / `platform?: string`：主要用於測試注入。
 
@@ -105,10 +118,12 @@ const { initSparkle } = require('electron-release-kit/main')
 | `sparkle.init(onEvent?)`       | `boolean`     | 手動啟動 Sparkle；重複呼叫無副作用                                                                                                                                          |
 | `sparkle.checkForUpdates()`    | `boolean`     | 彈出官方標準更新視窗。不可用或上一個會話尚未結束時忽略本次呼叫並回傳 `false`                                                                                                |
 | `sparkle.canCheckForUpdates()` | `boolean`     | 更新器是否已就緒且可發起新檢查（適合在程式化觸發前輪詢判斷，或控制選單置灰）                                                                                                |
+| `sparkle.acceptUpdate()`       | `boolean`     | **僅 `custom` 模式**：應答暫存的 found / ready-to-install 詢問，選擇「安裝」。無可應答項時回傳 `false`，不拋出例外                                                          |
+| `sparkle.cancelUpdate()`       | `boolean`     | **僅 `custom` 模式**：應答暫存詢問選擇「暫不」（Dismiss），或中止進行中的下載。無可操作項時回傳 `false`，不拋出例外                                                         |
 | `sparkle.on(type, listener)`   | `() => void`  | 依事件類型訂閱，回傳取消訂閱的函式。某個監聽器拋出的例外會被印出（`console.error`，含堆疊），其餘監聽器照常執行，不影響更新流程與其他實例                                   |
 | `sparkle.dispose()`            | `void`        | 解除本實例的事件接收：之後 `on` 的訂閱與 `onEvent` 都不再收到事件；不影響已啟動的更新器與其他實例。重複呼叫無副作用                                                         |
 
-> 原生橋只匯出 `init`、`checkForUpdates`、`canCheckForUpdates` 三個底層函式及唯讀的 `buildInfo` 字串，更新介面、下載、驗簽與替換重啟皆由官方 `Sparkle.framework` 完成。
+> 原生橋只匯出 `init`、`checkForUpdates`、`canCheckForUpdates`、`acceptUpdate`、`cancelUpdate` 幾個底層函式及唯讀的 `buildInfo` 字串，更新介面、下載、驗簽與替換重啟皆由官方 `Sparkle.framework` 完成。
 
 ---
 
