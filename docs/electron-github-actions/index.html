@@ -317,7 +317,7 @@
             <h2>Copyable .github/workflows/release.yml caller workflow</h2>
             <p>
               This is the standard caller workflow created by npx erk init. It pins the immutable
-              tag @v1.9.0, builds selected platforms in parallel, and publishes only after every
+              tag @v1.9.1, builds selected platforms in parallel, and publishes only after every
               asset passes size and SHA-256 verification.
             </p>
             <div class="snippet">
@@ -365,7 +365,7 @@ jobs:
     if: &gt;-
       github.event.pull_request.merged == true &amp;&amp;
       github.event.pull_request.head.repo.full_name == github.repository
-    uses: PZRvm/electron-release-kit/.github/workflows/release.yml@v1.9.0
+    uses: PZRvm/electron-release-kit/.github/workflows/release.yml@v1.9.1
     permissions:
       contents: write
     with:
@@ -435,7 +435,7 @@ jobs:
                     </td>
                   </tr>
                   <tr>
-                    <td>uses: ...@v1.9.0 vs @v1</td>
+                    <td>uses: ...@v1.9.1 vs @v1</td>
                     <td>Caller job</td>
                     <td>
                       erk init pins the installed immutable version tag by default; --workflow-ref
