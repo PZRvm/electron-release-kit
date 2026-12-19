@@ -68,16 +68,16 @@ const { initSparkle } = require('electron-release-kit/main')
 
 ![Sparkle 主进程事件生命周期](./assets/sparkle-event-lifecycle.png)
 
-| 事件名                | 载荷字段                                                                                       | 触发时机与注意事项                                                                                |
-| --------------------- | ---------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
-| `found`               | `{ type: 'found', version: string, date: number, stage?: 'not-downloaded' \| 'downloaded' }`   | 发现新版本。standard 模式弹原生窗口；custom 模式由宿主自绘 UI，`stage` 仅 custom 模式提供         |
-| `not-found`           | `{ type: 'not-found' }`                                                                        | 当前已是最新版本，随后触发 `cycle-finished`                                                       |
-| `download-progress`   | `{ type: 'download-progress', receivedBytes: number, expectedBytes: number, percent: number }` | **仅 custom 模式**：下载进度（字节与百分比）；`expectedBytes` 为 0 表示总大小未知                 |
-| `extraction-progress` | `{ type: 'extraction-progress', percent: number }`                                             | **仅 custom 模式**：解压进度（0-100）                                                             |
-| `downloaded`          | `{ type: 'downloaded', version: string }`                                                      | 更新包下载完成。**⚠️ 此时尚未验签**，验签失败会直接进入 `cycle-finished`，不会触发 `will-install` |
-| `ready-to-install`    | `{ type: 'ready-to-install', version: string }`                                                | **仅 custom 模式**：验签解压完成，等待 `acceptUpdate()` 安装或 `cancelUpdate()` 暂缓              |
-| `will-install`        | `{ type: 'will-install', version: string }`                                                    | EdDSA 验签通过，Sparkle 即将替换应用并重启。请在此做**同步收尾**（如写入状态文件）                |
-| `cycle-finished`      | `{ type: 'cycle-finished', message?: string, signature?: boolean }`                            | 本次更新检查会话结束；若 `signature: true` 表示 EdDSA 验签失败被拒绝                              |
+| 事件名                | 载荷字段                                                                                                     | 触发时机与注意事项                                                                                              |
+| --------------------- | ------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------- |
+| `found`               | `{ type: 'found', version: string, date: number, stage?: 'not-downloaded' \| 'downloaded' \| 'installing' }` | 发现新版本。standard 模式弹原生窗口；custom 模式由宿主自绘 UI，`stage` 仅 custom 模式提供，含义见下方 `ui` 选项 |
+| `not-found`           | `{ type: 'not-found' }`                                                                                      | 当前已是最新版本，随后触发 `cycle-finished`                                                                     |
+| `download-progress`   | `{ type: 'download-progress', receivedBytes: number, expectedBytes: number, percent: number }`               | **仅 custom 模式**：下载进度（字节与百分比）；`expectedBytes` 为 0 表示总大小未知                               |
+| `extraction-progress` | `{ type: 'extraction-progress', percent: number }`                                                           | **仅 custom 模式**：解压进度（0-100）                                                                           |
+| `downloaded`          | `{ type: 'downloaded', version: string }`                                                                    | 更新包下载完成。**⚠️ 此时尚未验签**，验签失败会直接进入 `cycle-finished`，不会触发 `will-install`               |
+| `ready-to-install`    | `{ type: 'ready-to-install', version: string }`                                                              | **仅 custom 模式**：验签解压完成，等待 `acceptUpdate()` 安装或 `cancelUpdate()` 暂缓                            |
+| `will-install`        | `{ type: 'will-install', version: string }`                                                                  | EdDSA 验签通过，Sparkle 即将替换应用并重启。请在此做**同步收尾**（如写入状态文件）                              |
+| `cycle-finished`      | `{ type: 'cycle-finished', message?: string, signature?: boolean }`                                          | 本次更新检查会话结束；若 `signature: true` 表示 EdDSA 验签失败被拒绝                                            |
 
 ---
 
@@ -98,8 +98,13 @@ const { initSparkle } = require('electron-release-kit/main')
 - `ui?: 'standard' | 'custom' | 'none'`：更新 UI 驱动档位（默认 `'standard'`）。
   - `'standard'`：官方标准原生更新窗口（原 `interactive: true` 的行为）。
   - `'custom'`：**无任何原生窗口**，宿主应用完全自绘更新 UI。发现更新与“可以安装”的询问不再自动应答，而是暂存并向 JavaScript 发 `found`（多带 `stage` 字段）/ `ready-to-install` 事件，等宿主调用 `acceptUpdate()`（安装）或 `cancelUpdate()`（暂缓/取消下载）再继续；下载与解压进度经 `download-progress` / `extraction-progress` 事件外发（带字节数与百分比）。要求桥支持命令面：旧桥（1.8.x）会按 `bridge-invalid` 拒绝初始化。
+    - `found` 的 `stage` 决定 `acceptUpdate()` 的效果：`'not-downloaded'` 开始下载；`'downloaded'` 已在后台下载完，直接解压；`'installing'` 表示上次安装在应用退出前没完成，应答“安装”会**立即继续安装并退出应用**，应当作“已就绪”等用户确认。
+    - 何时检查由宿主决定（调用 `checkForUpdates()`）：Sparkle 的“自动检查更新？”权限询问按“不自动检查”应答，不会在后台静默下载更新包；确需自动检查的应用在 `Info.plist` 里设置 `SUEnableAutomaticChecks`。
+    - 应用取消或延迟退出时安装会一直等待，直到应用自行退出，何时再次退出由宿主自己决定。
+    - 与无界面档位一样应答不了操作系统弹出的授权对话框。
   - `'none'`：无界面自动应答“安装”（原 `interactive: false` 的行为，保持兼容）；供 CI 升级测试与脚本化演练使用。
-  - 无界面档位应答不了操作系统弹出的授权对话框（它们不经用户驱动）；应用延迟退出时驱动会立即重试退出请求，应用持续阻止退出则流程一直等待——升级演练要求应用不阻止退出。只在第一次初始化时生效；多个实例共用更新器时以首个实例为准。
+  - `none` 档位：应用延迟退出时驱动会立即重试退出请求，应用持续阻止退出则流程一直等待——升级演练要求应用不阻止退出。
+  - `ui` 只在第一次初始化时生效；多个实例共用更新器时以首个实例为准。
 - `interactive?: boolean`：**已废弃**的旧选项，`false` 等价于 `ui: 'none'`，其余等价于 `ui: 'standard'`；显式给出 `ui` 时被忽略。仅为兼容保留。
 - `bridgePath?: () => string`：自定义桥文件路径（默认 `process.resourcesPath/sparkle/bridge.node`）。
 - `load?: (bridgePath: string) => unknown` / `platform?: string`：主要用于测试注入。
@@ -118,7 +123,7 @@ const { initSparkle } = require('electron-release-kit/main')
 | `sparkle.on(type, listener)`   | `() => void`  | 按事件类型订阅，返回取消订阅的函数。某个监听器抛出的异常会被打印（`console.error`，含堆栈），其余监听器照常执行，不影响更新流程与其他实例                                     |
 | `sparkle.dispose()`            | `void`        | 解除本实例的事件接收：之后 `on` 的订阅与 `onEvent` 都不再收到事件；不影响已启动的更新器与其他实例。重复调用无副作用                                                           |
 
-> 原生桥只导出 `init`、`checkForUpdates`、`canCheckForUpdates` 三个底层函数及只读的 `buildInfo` 字符串，更新界面、下载、验签和替换重启均由官方 `Sparkle.framework` 完成。
+> 原生桥只导出 `init`、`checkForUpdates`、`canCheckForUpdates`、`acceptUpdate`、`cancelUpdate` 几个底层函数及只读的 `buildInfo` 字符串，更新界面、下载、验签和替换重启均由官方 `Sparkle.framework` 完成。
 
 ---
 

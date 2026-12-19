@@ -68,13 +68,16 @@ Initialization failures **never throw uncaught exceptions**: on non-macOS platfo
 
 ![Sparkle Main-Process Event Lifecycle](../assets/en/sparkle-event-lifecycle.png)
 
-| Event            | Payload                                                             | Timing & Notes                                                                                                             |
-| ---------------- | ------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
-| `found`          | `{ type: 'found', version: string, date: number }`                  | A new version is available; Sparkle displays its prompt                                                                    |
-| `not-found`      | `{ type: 'not-found' }`                                             | Already on the latest version; transitions to `cycle-finished`                                                             |
-| `downloaded`     | `{ type: 'downloaded', version: string }`                           | Download finished. **⚠️ Not verified yet**—signature failures transition to `cycle-finished` and never emit `will-install` |
-| `will-install`   | `{ type: 'will-install', version: string }`                         | EdDSA verification succeeded and Sparkle is about to relaunch. Run **synchronous** cleanup here (e.g. flushing state)      |
-| `cycle-finished` | `{ type: 'cycle-finished', message?: string, signature?: boolean }` | Update session ended; `signature: true` indicates EdDSA verification failed                                                |
+| Event                 | Payload                                                                                                      | Timing & Notes                                                                                                                                                                 |
+| --------------------- | ------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `found`               | `{ type: 'found', version: string, date: number, stage?: 'not-downloaded' \| 'downloaded' \| 'installing' }` | A new version is available. `standard` mode shows Sparkle's prompt; in `custom` mode the host draws its own UI. `stage` is provided in `custom` mode only; see the `ui` option |
+| `not-found`           | `{ type: 'not-found' }`                                                                                      | Already on the latest version; transitions to `cycle-finished`                                                                                                                 |
+| `download-progress`   | `{ type: 'download-progress', receivedBytes: number, expectedBytes: number, percent: number }`               | **`custom` mode only**: download progress in bytes and percent; `expectedBytes` of `0` means the total size is unknown                                                         |
+| `extraction-progress` | `{ type: 'extraction-progress', percent: number }`                                                           | **`custom` mode only**: extraction progress (0-100)                                                                                                                            |
+| `downloaded`          | `{ type: 'downloaded', version: string }`                                                                    | Download finished. **⚠️ Not verified yet**—signature failures transition to `cycle-finished` and never emit `will-install`                                                     |
+| `ready-to-install`    | `{ type: 'ready-to-install', version: string }`                                                              | **`custom` mode only**: verification and extraction finished; call `acceptUpdate()` to install or `cancelUpdate()` to postpone                                                 |
+| `will-install`        | `{ type: 'will-install', version: string }`                                                                  | EdDSA verification succeeded and Sparkle is about to relaunch. Run **synchronous** cleanup here (e.g. flushing state)                                                          |
+| `cycle-finished`      | `{ type: 'cycle-finished', message?: string, signature?: boolean }`                                          | Update session ended; `signature: true` indicates EdDSA verification failed                                                                                                    |
 
 ---
 
@@ -92,7 +95,17 @@ Full TypeScript declarations live in [`src/main/index.d.ts`](../../src/main/inde
 ### `SparkleOptions`
 
 - `onEvent?: (event: SparkleEvent) => void` — Listener invoked for every update event (you can also subscribe later via `sparkle.on()`). An exception thrown by a listener is logged (`console.error`, with stack); the remaining listeners still run.
-- `interactive?: boolean` — Headless mode (default `true`). When `false`, every Sparkle prompt is answered with “Install” automatically and no UI is shown; it is intended for the CI upgrade test and scripted rehearsals. Events are still emitted. Headless mode cannot answer OS authorization dialogs (they do not go through the user driver); when the app delays termination, the driver retries the quit request immediately, and an app that keeps blocking termination stalls the flow — upgrade rehearsals require apps that do not block quitting. It only takes effect on the first initialization; when multiple instances share the updater, the first instance wins.
+- `ui?: 'standard' | 'custom' | 'none'` — Update UI driver (default `'standard'`).
+  - `'standard'`: Sparkle's native update dialogs (the previous `interactive: true` behavior).
+  - `'custom'`: **no native windows at all**; the host app draws its entire update UI. The update-found and ready-to-install prompts are no longer auto-answered. They are stashed and announced to JavaScript as `found` (with an extra `stage` field) / `ready-to-install`, and Sparkle waits for the host to call `acceptUpdate()` (install) or `cancelUpdate()` (postpone / cancel the download). Download and extraction progress arrive as `download-progress` / `extraction-progress` events (bytes and percent). The bridge must support the command surface: an old bridge (1.8.x) is rejected with `bridge-invalid`.
+    - `stage` on `found` decides what `acceptUpdate()` does: `'not-downloaded'` starts the download; `'downloaded'` means the update was already downloaded and only needs extracting; `'installing'` means an earlier install did not finish before the app quit, so answering "install" **resumes installation and quits right away** — treat it like "ready" and wait for the user.
+    - The host decides when to check (via `checkForUpdates()`): Sparkle's "check for updates automatically?" permission prompt is answered with "no", so nothing is downloaded silently in the background. Apps that do want automatic checks set `SUEnableAutomaticChecks` in `Info.plist`.
+    - If the app cancels or delays quitting, the install simply waits until the app quits on its own; when to quit again is up to the host.
+    - Like the headless mode, it cannot answer OS authorization dialogs.
+  - `'none'`: headless, auto-answers every prompt with "Install" (the previous `interactive: false` behavior, kept for compatibility); intended for CI upgrade tests and scripted rehearsals.
+  - `none`: when the app delays termination the driver retries the quit request immediately, and an app that keeps blocking termination stalls the flow — upgrade rehearsals require apps that do not block quitting.
+  - `ui` only takes effect on the first initialization; when multiple instances share the updater, the first instance wins.
+- `interactive?: boolean` — **Deprecated** legacy option: `false` is equivalent to `ui: 'none'`, anything else to `ui: 'standard'`. It is ignored when `ui` is given.
 - `bridgePath?: () => string` — Override path to `bridge.node` (defaults to `process.resourcesPath/sparkle/bridge.node`).
 - `load?: (bridgePath: string) => unknown` / `platform?: string` — Primarily for test injection.
 
@@ -105,10 +118,12 @@ Full TypeScript declarations live in [`src/main/index.d.ts`](../../src/main/inde
 | `sparkle.init(onEvent?)`       | `boolean`     | Initializes Sparkle manually; subsequent calls are no-ops                                                                                                                                                                                       |
 | `sparkle.checkForUpdates()`    | `boolean`     | Opens the standard Sparkle update UI. Ignored (returns `false`) if unavailable or an update cycle is already active                                                                                                                             |
 | `sparkle.canCheckForUpdates()` | `boolean`     | Returns `true` when Sparkle is ready to start a new check (useful for polling or disabling menu items)                                                                                                                                          |
+| `sparkle.acceptUpdate()`       | `boolean`     | **`custom` mode only**: answers the stashed found / ready-to-install prompt with "Install". Returns `false` (no throw) when nothing is pending                                                                                                  |
+| `sparkle.cancelUpdate()`       | `boolean`     | **`custom` mode only**: answers the stashed prompt with "Dismiss", or cancels an in-flight download. Returns `false` (no throw) when nothing is pending                                                                                         |
 | `sparkle.on(type, listener)`   | `() => void`  | Subscribes to a specific event type and returns an unsubscribe function. An exception thrown by one listener is logged (`console.error`, with stack); the remaining listeners still run, and the update flow and other instances are unaffected |
 | `sparkle.dispose()`            | `void`        | Stops this instance from receiving events: after disposal neither `on` subscriptions nor `onEvent` fire; the already-started updater and other instances are unaffected. Calling it again has no effect                                         |
 
-> The native bridge only exports `init`, `checkForUpdates`, and `canCheckForUpdates`, plus the read-only `buildInfo` string; UI, download, EdDSA verification, and app replacement are all handled by official `Sparkle.framework`.
+> The native bridge only exports `init`, `checkForUpdates`, `canCheckForUpdates`, `acceptUpdate`, and `cancelUpdate`, plus the read-only `buildInfo` string; UI, download, EdDSA verification, and app replacement are all handled by official `Sparkle.framework`.
 
 ---
 

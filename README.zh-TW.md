@@ -177,12 +177,18 @@ CommonJS 專案同樣支援：`const { initSparkle } = require('electron-release
 ```js
 const sparkle = initSparkle({ ui: 'custom' })
 
-sparkle.on('found', () => sparkle.acceptUpdate()) // 開始下載
+sparkle.on('found', (e) => {
+  // 'installing' = 上次安裝在應用程式退出前沒完成：應答會立即安裝並退出，按「已就緒」等使用者確認
+  if (e.stage === 'installing') return showInstallButton()
+  sparkle.acceptUpdate() // 開始下載
+})
 sparkle.on('download-progress', (e) => setProgressBar(e.percent))
 sparkle.on('extraction-progress', (e) => setExtractingLabel(e.percent))
 sparkle.on('ready-to-install', () => showInstallButton()) // -> acceptUpdate() 安裝並重啟
 sparkle.on('cycle-finished', () => resetUi())
 ```
+
+`custom` 模式下何時檢查由宿主決定：Sparkle 的「自動檢查更新？」詢問按「不自動檢查」應答，不會在背景靜默下載更新檔（確需自動檢查時在 `Info.plist` 裡設定 `SUEnableAutomaticChecks`）；應用程式取消或延遲退出時，安裝會一直等到應用程式自行退出。
 
 完整事件表與 `standard` / `custom` / `none` 三檔對比見 [`docs/api.md`](docs/api.md)。
 

@@ -513,9 +513,9 @@ app.whenReady().then(() => {
       'Windows 與 Linux 繼續由應用程式內的 <code>electron-updater</code> 負責檢查與安裝更新，套件負責打包、驗證並發布安裝檔與更新清單。Windows 的 <code>win-x64</code> 與 <code>win-arm64</code> 共用合併後的 <code>latest.yml</code>（發布 ARM64 需 <code>electron-updater &gt;= 6.6.4</code>）；Linux 統一產出 AppImage 與分架構清單（<code>latest-linux.yml</code>、<code>latest-linux-arm64.yml</code>），建議在 <code>electron-builder</code> 設定中加入 <code>toolsets: { appimage: "1.0.3" }</code>，不依賴 FUSE2 即可在 Ubuntu 24.04+、Fedora 與 Arch 直接啟動。CI 建置期間，<code>erk artifact-list</code> 會檢查成品中的 <code>resources/app-update.yml</code>，確保寫入應用程式的更新來源與發布計劃一致。'
     )}</p>
     <p>${t(
-      `See ${link('../api/#' + 'main-process-integration-electron-release-kitmain', 'Main-Process API Reference')} for <code>createSparkle()</code>, <code>SparkleOptions</code> (including headless <code>interactive: false</code>), CommonJS usage, and instance methods.`,
-      `前往 ${link('../api/#主进程接入electron-release-kitmain', '主进程 API 参考')} 查看 <code>createSparkle()</code>、<code>SparkleOptions</code>（含无界面 <code>interactive: false</code>）、CommonJS 写法与全部实例方法。`,
-      `前往 ${link('../api/#主程序接入electron-release-kitmain', '主程序 API 參考')} 查看 <code>createSparkle()</code>、<code>SparkleOptions</code>（含無介面 <code>interactive: false</code>）、CommonJS 寫法與全部實例方法。`
+      `See ${link('../api/#' + 'main-process-integration-electron-release-kitmain', 'Main-Process API Reference')} for <code>createSparkle()</code>, <code>SparkleOptions</code> (the <code>ui</code> driver choice, including <code>custom</code> for a fully in-app update UI and headless <code>none</code>), CommonJS usage, and instance methods.`,
+      `前往 ${link('../api/#主进程接入electron-release-kitmain', '主进程 API 参考')} 查看 <code>createSparkle()</code>、<code>SparkleOptions</code>（<code>ui</code> 驱动档位：自绘更新界面的 <code>custom</code>、无界面的 <code>none</code> 等）、CommonJS 写法与全部实例方法。`,
+      `前往 ${link('../api/#主程序接入electron-release-kitmain', '主程序 API 參考')} 查看 <code>createSparkle()</code>、<code>SparkleOptions</code>（<code>ui</code> 驅動檔位：自繪更新介面的 <code>custom</code>、無介面的 <code>none</code> 等）、CommonJS 寫法與全部實例方法。`
     )}</p>
   </section>`
 

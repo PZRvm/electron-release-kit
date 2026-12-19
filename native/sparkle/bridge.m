@@ -188,8 +188,10 @@ static BOOL ensureUpdater(napi_env env) {
 @implementation CustomUserDriver
 - (void)showUpdatePermissionRequest:(SPUUpdatePermissionRequest *)request
                               reply:(void (^)(SUUpdatePermissionResponse *))reply {
-  // 无原生权限弹窗：自动同意自动检查，宿主 UI 全权负责交互。
-  reply([[SUUpdatePermissionResponse alloc] initWithAutomaticUpdateChecks:YES sendSystemProfile:NO]);
+  // 无原生权限弹窗，也不替用户同意 Sparkle 的自动检查：custom 模式下何时检查由宿主决定
+  // （调用 checkForUpdates()）。答“允许”会让 Sparkle 在后台定时检查并静默下载更新包，
+  // 对自绘更新 UI 的应用是意外行为；确需自动检查的宿主在 Info.plist 里设 SUEnableAutomaticChecks。
+  reply([[SUUpdatePermissionResponse alloc] initWithAutomaticUpdateChecks:NO sendSystemProfile:NO]);
 }
 - (void)showUserInitiatedUpdateCheckWithCancellation:(void (^)(void))cancellation {}
 - (void)showUpdateFoundWithAppcastItem:(SUAppcastItem *)appcastItem
@@ -198,10 +200,19 @@ static BOOL ensureUpdater(napi_env env) {
   // 不自动应答：暂存应答块并通知 JavaScript，等 acceptUpdate()/cancelUpdate()。
   pendingReply = reply;
   pendingFoundVersion = appcastItem.versionString ?: @"";
+  // stage 三档（SPUUIBasedUpdateDriver）：not-downloaded=尚未下载，应答“安装”开始下载；
+  // downloaded=已在后台下载完，应答“安装”直接解压；installing=上次安装在应用退出前没完成，
+  // 应答“安装”会立即继续安装并退出应用，宿主应把它当作“已就绪”等用户确认。
+  NSString *stage;
+  switch (state.stage) {
+    case SPUUserUpdateStageDownloaded: stage = @"downloaded"; break;
+    case SPUUserUpdateStageInstalling: stage = @"installing"; break;
+    default: stage = @"not-downloaded"; break;
+  }
   emit(@"found", @{
     @"version" : pendingFoundVersion,
     @"date" : appcastItem.date ? @([appcastItem.date timeIntervalSince1970] * 1000) : @0,
-    @"stage" : (state.stage == SPUUserUpdateStageDownloaded) ? @"downloaded" : @"not-downloaded"
+    @"stage" : stage
   });
 }
 - (void)showUpdateReleaseNotesWithDownloadData:(SPUDownloadData *)downloadData {}
@@ -255,8 +266,11 @@ static BOOL ensureUpdater(napi_env env) {
 }
 - (void)showInstallingUpdateWithApplicationTerminated:(BOOL)applicationTerminated
                            retryTerminatingApplication:(void (^)(void))retryTerminatingApplication {
-  // 无 UI 停留：退出被应用延迟时（保存确认之类）立即重试一次退出请求。
-  retryTerminatingApplication();
+  // 按 SPUUserDriver.h：retryTerminatingApplication 只应在应用取消退出后再调用，
+  // 应用没有延迟退出时无需调用。这里不再立即重试（否则会在安装刚开始时连发两次退出请求，
+  // 干扰会拦截退出做保存确认的宿主）。应用取消或延迟退出时安装会一直等待，
+  // 直到应用自行退出——何时再次退出由宿主自己决定。宿主的 installing 状态已由
+  // will-install 事件通知。
 }
 - (void)showUpdateInstalledAndRelaunched:(BOOL)relaunched
                           acknowledgement:(void (^)(void))acknowledgement {
@@ -397,8 +411,7 @@ static napi_value checkForUpdates(napi_env env, napi_callback_info info) {
 
 static napi_value canCheckForUpdates(napi_env env, napi_callback_info info) {
   (void)info;
-  if (!NSThread
-.isMainThread) {
+  if (!NSThread.isMainThread) {
     napi_throw_error(env, NULL, "electron-release-kit: Sparkle 桥只能在主线程调用");
     return NULL;
   }

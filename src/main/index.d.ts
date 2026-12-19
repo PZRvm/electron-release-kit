@@ -4,10 +4,14 @@ export type SparkleEvent =
       version: string
       date: number
       /**
-       * Present in `custom` UI mode: whether the update is already downloaded
-       * (e.g. automatic downloads) — `acceptUpdate()` then installs directly.
+       * Present in `custom` UI mode. What `acceptUpdate()` does depends on it:
+       * - `'not-downloaded'`: starts the download.
+       * - `'downloaded'`: the update was already downloaded, so it only extracts.
+       * - `'installing'`: an earlier install did not finish before the app quit;
+       *   answering "install" resumes installation and quits right away, so treat
+       *   it like `ready-to-install` and wait for the user.
        */
-      stage?: 'not-downloaded' | 'downloaded'
+      stage?: 'not-downloaded' | 'downloaded' | 'installing'
     }
   | {
       type: 'download-progress'
@@ -101,7 +105,12 @@ export interface SparkleOptions {
    * - `'custom'`: no native windows at all — the host renders its own update UI.
    *   Found / ready-to-install prompts are stashed until the host answers via
    *   `acceptUpdate()` / `cancelUpdate()`; download and extraction progress are
-   *   emitted as `download-progress` / `extraction-progress` events.
+   *   emitted as `download-progress` / `extraction-progress` events. The host
+   *   decides when to check (`checkForUpdates()`): Sparkle's "check
+   *   automatically?" prompt is answered with "no", so nothing is downloaded in
+   *   the background unless the app opts in via `SUEnableAutomaticChecks` in
+   *   Info.plist. If the app cancels or delays quitting, the install simply
+   *   waits until the app quits on its own.
    * - `'none'`: headless, auto-answers every prompt with "install" (previous
    *   `interactive: false` behavior, kept for automated upgrade drills).
    */

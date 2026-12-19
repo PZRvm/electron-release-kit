@@ -25,11 +25,11 @@ const npm = 'https://www.npmjs.com/package/' + name
 const contentDates = {
   '': '2026-12-17',
   'quickstart/': '2026-12-17',
-  'docs/': '2026-12-17',
+  'docs/': '2026-12-19',
   'faq/': '2026-12-17',
   'configuration/': '2026-12-17',
   'how-it-works/': '2026-12-17',
-  'api/': '2026-12-17',
+  'api/': '2026-12-19',
   'electron-release/': '2026-12-17',
   'electron-auto-update/': '2026-12-17',
   'electron-sparkle/': '2026-12-17',

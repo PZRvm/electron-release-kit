@@ -176,12 +176,19 @@ Sparkle handles the update UI, download, EdDSA verification, and relaunch automa
 ```js
 const sparkle = initSparkle({ ui: 'custom' })
 
-sparkle.on('found', () => sparkle.acceptUpdate()) // start the download
+sparkle.on('found', (e) => {
+  // 'installing' = an earlier install never finished: accepting would install and quit right away,
+  // so treat it like 'ready-to-install' and wait for the user.
+  if (e.stage === 'installing') return showInstallButton()
+  sparkle.acceptUpdate() // start the download
+})
 sparkle.on('download-progress', (e) => setProgressBar(e.percent))
 sparkle.on('extraction-progress', (e) => setExtractingLabel(e.percent))
 sparkle.on('ready-to-install', () => showInstallButton()) // -> acceptUpdate() to install & relaunch
 sparkle.on('cycle-finished', () => resetUi())
 ```
+
+In `custom` mode the host decides when to check: Sparkle's "check for updates automatically?" prompt is answered with "no", so nothing downloads in the background (opt in with `SUEnableAutomaticChecks` in `Info.plist`), and if the app cancels or delays quitting, the install simply waits until the app quits.
 
 See [`docs/api.md`](docs/api.md) for the full event table and the `standard` / `custom` / `none` mode comparison.
 
