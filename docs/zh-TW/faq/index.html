@@ -115,7 +115,7 @@
                 "https://github.com/PZRvm/electron-release-kit-demo"
               ]
             },
-            "dateModified": "2026-12-17"
+            "dateModified": "2026-12-20"
           },
           {
             "@type": "BreadcrumbList",
@@ -921,7 +921,7 @@ python3 -m http.server 8787 --directory &quot;$feed&quot;</code></pre>
             </h3>
             <p>
               儲存庫內建的
-              <code>examples/plain</code> 提供了五個環境變數開關，方便自動化觀察完整升級事件：
+              <code>examples/plain</code> 提供了六個環境變數開關，方便自動化觀察完整升級事件：
             </p>
             <div class="table-wrap" tabindex="0">
               <table>
@@ -944,6 +944,15 @@ python3 -m http.server 8787 --directory &quot;$feed&quot;</code></pre>
                     </td>
                   </tr>
                   <tr>
+                    <td><code>ERK_EXAMPLE_CUSTOM_UI=1|auto</code></td>
+                    <td>
+                      自繪更新介面（<code>ui: 'custom'</code
+                      >）：不彈任何原生視窗，範例自己畫一個帶下載進度的更新視窗，用
+                      <code>acceptUpdate()</code> / <code>cancelUpdate()</code> 應答。<code>1</code>
+                      等使用者點；<code>auto</code> 自動應答「安裝」，供升級演練用
+                    </td>
+                  </tr>
+                  <tr>
                     <td><code>ERK_EXAMPLE_EU_FEED=&lt;url&gt;</code></td>
                     <td>
                       只在 Windows / Linux 生效：讓應用程式裡的 electron-updater
@@ -956,7 +965,8 @@ python3 -m http.server 8787 --directory &quot;$feed&quot;</code></pre>
                     <td>
                       收到指定事件（如
                       <code>downloaded</code
-                      >）後自動退出。注意：退出會丟棄尚未確認的更新，不會觸發安裝——安裝要走標準視窗的「安裝更新」按鈕，或用上面的無介面模式
+                      >）後自動退出。注意：退出會丟棄尚未確認的更新，不會觸發安裝——安裝要走標準視窗的「安裝更新」按鈕，或用上面的無介面模式、自繪更新介面的
+                      <code>auto</code>
                     </td>
                   </tr>
                   <tr>

@@ -115,7 +115,7 @@
                 "https://github.com/PZRvm/electron-release-kit-demo"
               ]
             },
-            "dateModified": "2026-12-17"
+            "dateModified": "2026-12-20"
           },
           {
             "@type": "BreadcrumbList",
@@ -958,7 +958,7 @@ python3 -m http.server 8787 --directory &quot;$feed&quot;</code></pre>
               Step 3: Example app test switches (optional)
             </h3>
             <p>
-              The bundled <code>examples/plain</code> app supports five environment flags for
+              The bundled <code>examples/plain</code> app supports six environment flags for
               automated local testing:
             </p>
             <div class="table-wrap" tabindex="0">
@@ -983,6 +983,16 @@ python3 -m http.server 8787 --directory &quot;$feed&quot;</code></pre>
                     </td>
                   </tr>
                   <tr>
+                    <td><code>ERK_EXAMPLE_CUSTOM_UI=1|auto</code></td>
+                    <td>
+                      Custom update UI (<code>ui: 'custom'</code>): no native window at all; the
+                      example draws its own update window with a download progress bar and answers
+                      with <code>acceptUpdate()</code> / <code>cancelUpdate()</code>.
+                      <code>1</code> waits for the user; <code>auto</code> answers “Install” for
+                      upgrade rehearsals
+                    </td>
+                  </tr>
+                  <tr>
                     <td><code>ERK_EXAMPLE_EU_FEED=&lt;url&gt;</code></td>
                     <td>
                       Windows / Linux only: points the app's electron-updater at this update server,
@@ -996,7 +1006,7 @@ python3 -m http.server 8787 --directory &quot;$feed&quot;</code></pre>
                       Quits automatically upon receiving the named event (e.g.
                       <code>downloaded</code>). Note: quitting discards the unconfirmed update and
                       does not trigger installation — install via the standard dialog's “Install”
-                      button or the headless mode above
+                      button, the headless mode above, or the custom UI in <code>auto</code> mode
                     </td>
                   </tr>
                   <tr>

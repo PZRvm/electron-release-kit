@@ -211,6 +211,7 @@
 - [x] 示例应用 `examples/plain`：不依赖打包器的最小 Electron 应用，也是 CI 演练的构建对象
 - [x] 示例应用的联调开关：启动后自动检查更新（`ERK_EXAMPLE_CHECK`）、事件落盘（`ERK_EXAMPLE_EVENT_LOG`）、收到指定事件后退出（`ERK_EXAMPLE_QUIT_ON`）
 - [x] 示例应用的无界面开关 `ERK_EXAMPLE_HEADLESS`（1.4.0 起）
+- [x] 示例应用的自绘更新界面开关 `ERK_EXAMPLE_CUSTOM_UI=1|auto`：不弹任何原生窗口，示例自己画带下载进度的更新窗口（未发版）
 - [x] 示例应用在 Windows / Linux 上的 `electron-updater` 入口 `ERK_EXAMPLE_EU_FEED`（1.4.0 起）
 
 ---
@@ -222,6 +223,7 @@
 - [x] Kit self-test（`selftest.yml`）：单元测试与静态检查、原生桥跨版本冒烟（Electron 33 与 45，arm64 与 x64；1.1.0 起连同自定义桥一起测）、一次性密钥的全流程 `dry-run` 演练
 - [x] Kit self-test：Windows / Linux 安装包下载到对应架构的机器上，静默安装或直接启动，以 0 退出才算通过（1.3.0 起）
 - [x] Kit self-test：macOS 真实升级，旧版升到新版，含篡改包被拒绝、签名更新源被篡改必须被拒、签名更新源照常升级等反例与正例（1.4.0 起）
+- [x] Kit self-test：macOS 真实升级补一条自绘更新界面（`ui: 'custom'`）的正例，核对进度事件按顺序到达、宿主应答后照常重启（未发版）
 - [x] Kit self-test：Windows 升级补停发架构过渡的正例与反证（ARM 设备不被回退装成 x64）；构建产物里逐字节扫描一次性私钥（1.4.0 起）
 - [x] Kit self-test：Windows / Linux 真实升级，四个架构，含篡改反例（1.4.0 起）
 - [x] 不变量测试与属性测试（fast-check）：历史缺陷的生成式回归及覆盖缺口见[发布流程验证记录](./workflow/release-verification.md)（1.4.0 起）

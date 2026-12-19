@@ -5,6 +5,8 @@ files:
   - src/**
   - out/**
   - index.html
+  # 自绘更新窗口的页面（ERK_EXAMPLE_CUSTOM_UI）
+  - custom-update.html
 # Linux：用不依赖 FUSE2 的静态运行时打 AppImage，在 Ubuntu 24.04+、Fedora、Arch 上可以直接启动。
 toolsets:
   appimage: '1.0.3'
