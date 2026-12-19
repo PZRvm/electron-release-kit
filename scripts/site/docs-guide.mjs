@@ -201,9 +201,9 @@ export function buildDocsGuide({
     )}
     <h3>${esc(t('Prerequisites & support matrix', '前置条件与依赖支持矩阵', '前置條件與相依支援矩陣'))}</h3>
     <p>${t(
-      'Auto-update feeds point to public GitHub Release download URLs (<code>…/releases/latest/download/&lt;file&gt;</code>), so your target repository must be <strong>public</strong> — <code>erk collect</code> explicitly rejects private repositories. Versions are checked at the start of <code>erk build</code>:',
-      '自动更新源指向 GitHub Releases 公开下载地址（<code>…/releases/latest/download/&lt;file&gt;</code>），因此目标仓库必须为<strong>公开仓库</strong>，<code>erk collect</code> 会明确拒绝私有仓库。<code>erk build</code> 启动时会核对主要依赖版本：',
-      '自動更新來源指向 GitHub Releases 公開下載位址（<code>…/releases/latest/download/&lt;file&gt;</code>），因此目標儲存庫必須為<strong>公開儲存庫</strong>，<code>erk collect</code> 會明確拒絕私有儲存庫。<code>erk build</code> 啟動時會核對主要相依版本：'
+      `Auto-update feeds point to public GitHub Release download URLs (<code>…/releases/latest/download/&lt;file&gt;</code>), so a project on the GitHub release flow needs a <strong>public</strong> repository — <code>erk collect</code> explicitly rejects private ones. The exception is a macOS app that already has its own pipeline and update server: turn on <code>sparkleOnly</code> to borrow Sparkle alone and run <code>erk appcast</code> after packaging, with no GitHub involved — see ${link('../configuration/#11-existing-release-pipeline-and-update-server-borrow-sparkle-only', 'recipe 11')}. Versions are checked at the start of <code>erk build</code>:`,
+      `自动更新源指向 GitHub Releases 公开下载地址（<code>…/releases/latest/download/&lt;file&gt;</code>），因此走 GitHub 发布流程的项目，仓库必须为<strong>公开仓库</strong>，<code>erk collect</code> 会明确拒绝私有仓库。例外是已有自己的发布流程和更新服务器的 macOS 应用：打开 <code>sparkleOnly</code> 只借 Sparkle，打包后运行 <code>erk appcast</code>，全程不依赖 GitHub，见 ${link('../configuration/#11-项目已有发布流程和更新服务器只借用-sparkle', '配方 11')}。<code>erk build</code> 启动时会核对主要依赖版本：`,
+      `自動更新來源指向 GitHub Releases 公開下載位址（<code>…/releases/latest/download/&lt;file&gt;</code>），因此走 GitHub 發布流程的專案，儲存庫必須為<strong>公開儲存庫</strong>，<code>erk collect</code> 會明確拒絕私有儲存庫。例外是已有自己的發布流程與更新伺服器的 macOS 應用程式：開啟 <code>sparkleOnly</code> 只借 Sparkle，打包後執行 <code>erk appcast</code>，全程不依賴 GitHub，見 ${link('../configuration/#11-專案已有發布流程和更新伺服器只借用-sparkle', '配方 11')}。<code>erk build</code> 啟動時會核對主要相依版本：`
     )}</p>
     ${table(
       [
@@ -391,6 +391,39 @@ export function buildDocsGuide({
     )}</p>
   </section>`
 
+  const customUiCode = `import { app } from 'electron'
+import { initSparkle } from 'electron-release-kit/main'
+
+app.whenReady().then(() => {
+  const sparkle = initSparkle({ ui: 'custom' })
+
+  // No native window: every prompt waits for the host's answer.
+  sparkle.on('found', ({ version, stage }) => {
+    // What accepting does depends on stage: 'not-downloaded' starts the download,
+    // 'downloaded' only extracts, 'installing' resumes an interrupted install and quits right away.
+    showDialog(version, stage, {
+      onAccept: () => sparkle.acceptUpdate(),
+      onCancel: () => sparkle.cancelUpdate()
+    })
+  })
+
+  sparkle.on('download-progress', ({ percent, receivedBytes, expectedBytes }) => {
+    setProgress(percent, receivedBytes, expectedBytes)
+  })
+  sparkle.on('extraction-progress', ({ percent }) => setProgress(percent))
+
+  sparkle.on('ready-to-install', ({ version }) => {
+    showReady(version, {
+      onAccept: () => sparkle.acceptUpdate(), // install and relaunch
+      onCancel: () => sparkle.cancelUpdate() // postpone
+    })
+  })
+
+  sparkle.on('will-install', () => flushState()) // synchronous cleanup only
+})
+
+`
+
   const sparkleCode = `import { app, Menu } from 'electron'
 import { initSparkle } from 'electron-release-kit/main'
 
@@ -450,7 +483,12 @@ app.whenReady().then(() => {
       '<strong>優雅降級與退出約定：</strong><code>initSparkle()</code> 絕不拋出未捕獲例外。在 Windows / Linux（<code>reason: "unsupported-platform"</code>）或未打包的本地開發模式（<code>reason: "bridge-missing"</code>）下，<code>sparkle.available</code> 回傳 <code>false</code>，應用程式照常啟動。切勿在 Electron 的 <code>before-quit</code> 裡無條件呼叫 <code>event.preventDefault()</code>，否則會阻斷 Sparkle 重啟替換。'
     )}</p></blockquote>
 
-    <h3>${esc(t('Sparkle event lifecycle', 'Sparkle 五类更新事件', 'Sparkle 五類更新事件'))}</h3>
+    <h3>${esc(t('Sparkle update events', 'Sparkle 更新事件', 'Sparkle 更新事件'))}</h3>
+    <p>${t(
+      "With <code>ui: 'standard'</code> (the default) Sparkle shows its own native window. With <code>ui: 'custom'</code> there is no native window at all: the host draws its own update UI, answers the prompts with <code>acceptUpdate()</code> / <code>cancelUpdate()</code>, and receives three extra events (marked <em>custom</em> below).",
+      "<code>ui: 'standard'</code>（默认）由 Sparkle 弹官方原生更新窗口。<code>ui: 'custom'</code> 不弹任何原生窗口：应用自己画更新界面，用 <code>acceptUpdate()</code> / <code>cancelUpdate()</code> 应答询问，并多出三个事件（下表标注了 <em>custom</em>）。",
+      "<code>ui: 'standard'</code>（預設）由 Sparkle 彈官方原生更新視窗。<code>ui: 'custom'</code> 不彈任何原生視窗：應用程式自己畫更新介面，用 <code>acceptUpdate()</code> / <code>cancelUpdate()</code> 應答詢問，並多出三個事件（下表標註了 <em>custom</em>）。"
+    )}</p>
     ${table(
       [
         t('Event', '事件名', '事件名稱'),
@@ -460,11 +498,11 @@ app.whenReady().then(() => {
       [
         [
           '<code>found</code>',
-          "<code>{ type: 'found', version, date }</code>",
+          "<code>{ type: 'found', version, date, stage? }</code>",
           t(
-            'A new version is available; Sparkle displays its standard update prompt.',
-            '发现新版本，Sparkle 弹出官方标准更新提示窗口。',
-            '發現新版本，Sparkle 彈出官方標準更新提示視窗。'
+            'A new version is available. In <code>standard</code> mode Sparkle shows its update prompt; in <code>custom</code> mode the prompt waits until the host calls <code>acceptUpdate()</code> / <code>cancelUpdate()</code> — <code>stage</code> tells what accepting does.',
+            '发现新版本。<code>standard</code> 模式由 Sparkle 弹出更新提示；<code>custom</code> 模式停在原地，等宿主调用 <code>acceptUpdate()</code> / <code>cancelUpdate()</code>，<code>stage</code> 说明应答“安装”会发生什么。',
+            '發現新版本。<code>standard</code> 模式由 Sparkle 彈出更新提示；<code>custom</code> 模式停在原地，等宿主呼叫 <code>acceptUpdate()</code> / <code>cancelUpdate()</code>，<code>stage</code> 說明應答「安裝」會發生什麼。'
           )
         ],
         [
@@ -477,12 +515,35 @@ app.whenReady().then(() => {
           )
         ],
         [
+          '<code>download-progress</code><br><em>custom</em>',
+          "<code>{ type: 'download-progress', receivedBytes, expectedBytes, percent }</code>",
+          t(
+            'Download progress in bytes and percent. <code>expectedBytes</code> is <code>0</code> when the total size is unknown, and <code>percent</code> stays <code>0</code> then.',
+            '下载进度（字节与百分比）。总大小未知时 <code>expectedBytes</code> 为 <code>0</code>，<code>percent</code> 也保持 <code>0</code>。',
+            '下載進度（位元組與百分比）。總大小未知時 <code>expectedBytes</code> 為 <code>0</code>，<code>percent</code> 也保持 <code>0</code>。'
+          )
+        ],
+        [
+          '<code>extraction-progress</code><br><em>custom</em>',
+          "<code>{ type: 'extraction-progress', percent }</code>",
+          t('Extraction progress, 0–100.', '解压进度，0–100。', '解壓進度，0–100。')
+        ],
+        [
           '<code>downloaded</code>',
           "<code>{ type: 'downloaded', version }</code>",
           t(
             'Download finished. <strong>Not verified yet</strong> — signature failures jump to <code>cycle-finished</code> and never emit <code>will-install</code>.',
             '更新包下载完成。<strong>此时尚未验签</strong>，验签失败会直接进入 <code>cycle-finished</code>，不会触发 <code>will-install</code>。',
             '更新檔下載完成。<strong>此時尚未驗簽</strong>，驗簽失敗會直接進入 <code>cycle-finished</code>，不會觸發 <code>will-install</code>。'
+          )
+        ],
+        [
+          '<code>ready-to-install</code><br><em>custom</em>',
+          "<code>{ type: 'ready-to-install', version }</code>",
+          t(
+            'Download and EdDSA verification finished. Waits for <code>acceptUpdate()</code> (install and relaunch) or <code>cancelUpdate()</code> (postpone).',
+            '验签与解压完成。等宿主调用 <code>acceptUpdate()</code>（安装并重启）或 <code>cancelUpdate()</code>（暂缓）。',
+            '驗簽與解壓完成。等宿主呼叫 <code>acceptUpdate()</code>（安裝並重新啟動）或 <code>cancelUpdate()</code>（暫緩）。'
           )
         ],
         [
@@ -505,6 +566,12 @@ app.whenReady().then(() => {
         ]
       ]
     )}
+    <p>${t(
+      "Drawing your own progress dialog with <code>ui: 'custom'</code> (showDialog, setProgress and showReady stand for your own UI):",
+      "用 <code>ui: 'custom'</code> 画自己的进度弹窗（showDialog、setProgress、showReady 代表应用自己的界面）：",
+      "用 <code>ui: 'custom'</code> 畫自己的進度彈窗（showDialog、setProgress、showReady 代表應用程式自己的介面）："
+    )}</p>
+    ${snippet(customUiCode, 'js')}
 
     <h3>${esc(t('Windows NSIS & Linux AppImage: electron-updater', 'Windows NSIS 与 Linux AppImage：继续使用 electron-updater', 'Windows NSIS 與 Linux AppImage：繼續使用 electron-updater'))}</h3>
     <p>${t(
@@ -622,6 +689,11 @@ app.whenReady().then(() => {
         `<strong>macOS 构建号（<code>CFBundleVersion</code>）：</strong>直接沿用 <code>electron-builder</code> 的 <code>buildNumber</code>、<code>buildVersion</code> 或 <code>mac.bundleVersion</code>（点分隔非负整数），<code>erk collect</code> 会逐架构拦截不高于上一公开版本的回退，详见 ${link('../configuration/#10-给-macos-安装包加构建号', '给 macOS 安装包加构建号')}。`,
         `<strong>macOS 建置號（<code>CFBundleVersion</code>）：</strong>直接沿用 <code>electron-builder</code> 的 <code>buildNumber</code>、<code>buildVersion</code> 或 <code>mac.bundleVersion</code>（點分隔非負整數），<code>erk collect</code> 會逐架構攔截不高於上一公開版本的回退，詳見 ${link('../configuration/#10-給-macos-安裝套件加建置號', '給 macOS 安裝套件加建置號')}。`
       )}</li>
+      <li>${t(
+        `<strong>Own release pipeline and update server:</strong> turn on <code>sparkleOnly</code> so the kit only embeds Sparkle into the macOS app, then run <code>erk appcast</code> after packaging to sign the update and generate <code>appcast-&lt;arch&gt;.xml</code> (needs the private key, a download base URL, and release notes for that version). No GitHub repository required — see ${link('../configuration/#11-existing-release-pipeline-and-update-server-borrow-sparkle-only', 'recipe 11')}.`,
+        `<strong>已有发布流程和更新服务器：</strong>打开 <code>sparkleOnly</code>，kit 只把 Sparkle 嵌进 macOS 应用；打包后运行 <code>erk appcast</code> 给更新包签名并生成 <code>appcast-&lt;arch&gt;.xml</code>（需要私钥、下载基址和一份本版的发布说明），不要求 GitHub 仓库，详见 ${link('../configuration/#11-项目已有发布流程和更新服务器只借用-sparkle', '配方 11')}。`,
+        `<strong>已有發布流程與更新伺服器：</strong>開啟 <code>sparkleOnly</code>，kit 只把 Sparkle 嵌進 macOS 應用程式；打包後執行 <code>erk appcast</code> 給更新套件簽章並產生 <code>appcast-&lt;arch&gt;.xml</code>（需要私鑰、下載基址與一份本版的版本說明），不要求 GitHub 儲存庫，詳見 ${link('../configuration/#11-專案已有發布流程和更新伺服器只借用-sparkle', '配方 11')}。`
+      )}</li>
     </ul>
     ${snippet(configExample, 'json')}
     ${more('../configuration/', esc(t('Read the full Configuration Reference', '查看完整配置指南与工作流参数', '查看完整設定指南與工作流程參數')))}
@@ -711,6 +783,15 @@ npx erk mac-artifacts arm64`
             '在指定的 Electron 執行檔上編譯並冒煙載入原生橋。'
           ),
           '<code>--arch &lt;arch&gt;</code>, <code>--electron &lt;path&gt;</code>, <code>--bridge &lt;file&gt;</code>'
+        ],
+        [
+          '<code>erk appcast &lt;update.zip&gt;</code>',
+          t(
+            'Self-hosted releases: verify the update ZIP and release notes, sign them, and generate <code>appcast-&lt;arch&gt;.xml</code>. Needs no GitHub repository or build manifest.',
+            '自托管发布：校验更新包与发布说明，签名并生成 <code>appcast-&lt;arch&gt;.xml</code>；不依赖 GitHub 仓库，也不需要构建清单。',
+            '自架發布：驗證更新套件與版本說明，簽章並產生 <code>appcast-&lt;arch&gt;.xml</code>；不依賴 GitHub 儲存庫，也不需要建置清單。'
+          ),
+          '<code>--notes &lt;file&gt;</code>, <code>--base &lt;url&gt;</code>, <code>--releases &lt;url&gt;</code>, <code>--out &lt;dir&gt;</code>'
         ]
       ]
     )}

@@ -225,7 +225,9 @@ The kit executes your hook first, then embeds `Sparkle.framework` and writes the
 
 ### 4. Using a Custom Native Bridge
 
-The built-in bridge is intentionally minimal: it uses Sparkle's standard `SPUStandardUserDriver` window and emits 5 key events. If your app needs custom approval or cancellation before installation, implement `SPUUserDriver` and point `sparkle.bridge` to your `.m` file (relative to the app directory):
+The built-in bridge has three UI tiers, selected with `initSparkle({ ui })`: `'standard'` (the default) uses Sparkle's official `SPUStandardUserDriver` window; `'custom'` (since 1.9.0) opens no native window at all and lets the app draw its own update UI — the “update found” and “ready to install” prompts wait for the app to call `acceptUpdate()` / `cancelUpdate()`, and download / extraction progress arrives as events; `'none'` is headless, for scripted rehearsals. **To approve, cancel, or postpone an install in your own UI, `ui: 'custom'` is enough** — no custom bridge needed; see the [API reference](./api.md#sparkleoptions).
+
+Only reach for a custom `SPUUserDriver` when you need deeper native customization (an interaction neither the standard window nor the events can express). Implement it and point `sparkle.bridge` to your `.m` file (relative to the app directory):
 
 ```json
 {

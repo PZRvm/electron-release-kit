@@ -225,7 +225,9 @@ kit 会先执行你自己的钩子，再嵌入 `Sparkle.framework` 并生成构�
 
 ### 4. 使用项目自己的原生桥
 
-kit 内置桥采用极简设计：使用官方 `SPUStandardUserDriver` 标准更新窗口，只上报 5 个关键事件。如果应用需要在**安装前做自己的放行或取消控制**，可以实现 `SPUUserDriver` 并在 `sparkle.bridge` 指定源码路径（相对于应用目录的 `.m` 文件）：
+kit 内置桥有三档更新界面，由 `initSparkle({ ui })` 选择：`'standard'`（默认）使用官方 `SPUStandardUserDriver` 标准更新窗口；`'custom'`（1.9.0 起）不弹任何原生窗口，由应用自己画更新界面——发现更新与“可以安装”两次询问等应用调用 `acceptUpdate()` / `cancelUpdate()`，下载与解压进度以事件给出；`'none'` 无界面，供脚本化演练。**想在安装前放行、取消或暂缓，用 `ui: 'custom'` 就够了**，不用自己写桥，见 [API 参考](./api.md#sparkleoptions)。
+
+只有需要更深的原生定制时（例如 Sparkle 的标准窗口和事件都满足不了的交互），才实现 `SPUUserDriver` 并在 `sparkle.bridge` 指定源码路径（相对于应用目录的 `.m` 文件）：
 
 ```json
 {

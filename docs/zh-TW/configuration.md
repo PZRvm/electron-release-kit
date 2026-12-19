@@ -225,7 +225,9 @@ kit 會先執行你自己的鉤子，再嵌入 `Sparkle.framework` 並產生建�
 
 ### 4. 使用專案自己的原生橋
 
-kit 內建橋採用極簡設計：使用官方 `SPUStandardUserDriver` 標準更新視窗，只上報 5 個關鍵事件。如果應用程式需要在**安裝前做自己的放行或取消控制**，可以實作 `SPUUserDriver` 並在 `sparkle.bridge` 指定原始碼路徑（相對於應用程式目錄的 `.m` 檔案）：
+kit 內建橋有三檔更新介面，由 `initSparkle({ ui })` 選擇：`'standard'`（預設）使用官方 `SPUStandardUserDriver` 標準更新視窗；`'custom'`（1.9.0 起）不彈任何原生視窗，由應用程式自己畫更新介面——發現更新與「可以安裝」兩次詢問等應用程式呼叫 `acceptUpdate()` / `cancelUpdate()`，下載與解壓進度以事件給出；`'none'` 無介面，供腳本化演練。**想在安裝前放行、取消或暫緩，用 `ui: 'custom'` 就夠了**，不用自己寫橋，見 [API 參考](./api.md#sparkleoptions)。
+
+只有需要更深的原生客製時（例如 Sparkle 的標準視窗和事件都滿足不了的互動），才實作 `SPUUserDriver` 並在 `sparkle.bridge` 指定原始碼路徑（相對於應用程式目錄的 `.m` 檔案）：
 
 ```json
 {

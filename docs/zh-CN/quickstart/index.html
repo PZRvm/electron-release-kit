@@ -122,7 +122,7 @@
                 "https://github.com/PZRvm/electron-release-kit-demo"
               ]
             },
-            "dateModified": "2026-12-17"
+            "dateModified": "2026-12-20"
           },
           {
             "@type": "HowTo",
@@ -157,7 +157,7 @@
                 "position": 4,
                 "name": "接入应用内更新",
                 "url": "https://pzrvm.github.io/electron-release-kit/zh-CN/quickstart/#step-4",
-                "text": "Windows 和 Linux 继续使用 electron-updater 。macOS 需在主进程的 app.whenReady() 完成后初始化 Sparkle。若应用已有菜单，把“检查更新”菜单项加入现有模板即可。 import { app, Menu } from 'electron'\nimport { initSparkle } from 'electron-release-kit/main'\n\napp.whenReady().then(() => {\n  const sparkle = initSparkle()\n  if (!sparkle.available) return\n\n  const updates = {\n    label: '检查更新',\n    click: () => sparkle.checkForUpdates()\n  }\n  Menu.setApplicationMenu(Menu.buildFromTemplate([\n    { role: 'appMenu' },\n    { label: '帮助', submenu: [updates] }\n  ]))\n}) 用打包后的 macOS 应用测试。未打包的开发环境和其他平台上， sparkle.available 会返回 false 。在 process.platform !== 'darwin' 的 Windows 和 Linux 上，继续调用 electron-updater 的 autoUpdater.checkForUpdatesAndNotify() 。"
+                "text": "Windows 和 Linux 继续使用 electron-updater 。macOS 需在主进程的 app.whenReady() 完成后初始化 Sparkle。若应用已有菜单，把“检查更新”菜单项加入现有模板即可。 import { app, Menu } from 'electron'\nimport { initSparkle } from 'electron-release-kit/main'\n\napp.whenReady().then(() => {\n  const sparkle = initSparkle()\n  if (!sparkle.available) return\n\n  const updates = {\n    label: '检查更新',\n    click: () => sparkle.checkForUpdates()\n  }\n  Menu.setApplicationMenu(Menu.buildFromTemplate([\n    { role: 'appMenu' },\n    { label: '帮助', submenu: [updates] }\n  ]))\n}) 想用自己的更新弹窗？给 initSparkle() 传 ui: 'custom' ：Sparkle 不再弹原生窗口，下载与解压进度以事件给出，用 acceptUpdate() / cancelUpdate() 应答。详见 API 与命令行 。 用打包后的 macOS 应用测试。未打包的开发环境和其他平台上， sparkle.available 会返回 false 。在 process.platform !== 'darwin' 的 Windows 和 Linux 上，继续调用 electron-updater 的 autoUpdater.checkForUpdatesAndNotify() 。"
               },
               {
                 "@type": "HowToStep",
@@ -553,6 +553,13 @@ app.whenReady().then(() =&gt; {
   ]))
 })</code></pre>
             </div>
+            <p class="note">
+              想用自己的更新弹窗？给 <code>initSparkle()</code> 传
+              <code>ui: 'custom'</code>：Sparkle 不再弹原生窗口，下载与解压进度以事件给出，用
+              <code>acceptUpdate()</code> / <code>cancelUpdate()</code> 应答。详见<a href="../api/"
+                >API 与命令行</a
+              >。
+            </p>
             <p>
               用打包后的 macOS 应用测试。未打包的开发环境和其他平台上，<code
                 >sparkle.available</code

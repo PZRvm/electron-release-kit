@@ -79,6 +79,10 @@ Initialization failures **never throw uncaught exceptions**: on non-macOS platfo
 | `will-install`        | `{ type: 'will-install', version: string }`                                                                  | EdDSA verification succeeded and Sparkle is about to relaunch. Run **synchronous** cleanup here (e.g. flushing state)                                                          |
 | `cycle-finished`      | `{ type: 'cycle-finished', message?: string, signature?: boolean }`                                          | Update session ended; `signature: true` indicates EdDSA verification failed                                                                                                    |
 
+With `ui: 'custom'` the host draws its own update UI, so the flow gains two prompts that wait for the host and two progress events:
+
+![Sparkle event lifecycle with a custom update UI (ui: 'custom')](../assets/en/sparkle-custom-ui-lifecycle.png)
+
 ---
 
 ## API Reference

@@ -118,7 +118,7 @@
                 "https://github.com/PZRvm/electron-release-kit-demo"
               ]
             },
-            "dateModified": "2026-12-19"
+            "dateModified": "2026-12-20"
           },
           {
             "@type": "BreadcrumbList",
@@ -442,9 +442,16 @@
             <h3>Prerequisites &amp; support matrix</h3>
             <p>
               Auto-update feeds point to public GitHub Release download URLs
-              (<code>…/releases/latest/download/&lt;file&gt;</code>), so your target repository must
-              be <strong>public</strong> — <code>erk collect</code> explicitly rejects private
-              repositories. Versions are checked at the start of <code>erk build</code>:
+              (<code>…/releases/latest/download/&lt;file&gt;</code>), so a project on the GitHub
+              release flow needs a <strong>public</strong> repository —
+              <code>erk collect</code> explicitly rejects private ones. The exception is a macOS app
+              that already has its own pipeline and update server: turn on
+              <code>sparkleOnly</code> to borrow Sparkle alone and run
+              <code>erk appcast</code> after packaging, with no GitHub involved — see
+              <a
+                href="../configuration/#11-existing-release-pipeline-and-update-server-borrow-sparkle-only"
+                >recipe 11</a
+              >. Versions are checked at the start of <code>erk build</code>:
             </p>
             <div class="table-wrap" tabindex="0">
               <table>
@@ -718,7 +725,14 @@ app.whenReady().then(() =&gt; {
               </p>
             </blockquote>
 
-            <h3>Sparkle event lifecycle</h3>
+            <h3>Sparkle update events</h3>
+            <p>
+              With <code>ui: 'standard'</code> (the default) Sparkle shows its own native window.
+              With <code>ui: 'custom'</code> there is no native window at all: the host draws its
+              own update UI, answers the prompts with <code>acceptUpdate()</code> /
+              <code>cancelUpdate()</code>, and receives three extra events (marked
+              <em>custom</em> below).
+            </p>
             <div class="table-wrap" tabindex="0">
               <table>
                 <thead>
@@ -731,9 +745,12 @@ app.whenReady().then(() =&gt; {
                 <tbody>
                   <tr>
                     <td><code>found</code></td>
-                    <td><code>{ type: 'found', version, date }</code></td>
+                    <td><code>{ type: 'found', version, date, stage? }</code></td>
                     <td>
-                      A new version is available; Sparkle displays its standard update prompt.
+                      A new version is available. In <code>standard</code> mode Sparkle shows its
+                      update prompt; in <code>custom</code> mode the prompt waits until the host
+                      calls <code>acceptUpdate()</code> / <code>cancelUpdate()</code> —
+                      <code>stage</code> tells what accepting does.
                     </td>
                   </tr>
                   <tr>
@@ -745,11 +762,38 @@ app.whenReady().then(() =&gt; {
                     </td>
                   </tr>
                   <tr>
+                    <td><code>download-progress</code><br /><em>custom</em></td>
+                    <td>
+                      <code
+                        >{ type: 'download-progress', receivedBytes, expectedBytes, percent }</code
+                      >
+                    </td>
+                    <td>
+                      Download progress in bytes and percent. <code>expectedBytes</code> is
+                      <code>0</code> when the total size is unknown, and <code>percent</code> stays
+                      <code>0</code> then.
+                    </td>
+                  </tr>
+                  <tr>
+                    <td><code>extraction-progress</code><br /><em>custom</em></td>
+                    <td><code>{ type: 'extraction-progress', percent }</code></td>
+                    <td>Extraction progress, 0–100.</td>
+                  </tr>
+                  <tr>
                     <td><code>downloaded</code></td>
                     <td><code>{ type: 'downloaded', version }</code></td>
                     <td>
                       Download finished. <strong>Not verified yet</strong> — signature failures jump
                       to <code>cycle-finished</code> and never emit <code>will-install</code>.
+                    </td>
+                  </tr>
+                  <tr>
+                    <td><code>ready-to-install</code><br /><em>custom</em></td>
+                    <td><code>{ type: 'ready-to-install', version }</code></td>
+                    <td>
+                      Download and EdDSA verification finished. Waits for
+                      <code>acceptUpdate()</code> (install and relaunch) or
+                      <code>cancelUpdate()</code> (postpone).
                     </td>
                   </tr>
                   <tr>
@@ -770,6 +814,76 @@ app.whenReady().then(() =&gt; {
                   </tr>
                 </tbody>
               </table>
+            </div>
+            <p>
+              Drawing your own progress dialog with <code>ui: 'custom'</code> (showDialog,
+              setProgress and showReady stand for your own UI):
+            </p>
+            <div class="snippet">
+              <div class="toolbar">
+                <span
+                  ><svg
+                    aria-hidden="true"
+                    class="icon"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    stroke-width="1.8"
+                  >
+                    <path d="M12 19h8" />
+                    <path d="m4 17 6-6-6-6" />
+                  </svg>
+                  js</span
+                ><button class="copy" aria-label="Copy code">
+                  <svg
+                    aria-hidden="true"
+                    class="icon"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    stroke-width="1.8"
+                  >
+                    <rect width="14" height="14" x="8" y="8" rx="2" ry="2" />
+                    <path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2" />
+                  </svg>
+                </button>
+              </div>
+              <pre tabindex="0"><code>import { app } from 'electron'
+import { initSparkle } from 'electron-release-kit/main'
+
+app.whenReady().then(() =&gt; {
+  const sparkle = initSparkle({ ui: 'custom' })
+
+  // No native window: every prompt waits for the host's answer.
+  sparkle.on('found', ({ version, stage }) =&gt; {
+    // What accepting does depends on stage: 'not-downloaded' starts the download,
+    // 'downloaded' only extracts, 'installing' resumes an interrupted install and quits right away.
+    showDialog(version, stage, {
+      onAccept: () =&gt; sparkle.acceptUpdate(),
+      onCancel: () =&gt; sparkle.cancelUpdate()
+    })
+  })
+
+  sparkle.on('download-progress', ({ percent, receivedBytes, expectedBytes }) =&gt; {
+    setProgress(percent, receivedBytes, expectedBytes)
+  })
+  sparkle.on('extraction-progress', ({ percent }) =&gt; setProgress(percent))
+
+  sparkle.on('ready-to-install', ({ version }) =&gt; {
+    showReady(version, {
+      onAccept: () =&gt; sparkle.acceptUpdate(), // install and relaunch
+      onCancel: () =&gt; sparkle.cancelUpdate() // postpone
+    })
+  })
+
+  sparkle.on('will-install', () =&gt; flushState()) // synchronous cleanup only
+})
+
+</code></pre>
             </div>
 
             <h3>Windows NSIS &amp; Linux AppImage: electron-updater</h3>
@@ -911,6 +1025,17 @@ app.whenReady().then(() =&gt; {
                 the previous public release — see
                 <a href="../configuration/#10-build-numbers-for-macos-packages"
                   >Build numbers for macOS</a
+                >.
+              </li>
+              <li>
+                <strong>Own release pipeline and update server:</strong> turn on
+                <code>sparkleOnly</code> so the kit only embeds Sparkle into the macOS app, then run
+                <code>erk appcast</code> after packaging to sign the update and generate
+                <code>appcast-&lt;arch&gt;.xml</code> (needs the private key, a download base URL,
+                and release notes for that version). No GitHub repository required — see
+                <a
+                  href="../configuration/#11-existing-release-pipeline-and-update-server-borrow-sparkle-only"
+                  >recipe 11</a
                 >.
               </li>
             </ul>
@@ -1056,6 +1181,18 @@ app.whenReady().then(() =&gt; {
                     <td>
                       <code>--arch &lt;arch&gt;</code>, <code>--electron &lt;path&gt;</code>,
                       <code>--bridge &lt;file&gt;</code>
+                    </td>
+                  </tr>
+                  <tr>
+                    <td><code>erk appcast &lt;update.zip&gt;</code></td>
+                    <td>
+                      Self-hosted releases: verify the update ZIP and release notes, sign them, and
+                      generate <code>appcast-&lt;arch&gt;.xml</code>. Needs no GitHub repository or
+                      build manifest.
+                    </td>
+                    <td>
+                      <code>--notes &lt;file&gt;</code>, <code>--base &lt;url&gt;</code>,
+                      <code>--releases &lt;url&gt;</code>, <code>--out &lt;dir&gt;</code>
                     </td>
                   </tr>
                 </tbody>

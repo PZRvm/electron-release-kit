@@ -20,7 +20,7 @@
 - **原因**：Electron 主程序的 `before-quit` 事件裡如果無條件呼叫了 `event.preventDefault()`（例如常見系統匣應用「點關閉只隱藏不退出」的攔截寫法），會阻斷 Sparkle 發起重啟替換。
 - **解決方法**：不要在 `before-quit` 裡無條件 `preventDefault()`。需要在更新前保存狀態時，監聽 `sparkle.on('will-install', () => flushState())` 做同步收尾即可。
 
-> kit 內建橋採用極簡設計，在更新觸發安裝後不支援取消或延遲。如果應用程式必須在安裝前彈出自訂攔截或延遲確認邏輯，請改用[專案自己的原生橋](./configuration.md#4-使用專案自己的原生橋)。
+> 想在安裝前讓使用者確認、取消或暫緩？1.9.0 起給 `initSparkle` 傳 `ui: 'custom'`：沒有任何原生視窗，發現更新與「可以安裝」時等你呼叫 `acceptUpdate()` / `cancelUpdate()`，下載與解壓進度以事件給出（見 [API 參考](./api.md#sparkleoptions)）。應用程式延遲退出時，安裝會等應用程式自行退出。只有需要更深的原生客製才用[專案自己的原生橋](./configuration.md#4-使用專案自己的原生橋)。
 
 ### 2. 為什麼帶 Sparkle 的第一個版本還是需要手動安裝？
 

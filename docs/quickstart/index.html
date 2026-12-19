@@ -122,7 +122,7 @@
                 "https://github.com/PZRvm/electron-release-kit-demo"
               ]
             },
-            "dateModified": "2026-12-17"
+            "dateModified": "2026-12-20"
           },
           {
             "@type": "HowTo",
@@ -157,7 +157,7 @@
                 "position": 4,
                 "name": "Connect updates",
                 "url": "https://pzrvm.github.io/electron-release-kit/quickstart/#step-4",
-                "text": "On Windows and Linux, keep using electron-updater . On macOS, initialize Sparkle in the main process after app.whenReady() . If your app already has a menu, add the update item to its existing template. import { app, Menu } from 'electron'\nimport { initSparkle } from 'electron-release-kit/main'\n\napp.whenReady().then(() => {\n  const sparkle = initSparkle()\n  if (!sparkle.available) return\n\n  const updates = {\n    label: 'Check for Updates',\n    click: () => sparkle.checkForUpdates()\n  }\n  Menu.setApplicationMenu(Menu.buildFromTemplate([\n    { role: 'appMenu' },\n    { label: 'Help', submenu: [updates] }\n  ]))\n}) Test with a packaged macOS build. In local development and on other platforms, sparkle.available returns false . For Windows and Linux, keep calling autoUpdater.checkForUpdatesAndNotify() from electron-updater when process.platform !== 'darwin' ."
+                "text": "On Windows and Linux, keep using electron-updater . On macOS, initialize Sparkle in the main process after app.whenReady() . If your app already has a menu, add the update item to its existing template. import { app, Menu } from 'electron'\nimport { initSparkle } from 'electron-release-kit/main'\n\napp.whenReady().then(() => {\n  const sparkle = initSparkle()\n  if (!sparkle.available) return\n\n  const updates = {\n    label: 'Check for Updates',\n    click: () => sparkle.checkForUpdates()\n  }\n  Menu.setApplicationMenu(Menu.buildFromTemplate([\n    { role: 'appMenu' },\n    { label: 'Help', submenu: [updates] }\n  ]))\n}) Want your own update dialog? Pass ui: 'custom' to initSparkle() : Sparkle then shows no native window, download and extraction progress arrive as events, and you answer prompts with acceptUpdate() / cancelUpdate() . See the API & CLI reference . Test with a packaged macOS build. In local development and on other platforms, sparkle.available returns false . For Windows and Linux, keep calling autoUpdater.checkForUpdatesAndNotify() from electron-updater when process.platform !== 'darwin' ."
               },
               {
                 "@type": "HowToStep",
@@ -555,6 +555,13 @@ app.whenReady().then(() =&gt; {
   ]))
 })</code></pre>
             </div>
+            <p class="note">
+              Want your own update dialog? Pass <code>ui: 'custom'</code> to
+              <code>initSparkle()</code>: Sparkle then shows no native window, download and
+              extraction progress arrive as events, and you answer prompts with
+              <code>acceptUpdate()</code> / <code>cancelUpdate()</code>. See the
+              <a href="../api/">API &amp; CLI reference</a>.
+            </p>
             <p>
               Test with a packaged macOS build. In local development and on other platforms,
               <code>sparkle.available</code> returns <code>false</code>. For Windows and Linux, keep

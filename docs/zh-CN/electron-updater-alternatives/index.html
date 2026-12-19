@@ -133,7 +133,7 @@
               "https://www.electron.build/docs/features/auto-update/",
               "https://sparkle-project.org/documentation/"
             ],
-            "dateModified": "2026-12-17"
+            "dateModified": "2026-12-20"
           },
           {
             "@type": "FAQPage",
@@ -405,7 +405,9 @@ export async function checkAppUpdates() {
                     <td>需自行编写前端更新提示</td>
                     <td>系统通知 / 默认弹窗</td>
                     <td>需自行编写更新提示</td>
-                    <td>原生 Sparkle 弹窗 + 主进程事件回调</td>
+                    <td>
+                      原生 Sparkle 弹窗，或由应用完全自绘（含下载 / 解压实时进度）+ 主进程事件回调
+                    </td>
                   </tr>
                   <tr>
                     <td>跨平台发布校验</td>

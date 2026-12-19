@@ -193,8 +193,8 @@
 
 - [x] `initSparkle()` 与 `createSparkle()`：零运行时依赖，ESM 和 CommonJS 都能用，带 TypeScript 类型定义
 - [x] 优雅降级：非 macOS、未打包的开发模式、原生桥加载失败时都不抛错，`available` 为 `false`，`reason` 说明原因
-- [x] `checkForUpdates()` 弹出官方标准更新窗口，下载、验签、替换重启都由 `Sparkle.framework` 完成；`canCheckForUpdates()` 判断能否发起新一次检查
-- [x] 五个事件：`found`、`not-found`、`downloaded`、`will-install`、`cycle-finished`，用 `on()` 按类型订阅
+- [x] 标准模式下 `checkForUpdates()` 弹出官方标准更新窗口，下载、验签、替换重启都由 `Sparkle.framework` 完成；`canCheckForUpdates()` 判断能否发起新一次检查
+- [x] 标准模式的五个事件：`found`、`not-found`、`downloaded`、`will-install`、`cycle-finished`，用 `on()` 按类型订阅（custom 模式另有三个事件，见下面 1.9.0 那条）
 - [x] `dispose()`：解除单个实例的事件接收，不影响已启动的更新器与其他实例；重复调用无副作用（1.4.0 起）
 - [x] 无界面模式覆盖说明：OS 授权弹窗不经用户驱动、无法自动应答，升级演练要求应用不阻止退出（见 API 文档）
 - [x] 无界面模式 `ui: 'none'`（旧写法 `interactive: false`）：所有询问自动应答「安装」，供 CI 升级测试和脚本化演练（1.4.0 起）
@@ -258,7 +258,6 @@
 下面几条是从文档里写明的限制整理出来的，做不做、先做哪个都还没定。新的想法记在这里。
 
 - [ ] 私有仓库的自动更新：现在 `erk collect` 直接拒绝私有仓库
-- [ ] 内置桥在更新触发安装前支持取消或延迟：现在只能换成项目自己的原生桥
 - [ ] Linux 更新包的来源验证：现在只有更新清单里的校验和这一层（2026-12-08 决定不做：现成的更新器不验签，要做得自己写一套校验）
 - [ ] Linux 的其它包格式（deb、rpm、snap、Flatpak）：现在只发 AppImage
 

@@ -20,7 +20,7 @@
 - **Cause**: Calling `event.preventDefault()` unconditionally inside Electron's `before-quit` handler (common in tray apps that hide on close) blocks Sparkle from relaunching the app.
 - **Fix**: Never call `preventDefault()` unconditionally in `before-quit`. To persist state before relaunch, subscribe to `sparkle.on('will-install', () => flushState())` and perform synchronous cleanup there.
 
-> The built-in bridge is intentionally minimal and does not allow cancelling or deferring an installation once triggered. If you need custom pre-install prompts or deferral, use a [Custom Native Bridge](./configuration.md#4-using-a-custom-native-bridge).
+> Want the user to confirm, cancel, or postpone before installation? Since 1.9.0, pass `ui: 'custom'` to `initSparkle`: no native window is shown, the “update found” and “ready to install” prompts wait for `acceptUpdate()` / `cancelUpdate()`, and download / extraction progress arrives as events (see the [API reference](./api.md#sparkleoptions)). If the app delays quitting, the install simply waits for it. Only deeper native customization needs a [Custom Native Bridge](./configuration.md#4-using-a-custom-native-bridge).
 
 ### 2. Why does the first Sparkle-enabled version still require manual installation?
 
