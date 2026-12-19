@@ -95,7 +95,7 @@ jobs:
     if: >-
       github.event.pull_request.merged == true &&
       github.event.pull_request.head.repo.full_name == github.repository
-    uses: PZRvm/electron-release-kit/.github/workflows/release.yml@v1.8.1
+    uses: PZRvm/electron-release-kit/.github/workflows/release.yml@v1.9.0
     permissions:
       contents: write
     with:
@@ -105,7 +105,7 @@ jobs:
       SPARKLE_PRIVATE_KEY: ${{ secrets.SPARKLE_PRIVATE_KEY }}
 ```
 
-> **Workflow ref**: `erk init` pins the ref to the **immutable version tag** matching your installed kit (e.g. `@v1.8.1`): after upgrading the kit, manually update the `uses:` line to the new version tag (`npm ls electron-release-kit` shows the installed version). To keep the previous behavior (auto-follow the moving `v<major>` tag), pass `--workflow-ref v1`. When the kit version is not a stable release (e.g. `1.4.0-beta.2`) there is no matching release tag, so `init` falls back to `@v<major>` and prints a notice. An existing `@v1` in your workflow can stay as-is: the `v<major>` tag still moves with each release — and the workflow then picks up each new kit version on its own, so upgrade the kit in your project's dependencies along with it, or the build job stops before packaging (see item 13 of the [FAQ](https://github.com/PZRvm/electron-release-kit/blob/main/docs/en/faq.md)).
+> **Workflow ref**: `erk init` pins the ref to the **immutable version tag** matching your installed kit (e.g. `@v1.9.0`): after upgrading the kit, manually update the `uses:` line to the new version tag (`npm ls electron-release-kit` shows the installed version). To keep the previous behavior (auto-follow the moving `v<major>` tag), pass `--workflow-ref v1`. When the kit version is not a stable release (e.g. `1.4.0-beta.2`) there is no matching release tag, so `init` falls back to `@v<major>` and prints a notice. An existing `@v1` in your workflow can stay as-is: the `v<major>` tag still moves with each release — and the workflow then picks up each new kit version on its own, so upgrade the kit in your project's dependencies along with it, or the build job stops before packaging (see item 13 of the [FAQ](https://github.com/PZRvm/electron-release-kit/blob/main/docs/en/faq.md)).
 
 Useful options (add `--print` to preview without writing a file):
 
@@ -170,6 +170,27 @@ app.whenReady().then(() => {
 
 CommonJS is also supported: `const { initSparkle } = require('electron-release-kit/main')`.  
 Sparkle handles the update UI, download, EdDSA verification, and relaunch automatically. On non-macOS platforms or in unpackaged local dev mode, `initSparkle()` safely returns `available: false` without throwing.
+
+**Custom in-app update UI** (no native windows): pass `ui: 'custom'` to render your own update dialog while Sparkle keeps handling download, EdDSA verification and relaunch. The stashed found / ready-to-install prompts wait for `acceptUpdate()` / `cancelUpdate()`, and download & extraction progress arrive as events:
+
+```js
+const sparkle = initSparkle({ ui: 'custom' })
+
+sparkle.on('found', (e) => {
+  // 'installing' = an earlier install never finished: accepting would install and quit right away,
+  // so treat it like 'ready-to-install' and wait for the user.
+  if (e.stage === 'installing') return showInstallButton()
+  sparkle.acceptUpdate() // start the download
+})
+sparkle.on('download-progress', (e) => setProgressBar(e.percent))
+sparkle.on('extraction-progress', (e) => setExtractingLabel(e.percent))
+sparkle.on('ready-to-install', () => showInstallButton()) // -> acceptUpdate() to install & relaunch
+sparkle.on('cycle-finished', () => resetUi())
+```
+
+In `custom` mode the host decides when to check: Sparkle's "check for updates automatically?" prompt is answered with "no", so nothing downloads in the background (opt in with `SUEnableAutomaticChecks` in `Info.plist`), and if the app cancels or delays quitting, the install simply waits until the app quits.
+
+See [`docs/api.md`](docs/api.md) for the full event table and the `standard` / `custom` / `none` mode comparison.
 
 To handle all three platforms from a single function, route `darwin` to Sparkle and `win32` / `linux` to `electron-updater`:
 

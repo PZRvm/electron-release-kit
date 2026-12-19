@@ -97,7 +97,7 @@ jobs:
     if: >-
       github.event.pull_request.merged == true &&
       github.event.pull_request.head.repo.full_name == github.repository
-    uses: PZRvm/electron-release-kit/.github/workflows/release.yml@v1.8.1
+    uses: PZRvm/electron-release-kit/.github/workflows/release.yml@v1.9.0
     permissions:
       contents: write
     with:
@@ -107,7 +107,7 @@ jobs:
       SPARKLE_PRIVATE_KEY: ${{ secrets.SPARKLE_PRIVATE_KEY }}
 ```
 
-> **工作流程引用**：`erk init` 預設產生與安裝版本對應的**不可變版本標籤**（如 `@v1.8.1`）：kit 升級後發布流程不會自動跟著變，把 `uses:` 行手動改成新版本的標籤即可（`npm ls electron-release-kit` 可查目前版本）。想保持以前的行為（自動跟隨 `v<major>` 標籤移動）請加 `--workflow-ref v1`；kit 版本號不是穩定版（如 `1.4.0-beta.2`）時沒有對應的發布標籤，會退回 `@v<major>` 並列印提醒。已有工作流程裡的 `@v1` 可以保持不變，`v<major>` 標籤仍隨每次發版移動；此時工作流程會自行用上新版 kit，專案相依套件裡的 kit 要跟著一起升級，否則建置工作會在打包前停下（見[常見問題與本地聯調](https://github.com/PZRvm/electron-release-kit/blob/main/docs/zh-TW/faq.md)第 13 條）。
+> **工作流程引用**：`erk init` 預設產生與安裝版本對應的**不可變版本標籤**（如 `@v1.9.0`）：kit 升級後發布流程不會自動跟著變，把 `uses:` 行手動改成新版本的標籤即可（`npm ls electron-release-kit` 可查目前版本）。想保持以前的行為（自動跟隨 `v<major>` 標籤移動）請加 `--workflow-ref v1`；kit 版本號不是穩定版（如 `1.4.0-beta.2`）時沒有對應的發布標籤，會退回 `@v<major>` 並列印提醒。已有工作流程裡的 `@v1` 可以保持不變，`v<major>` 標籤仍隨每次發版移動；此時工作流程會自行用上新版 kit，專案相依套件裡的 kit 要跟著一起升級，否則建置工作會在打包前停下（見[常見問題與本地聯調](https://github.com/PZRvm/electron-release-kit/blob/main/docs/zh-TW/faq.md)第 13 條）。
 
 常用產生參數（加 `--print` 可先預覽而不寫入檔案）：
 
@@ -171,6 +171,26 @@ app.whenReady().then(() => {
 
 CommonJS 專案同樣支援：`const { initSparkle } = require('electron-release-kit/main')`。  
 更新視窗、進度條、下載、EdDSA 驗簽與重新啟動皆由官方 Sparkle 標準介面自動接管；在非 macOS 或未打包的本地開發模式下，`initSparkle()` 會安全回傳 `available: false` 而不會拋出錯誤。
+
+**應用程式內自繪更新介面**（無原生視窗）：傳入 `ui: 'custom'` 即可自繪更新對話框，下載、EdDSA 驗簽與重新啟動仍由 Sparkle 負責。發現更新與「可安裝」的詢問會暫存等待 `acceptUpdate()` / `cancelUpdate()`，下載與解壓進度以事件外發：
+
+```js
+const sparkle = initSparkle({ ui: 'custom' })
+
+sparkle.on('found', (e) => {
+  // 'installing' = 上次安裝在應用程式退出前沒完成：應答會立即安裝並退出，按「已就緒」等使用者確認
+  if (e.stage === 'installing') return showInstallButton()
+  sparkle.acceptUpdate() // 開始下載
+})
+sparkle.on('download-progress', (e) => setProgressBar(e.percent))
+sparkle.on('extraction-progress', (e) => setExtractingLabel(e.percent))
+sparkle.on('ready-to-install', () => showInstallButton()) // -> acceptUpdate() 安裝並重啟
+sparkle.on('cycle-finished', () => resetUi())
+```
+
+`custom` 模式下何時檢查由宿主決定：Sparkle 的「自動檢查更新？」詢問按「不自動檢查」應答，不會在背景靜默下載更新檔（確需自動檢查時在 `Info.plist` 裡設定 `SUEnableAutomaticChecks`）；應用程式取消或延遲退出時，安裝會一直等到應用程式自行退出。
+
+完整事件表與 `standard` / `custom` / `none` 三檔對比見 [`docs/api.md`](docs/api.md)。
 
 若要在同一函式統一三端更新入口，可依平台分流：
 

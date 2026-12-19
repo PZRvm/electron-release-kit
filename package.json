@@ -1,6 +1,6 @@
 {
   "name": "electron-release-kit",
-  "version": "1.8.1",
+  "version": "1.9.0",
   "description": "npm package, erk CLI, Sparkle macOS runtime wrapper, and reusable GitHub Actions workflow for electron-builder releases and auto-updates (macOS EdDSA without Apple cert, Windows NSIS, Linux AppImage).",
   "license": "MIT",
   "author": "Zerui Pang",

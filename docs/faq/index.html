@@ -246,7 +246,7 @@
                 "name": "How do I upgrade electron-release-kit? Why does the build job stop and say the installed kit is not paired with this workflow?",
                 "acceptedAnswer": {
                   "@type": "Answer",
-                  "text": "The dependency and the workflow ref are two separate things; change both: the reusable workflow runs at the version named in uses:, while erk build and the other commands use the copy installed in the project. After upgrading the dependency (e.g. npm install -D electron-release-kit@^1.8.1), change uses: in .github/workflows/release.yml to the same version's tag (npm ls electron-release-kit shows the installed version). The build job stops before packaging because the workflow is newer than the installed CLI: this bites projects that reference @v. The tag moves with every kit release, so the workflow is already on the new version while the dependency is still on the old one. The stop is deliberate — the kit will not keep packaging with an old CLI. Fix: upgrade the kit in the project's dependencies, or change uses: back to the tag matching the installed version. Projects that reference an immutable version tag (e.g. @v1.8.1) upgrade the workflow and the dependency together and do not run into this. An upgrade needs a new release: upgrading the dependency changes package.json and the lockfile, which are packaging inputs. With the version unchanged, the version gate refuses and asks you to bump the version first. Prepare the new version and its release notes with npx erk prepare-release, then release as usual."
+                  "text": "The dependency and the workflow ref are two separate things; change both: the reusable workflow runs at the version named in uses:, while erk build and the other commands use the copy installed in the project. After upgrading the dependency (e.g. npm install -D electron-release-kit@^1.9.0), change uses: in .github/workflows/release.yml to the same version's tag (npm ls electron-release-kit shows the installed version). The build job stops before packaging because the workflow is newer than the installed CLI: this bites projects that reference @v. The tag moves with every kit release, so the workflow is already on the new version while the dependency is still on the old one. The stop is deliberate — the kit will not keep packaging with an old CLI. Fix: upgrade the kit in the project's dependencies, or change uses: back to the tag matching the installed version. Projects that reference an immutable version tag (e.g. @v1.9.0) upgrade the workflow and the dependency together and do not run into this. An upgrade needs a new release: upgrading the dependency changes package.json and the lockfile, which are packaging inputs. With the version unchanged, the version gate refuses and asks you to bump the version first. Prepare the new version and its release notes with npx erk prepare-release, then release as usual."
                 }
               },
               {
@@ -761,7 +761,7 @@ publish:
                 >: the reusable workflow runs at the version named in <code>uses:</code>, while
                 <code>erk build</code> and the other commands use the copy installed in the project.
                 After upgrading the dependency (e.g.
-                <code>npm install -D electron-release-kit@^1.8.1</code>), change
+                <code>npm install -D electron-release-kit@^1.9.0</code>), change
                 <code>uses:</code> in <code>.github/workflows/release.yml</code> to the same
                 version's tag (<code>npm ls electron-release-kit</code> shows the installed
                 version).
@@ -776,7 +776,7 @@ publish:
                 packaging with an old CLI. <strong>Fix</strong>: upgrade the kit in the project's
                 dependencies, or change <code>uses:</code> back to the tag matching the installed
                 version. Projects that reference an immutable version tag (e.g.
-                <code>@v1.8.1</code>) upgrade the workflow and the dependency together and do not
+                <code>@v1.9.0</code>) upgrade the workflow and the dependency together and do not
                 run into this.
               </li>
               <li>

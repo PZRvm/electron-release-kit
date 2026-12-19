@@ -25,10 +25,29 @@ function defaultLoad(bridgePath) {
 const dispatchers = new Set()
 let shared = null
 
+// ui 档位合法值。invalid 抛错：选项错误是调用方 bug，应该在开发期炸出来。
+const UI_MODES = new Set(['standard', 'custom', 'none'])
+
+function resolveUiOption(options) {
+  const ui = options.ui
+  if (ui === undefined) {
+    // 兼容旧选项：interactive:false = 无界面自动应答（ui:"none"）。
+    return options.interactive === false ? 'none' : 'standard'
+  }
+  if (!UI_MODES.has(ui)) {
+    throw new RangeError(
+      'electron-release-kit: createSparkle 选项 ui 必须是 "standard" / "custom" / "none"'
+    )
+  }
+  return ui
+}
+
 function createSparkle(options = {}) {
   const platform = options.platform || process.platform
   const bridgePath = options.bridgePath || defaultBridgePath
   const load = options.load || defaultLoad
+  // 选项校验在创建时完成：传了非法 ui 立刻抛错，不等 init。
+  const ui = resolveUiOption(options)
   const listeners = new Map()
   let native
   let reason = ''
@@ -111,7 +130,11 @@ function createSparkle(options = {}) {
           } else if (
             typeof loaded?.init !== 'function' ||
             typeof loaded.checkForUpdates !== 'function' ||
-            typeof loaded.canCheckForUpdates !== 'function'
+            typeof loaded.canCheckForUpdates !== 'function' ||
+            // custom 模式要求桥支持 JS 应答命令面：旧桥没有 acceptUpdate/cancelUpdate。
+            (ui === 'custom' &&
+              (typeof loaded.acceptUpdate !== 'function' ||
+                typeof loaded.cancelUpdate !== 'function'))
           ) {
             return unavailable('bridge-invalid')
           } else {
@@ -121,8 +144,8 @@ function createSparkle(options = {}) {
               (json) => {
                 for (const dispatcher of dispatchers) dispatcher(json)
               },
-              // 无界面模式：所有 Sparkle 询问自动应答“安装”，不发 UI（自动化升级演练用）。
-              { interactive: options.interactive !== false }
+              // 同时传 ui 与 interactive：新桥优先读 ui；旧桥只认 interactive，语义保持一致。
+              { ui, interactive: ui !== 'none' }
             )
             native = loaded
             shared = { file, load, native }
@@ -144,7 +167,22 @@ function createSparkle(options = {}) {
     canCheckForUpdates() {
       return native ? native.canCheckForUpdates() : false
     },
-    /** 订阅事件：found、not-found、downloaded、will-install、cycle-finished。返回取消订阅的函数。 */
+    /**
+     * custom 模式：应答暂存的 found / ready-to-install 询问，选择“安装”。
+     * 没有待应答块（或不可用）时返回 false，不抛错。
+     */
+    acceptUpdate() {
+      return native && typeof native.acceptUpdate === 'function' ? native.acceptUpdate() : false
+    },
+    /**
+     * custom 模式：应答暂存询问选择“暂不”（Dismiss），或中止进行中的下载。
+     * 没有可取消/待应答的操作（或不可用）时返回 false，不抛错。
+     */
+    cancelUpdate() {
+      return native && typeof native.cancelUpdate === 'function' ? native.cancelUpdate() : false
+    },
+    /** 订阅事件：found、not-found、download-progress、extraction-progress、downloaded、
+     * ready-to-install、will-install、cycle-finished。返回取消订阅的函数。 */
     on(type, listener) {
       if (!listeners.has(type)) listeners.set(type, new Set())
       listeners.get(type).add(listener)

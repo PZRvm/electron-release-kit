@@ -118,7 +118,7 @@
                 "https://github.com/PZRvm/electron-release-kit-demo"
               ]
             },
-            "dateModified": "2026-12-17"
+            "dateModified": "2026-12-19"
           },
           {
             "@type": "BreadcrumbList",
@@ -418,7 +418,7 @@
                       build command, and optional secrets.
                     </td>
                     <td>
-                      Reusable workflow <code>release.yml@v1.8.1</code> runs the 5-stage pipeline:
+                      Reusable workflow <code>release.yml@v1.9.0</code> runs the 5-stage pipeline:
                       fast version gate, parallel multi-target builds, macOS finalization,
                       cross-target collection, and atomic GitHub Release publishing.
                     </td>
@@ -514,7 +514,7 @@
               <li>
                 <strong>Generate the workflow</strong> — run <code>npx erk init</code> at the
                 repository root to write <code>.github/workflows/release.yml</code> pinned to
-                <code>@v1.8.1</code>. Confirm the release branch (<code>main</code>) and
+                <code>@v1.9.0</code>. Confirm the release branch (<code>main</code>) and
                 <code>build-command</code> (<code>npm run build</code>).
               </li>
               <li>
@@ -793,8 +793,9 @@ app.whenReady().then(() =&gt; {
               <a href="../api/#main-process-integration-electron-release-kitmain"
                 >Main-Process API Reference</a
               >
-              for <code>createSparkle()</code>, <code>SparkleOptions</code> (including headless
-              <code>interactive: false</code>), CommonJS usage, and instance methods.
+              for <code>createSparkle()</code>, <code>SparkleOptions</code> (the
+              <code>ui</code> driver choice, including <code>custom</code> for a fully in-app update
+              UI and headless <code>none</code>), CommonJS usage, and instance methods.
             </p>
           </section>
           <section id="configuration">

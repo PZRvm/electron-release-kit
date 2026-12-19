@@ -197,7 +197,8 @@
 - [x] 五个事件：`found`、`not-found`、`downloaded`、`will-install`、`cycle-finished`，用 `on()` 按类型订阅
 - [x] `dispose()`：解除单个实例的事件接收，不影响已启动的更新器与其他实例；重复调用无副作用（1.4.0 起）
 - [x] 无界面模式覆盖说明：OS 授权弹窗不经用户驱动、无法自动应答，升级演练要求应用不阻止退出（见 API 文档）
-- [x] 无界面模式 `interactive: false`：所有询问自动应答「安装」，供 CI 升级测试和脚本化演练（1.4.0 起）
+- [x] 无界面模式 `ui: 'none'`（旧写法 `interactive: false`）：所有询问自动应答「安装」，供 CI 升级测试和脚本化演练（1.4.0 起）
+- [x] 自绘更新界面 `ui: 'custom'`：没有任何原生窗口，发现更新与“可以安装”的询问暂存等宿主应答（`acceptUpdate()` / `cancelUpdate()`），下载与解压进度以 `download-progress` / `extraction-progress` 事件外发（1.9.0 起）
 - [x] `electron-release-kit/sparkle`：给本地试用工具的底层接口——下载 SDK、给更新包签名、渲染 appcast、校验归档与 appcast（1.1.0 起）
 
 ---
