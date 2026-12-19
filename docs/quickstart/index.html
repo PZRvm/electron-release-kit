@@ -122,7 +122,7 @@
                 "https://github.com/PZRvm/electron-release-kit-demo"
               ]
             },
-            "dateModified": "2026-12-17"
+            "dateModified": "2026-12-20"
           },
           {
             "@type": "HowTo",
@@ -143,7 +143,7 @@
                 "position": 2,
                 "name": "Create the workflow",
                 "url": "https://pzrvm.github.io/electron-release-kit/quickstart/#step-2",
-                "text": "Run this command at the repository root and choose a language. Add --print to preview the workflow without writing it. npx erk init Open .github/workflows/release.yml . Check that the release branch ( main ) and build command ( npm run build ) match your project. When you upgrade the kit, update the version tag in uses too. name: Release\non:\n  pull_request:\n    branches: [\"main\"]\n    types: [closed]\njobs:\n  release:\n    if: github.event.pull_request.merged == true && github.event.pull_request.head.repo.full_name == github.repository\n    uses: PZRvm/electron-release-kit/.github/workflows/release.yml@v1.9.0\n    permissions:\n      contents: write\n    with:\n      build-command: \"npm run build\"\n      sparkle-public-ed-key: ${{ vars.SPARKLE_PUBLIC_ED_KEY }}\n    secrets:\n      SPARKLE_PRIVATE_KEY: ${{ secrets.SPARKLE_PRIVATE_KEY }} The default targets are mac-arm64 , mac-x64 and win-x64 . To change them, set targets in your app’s release-kit.config.json . For example, this builds only Windows and Linux on x64. { \"targets\": [\"win-x64\", \"linux-x64\"] }"
+                "text": "Run this command at the repository root and choose a language. Add --print to preview the workflow without writing it. npx erk init Open .github/workflows/release.yml . Check that the release branch ( main ) and build command ( npm run build ) match your project. When you upgrade the kit, update the version tag in uses too. name: Release\non:\n  pull_request:\n    branches: [\"main\"]\n    types: [closed]\njobs:\n  release:\n    if: github.event.pull_request.merged == true && github.event.pull_request.head.repo.full_name == github.repository\n    uses: PZRvm/electron-release-kit/.github/workflows/release.yml@v1.9.1\n    permissions:\n      contents: write\n    with:\n      build-command: \"npm run build\"\n      sparkle-public-ed-key: ${{ vars.SPARKLE_PUBLIC_ED_KEY }}\n    secrets:\n      SPARKLE_PRIVATE_KEY: ${{ secrets.SPARKLE_PRIVATE_KEY }} The default targets are mac-arm64 , mac-x64 and win-x64 . To change them, set targets in your app’s release-kit.config.json . For example, this builds only Windows and Linux on x64. { \"targets\": [\"win-x64\", \"linux-x64\"] }"
               },
               {
                 "@type": "HowToStep",
@@ -157,7 +157,7 @@
                 "position": 4,
                 "name": "Connect updates",
                 "url": "https://pzrvm.github.io/electron-release-kit/quickstart/#step-4",
-                "text": "On Windows and Linux, keep using electron-updater . On macOS, initialize Sparkle in the main process after app.whenReady() . If your app already has a menu, add the update item to its existing template. import { app, Menu } from 'electron'\nimport { initSparkle } from 'electron-release-kit/main'\n\napp.whenReady().then(() => {\n  const sparkle = initSparkle()\n  if (!sparkle.available) return\n\n  const updates = {\n    label: 'Check for Updates',\n    click: () => sparkle.checkForUpdates()\n  }\n  Menu.setApplicationMenu(Menu.buildFromTemplate([\n    { role: 'appMenu' },\n    { label: 'Help', submenu: [updates] }\n  ]))\n}) Test with a packaged macOS build. In local development and on other platforms, sparkle.available returns false . For Windows and Linux, keep calling autoUpdater.checkForUpdatesAndNotify() from electron-updater when process.platform !== 'darwin' ."
+                "text": "On Windows and Linux, keep using electron-updater . On macOS, initialize Sparkle in the main process after app.whenReady() . If your app already has a menu, add the update item to its existing template. import { app, Menu } from 'electron'\nimport { initSparkle } from 'electron-release-kit/main'\n\napp.whenReady().then(() => {\n  const sparkle = initSparkle()\n  if (!sparkle.available) return\n\n  const updates = {\n    label: 'Check for Updates',\n    click: () => sparkle.checkForUpdates()\n  }\n  Menu.setApplicationMenu(Menu.buildFromTemplate([\n    { role: 'appMenu' },\n    { label: 'Help', submenu: [updates] }\n  ]))\n}) Want your own update dialog? Pass ui: 'custom' to initSparkle() : Sparkle then shows no native window, download and extraction progress arrive as events, and you answer prompts with acceptUpdate() / cancelUpdate() . See the API & CLI reference . Test with a packaged macOS build. In local development and on other platforms, sparkle.available returns false . For Windows and Linux, keep calling autoUpdater.checkForUpdatesAndNotify() from electron-updater when process.platform !== 'darwin' ."
               },
               {
                 "@type": "HowToStep",
@@ -403,7 +403,7 @@ on:
 jobs:
   release:
     if: github.event.pull_request.merged == true &amp;&amp; github.event.pull_request.head.repo.full_name == github.repository
-    uses: PZRvm/electron-release-kit/.github/workflows/release.yml@v1.9.0
+    uses: PZRvm/electron-release-kit/.github/workflows/release.yml@v1.9.1
     permissions:
       contents: write
     with:
@@ -555,6 +555,13 @@ app.whenReady().then(() =&gt; {
   ]))
 })</code></pre>
             </div>
+            <p class="note">
+              Want your own update dialog? Pass <code>ui: 'custom'</code> to
+              <code>initSparkle()</code>: Sparkle then shows no native window, download and
+              extraction progress arrive as events, and you answer prompts with
+              <code>acceptUpdate()</code> / <code>cancelUpdate()</code>. See the
+              <a href="../api/">API &amp; CLI reference</a>.
+            </p>
             <p>
               Test with a packaged macOS build. In local development and on other platforms,
               <code>sparkle.available</code> returns <code>false</code>. For Windows and Linux, keep

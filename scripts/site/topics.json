@@ -483,7 +483,7 @@
       "title": "Connect Sparkle to the Electron main process",
       "seoTitle": "Sparkle in Electron Main Process",
       "summary": "Electron Release Kit embeds the native Sparkle bridge while packaging a macOS app. Initialize it in the main process after Electron is ready.",
-      "overview": "Integrating Sparkle directly into Electron usually means maintaining native Objective-C bindings, Xcode build tooling, and Electron header versions on your own. Electron Release Kit (ERK) compiles a Node-API (N-API v8) bridge against pinned Electron headers, embeds official Sparkle.framework during afterPack, and exposes a zero-dependency JavaScript wrapper that supports both ESM and CommonJS.",
+      "overview": "Integrating Sparkle directly into Electron usually means maintaining native Objective-C bindings, Xcode build tooling, and Electron header versions on your own. Electron Release Kit (ERK) compiles a Node-API (N-API v8) bridge against pinned Electron headers, embeds official Sparkle.framework during afterPack, and exposes a zero-dependency JavaScript wrapper that supports both ESM and CommonJS. The update UI defaults to Sparkle’s official window, or the app can draw it entirely itself with live download and extraction progress.",
       "table": {
         "heading": "Main-process API and event lifecycle",
         "headers": ["API / Event", "Type", "Behavior & Purpose"],
@@ -501,12 +501,32 @@
           [
             "sparkle.checkForUpdates()",
             "Method",
-            "Opens Sparkle's native macOS update window; safely returns false when unavailable or already active"
+            "Starts an update check: in standard mode Sparkle opens its native macOS window, in custom mode only events reach the main process; safely returns false when unavailable or already active"
           ],
           [
             "found / not-found",
             "Events",
             "Signals whether a newer version exists in appcast; not-found transitions to cycle-finished"
+          ],
+          [
+            "ui: 'standard' | 'custom' | 'none'",
+            "Option",
+            "The update UI for initSparkle: standard opens the official native window (default); custom opens no native window and the app draws its own UI; none is headless, for scripted rehearsals"
+          ],
+          [
+            "acceptUpdate() / cancelUpdate()",
+            "Method",
+            "custom mode only: answer the stashed found / ready-to-install prompt with “install” or “dismiss”; cancelUpdate() also aborts an in-flight download"
+          ],
+          [
+            "download-progress / extraction-progress",
+            "Events",
+            "custom mode only: download progress (receivedBytes, expectedBytes, percent) and extraction progress (percent, 0–100)"
+          ],
+          [
+            "ready-to-install",
+            "Event",
+            "custom mode only: verification and extraction finished; waits for acceptUpdate() to install or cancelUpdate() to postpone"
           ],
           [
             "downloaded",
@@ -528,7 +548,8 @@
           "If your main process is not bundled (Webpack, Vite, or esbuild), install electron-release-kit in dependencies rather than devDependencies.",
           "Call initSparkle() only on the main thread after app.whenReady() resolves.",
           "Keep will-install handlers strictly synchronous and avoid unconditional preventDefault() inside before-quit.",
-          "Use sparkle.available to enable or disable the Check for Updates menu item cleanly across platforms."
+          "Use sparkle.available to enable or disable the Check for Updates menu item cleanly across platforms.",
+          "With ui: 'custom', answer every found and ready-to-install event with acceptUpdate() or cancelUpdate(); otherwise the update flow keeps waiting."
         ]
       },
       "questions": [
@@ -547,6 +568,10 @@
         {
           "q": "Does electron-release-kit/main add runtime dependencies to my app?",
           "a": "No. The main-process wrapper has zero runtime dependencies and degrades gracefully on Windows, Linux, and unpackaged local builds."
+        },
+        {
+          "q": "Can I use my own update dialog and progress bar?",
+          "a": "Yes. Pass ui: 'custom' to initSparkle and Sparkle shows no native window: after the found and ready-to-install events the flow waits for acceptUpdate() or cancelUpdate(), while download-progress and extraction-progress deliver bytes and percentages for your progress bar. Sparkle still handles the download, EdDSA verification, and the relaunch."
         }
       ]
     },
@@ -554,7 +579,7 @@
       "title": "在 Electron 主进程接入 Sparkle 原生更新",
       "seoTitle": "Electron 主进程接入 Sparkle 更新",
       "summary": "Electron Release Kit 在打包 macOS 应用时嵌入 Sparkle 原生桥。在 Electron 就绪后，从主进程初始化更新功能。",
-      "overview": "在 Electron 中自行接入 Sparkle 通常需要维护 Objective-C 原生桥接代码、Xcode 编译环境以及与 Electron 版本对齐的头文件。Electron Release Kit（ERK）基于稳定的 Node-API（N-API v8）编译原生桥，在打包阶段自动嵌入官方 Sparkle.framework，并向主进程提供零运行时依赖、同时支持 ESM 与 CommonJS 的封装接口。",
+      "overview": "在 Electron 中自行接入 Sparkle 通常需要维护 Objective-C 原生桥接代码、Xcode 编译环境以及与 Electron 版本对齐的头文件。Electron Release Kit（ERK）基于稳定的 Node-API（N-API v8）编译原生桥，在打包阶段自动嵌入官方 Sparkle.framework，并向主进程提供零运行时依赖、同时支持 ESM 与 CommonJS 的封装接口。更新界面默认用 Sparkle 的官方窗口，也可以由应用完全自绘，下载与解压进度实时给到主进程。",
       "table": {
         "heading": "主进程接口与事件生命周期",
         "headers": ["接口 / 事件", "类型", "作用与跨平台行为"],
@@ -572,12 +597,32 @@
           [
             "sparkle.checkForUpdates()",
             "方法",
-            "唤起 macOS 原生 Sparkle 更新弹窗；不可用或已有更新进行中时返回 false"
+            "开始检查更新：standard 模式弹 macOS 原生 Sparkle 更新窗口，custom 模式只把事件发给主进程；不可用或已有更新进行中时返回 false"
           ],
           [
             "found / not-found",
             "事件",
             "通知是否在 appcast 中发现新版本；未发现时随即进入 cycle-finished"
+          ],
+          [
+            "ui: 'standard' | 'custom' | 'none'",
+            "选项",
+            "initSparkle 的更新界面：standard 弹官方原生窗口（默认）；custom 不弹任何原生窗口，由应用自绘更新界面；none 无界面，供脚本化演练"
+          ],
+          [
+            "acceptUpdate() / cancelUpdate()",
+            "方法",
+            "仅 custom 模式：应答暂存的 found / ready-to-install 询问，选“安装”或“暂不”；cancelUpdate() 也能中止进行中的下载"
+          ],
+          [
+            "download-progress / extraction-progress",
+            "事件",
+            "仅 custom 模式：下载进度（receivedBytes、expectedBytes、percent）与解压进度（percent，0–100）"
+          ],
+          [
+            "ready-to-install",
+            "事件",
+            "仅 custom 模式：验签与解压完成，等宿主调用 acceptUpdate() 安装或 cancelUpdate() 暂缓"
           ],
           [
             "downloaded",
@@ -595,7 +640,8 @@
           "主进程未经过 Vite、Webpack 或 esbuild 打包时，将 electron-release-kit 安装在 dependencies 而非 devDependencies。",
           "仅在 app.whenReady() 之后的主线程中调用 initSparkle()。",
           "在 will-install 中只执行同步清理，切勿在 before-quit 中无条件调用 event.preventDefault()。",
-          "将菜单项的 enabled 绑定到 sparkle.available，即可在非 macOS 平台安全保留菜单代码。"
+          "将菜单项的 enabled 绑定到 sparkle.available，即可在非 macOS 平台安全保留菜单代码。",
+          "用 ui: 'custom' 自绘更新界面时，收到 found 与 ready-to-install 后要调用 acceptUpdate() 或 cancelUpdate() 应答，否则更新流程会一直等着。"
         ]
       },
       "questions": [
@@ -614,6 +660,10 @@
         {
           "q": "electron-release-kit/main 会给应用带来额外运行时依赖吗？",
           "a": "不会。主进程包装层零运行时依赖，在 Windows、Linux 与未打包开发环境均会自动静默降级。"
+        },
+        {
+          "q": "能用自己的更新弹窗和进度条吗？",
+          "a": "可以。给 initSparkle 传 ui: 'custom'，Sparkle 就不再弹任何原生窗口：found 与 ready-to-install 事件发出后流程停住，等你调用 acceptUpdate() 或 cancelUpdate()；download-progress 与 extraction-progress 事件带字节数和百分比，用来更新进度条。下载、EdDSA 验签和替换重启仍由 Sparkle 完成。"
         }
       ]
     },
@@ -621,7 +671,7 @@
       "title": "在 Electron 主程序接入 Sparkle 原生更新",
       "seoTitle": "Electron 主程序接入 Sparkle 更新",
       "summary": "Electron Release Kit 在打包 macOS 應用程式時嵌入 Sparkle 原生橋。在 Electron 就緒後，從主程序初始化更新功能。",
-      "overview": "在 Electron 中自行接入 Sparkle 通常需要維護 Objective-C 原生橋接程式碼、Xcode 建置環境以及與 Electron 版本對齊的標頭檔。Electron Release Kit（ERK）基於穩定的 Node-API（N-API v8）編譯原生橋，在打包階段自動嵌入官方 Sparkle.framework，並向主程序提供零執行期相依、同時支援 ESM 與 CommonJS 的封裝介面。",
+      "overview": "在 Electron 中自行接入 Sparkle 通常需要維護 Objective-C 原生橋接程式碼、Xcode 建置環境以及與 Electron 版本對齊的標頭檔。Electron Release Kit（ERK）基於穩定的 Node-API（N-API v8）編譯原生橋，在打包階段自動嵌入官方 Sparkle.framework，並向主程序提供零執行期相依、同時支援 ESM 與 CommonJS 的封裝介面。更新介面預設用 Sparkle 的官方視窗，也可以由應用程式完全自繪，下載與解壓進度即時給到主程序。",
       "table": {
         "heading": "主程序介面與事件生命週期",
         "headers": ["介面 / 事件", "類型", "作用與跨平台行為"],
@@ -639,12 +689,32 @@
           [
             "sparkle.checkForUpdates()",
             "方法",
-            "喚起 macOS 原生 Sparkle 更新視窗；不可用或已有更新進行中時回傳 false"
+            "開始檢查更新：standard 模式彈 macOS 原生 Sparkle 更新視窗，custom 模式只把事件發給主程序；不可用或已有更新進行中時回傳 false"
           ],
           [
             "found / not-found",
             "事件",
             "通知是否在 appcast 中發現新版本；未發現時隨即進入 cycle-finished"
+          ],
+          [
+            "ui: 'standard' | 'custom' | 'none'",
+            "選項",
+            "initSparkle 的更新介面：standard 彈官方原生視窗（預設）；custom 不彈任何原生視窗，由應用程式自繪更新介面；none 無介面，供腳本化演練"
+          ],
+          [
+            "acceptUpdate() / cancelUpdate()",
+            "方法",
+            "僅 custom 模式：應答暫存的 found / ready-to-install 詢問，選「安裝」或「暫不」；cancelUpdate() 也能中止進行中的下載"
+          ],
+          [
+            "download-progress / extraction-progress",
+            "事件",
+            "僅 custom 模式：下載進度（receivedBytes、expectedBytes、percent）與解壓進度（percent，0–100）"
+          ],
+          [
+            "ready-to-install",
+            "事件",
+            "僅 custom 模式：驗簽與解壓完成，等宿主呼叫 acceptUpdate() 安裝或 cancelUpdate() 暫緩"
           ],
           [
             "downloaded",
@@ -666,7 +736,8 @@
           "主程序未經過 Vite、Webpack 或 esbuild 打包時，將 electron-release-kit 安裝在 dependencies 而非 devDependencies。",
           "僅在 app.whenReady() 之後的主執行緒中呼叫 initSparkle()。",
           "在 will-install 中只執行同步清理，切勿在 before-quit 中無條件呼叫 event.preventDefault()。",
-          "將選單項的 enabled 綁定到 sparkle.available，即可在非 macOS 平台安全保留選單程式碼。"
+          "將選單項的 enabled 綁定到 sparkle.available，即可在非 macOS 平台安全保留選單程式碼。",
+          "用 ui: 'custom' 自繪更新介面時，收到 found 與 ready-to-install 後要呼叫 acceptUpdate() 或 cancelUpdate() 應答，否則更新流程會一直等著。"
         ]
       },
       "questions": [
@@ -685,26 +756,49 @@
         {
           "q": "electron-release-kit/main 會給應用程式帶來額外執行期相依套件嗎？",
           "a": "不會。主程序包裝層零執行期相依，在 Windows、Linux 與未打包開發環境均會自動靜默降級。"
+        },
+        {
+          "q": "能用自己的更新彈窗與進度條嗎？",
+          "a": "可以。給 initSparkle 傳 ui: 'custom'，Sparkle 就不再彈任何原生視窗：found 與 ready-to-install 事件發出後流程停住，等你呼叫 acceptUpdate() 或 cancelUpdate()；download-progress 與 extraction-progress 事件帶位元組數與百分比，用來更新進度條。下載、EdDSA 驗章與替換重啟仍由 Sparkle 完成。"
         }
       ]
     },
-    "example": {
-      "id": "tray-cleanup",
-      "syntax": "js",
-      "code": "let isUpdating = false\nsparkle.on('will-install', () => {\n  isUpdating = true\n  flushDatabaseSync()\n})\napp.on('before-quit', (event) => {\n  if (!isUpdating) event.preventDefault() // keep tray app alive on normal close\n})",
-      "en": {
-        "heading": "Handle will-install for macOS tray or background apps",
-        "intro": "Apps that intercept before-quit to stay in the menu bar will block Sparkle from replacing the bundle unless they allow the exit when will-install fires. Run only fast synchronous cleanup inside will-install."
+    "example": [
+      {
+        "id": "tray-cleanup",
+        "syntax": "js",
+        "code": "let isUpdating = false\nsparkle.on('will-install', () => {\n  isUpdating = true\n  flushDatabaseSync()\n})\napp.on('before-quit', (event) => {\n  if (!isUpdating) event.preventDefault() // keep tray app alive on normal close\n})",
+        "en": {
+          "heading": "Handle will-install for macOS tray or background apps",
+          "intro": "Apps that intercept before-quit to stay in the menu bar will block Sparkle from replacing the bundle unless they allow the exit when will-install fires. Run only fast synchronous cleanup inside will-install."
+        },
+        "zh-CN": {
+          "heading": "托盘应用如何配合 will-install 放行重启",
+          "intro": "如果应用在 before-quit 里拦截退出以常驻菜单栏，必须在收到 will-install 时放行退出，否则 Sparkle 无法完成替换与重启。will-install 内只做同步状态保存。"
+        },
+        "zh-TW": {
+          "heading": "常駐列應用如何配合 will-install 放行重啟",
+          "intro": "若應用程式在 before-quit 攔截結束以常駐選單列，必須在收到 will-install 時放行退出，否則 Sparkle 無法完成替換與重啟。will-install 內只做同步狀態儲存。"
+        }
       },
-      "zh-CN": {
-        "heading": "托盘应用如何配合 will-install 放行重启",
-        "intro": "如果应用在 before-quit 里拦截退出以常驻菜单栏，必须在收到 will-install 时放行退出，否则 Sparkle 无法完成替换与重启。will-install 内只做同步状态保存。"
-      },
-      "zh-TW": {
-        "heading": "常駐列應用如何配合 will-install 放行重啟",
-        "intro": "若應用程式在 before-quit 攔截結束以常駐選單列，必須在收到 will-install 時放行退出，否則 Sparkle 無法完成替換與重啟。will-install 內只做同步狀態儲存。"
+      {
+        "id": "custom-update-ui",
+        "syntax": "js",
+        "code": "import { app } from 'electron'\nimport { initSparkle } from 'electron-release-kit/main'\n\n// No native update window at all: your app draws its own dialog.\napp.whenReady().then(() => {\n  const sparkle = initSparkle({ ui: 'custom' })\n\n  sparkle.on('found', ({ version, stage }) => {\n    // What accepting does depends on stage: 'not-downloaded' starts the download,\n    // 'downloaded' only extracts, 'installing' resumes an interrupted install and quits right away.\n    showUpdateDialog(version, stage, {\n      onAccept: () => sparkle.acceptUpdate(),\n      onCancel: () => sparkle.cancelUpdate()\n    })\n  })\n\n  sparkle.on('download-progress', ({ percent, receivedBytes, expectedBytes }) => {\n    setProgress(percent, receivedBytes, expectedBytes) // your progress bar\n  })\n  sparkle.on('extraction-progress', ({ percent }) => setProgress(percent))\n\n  sparkle.on('ready-to-install', () => {\n    showReadyDialog({\n      onAccept: () => sparkle.acceptUpdate(), // install and relaunch\n      onCancel: () => sparkle.cancelUpdate() // postpone\n    })\n  })\n})\n// showUpdateDialog, setProgress and showReadyDialog are your own UI.",
+        "en": {
+          "heading": "Draw your own update dialog with a progress bar",
+          "intro": "Pass ui: 'custom' and Sparkle opens no window: the found and ready-to-install prompts wait until you call acceptUpdate() or cancelUpdate(), and download / extraction progress arrives as events (since 1.9.0)."
+        },
+        "zh-CN": {
+          "heading": "自己画更新弹窗和进度条",
+          "intro": "传 ui: 'custom' 后 Sparkle 不弹任何窗口：found 与 ready-to-install 停下来等你调用 acceptUpdate() 或 cancelUpdate()，下载与解压进度以事件给出（1.9.0 起）。"
+        },
+        "zh-TW": {
+          "heading": "自己畫更新彈窗與進度條",
+          "intro": "傳 ui: 'custom' 後 Sparkle 不彈任何視窗：found 與 ready-to-install 停下來等你呼叫 acceptUpdate() 或 cancelUpdate()，下載與解壓進度以事件給出（1.9.0 起）。"
+        }
       }
-    }
+    ]
   },
   {
     "slug": "electron-github-actions",
@@ -752,7 +846,7 @@
             "Builds, signs, and validates everything without creating a git tag or GitHub Release (default false)"
           ],
           [
-            "uses: ...@v1.9.0 vs @v1",
+            "uses: ...@v1.9.1 vs @v1",
             "Caller job",
             "erk init pins the installed immutable version tag by default; --workflow-ref v1 follows minor updates"
           ]
@@ -819,7 +913,7 @@
             "设为 true 时完整执行打包、签名和校验，但不打 tag 也不创建 Release（默认 false）"
           ],
           [
-            "uses: ...@v1.9.0 与 @v1",
+            "uses: ...@v1.9.1 与 @v1",
             "调用任务",
             "erk init 默认固定与依赖一致的版本标签；加 --workflow-ref v1 可跟随小版本自动前移"
           ]
@@ -887,7 +981,7 @@
             "設為 true 時完整執行打包、簽章和驗證，但不打 tag 也不建立 Release（預設 false）"
           ],
           [
-            "uses: ...@v1.9.0 與 @v1",
+            "uses: ...@v1.9.1 與 @v1",
             "呼叫任務",
             "erk init 預設固定與相依套件一致的版本標籤；加 --workflow-ref v1 可跟隨小版本自動前移"
           ]
@@ -927,18 +1021,18 @@
     "example": {
       "id": "workflow-yaml",
       "syntax": "yaml",
-      "code": "name: Release\n\non:\n  pull_request:\n    branches: [\"main\"]\n    types: [closed]\n\njobs:\n  release:\n    if: >-\n      github.event.pull_request.merged == true &&\n      github.event.pull_request.head.repo.full_name == github.repository\n    uses: PZRvm/electron-release-kit/.github/workflows/release.yml@v1.9.0\n    permissions:\n      contents: write\n    with:\n      build-command: \"npm run build\"\n      sparkle-public-ed-key: ${{ vars.SPARKLE_PUBLIC_ED_KEY }}\n    secrets:\n      SPARKLE_PRIVATE_KEY: ${{ secrets.SPARKLE_PRIVATE_KEY }}",
+      "code": "name: Release\n\non:\n  pull_request:\n    branches: [\"main\"]\n    types: [closed]\n\njobs:\n  release:\n    if: >-\n      github.event.pull_request.merged == true &&\n      github.event.pull_request.head.repo.full_name == github.repository\n    uses: PZRvm/electron-release-kit/.github/workflows/release.yml@v1.9.1\n    permissions:\n      contents: write\n    with:\n      build-command: \"npm run build\"\n      sparkle-public-ed-key: ${{ vars.SPARKLE_PUBLIC_ED_KEY }}\n    secrets:\n      SPARKLE_PRIVATE_KEY: ${{ secrets.SPARKLE_PRIVATE_KEY }}",
       "en": {
         "heading": "Copyable .github/workflows/release.yml caller workflow",
-        "intro": "This is the standard caller workflow created by npx erk init. It pins the immutable tag @v1.9.0, builds selected platforms in parallel, and publishes only after every asset passes size and SHA-256 verification."
+        "intro": "This is the standard caller workflow created by npx erk init. It pins the immutable tag @v1.9.1, builds selected platforms in parallel, and publishes only after every asset passes size and SHA-256 verification."
       },
       "zh-CN": {
         "heading": "可直接复制的 .github/workflows/release.yml 调用工作流",
-        "intro": "这是 npx erk init 生成的标准调用文件。它固定引用 @v1.9.0，按配置并行打包各平台，并在所有附件通过大小与 SHA-256 校验后原子发布。"
+        "intro": "这是 npx erk init 生成的标准调用文件。它固定引用 @v1.9.1，按配置并行打包各平台，并在所有附件通过大小与 SHA-256 校验后原子发布。"
       },
       "zh-TW": {
         "heading": "可直接複製的 .github/workflows/release.yml 呼叫工作流程",
-        "intro": "這是 npx erk init 產生的標準呼叫檔案。它固定引用 @v1.9.0，依設定平行打包各平台，並在所有附件通過大小與 SHA-256 驗證後原子發布。"
+        "intro": "這是 npx erk init 產生的標準呼叫檔案。它固定引用 @v1.9.1，依設定平行打包各平台，並在所有附件通過大小與 SHA-256 驗證後原子發布。"
       }
     }
   },
@@ -1431,7 +1525,7 @@
             "Custom renderer UI needed",
             "System notification / dialog",
             "Custom dialog",
-            "Native Sparkle dialog + event lifecycle"
+            "Native Sparkle dialog, or fully custom UI with live progress + event lifecycle"
           ],
           [
             "Cross-platform CI validation",
@@ -1513,7 +1607,7 @@
             "需自行编写前端更新提示",
             "系统通知 / 默认弹窗",
             "需自行编写更新提示",
-            "原生 Sparkle 弹窗 + 主进程事件回调"
+            "原生 Sparkle 弹窗，或由应用完全自绘（含下载 / 解压实时进度）+ 主进程事件回调"
           ],
           [
             "跨平台发布校验",
@@ -1595,7 +1689,7 @@
             "需自行編寫前端更新提示",
             "系統通知 / 預設彈窗",
             "需自行編寫更新提示",
-            "原生 Sparkle 視窗 + 主程序事件回呼"
+            "原生 Sparkle 視窗，或由應用程式完全自繪（含下載 / 解壓即時進度）+ 主程序事件回呼"
           ],
           [
             "跨平台發布驗證",

@@ -35,7 +35,7 @@ on:
 jobs:
   release:
     if: github.event.pull_request.merged == true && github.event.pull_request.head.repo.full_name == github.repository
-    uses: PZRvm/electron-release-kit/.github/workflows/release.yml@v1.9.0
+    uses: PZRvm/electron-release-kit/.github/workflows/release.yml@v1.9.1
     permissions:
       contents: write
     with:
@@ -88,6 +88,8 @@ app.whenReady().then(() => {
   )
 })
 ```
+
+> Want your own update dialog? Pass ui: 'custom' to initSparkle() : Sparkle then shows no native window, download and extraction progress arrive as events, and you answer prompts with acceptUpdate() / cancelUpdate() . See the API & CLI reference .
 
 Test with a packaged macOS build. In local development and on other platforms, sparkle.available returns false . For Windows and Linux, keep calling autoUpdater.checkForUpdatesAndNotify() from electron-updater when process.platform !== 'darwin' .
 

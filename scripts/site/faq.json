@@ -15,11 +15,25 @@
       "label": "macOS signing & Gatekeeper FAQ"
     },
     {
+      "id": "custom-ui",
+      "q": "Can I use my own update dialog and progress bar?",
+      "a": "Yes. On macOS, pass ui: 'custom' to initSparkle and Sparkle shows no native window: your UI answers the update-found and ready-to-install prompts, and download / extraction progress arrives as events with bytes and percentages.",
+      "url": "api/",
+      "label": "See the events and answer methods"
+    },
+    {
       "id": "configuration",
       "q": "Can I release to just one platform?",
       "a": "Yes. Choose the platforms and architectures in targets. Windows builds use NSIS and Linux builds use AppImage. Both use electron-updater.",
       "url": "configuration/",
       "label": "Configure targets"
+    },
+    {
+      "id": "self-hosted",
+      "q": "Do I have to publish from a public GitHub repository?",
+      "a": "The ERK release flow (GitHub Actions + GitHub Releases) needs a public repository so installed apps can read the update feeds. A macOS app that already has its own release pipeline and update server can borrow Sparkle alone: turn on sparkleOnly and run erk appcast after packaging. No GitHub involved.",
+      "url": "configuration/",
+      "label": "Borrow Sparkle only"
     },
     {
       "id": "how-it-works",
@@ -52,11 +66,25 @@
       "label": "macOS 签名与 Gatekeeper 说明"
     },
     {
+      "id": "custom-ui",
+      "q": "能用自己的更新弹窗和进度条吗？",
+      "a": "可以。macOS 上给 initSparkle 传 ui: 'custom'，Sparkle 不再弹任何原生窗口：发现更新和可以安装时等你的界面应答，下载与解压进度以事件给出，带字节数和百分比。",
+      "url": "api/",
+      "label": "查看事件与应答方法"
+    },
+    {
       "id": "configuration",
       "q": "可以只发布一个平台吗？",
       "a": "可以。在 targets 中选择平台和架构。Windows 使用 NSIS，Linux 使用 AppImage，两者均通过 electron-updater 更新。",
       "url": "configuration/",
       "label": "配置发布目标"
+    },
+    {
+      "id": "self-hosted",
+      "q": "必须用公开的 GitHub 仓库发布吗？",
+      "a": "走 ERK 的发布流程（GitHub Actions + GitHub Releases）时，仓库必须是公开的，已安装的应用才能读取更新源。已有自己的发布流程和更新服务器的 macOS 应用，可以只借 Sparkle：打开 sparkleOnly，打包后用 erk appcast 签名并生成更新源，不依赖 GitHub。",
+      "url": "configuration/",
+      "label": "只借用 Sparkle 的配置"
     },
     {
       "id": "how-it-works",
@@ -89,11 +117,25 @@
       "label": "macOS 簽章與 Gatekeeper 說明"
     },
     {
+      "id": "custom-ui",
+      "q": "能用自己的更新彈窗與進度條嗎？",
+      "a": "可以。macOS 上給 initSparkle 傳 ui: 'custom'，Sparkle 不再彈任何原生視窗：發現更新與可以安裝時等你的介面應答，下載與解壓進度以事件給出，帶位元組數與百分比。",
+      "url": "api/",
+      "label": "查看事件與應答方法"
+    },
+    {
       "id": "configuration",
       "q": "可以只發布一個平台嗎？",
       "a": "可以。在 targets 中選擇平台和架構。Windows 使用 NSIS，Linux 使用 AppImage，兩者均透過 electron-updater 更新。",
       "url": "configuration/",
       "label": "設定發布目標"
+    },
+    {
+      "id": "self-hosted",
+      "q": "必須用公開的 GitHub 儲存庫發布嗎？",
+      "a": "走 ERK 的發布流程（GitHub Actions + GitHub Releases）時，儲存庫必須是公開的，已安裝的應用程式才能讀取更新來源。已有自己的發布流程與更新伺服器的 macOS 應用程式，可以只借 Sparkle：開啟 sparkleOnly，打包後用 erk appcast 簽章並產生更新來源，不依賴 GitHub。",
+      "url": "configuration/",
+      "label": "只借用 Sparkle 的設定"
     },
     {
       "id": "how-it-works",

@@ -35,7 +35,7 @@ on:
 jobs:
   release:
     if: github.event.pull_request.merged == true && github.event.pull_request.head.repo.full_name == github.repository
-    uses: PZRvm/electron-release-kit/.github/workflows/release.yml@v1.9.0
+    uses: PZRvm/electron-release-kit/.github/workflows/release.yml@v1.9.1
     permissions:
       contents: write
     with:
@@ -88,6 +88,8 @@ app.whenReady().then(() => {
   )
 })
 ```
+
+> 想用自己的更新彈窗？給 initSparkle() 傳 ui: 'custom' ：Sparkle 不再彈原生視窗，下載與解壓進度以事件給出，用 acceptUpdate() / cancelUpdate() 應答。詳見 API 與命令列 。
 
 請用打包後的 macOS 應用程式測試。在未打包的開發環境和其他平台上， sparkle.available 會回傳 false 。在 process.platform !== 'darwin' 的 Windows 與 Linux 上，繼續呼叫 electron-updater 的 autoUpdater.checkForUpdatesAndNotify() 。
 

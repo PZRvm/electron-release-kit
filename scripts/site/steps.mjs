@@ -41,7 +41,7 @@ on:
 jobs:
   release:
     if: github.event.pull_request.merged == true && github.event.pull_request.head.repo.full_name == github.repository
-    uses: PZRvm/electron-release-kit/.github/workflows/release.yml@v1.9.0
+    uses: PZRvm/electron-release-kit/.github/workflows/release.yml@v1.9.1
     permissions:
       contents: write
     with:
@@ -117,6 +117,13 @@ app.whenReady().then(() => {
     { label: '${t('Help', '帮助', '說明')}', submenu: [updates] }
   ]))
 })`
+        },
+        {
+          note: t(
+            'Want your own update dialog? Pass <code>ui: \'custom\'</code> to <code>initSparkle()</code>: Sparkle then shows no native window, download and extraction progress arrive as events, and you answer prompts with <code>acceptUpdate()</code> / <code>cancelUpdate()</code>. See the <a href="../api/">API &amp; CLI reference</a>.',
+            '想用自己的更新弹窗？给 <code>initSparkle()</code> 传 <code>ui: \'custom\'</code>：Sparkle 不再弹原生窗口，下载与解压进度以事件给出，用 <code>acceptUpdate()</code> / <code>cancelUpdate()</code> 应答。详见<a href="../api/">API 与命令行</a>。',
+            '想用自己的更新彈窗？給 <code>initSparkle()</code> 傳 <code>ui: \'custom\'</code>：Sparkle 不再彈原生視窗，下載與解壓進度以事件給出，用 <code>acceptUpdate()</code> / <code>cancelUpdate()</code> 應答。詳見<a href="../api/">API 與命令列</a>。'
+          )
         },
         t(
           "Test with a packaged macOS build. In local development and on other platforms, <code>sparkle.available</code> returns <code>false</code>. For Windows and Linux, keep calling <code>autoUpdater.checkForUpdatesAndNotify()</code> from <code>electron-updater</code> when <code>process.platform !== 'darwin'</code>.",

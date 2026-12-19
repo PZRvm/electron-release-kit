@@ -1,4 +1,4 @@
-# Electron Release Kit (ERK) — Complete Reference (electron-release-kit v1.9.0)
+# Electron Release Kit (ERK) — Complete Reference (electron-release-kit v1.9.1)
 
 > Canonical definition: `electron-release-kit` (ERK) is an installable npm package providing the `erk` CLI, the zero-dependency `electron-release-kit/main` Sparkle wrapper, and the reusable GitHub Actions workflow `PZRvm/electron-release-kit/.github/workflows/release.yml` for existing `electron-builder` 26.x apps. It is NOT a starter/template repository (`electron-release-kit-demo` is a separate sample consumer repo).
 
@@ -10,7 +10,7 @@
 - Sparkle SDK: pinned in sdk/sparkle.json (2.10.1, SHA-256 verified)
 - electron-updater: >= 6.6.4 required when publishing `win-arm64`
 - Supported targets: `mac-arm64`, `mac-x64`, `win-x64` (default 3) + optional `win-arm64`, `linux-x64`, `linux-arm64`
-- Scope & constraints: Public GitHub repository required; Windows uses NSIS, Linux uses AppImage; first manual un-notarized macOS DMG still triggers Gatekeeper once; EdDSA key pair must be preserved across app lifetime.
+- Scope & constraints: the GitHub release flow requires a public repository (a macOS app with its own pipeline and update server can borrow Sparkle alone via `sparkleOnly` + `erk appcast`); Windows uses NSIS, Linux uses AppImage; first manual un-notarized macOS DMG still triggers Gatekeeper once; EdDSA key pair must be preserved across app lifetime.
 
 ## Copyable Minimal Setup
 
@@ -29,7 +29,7 @@ jobs:
     if: >-
       github.event.pull_request.merged == true &&
       github.event.pull_request.head.repo.full_name == github.repository
-    uses: PZRvm/electron-release-kit/.github/workflows/release.yml@v1.9.0
+    uses: PZRvm/electron-release-kit/.github/workflows/release.yml@v1.9.1
     permissions:
       contents: write
     with:
@@ -65,6 +65,41 @@ app.whenReady().then(async () => {
   }
 })
 ```
+
+### 4. Custom in-app update UI on macOS (ERK 1.9.0+, optional)
+
+Pass `ui: 'custom'` to draw your own update dialog; Sparkle then opens no native window. Call it on the main thread after `app.whenReady()`, like the snippet in step 3:
+
+```js
+import { app } from 'electron'
+import { initSparkle } from 'electron-release-kit/main'
+
+app.whenReady().then(() => {
+  const sparkle = initSparkle({ ui: 'custom' })
+
+  // stage tells what accepting does: 'not-downloaded' starts the download,
+  // 'downloaded' only extracts, 'installing' resumes an interrupted install and quits right away.
+  sparkle.on('found', ({ version, stage }) =>
+    showUpdateDialog(version, stage, {
+      onAccept: () => sparkle.acceptUpdate(),
+      onCancel: () => sparkle.cancelUpdate()
+    })
+  )
+  sparkle.on('download-progress', ({ percent, receivedBytes, expectedBytes }) =>
+    setProgress(percent, receivedBytes, expectedBytes)
+  )
+  sparkle.on('extraction-progress', ({ percent }) => setProgress(percent))
+  sparkle.on('ready-to-install', ({ version }) =>
+    showReadyDialog(version, {
+      onAccept: () => sparkle.acceptUpdate(), // install and relaunch
+      onCancel: () => sparkle.cancelUpdate() // postpone
+    })
+  )
+})
+// showUpdateDialog / setProgress / showReadyDialog are your own UI.
+```
+
+Answer every `found` / `ready-to-install` event with `acceptUpdate()` or `cancelUpdate()`; `found` carries `stage`, and `download-progress` / `extraction-progress` carry percentages for a progress bar.
 
 ## Top Error-to-Solution Q&A
 
@@ -242,7 +277,7 @@ Configure releaseNotes.translations. Your app selects the matching macOS feed, s
 
 Electron Release Kit embeds the native Sparkle bridge while packaging a macOS app. Initialize it in the main process after Electron is ready.
 
-Integrating Sparkle directly into Electron usually means maintaining native Objective-C bindings, Xcode build tooling, and Electron header versions on your own. Electron Release Kit (ERK) compiles a Node-API (N-API v8) bridge against pinned Electron headers, embeds official Sparkle.framework during afterPack, and exposes a zero-dependency JavaScript wrapper that supports both ESM and CommonJS.
+Integrating Sparkle directly into Electron usually means maintaining native Objective-C bindings, Xcode build tooling, and Electron header versions on your own. Electron Release Kit (ERK) compiles a Node-API (N-API v8) bridge against pinned Electron headers, embeds official Sparkle.framework during afterPack, and exposes a zero-dependency JavaScript wrapper that supports both ESM and CommonJS. The update UI defaults to Sparkle’s official window, or the app can draw it entirely itself with live download and extraction progress.
 
 ## Handle will-install for macOS tray or background apps
 
@@ -259,14 +294,54 @@ app.on('before-quit', (event) => {
 })
 ```
 
+## Draw your own update dialog with a progress bar
+
+Pass ui: 'custom' and Sparkle opens no window: the found and ready-to-install prompts wait until you call acceptUpdate() or cancelUpdate(), and download / extraction progress arrives as events (since 1.9.0).
+
+```js
+import { app } from 'electron'
+import { initSparkle } from 'electron-release-kit/main'
+
+// No native update window at all: your app draws its own dialog.
+app.whenReady().then(() => {
+  const sparkle = initSparkle({ ui: 'custom' })
+
+  sparkle.on('found', ({ version, stage }) => {
+    // What accepting does depends on stage: 'not-downloaded' starts the download,
+    // 'downloaded' only extracts, 'installing' resumes an interrupted install and quits right away.
+    showUpdateDialog(version, stage, {
+      onAccept: () => sparkle.acceptUpdate(),
+      onCancel: () => sparkle.cancelUpdate()
+    })
+  })
+
+  sparkle.on('download-progress', ({ percent, receivedBytes, expectedBytes }) => {
+    setProgress(percent, receivedBytes, expectedBytes) // your progress bar
+  })
+  sparkle.on('extraction-progress', ({ percent }) => setProgress(percent))
+
+  sparkle.on('ready-to-install', () => {
+    showReadyDialog({
+      onAccept: () => sparkle.acceptUpdate(), // install and relaunch
+      onCancel: () => sparkle.cancelUpdate() // postpone
+    })
+  })
+})
+// showUpdateDialog, setProgress and showReadyDialog are your own UI.
+```
+
 ## Main-process API and event lifecycle
 
 | API / Event | Type | Behavior & Purpose |
 | --- | --- | --- |
 | initSparkle(options?) | Function | Creates and initializes the Sparkle bridge after app.whenReady(); never throws in dev mode or on Windows/Linux |
 | sparkle.available / reason | Boolean / String | Returns true when loaded; otherwise sets reason (unsupported-platform, bridge-missing, bridge-invalid, init-failed) |
-| sparkle.checkForUpdates() | Method | Opens Sparkle's native macOS update window; safely returns false when unavailable or already active |
+| sparkle.checkForUpdates() | Method | Starts an update check: in standard mode Sparkle opens its native macOS window, in custom mode only events reach the main process; safely returns false when unavailable or already active |
 | found / not-found | Events | Signals whether a newer version exists in appcast; not-found transitions to cycle-finished |
+| ui: 'standard' \| 'custom' \| 'none' | Option | The update UI for initSparkle: standard opens the official native window (default); custom opens no native window and the app draws its own UI; none is headless, for scripted rehearsals |
+| acceptUpdate() / cancelUpdate() | Method | custom mode only: answer the stashed found / ready-to-install prompt with “install” or “dismiss”; cancelUpdate() also aborts an in-flight download |
+| download-progress / extraction-progress | Events | custom mode only: download progress (receivedBytes, expectedBytes, percent) and extraction progress (percent, 0–100) |
+| ready-to-install | Event | custom mode only: verification and extraction finished; waits for acceptUpdate() to install or cancelUpdate() to postpone |
 | downloaded | Event | Download completed; EdDSA signature is NOT verified until will-install fires |
 | will-install | Event | EdDSA signature succeeded and Sparkle is relaunching; run synchronous cleanup only |
 
@@ -290,6 +365,7 @@ app.whenReady().then(() => {
 - Call initSparkle() only on the main thread after app.whenReady() resolves.
 - Keep will-install handlers strictly synchronous and avoid unconditional preventDefault() inside before-quit.
 - Use sparkle.available to enable or disable the Check for Updates menu item cleanly across platforms.
+- With ui: 'custom', answer every found and ready-to-install event with acceptUpdate() or cancelUpdate(); otherwise the update flow keeps waiting.
 
 ## Why is available false?
 
@@ -306,6 +382,10 @@ Usually no. The native bridge uses stable C-layer Node-API (N-API v8) and defaul
 ## Does electron-release-kit/main add runtime dependencies to my app?
 
 No. The main-process wrapper has zero runtime dependencies and degrades gracefully on Windows, Linux, and unpackaged local builds.
+
+## Can I use my own update dialog and progress bar?
+
+Yes. Pass ui: 'custom' to initSparkle and Sparkle shows no native window: after the found and ready-to-install events the flow waits for acceptUpdate() or cancelUpdate(), while download-progress and extraction-progress deliver bytes and percentages for your progress bar. Sparkle still handles the download, EdDSA verification, and the relaunch.
 
 - [API & CLI](https://pzrvm.github.io/electron-release-kit/api/)
 - [Quickstart](https://pzrvm.github.io/electron-release-kit/quickstart/)
@@ -329,7 +409,7 @@ In the workflow generated by Electron Release Kit (ERK), a merged pull request f
 
 ## Copyable .github/workflows/release.yml caller workflow
 
-This is the standard caller workflow created by npx erk init. It pins the immutable tag @v1.9.0, builds selected platforms in parallel, and publishes only after every asset passes size and SHA-256 verification.
+This is the standard caller workflow created by npx erk init. It pins the immutable tag @v1.9.1, builds selected platforms in parallel, and publishes only after every asset passes size and SHA-256 verification.
 
 ```yaml
 name: Release
@@ -344,7 +424,7 @@ jobs:
     if: >-
       github.event.pull_request.merged == true &&
       github.event.pull_request.head.repo.full_name == github.repository
-    uses: PZRvm/electron-release-kit/.github/workflows/release.yml@v1.9.0
+    uses: PZRvm/electron-release-kit/.github/workflows/release.yml@v1.9.1
     permissions:
       contents: write
     with:
@@ -364,7 +444,7 @@ jobs:
 | working-directory | with: | App subdirectory in monorepos (default .); also determines where release-kit.config.json is read |
 | head-branch | with: | Optional source branch guard so only PRs merged from a specific branch (such as dev) release |
 | dry-run | with: | Builds, signs, and validates everything without creating a git tag or GitHub Release (default false) |
-| uses: ...@v1.9.0 vs @v1 | Caller job | erk init pins the installed immutable version tag by default; --workflow-ref v1 follows minor updates |
+| uses: ...@v1.9.1 vs @v1 | Caller job | erk init pins the installed immutable version tag by default; --workflow-ref v1 follows minor updates |
 
 ## Preview a monorepo workflow
 
@@ -585,7 +665,7 @@ export async function checkAppUpdates() {
 | --- | --- | --- | --- | --- |
 | Supported platforms | macOS, Windows, Linux | macOS, Windows, Linux (deb/rpm) | macOS, Windows, Linux | macOS (Sparkle) + Windows/Linux (electron-updater) |
 | macOS updates without Apple cert | Blocked (Squirrel.Mac) | Blocked (Apple signing required) | Blocked (Squirrel.Mac) | Supported via EdDSA + ad-hoc signing |
-| macOS update UI | Custom renderer UI needed | System notification / dialog | Custom dialog | Native Sparkle dialog + event lifecycle |
+| macOS update UI | Custom renderer UI needed | System notification / dialog | Custom dialog | Native Sparkle dialog, or fully custom UI with live progress + event lifecycle |
 | Cross-platform CI validation | Separate manifests per OS | Public update.electronjs.org service | Per-maker upload via publisher-github | Single workflow validates appcast-\*.xml + latest\*.yml |
 | Runtime dependencies | electron-updater bundle | update-electron-app | Electron Forge runtime | Zero runtime deps in electron-release-kit/main |
 

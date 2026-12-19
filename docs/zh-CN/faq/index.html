@@ -115,7 +115,7 @@
                 "https://github.com/PZRvm/electron-release-kit-demo"
               ]
             },
-            "dateModified": "2026-12-17"
+            "dateModified": "2026-12-20"
           },
           {
             "@type": "BreadcrumbList",
@@ -150,7 +150,7 @@
                 "name": "安装更新时应用不退出，卡在重启前",
                 "acceptedAnswer": {
                   "@type": "Answer",
-                  "text": "原因：Electron 主进程的 before-quit 事件里如果无条件调用了 event.preventDefault()（例如常见托盘应用“点关闭只隐藏不退出”的拦截写法），会阻断 Sparkle 发起重启替换。 解决方法：不要在 before-quit 里无条件 preventDefault()。需要在更新前保存状态时，监听 sparkle.on('will-install', () => flushState()) 做同步收尾即可。 kit 内置桥采用极简设计，在更新触发安装后不支持取消或延迟。如果应用必须在安装前弹出自定义拦截或延迟确认逻辑，请改用项目自己的原生桥。"
+                  "text": "原因：Electron 主进程的 before-quit 事件里如果无条件调用了 event.preventDefault()（例如常见托盘应用“点关闭只隐藏不退出”的拦截写法），会阻断 Sparkle 发起重启替换。 解决方法：不要在 before-quit 里无条件 preventDefault()。需要在更新前保存状态时，监听 sparkle.on('will-install', () => flushState()) 做同步收尾即可。 想在安装前让用户确认、取消或暂缓？1.9.0 起给 initSparkle 传 ui: 'custom'：没有任何原生窗口，发现更新与“可以安装”时等你调用 acceptUpdate() / cancelUpdate()，下载与解压进度以事件给出（见 API 参考）。应用延迟退出时，安装会等应用自行退出。只有需要更深的原生定制才用项目自己的原生桥。"
                 }
               },
               {
@@ -246,7 +246,7 @@
                 "name": "怎样升级 electron-release-kit？构建任务提示“与这份工作流不配套”是什么原因？",
                 "acceptedAnswer": {
                   "@type": "Answer",
-                  "text": "依赖与工作流引用是两处，升级时一起改：可复用工作流按 uses: 引用的版本运行，erk build 等命令用的是项目里安装的那一份。升级依赖（如 npm install -D electron-release-kit@^1.9.0）之后，把 .github/workflows/release.yml 的 uses: 改成同一个版本的标签（npm ls electron-release-kit 可查安装的版本）。 构建任务在打包前停下，提示项目安装的 electron-release-kit“与这份工作流不配套”：工作流比项目里安装的 CLI 新。引用 @v 的项目容易遇到：这个标签随 kit 每次发版前移，工作流已经是新版，依赖却还停在旧版。这是有意留的拦截，kit 不会带着旧 CLI 继续打包。解决方法：升级项目依赖里的 kit；或者把 uses: 改回与已安装版本对应的标签。引用不可变版本标签（如 @v1.9.0）的项目，工作流与依赖一起升级，不会出现这种情况。 升级之后要发一个新版本：依赖升级改动了 package.json 与锁文件，属于打包输入。版本号不变时，版本门禁会报“已被使用且应用或打包文件发生变化，请先更新版本号”。用 npx erk prepare-release 准备好新版本与发布说明，再按平常的流程发布。"
+                  "text": "依赖与工作流引用是两处，升级时一起改：可复用工作流按 uses: 引用的版本运行，erk build 等命令用的是项目里安装的那一份。升级依赖（如 npm install -D electron-release-kit@^1.9.1）之后，把 .github/workflows/release.yml 的 uses: 改成同一个版本的标签（npm ls electron-release-kit 可查安装的版本）。 构建任务在打包前停下，提示项目安装的 electron-release-kit“与这份工作流不配套”：工作流比项目里安装的 CLI 新。引用 @v 的项目容易遇到：这个标签随 kit 每次发版前移，工作流已经是新版，依赖却还停在旧版。这是有意留的拦截，kit 不会带着旧 CLI 继续打包。解决方法：升级项目依赖里的 kit；或者把 uses: 改回与已安装版本对应的标签。引用不可变版本标签（如 @v1.9.1）的项目，工作流与依赖一起升级，不会出现这种情况。 升级之后要发一个新版本：依赖升级改动了 package.json 与锁文件，属于打包输入。版本号不变时，版本门禁会报“已被使用且应用或打包文件发生变化，请先更新版本号”。用 npx erk prepare-release 准备好新版本与发布说明，再按平常的流程发布。"
                 }
               },
               {
@@ -402,8 +402,12 @@
             </ul>
             <blockquote class="note">
               <p>
-                kit
-                内置桥采用极简设计，在更新触发安装后不支持取消或延迟。如果应用必须在安装前弹出自定义拦截或延迟确认逻辑，请改用<a
+                想在安装前让用户确认、取消或暂缓？1.9.0 起给 <code>initSparkle</code> 传
+                <code>ui: 'custom'</code>：没有任何原生窗口，发现更新与“可以安装”时等你调用
+                <code>acceptUpdate()</code> /
+                <code>cancelUpdate()</code>，下载与解压进度以事件给出（见
+                <a href="../api/#sparkleoptions">API 参考</a
+                >）。应用延迟退出时，安装会等应用自行退出。只有需要更深的原生定制才用<a
                   href="../configuration/#4-使用项目自己的原生桥"
                   >项目自己的原生桥</a
                 >。
@@ -726,7 +730,7 @@ publish:
                 <strong>依赖与工作流引用是两处，升级时一起改</strong>：可复用工作流按
                 <code>uses:</code> 引用的版本运行，<code>erk build</code>
                 等命令用的是项目里安装的那一份。升级依赖（如
-                <code>npm install -D electron-release-kit@^1.9.0</code>）之后，把
+                <code>npm install -D electron-release-kit@^1.9.1</code>）之后，把
                 <code>.github/workflows/release.yml</code> 的
                 <code>uses:</code> 改成同一个版本的标签（<code>npm ls electron-release-kit</code>
                 可查安装的版本）。
@@ -740,7 +744,7 @@ publish:
                 每次发版前移，工作流已经是新版，依赖却还停在旧版。这是有意留的拦截，kit 不会带着旧
                 CLI 继续打包。<strong>解决方法</strong>：升级项目依赖里的 kit；或者把
                 <code>uses:</code> 改回与已安装版本对应的标签。引用不可变版本标签（如
-                <code>@v1.9.0</code>）的项目，工作流与依赖一起升级，不会出现这种情况。
+                <code>@v1.9.1</code>）的项目，工作流与依赖一起升级，不会出现这种情况。
               </li>
               <li>
                 <strong>升级之后要发一个新版本</strong>：依赖升级改动了
@@ -910,7 +914,7 @@ python3 -m http.server 8787 --directory &quot;$feed&quot;</code></pre>
             <h3 id="第-3-步使用示例应用联调开关可选">第 3 步：使用示例应用联调开关（可选）</h3>
             <p>
               仓库内置的
-              <code>examples/plain</code> 提供了五个环境变量开关，方便自动化观察完整升级事件：
+              <code>examples/plain</code> 提供了六个环境变量开关，方便自动化观察完整升级事件：
             </p>
             <div class="table-wrap" tabindex="0">
               <table>
@@ -933,6 +937,15 @@ python3 -m http.server 8787 --directory &quot;$feed&quot;</code></pre>
                     </td>
                   </tr>
                   <tr>
+                    <td><code>ERK_EXAMPLE_CUSTOM_UI=1|auto</code></td>
+                    <td>
+                      自绘更新界面（<code>ui: 'custom'</code
+                      >）：不弹任何原生窗口，示例自己画一个带下载进度的更新窗口，用
+                      <code>acceptUpdate()</code> / <code>cancelUpdate()</code> 应答。<code>1</code>
+                      等用户点；<code>auto</code> 自动应答“安装”，供升级演练用
+                    </td>
+                  </tr>
+                  <tr>
                     <td><code>ERK_EXAMPLE_EU_FEED=&lt;url&gt;</code></td>
                     <td>
                       只在 Windows / Linux 生效：让应用里的 electron-updater
@@ -945,7 +958,8 @@ python3 -m http.server 8787 --directory &quot;$feed&quot;</code></pre>
                     <td>
                       收到指定事件（如
                       <code>downloaded</code
-                      >）后自动退出。注意：退出会丢弃尚未确认的更新，不会触发安装——安装要走标准窗口的“安装更新”按钮，或用上面的无界面模式
+                      >）后自动退出。注意：退出会丢弃尚未确认的更新，不会触发安装——安装要走标准窗口的“安装更新”按钮，或用上面的无界面模式、自绘更新界面的
+                      <code>auto</code>
                     </td>
                   </tr>
                   <tr>

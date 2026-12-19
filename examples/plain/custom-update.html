@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <title>检查更新</title>
+    <style>
+      :root {
+        color-scheme: light dark;
+      }
+      html,
+      body {
+        height: 100%;
+      }
+      body {
+        /* 按钮贴在窗口底部，上面的标题、说明和进度条靠上排。 */
+        display: flex;
+        flex-direction: column;
+        box-sizing: border-box;
+        margin: 0;
+        padding: 20px 22px;
+        font:
+          14px/1.5 -apple-system,
+          BlinkMacSystemFont,
+          'PingFang SC',
+          sans-serif;
+      }
+      h1 {
+        margin: 0 0 6px;
+        font-size: 16px;
+      }
+      p {
+        margin: 0 0 12px;
+        opacity: 0.75;
+      }
+      .bar {
+        height: 6px;
+        margin: 4px 0 16px;
+        border-radius: 3px;
+        background: rgba(128, 128, 128, 0.25);
+        overflow: hidden;
+      }
+      .bar i {
+        display: block;
+        width: 0;
+        height: 100%;
+        background: #0a84ff;
+        transition: width 0.15s;
+      }
+      /* 总大小未知时来回滑动，不显示假的百分比。 */
+      .bar.indeterminate i {
+        width: 35%;
+        animation: slide 1.1s ease-in-out infinite;
+      }
+      @keyframes slide {
+        from {
+          transform: translateX(-100%);
+        }
+        to {
+          transform: translateX(300%);
+        }
+      }
+      .actions {
+        display: flex;
+        gap: 8px;
+        justify-content: flex-end;
+        margin-top: auto;
+      }
+      button {
+        min-width: 96px;
+        padding: 6px 12px;
+        border-radius: 6px;
+        font: inherit;
+      }
+      button.primary {
+        border: 0;
+        background: #0a84ff;
+        color: #fff;
+      }
+      button.secondary {
+        border: 1px solid rgba(128, 128, 128, 0.5);
+        background: transparent;
+        color: inherit;
+      }
+      [hidden] {
+        display: none;
+      }
+    </style>
+  </head>
+  <body>
+    <h1 id="title">正在检查更新…</h1>
+    <p id="detail"></p>
+    <div class="bar" id="bar" hidden><i id="fill"></i></div>
+    <div class="actions">
+      <button id="secondary" class="secondary" hidden>稍后再说</button>
+      <button id="primary" class="primary" hidden>下载并安装</button>
+    </div>
+    <script src="./src/custom-update-renderer.js"></script>
+  </body>
+</html>

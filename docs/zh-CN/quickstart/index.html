@@ -122,7 +122,7 @@
                 "https://github.com/PZRvm/electron-release-kit-demo"
               ]
             },
-            "dateModified": "2026-12-17"
+            "dateModified": "2026-12-20"
           },
           {
             "@type": "HowTo",
@@ -143,7 +143,7 @@
                 "position": 2,
                 "name": "生成发布工作流",
                 "url": "https://pzrvm.github.io/electron-release-kit/zh-CN/quickstart/#step-2",
-                "text": "在仓库根目录运行命令，按提示选择语言。加上 --print 可先预览工作流，不写入文件。 npx erk init 打开生成的 .github/workflows/release.yml ，核对发布分支（默认 main ）和构建命令（默认 npm run build ）。以后升级工具包时，记得同步更新 uses 中的版本标签。 name: Release\non:\n  pull_request:\n    branches: [\"main\"]\n    types: [closed]\njobs:\n  release:\n    if: github.event.pull_request.merged == true && github.event.pull_request.head.repo.full_name == github.repository\n    uses: PZRvm/electron-release-kit/.github/workflows/release.yml@v1.9.0\n    permissions:\n      contents: write\n    with:\n      build-command: \"npm run build\"\n      sparkle-public-ed-key: ${{ vars.SPARKLE_PUBLIC_ED_KEY }}\n    secrets:\n      SPARKLE_PRIVATE_KEY: ${{ secrets.SPARKLE_PRIVATE_KEY }} 默认构建 mac-arm64 、 mac-x64 和 win-x64 。如需调整，在应用根目录的 release-kit.config.json 中设置 targets 。下面的示例只构建 x64 版 Windows 和 Linux 安装包。 { \"targets\": [\"win-x64\", \"linux-x64\"] }"
+                "text": "在仓库根目录运行命令，按提示选择语言。加上 --print 可先预览工作流，不写入文件。 npx erk init 打开生成的 .github/workflows/release.yml ，核对发布分支（默认 main ）和构建命令（默认 npm run build ）。以后升级工具包时，记得同步更新 uses 中的版本标签。 name: Release\non:\n  pull_request:\n    branches: [\"main\"]\n    types: [closed]\njobs:\n  release:\n    if: github.event.pull_request.merged == true && github.event.pull_request.head.repo.full_name == github.repository\n    uses: PZRvm/electron-release-kit/.github/workflows/release.yml@v1.9.1\n    permissions:\n      contents: write\n    with:\n      build-command: \"npm run build\"\n      sparkle-public-ed-key: ${{ vars.SPARKLE_PUBLIC_ED_KEY }}\n    secrets:\n      SPARKLE_PRIVATE_KEY: ${{ secrets.SPARKLE_PRIVATE_KEY }} 默认构建 mac-arm64 、 mac-x64 和 win-x64 。如需调整，在应用根目录的 release-kit.config.json 中设置 targets 。下面的示例只构建 x64 版 Windows 和 Linux 安装包。 { \"targets\": [\"win-x64\", \"linux-x64\"] }"
               },
               {
                 "@type": "HowToStep",
@@ -157,7 +157,7 @@
                 "position": 4,
                 "name": "接入应用内更新",
                 "url": "https://pzrvm.github.io/electron-release-kit/zh-CN/quickstart/#step-4",
-                "text": "Windows 和 Linux 继续使用 electron-updater 。macOS 需在主进程的 app.whenReady() 完成后初始化 Sparkle。若应用已有菜单，把“检查更新”菜单项加入现有模板即可。 import { app, Menu } from 'electron'\nimport { initSparkle } from 'electron-release-kit/main'\n\napp.whenReady().then(() => {\n  const sparkle = initSparkle()\n  if (!sparkle.available) return\n\n  const updates = {\n    label: '检查更新',\n    click: () => sparkle.checkForUpdates()\n  }\n  Menu.setApplicationMenu(Menu.buildFromTemplate([\n    { role: 'appMenu' },\n    { label: '帮助', submenu: [updates] }\n  ]))\n}) 用打包后的 macOS 应用测试。未打包的开发环境和其他平台上， sparkle.available 会返回 false 。在 process.platform !== 'darwin' 的 Windows 和 Linux 上，继续调用 electron-updater 的 autoUpdater.checkForUpdatesAndNotify() 。"
+                "text": "Windows 和 Linux 继续使用 electron-updater 。macOS 需在主进程的 app.whenReady() 完成后初始化 Sparkle。若应用已有菜单，把“检查更新”菜单项加入现有模板即可。 import { app, Menu } from 'electron'\nimport { initSparkle } from 'electron-release-kit/main'\n\napp.whenReady().then(() => {\n  const sparkle = initSparkle()\n  if (!sparkle.available) return\n\n  const updates = {\n    label: '检查更新',\n    click: () => sparkle.checkForUpdates()\n  }\n  Menu.setApplicationMenu(Menu.buildFromTemplate([\n    { role: 'appMenu' },\n    { label: '帮助', submenu: [updates] }\n  ]))\n}) 想用自己的更新弹窗？给 initSparkle() 传 ui: 'custom' ：Sparkle 不再弹原生窗口，下载与解压进度以事件给出，用 acceptUpdate() / cancelUpdate() 应答。详见 API 与命令行 。 用打包后的 macOS 应用测试。未打包的开发环境和其他平台上， sparkle.available 会返回 false 。在 process.platform !== 'darwin' 的 Windows 和 Linux 上，继续调用 electron-updater 的 autoUpdater.checkForUpdatesAndNotify() 。"
               },
               {
                 "@type": "HowToStep",
@@ -404,7 +404,7 @@ on:
 jobs:
   release:
     if: github.event.pull_request.merged == true &amp;&amp; github.event.pull_request.head.repo.full_name == github.repository
-    uses: PZRvm/electron-release-kit/.github/workflows/release.yml@v1.9.0
+    uses: PZRvm/electron-release-kit/.github/workflows/release.yml@v1.9.1
     permissions:
       contents: write
     with:
@@ -553,6 +553,13 @@ app.whenReady().then(() =&gt; {
   ]))
 })</code></pre>
             </div>
+            <p class="note">
+              想用自己的更新弹窗？给 <code>initSparkle()</code> 传
+              <code>ui: 'custom'</code>：Sparkle 不再弹原生窗口，下载与解压进度以事件给出，用
+              <code>acceptUpdate()</code> / <code>cancelUpdate()</code> 应答。详见<a href="../api/"
+                >API 与命令行</a
+              >。
+            </p>
             <p>
               用打包后的 macOS 应用测试。未打包的开发环境和其他平台上，<code
                 >sparkle.available</code

@@ -20,7 +20,7 @@
 - **原因**：Electron 主进程的 `before-quit` 事件里如果无条件调用了 `event.preventDefault()`（例如常见托盘应用“点关闭只隐藏不退出”的拦截写法），会阻断 Sparkle 发起重启替换。
 - **解决方法**：不要在 `before-quit` 里无条件 `preventDefault()`。需要在更新前保存状态时，监听 `sparkle.on('will-install', () => flushState())` 做同步收尾即可。
 
-> kit 内置桥采用极简设计，在更新触发安装后不支持取消或延迟。如果应用必须在安装前弹出自定义拦截或延迟确认逻辑，请改用[项目自己的原生桥](./configuration.md#4-使用项目自己的原生桥)。
+> 想在安装前让用户确认、取消或暂缓？1.9.0 起给 `initSparkle` 传 `ui: 'custom'`：没有任何原生窗口，发现更新与“可以安装”时等你调用 `acceptUpdate()` / `cancelUpdate()`，下载与解压进度以事件给出（见 [API 参考](./api.md#sparkleoptions)）。应用延迟退出时，安装会等应用自行退出。只有需要更深的原生定制才用[项目自己的原生桥](./configuration.md#4-使用项目自己的原生桥)。
 
 ### 2. 为什么带 Sparkle 的第一个版本还是需要手动安装？
 
@@ -107,8 +107,8 @@ publish:
 
 ### 13. 怎样升级 electron-release-kit？构建任务提示“与这份工作流不配套”是什么原因？
 
-- **依赖与工作流引用是两处，升级时一起改**：可复用工作流按 `uses:` 引用的版本运行，`erk build` 等命令用的是项目里安装的那一份。升级依赖（如 `npm install -D electron-release-kit@^1.9.0`）之后，把 `.github/workflows/release.yml` 的 `uses:` 改成同一个版本的标签（`npm ls electron-release-kit` 可查安装的版本）。
-- **构建任务在打包前停下，提示项目安装的 electron-release-kit“与这份工作流不配套”**：工作流比项目里安装的 CLI 新。引用 `@v<major>` 的项目容易遇到：这个标签随 kit 每次发版前移，工作流已经是新版，依赖却还停在旧版。这是有意留的拦截，kit 不会带着旧 CLI 继续打包。**解决方法**：升级项目依赖里的 kit；或者把 `uses:` 改回与已安装版本对应的标签。引用不可变版本标签（如 `@v1.9.0`）的项目，工作流与依赖一起升级，不会出现这种情况。
+- **依赖与工作流引用是两处，升级时一起改**：可复用工作流按 `uses:` 引用的版本运行，`erk build` 等命令用的是项目里安装的那一份。升级依赖（如 `npm install -D electron-release-kit@^1.9.1`）之后，把 `.github/workflows/release.yml` 的 `uses:` 改成同一个版本的标签（`npm ls electron-release-kit` 可查安装的版本）。
+- **构建任务在打包前停下，提示项目安装的 electron-release-kit“与这份工作流不配套”**：工作流比项目里安装的 CLI 新。引用 `@v<major>` 的项目容易遇到：这个标签随 kit 每次发版前移，工作流已经是新版，依赖却还停在旧版。这是有意留的拦截，kit 不会带着旧 CLI 继续打包。**解决方法**：升级项目依赖里的 kit；或者把 `uses:` 改回与已安装版本对应的标签。引用不可变版本标签（如 `@v1.9.1`）的项目，工作流与依赖一起升级，不会出现这种情况。
 - **升级之后要发一个新版本**：依赖升级改动了 `package.json` 与锁文件，属于打包输入。版本号不变时，版本门禁会报“已被使用且应用或打包文件发生变化，请先更新版本号”。用 `npx erk prepare-release` 准备好新版本与发布说明，再按平常的流程发布。
 
 ### 14. macOS 报错 `Could not get code signature for running application` 与“已损坏，无法打开”提示怎么处理？
@@ -169,12 +169,13 @@ python3 -m http.server 8787 --directory "$feed"
 
 ### 第 3 步：使用示例应用联调开关（可选）
 
-仓库内置的 `examples/plain` 提供了五个环境变量开关，方便自动化观察完整升级事件：
+仓库内置的 `examples/plain` 提供了六个环境变量开关，方便自动化观察完整升级事件：
 
-| 环境变量                           | 作用                                                                                                                                                 |
-| ---------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `ERK_EXAMPLE_CHECK=1`              | 应用启动就绪后自动调用 `sparkle.checkForUpdates()`                                                                                                   |
-| `ERK_EXAMPLE_HEADLESS=1`           | 无界面模式：所有 Sparkle 询问自动应答“安装”，不弹更新窗口；脚本化升级演练用（本地与 CI 同一路径）                                                    |
-| `ERK_EXAMPLE_EU_FEED=<url>`        | 只在 Windows / Linux 生效：让应用里的 electron-updater 指向这个更新服务，自动检查、下载，下载完成后静默安装并重启。不设置时不会加载 electron-updater |
-| `ERK_EXAMPLE_QUIT_ON=<事件名>`     | 收到指定事件（如 `downloaded`）后自动退出。注意：退出会丢弃尚未确认的更新，不会触发安装——安装要走标准窗口的“安装更新”按钮，或用上面的无界面模式      |
-| `ERK_EXAMPLE_EVENT_LOG=<文件路径>` | 将每个 Sparkle 事件同步追加写入文件（因重启时终端输出可能丢失，落盘更可靠）                                                                          |
+| 环境变量                           | 作用                                                                                                                                                                                 |
+| ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `ERK_EXAMPLE_CHECK=1`              | 应用启动就绪后自动调用 `sparkle.checkForUpdates()`                                                                                                                                   |
+| `ERK_EXAMPLE_HEADLESS=1`           | 无界面模式：所有 Sparkle 询问自动应答“安装”，不弹更新窗口；脚本化升级演练用（本地与 CI 同一路径）                                                                                    |
+| `ERK_EXAMPLE_CUSTOM_UI=1\|auto`    | 自绘更新界面（`ui: 'custom'`）：不弹任何原生窗口，示例自己画一个带下载进度的更新窗口，用 `acceptUpdate()` / `cancelUpdate()` 应答。`1` 等用户点；`auto` 自动应答“安装”，供升级演练用 |
+| `ERK_EXAMPLE_EU_FEED=<url>`        | 只在 Windows / Linux 生效：让应用里的 electron-updater 指向这个更新服务，自动检查、下载，下载完成后静默安装并重启。不设置时不会加载 electron-updater                                 |
+| `ERK_EXAMPLE_QUIT_ON=<事件名>`     | 收到指定事件（如 `downloaded`）后自动退出。注意：退出会丢弃尚未确认的更新，不会触发安装——安装要走标准窗口的“安装更新”按钮，或用上面的无界面模式、自绘更新界面的 `auto`               |
+| `ERK_EXAMPLE_EVENT_LOG=<文件路径>` | 将每个 Sparkle 事件同步追加写入文件（因重启时终端输出可能丢失，落盘更可靠）                                                                                                          |

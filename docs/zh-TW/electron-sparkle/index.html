@@ -134,7 +134,7 @@
               "https://github.com/PZRvm/electron-release-kit-demo/releases/tag/v1.0.1",
               "https://github.com/PZRvm/electron-release-kit-demo/actions/runs/48626829485"
             ],
-            "dateModified": "2026-12-17"
+            "dateModified": "2026-12-20"
           },
           {
             "@type": "FAQPage",
@@ -171,6 +171,14 @@
                 "acceptedAnswer": {
                   "@type": "Answer",
                   "text": "不會。主程序包裝層零執行期相依，在 Windows、Linux 與未打包開發環境均會自動靜默降級。"
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "能用自己的更新彈窗與進度條嗎？",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "可以。給 initSparkle 傳 ui: 'custom'，Sparkle 就不再彈任何原生視窗：found 與 ready-to-install 事件發出後流程停住，等你呼叫 acceptUpdate() 或 cancelUpdate()；download-progress 與 extraction-progress 事件帶位元組數與百分比，用來更新進度條。下載、EdDSA 驗章與替換重啟仍由 Sparkle 完成。"
                 }
               }
             ]
@@ -319,7 +327,9 @@
             在 Electron 中自行接入 Sparkle 通常需要維護 Objective-C 原生橋接程式碼、Xcode
             建置環境以及與 Electron 版本對齊的標頭檔。Electron Release Kit（ERK）基於穩定的
             Node-API（N-API v8）編譯原生橋，在打包階段自動嵌入官方
-            Sparkle.framework，並向主程序提供零執行期相依、同時支援 ESM 與 CommonJS 的封裝介面。
+            Sparkle.framework，並向主程序提供零執行期相依、同時支援 ESM 與 CommonJS
+            的封裝介面。更新介面預設用 Sparkle
+            的官方視窗，也可以由應用程式完全自繪，下載與解壓進度即時給到主程序。
           </p>
           <section id="tray-cleanup">
             <h2>常駐列應用如何配合 will-install 放行重啟</h2>
@@ -370,6 +380,76 @@ app.on('before-quit', (event) =&gt; {
 })</code></pre>
             </div>
           </section>
+          <section id="custom-update-ui">
+            <h2>自己畫更新彈窗與進度條</h2>
+            <p>
+              傳 ui: 'custom' 後 Sparkle 不彈任何視窗：found 與 ready-to-install 停下來等你呼叫
+              acceptUpdate() 或 cancelUpdate()，下載與解壓進度以事件給出（1.9.0 起）。
+            </p>
+            <div class="snippet">
+              <div class="toolbar">
+                <span
+                  ><svg
+                    aria-hidden="true"
+                    class="icon"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    stroke-width="1.8"
+                  >
+                    <path d="M12 19h8" />
+                    <path d="m4 17 6-6-6-6" />
+                  </svg>
+                  js</span
+                ><button class="copy" aria-label="複製程式碼">
+                  <svg
+                    aria-hidden="true"
+                    class="icon"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    stroke-width="1.8"
+                  >
+                    <rect width="14" height="14" x="8" y="8" rx="2" ry="2" />
+                    <path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2" />
+                  </svg>
+                </button>
+              </div>
+              <pre tabindex="0"><code>import { app } from 'electron'
+import { initSparkle } from 'electron-release-kit/main'
+
+// No native update window at all: your app draws its own dialog.
+app.whenReady().then(() =&gt; {
+  const sparkle = initSparkle({ ui: 'custom' })
+
+  sparkle.on('found', ({ version, stage }) =&gt; {
+    // What accepting does depends on stage: 'not-downloaded' starts the download,
+    // 'downloaded' only extracts, 'installing' resumes an interrupted install and quits right away.
+    showUpdateDialog(version, stage, {
+      onAccept: () =&gt; sparkle.acceptUpdate(),
+      onCancel: () =&gt; sparkle.cancelUpdate()
+    })
+  })
+
+  sparkle.on('download-progress', ({ percent, receivedBytes, expectedBytes }) =&gt; {
+    setProgress(percent, receivedBytes, expectedBytes) // your progress bar
+  })
+  sparkle.on('extraction-progress', ({ percent }) =&gt; setProgress(percent))
+
+  sparkle.on('ready-to-install', () =&gt; {
+    showReadyDialog({
+      onAccept: () =&gt; sparkle.acceptUpdate(), // install and relaunch
+      onCancel: () =&gt; sparkle.cancelUpdate() // postpone
+    })
+  })
+})
+// showUpdateDialog, setProgress and showReadyDialog are your own UI.</code></pre>
+            </div>
+          </section>
           <section>
             <h2>主程序介面與事件生命週期</h2>
             <div class="table-wrap" tabindex="0">
@@ -400,12 +480,47 @@ app.on('before-quit', (event) =&gt; {
                   <tr>
                     <td>sparkle.checkForUpdates()</td>
                     <td>方法</td>
-                    <td>喚起 macOS 原生 Sparkle 更新視窗；不可用或已有更新進行中時回傳 false</td>
+                    <td>
+                      開始檢查更新：standard 模式彈 macOS 原生 Sparkle 更新視窗，custom
+                      模式只把事件發給主程序；不可用或已有更新進行中時回傳 false
+                    </td>
                   </tr>
                   <tr>
                     <td>found / not-found</td>
                     <td>事件</td>
                     <td>通知是否在 appcast 中發現新版本；未發現時隨即進入 cycle-finished</td>
+                  </tr>
+                  <tr>
+                    <td>ui: 'standard' | 'custom' | 'none'</td>
+                    <td>選項</td>
+                    <td>
+                      initSparkle 的更新介面：standard 彈官方原生視窗（預設）；custom
+                      不彈任何原生視窗，由應用程式自繪更新介面；none 無介面，供腳本化演練
+                    </td>
+                  </tr>
+                  <tr>
+                    <td>acceptUpdate() / cancelUpdate()</td>
+                    <td>方法</td>
+                    <td>
+                      僅 custom 模式：應答暫存的 found / ready-to-install
+                      詢問，選「安裝」或「暫不」；cancelUpdate() 也能中止進行中的下載
+                    </td>
+                  </tr>
+                  <tr>
+                    <td>download-progress / extraction-progress</td>
+                    <td>事件</td>
+                    <td>
+                      僅 custom
+                      模式：下載進度（receivedBytes、expectedBytes、percent）與解壓進度（percent，0–100）
+                    </td>
+                  </tr>
+                  <tr>
+                    <td>ready-to-install</td>
+                    <td>事件</td>
+                    <td>
+                      僅 custom 模式：驗簽與解壓完成，等宿主呼叫 acceptUpdate() 安裝或
+                      cancelUpdate() 暫緩
+                    </td>
                   </tr>
                   <tr>
                     <td>downloaded</td>
@@ -483,6 +598,10 @@ app.whenReady().then(() =&gt; {
               </li>
               <li>
                 將選單項的 enabled 綁定到 sparkle.available，即可在非 macOS 平台安全保留選單程式碼。
+              </li>
+              <li>
+                用 ui: 'custom' 自繪更新介面時，收到 found 與 ready-to-install 後要呼叫
+                acceptUpdate() 或 cancelUpdate() 應答，否則更新流程會一直等著。
               </li>
             </ul>
           </section>
@@ -569,6 +688,30 @@ app.whenReady().then(() =&gt; {
               </summary>
               <p>
                 不會。主程序包裝層零執行期相依，在 Windows、Linux 與未打包開發環境均會自動靜默降級。
+              </p>
+            </details>
+            <details>
+              <summary>
+                能用自己的更新彈窗與進度條嗎？
+                <svg
+                  aria-hidden="true"
+                  class="icon"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  stroke-width="1.8"
+                >
+                  <path d="m6 9 6 6 6-6" />
+                </svg>
+              </summary>
+              <p>
+                可以。給 initSparkle 傳 ui: 'custom'，Sparkle 就不再彈任何原生視窗：found 與
+                ready-to-install 事件發出後流程停住，等你呼叫 acceptUpdate() 或
+                cancelUpdate()；download-progress 與 extraction-progress
+                事件帶位元組數與百分比，用來更新進度條。下載、EdDSA 驗章與替換重啟仍由 Sparkle
+                完成。
               </p>
             </details>
           </section>

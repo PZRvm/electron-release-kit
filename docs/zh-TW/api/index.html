@@ -115,7 +115,7 @@
                 "https://github.com/PZRvm/electron-release-kit-demo"
               ]
             },
-            "dateModified": "2026-12-19"
+            "dateModified": "2026-12-20"
           },
           {
             "@type": "BreadcrumbList",
@@ -489,6 +489,21 @@ const { initSparkle } = require('electron-release-kit/main')</code></pre>
                 </tbody>
               </table>
             </div>
+            <p>
+              傳
+              <code>ui: 'custom'</code>
+              由應用程式自己畫更新介面時，流程多出兩次「等宿主應答」與兩個進度事件：
+            </p>
+            <figure class="doc-figure">
+              <img
+                width="1280"
+                height="627"
+                loading="lazy"
+                src="../../assets/zh-TW/sparkle-custom-ui-lifecycle.png"
+                alt="Sparkle 自繪更新介面的事件生命週期（ui: 'custom'）"
+              />
+              <figcaption>Sparkle 自繪更新介面的事件生命週期（ui: 'custom'）</figcaption>
+            </figure>
           </section>
           <section id="api-參考">
             <h2>API 參考</h2>

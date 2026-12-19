@@ -24,13 +24,13 @@ export async function checkAppUpdates() {
 
 ## electron-updater、update-electron-app、Electron Forge 与 ERK 对比
 
-| 评估维度                   | 纯 electron-updater         | update-electron-app              | Electron Forge              | electron-release-kit（ERK）                         |
-| -------------------------- | --------------------------- | -------------------------------- | --------------------------- | --------------------------------------------------- |
-| 平台覆盖                   | macOS、Windows、Linux       | macOS、Windows、Linux（deb/rpm） | macOS、Windows、Linux       | macOS（Sparkle）+ Windows/Linux（electron-updater） |
-| 无 Apple 证书实现 Mac 更新 | 不支持（Squirrel.Mac 拦截） | 不支持（需苹果签名与公证）       | 不支持（Squirrel.Mac 拦截） | 开箱支持（EdDSA + ad-hoc 签名）                     |
-| macOS 更新交互             | 需自行编写前端更新提示      | 系统通知 / 默认弹窗              | 需自行编写更新提示          | 原生 Sparkle 弹窗 + 主进程事件回调                  |
-| 跨平台发布校验             | 各平台清单需自行核对        | 依赖 update.electronjs.org 服务  | 各 Maker 分开发布到 GitHub  | 单工作流统一校验 appcast-\*.xml 与 latest\*.yml     |
-| 主进程运行时依赖           | 需引入 electron-updater     | 需引入 update-electron-app       | 依赖 Forge 运行时配置       | electron-release-kit/main 零运行时依赖              |
+| 评估维度                   | 纯 electron-updater         | update-electron-app              | Electron Forge              | electron-release-kit（ERK）                                                  |
+| -------------------------- | --------------------------- | -------------------------------- | --------------------------- | ---------------------------------------------------------------------------- |
+| 平台覆盖                   | macOS、Windows、Linux       | macOS、Windows、Linux（deb/rpm） | macOS、Windows、Linux       | macOS（Sparkle）+ Windows/Linux（electron-updater）                          |
+| 无 Apple 证书实现 Mac 更新 | 不支持（Squirrel.Mac 拦截） | 不支持（需苹果签名与公证）       | 不支持（Squirrel.Mac 拦截） | 开箱支持（EdDSA + ad-hoc 签名）                                              |
+| macOS 更新交互             | 需自行编写前端更新提示      | 系统通知 / 默认弹窗              | 需自行编写更新提示          | 原生 Sparkle 弹窗，或由应用完全自绘（含下载 / 解压实时进度）+ 主进程事件回调 |
+| 跨平台发布校验             | 各平台清单需自行核对        | 依赖 update.electronjs.org 服务  | 各 Maker 分开发布到 GitHub  | 单工作流统一校验 appcast-\*.xml 与 latest\*.yml                              |
+| 主进程运行时依赖           | 需引入 electron-updater     | 需引入 update-electron-app       | 依赖 Forge 运行时配置       | electron-release-kit/main 零运行时依赖                                       |
 
 ## 按操作系统分配更新检查
 

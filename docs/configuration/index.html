@@ -122,7 +122,7 @@
                 "https://github.com/PZRvm/electron-release-kit-demo"
               ]
             },
-            "dateModified": "2026-12-17"
+            "dateModified": "2026-12-20"
           },
           {
             "@type": "BreadcrumbList",
@@ -1038,11 +1038,24 @@
             </p>
             <h3 id="4-using-a-custom-native-bridge">4. Using a Custom Native Bridge</h3>
             <p>
-              The built-in bridge is intentionally minimal: it uses Sparkle's standard
-              <code>SPUStandardUserDriver</code> window and emits 5 key events. If your app needs
-              custom approval or cancellation before installation, implement
-              <code>SPUUserDriver</code> and point <code>sparkle.bridge</code> to your
-              <code>.m</code> file (relative to the app directory):
+              The built-in bridge has three UI tiers, selected with
+              <code>initSparkle({ ui })</code>: <code>'standard'</code> (the default) uses Sparkle's
+              official <code>SPUStandardUserDriver</code> window; <code>'custom'</code> (since
+              1.9.0) opens no native window at all and lets the app draw its own update UI — the
+              “update found” and “ready to install” prompts wait for the app to call
+              <code>acceptUpdate()</code> / <code>cancelUpdate()</code>, and download / extraction
+              progress arrives as events; <code>'none'</code> is headless, for scripted rehearsals.
+              <strong
+                >To approve, cancel, or postpone an install in your own UI,
+                <code>ui: 'custom'</code> is enough</strong
+              >
+              — no custom bridge needed; see the <a href="../api/#sparkleoptions">API reference</a>.
+            </p>
+            <p>
+              Only reach for a custom <code>SPUUserDriver</code> when you need deeper native
+              customization (an interaction neither the standard window nor the events can express).
+              Implement it and point <code>sparkle.bridge</code> to your <code>.m</code> file
+              (relative to the app directory):
             </p>
             <div class="snippet">
               <div class="toolbar">

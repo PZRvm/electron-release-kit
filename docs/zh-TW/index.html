@@ -92,7 +92,7 @@
             ],
             "url": "https://pzrvm.github.io/electron-release-kit/zh-TW/",
             "inLanguage": "zh-TW",
-            "softwareVersion": "1.9.0",
+            "softwareVersion": "1.9.1",
             "author": {
               "@type": "Person",
               "name": "Zerui Pang",
@@ -102,7 +102,7 @@
             "license": "https://github.com/PZRvm/electron-release-kit/blob/main/LICENSE",
             "programmingLanguage": "JavaScript",
             "image": "https://pzrvm.github.io/electron-release-kit/site/share-zh-TW.png",
-            "dateModified": "2026-12-17"
+            "dateModified": "2026-12-20"
           },
           {
             "@type": "FAQPage",
@@ -127,10 +127,26 @@
               },
               {
                 "@type": "Question",
+                "name": "能用自己的更新彈窗與進度條嗎？",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "可以。macOS 上給 initSparkle 傳 ui: 'custom'，Sparkle 不再彈任何原生視窗：發現更新與可以安裝時等你的介面應答，下載與解壓進度以事件給出，帶位元組數與百分比。"
+                }
+              },
+              {
+                "@type": "Question",
                 "name": "可以只發布一個平台嗎？",
                 "acceptedAnswer": {
                   "@type": "Answer",
                   "text": "可以。在 targets 中選擇平台和架構。Windows 使用 NSIS，Linux 使用 AppImage，兩者均透過 electron-updater 更新。"
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "必須用公開的 GitHub 儲存庫發布嗎？",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "走 ERK 的發布流程（GitHub Actions + GitHub Releases）時，儲存庫必須是公開的，已安裝的應用程式才能讀取更新來源。已有自己的發布流程與更新伺服器的 macOS 應用程式，可以只借 Sparkle：開啟 sparkleOnly，打包後用 erk appcast 簽章並產生更新來源，不依賴 GitHub。"
                 }
               },
               {
@@ -166,7 +182,7 @@
             "alternateName": ["electron-release-kit", "ERK"],
             "applicationCategory": "DeveloperApplication",
             "operatingSystem": "macOS, Windows, Linux",
-            "softwareVersion": "1.9.0",
+            "softwareVersion": "1.9.1",
             "url": "https://pzrvm.github.io/electron-release-kit/zh-TW/",
             "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" }
           }
@@ -257,8 +273,8 @@
       <section class="hero">
         <div class="wrap">
           <div class="copy-area">
-            <a class="version" href="https://www.npmjs.com/package/electron-release-kit/v/1.9.0"
-              ><span>v1.9.0</span> 已發布至 npm
+            <a class="version" href="https://www.npmjs.com/package/electron-release-kit/v/1.9.1"
+              ><span>v1.9.1</span> 已發布至 npm
               <svg
                 aria-hidden="true"
                 class="icon"
@@ -1103,6 +1119,28 @@ npx erk init</code></pre>
             <a href="faq/">macOS 簽章與 Gatekeeper 說明</a>
           </p>
         </details>
+        <details id="custom-ui">
+          <summary>
+            能用自己的更新彈窗與進度條嗎？
+            <svg
+              aria-hidden="true"
+              class="icon"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              stroke-width="1.8"
+            >
+              <path d="m6 9 6 6 6-6" />
+            </svg>
+          </summary>
+          <p>
+            可以。macOS 上給 initSparkle 傳 ui: 'custom'，Sparkle
+            不再彈任何原生視窗：發現更新與可以安裝時等你的介面應答，下載與解壓進度以事件給出，帶位元組數與百分比。
+            <a href="api/">查看事件與應答方法</a>
+          </p>
+        </details>
         <details id="configuration">
           <summary>
             可以只發布一個平台嗎？
@@ -1122,6 +1160,29 @@ npx erk init</code></pre>
           <p>
             可以。在 targets 中選擇平台和架構。Windows 使用 NSIS，Linux 使用 AppImage，兩者均透過
             electron-updater 更新。 <a href="configuration/">設定發布目標</a>
+          </p>
+        </details>
+        <details id="self-hosted">
+          <summary>
+            必須用公開的 GitHub 儲存庫發布嗎？
+            <svg
+              aria-hidden="true"
+              class="icon"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              stroke-width="1.8"
+            >
+              <path d="m6 9 6 6 6-6" />
+            </svg>
+          </summary>
+          <p>
+            走 ERK 的發布流程（GitHub Actions + GitHub
+            Releases）時，儲存庫必須是公開的，已安裝的應用程式才能讀取更新來源。已有自己的發布流程與更新伺服器的
+            macOS 應用程式，可以只借 Sparkle：開啟 sparkleOnly，打包後用 erk appcast
+            簽章並產生更新來源，不依賴 GitHub。 <a href="configuration/">只借用 Sparkle 的設定</a>
           </p>
         </details>
         <details id="how-it-works">

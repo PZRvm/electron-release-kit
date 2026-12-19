@@ -90,7 +90,7 @@
             ],
             "url": "https://pzrvm.github.io/electron-release-kit/",
             "inLanguage": "en",
-            "softwareVersion": "1.9.0",
+            "softwareVersion": "1.9.1",
             "author": {
               "@type": "Person",
               "name": "Zerui Pang",
@@ -100,7 +100,7 @@
             "license": "https://github.com/PZRvm/electron-release-kit/blob/main/LICENSE",
             "programmingLanguage": "JavaScript",
             "image": "https://pzrvm.github.io/electron-release-kit/site/share-en.png",
-            "dateModified": "2026-12-17"
+            "dateModified": "2026-12-20"
           },
           {
             "@type": "FAQPage",
@@ -125,10 +125,26 @@
               },
               {
                 "@type": "Question",
+                "name": "Can I use my own update dialog and progress bar?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "Yes. On macOS, pass ui: 'custom' to initSparkle and Sparkle shows no native window: your UI answers the update-found and ready-to-install prompts, and download / extraction progress arrives as events with bytes and percentages."
+                }
+              },
+              {
+                "@type": "Question",
                 "name": "Can I release to just one platform?",
                 "acceptedAnswer": {
                   "@type": "Answer",
                   "text": "Yes. Choose the platforms and architectures in targets. Windows builds use NSIS and Linux builds use AppImage. Both use electron-updater."
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "Do I have to publish from a public GitHub repository?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "The ERK release flow (GitHub Actions + GitHub Releases) needs a public repository so installed apps can read the update feeds. A macOS app that already has its own release pipeline and update server can borrow Sparkle alone: turn on sparkleOnly and run erk appcast after packaging. No GitHub involved."
                 }
               },
               {
@@ -164,7 +180,7 @@
             "alternateName": ["electron-release-kit", "ERK"],
             "applicationCategory": "DeveloperApplication",
             "operatingSystem": "macOS, Windows, Linux",
-            "softwareVersion": "1.9.0",
+            "softwareVersion": "1.9.1",
             "url": "https://pzrvm.github.io/electron-release-kit/",
             "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" }
           }
@@ -255,8 +271,8 @@
       <section class="hero">
         <div class="wrap">
           <div class="copy-area">
-            <a class="version" href="https://www.npmjs.com/package/electron-release-kit/v/1.9.0"
-              ><span>v1.9.0</span> Available on npm
+            <a class="version" href="https://www.npmjs.com/package/electron-release-kit/v/1.9.1"
+              ><span>v1.9.1</span> Available on npm
               <svg
                 aria-hidden="true"
                 class="icon"
@@ -1100,6 +1116,29 @@ npx erk init</code></pre>
             <a href="faq/">macOS signing &amp; Gatekeeper FAQ</a>
           </p>
         </details>
+        <details id="custom-ui">
+          <summary>
+            Can I use my own update dialog and progress bar?
+            <svg
+              aria-hidden="true"
+              class="icon"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              stroke-width="1.8"
+            >
+              <path d="m6 9 6 6 6-6" />
+            </svg>
+          </summary>
+          <p>
+            Yes. On macOS, pass ui: 'custom' to initSparkle and Sparkle shows no native window: your
+            UI answers the update-found and ready-to-install prompts, and download / extraction
+            progress arrives as events with bytes and percentages.
+            <a href="api/">See the events and answer methods</a>
+          </p>
+        </details>
         <details id="configuration">
           <summary>
             Can I release to just one platform?
@@ -1120,6 +1159,30 @@ npx erk init</code></pre>
             Yes. Choose the platforms and architectures in targets. Windows builds use NSIS and
             Linux builds use AppImage. Both use electron-updater.
             <a href="configuration/">Configure targets</a>
+          </p>
+        </details>
+        <details id="self-hosted">
+          <summary>
+            Do I have to publish from a public GitHub repository?
+            <svg
+              aria-hidden="true"
+              class="icon"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              stroke-width="1.8"
+            >
+              <path d="m6 9 6 6 6-6" />
+            </svg>
+          </summary>
+          <p>
+            The ERK release flow (GitHub Actions + GitHub Releases) needs a public repository so
+            installed apps can read the update feeds. A macOS app that already has its own release
+            pipeline and update server can borrow Sparkle alone: turn on sparkleOnly and run erk
+            appcast after packaging. No GitHub involved.
+            <a href="configuration/">Borrow Sparkle only</a>
           </p>
         </details>
         <details id="how-it-works">
