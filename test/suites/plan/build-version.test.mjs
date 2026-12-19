@@ -253,8 +253,11 @@ test('属性：比较器是全序，并且与 Sparkle 2.10.1 的标准比较器�
   fc.assert(
     fc.property(canonical, canonical, canonical, (a, b, c) => {
       const ab = compareBuildVersions(a, b)
+      const ba = compareBuildVersions(b, a)
       // 反对称、自反；Sparkle 对同一对输入给出同一个结论。
-      assert.equal(ab, -compareBuildVersions(b, a))
+      // 相等时对 0 取负得到的是 -0，而 assert/strict 下 0 与 -0 不相等，所以相等的情况单独断言。
+      if (ab === 0) assert.equal(ba, 0)
+      else assert.equal(ab, -ba)
       assert.equal(ab, sparkleCompare(a, b))
       assert.equal(compareBuildVersions(a, a), 0)
       // 传递。
