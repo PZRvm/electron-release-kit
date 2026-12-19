@@ -275,6 +275,13 @@ case "${PHASE}" in
       echo '!!! 自绘更新界面失败：custom 模式的 found 事件没有带 stage'
       exit 1
     fi
+    # auto 模式等窗口画出来才应答：页面就绪必须早于第一次自动应答，这样“正在下载”才来得及显示。
+    L_C_READY_PAGE=$(line_of '"type":"ui-ready"' "${CUSTOM_LOG}")
+    L_C_FOUND_ACCEPT=$(line_of '{"type":"ui-answer","prompt":"found","answer":"accept","auto":true}' "${CUSTOM_LOG}")
+    if [[ -z "${L_C_READY_PAGE}" || -z "${L_C_FOUND_ACCEPT}" ]] || (( L_C_READY_PAGE >= L_C_FOUND_ACCEPT )); then
+      echo '!!! 自绘更新界面失败：更新窗口的页面没有在自动应答之前就绪'
+      exit 1
+    fi
     # 下载进度要真的到过 JavaScript，并且走完（最后一块数据之后是 100%）。
     C_MAX_PERCENT=$(grep -o '"type":"download-progress"[^}]*' "${CUSTOM_LOG}" \
       | grep -o '"percent":[0-9.]*' | cut -d: -f2 | sort -g | tail -1)

@@ -195,6 +195,7 @@ test('auto 模式：收到询问后延后应答安装，不等人点', (t) => {
   t.mock.timers.enable({ apis: ['setTimeout'] })
   const h = setup(AUTO)
   h.ui.checking()
+  h.pageReady()
   h.emit('found', { version: '1.0.1', stage: 'not-downloaded' })
   // 不在 Sparkle 回调的调用栈里立刻调回原生层：等一个计时器。
   assert.deepEqual(h.calls, [])
@@ -445,4 +446,37 @@ test('页面脚本：有总大小时进度条按百分比走，总大小未知�
   // “正在检查更新”没有百分比：滑动条。
   h.render({ phase: 'checking', version: '' })
   assert.equal(bar.className, 'bar indeterminate')
+})
+
+test('auto 模式：询问先于页面到达时等页面就绪再应答；页面一直不就绪也有兜底', (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  const h = setup(AUTO)
+  h.ui.checking()
+  h.emit('found', { version: '1.0.1', stage: 'not-downloaded' })
+  // GitHub 的 runner 上下载比页面加载还快：不等页面的话，“发现更新 / 正在下载”根本来不及显示。
+  t.mock.timers.tick(300)
+  assert.deepEqual(h.calls, [], '页面还没画出来，先不应答')
+  t.mock.timers.tick(9699)
+  assert.deepEqual(h.calls, [])
+  // 页面就绪：先补发当前状态，再按正常的延迟应答。
+  h.pageReady()
+  assert.equal(h.states().at(-1).phase, 'found')
+  t.mock.timers.tick(299)
+  assert.deepEqual(h.calls, [])
+  t.mock.timers.tick(1)
+  assert.deepEqual(h.calls, ['accept'])
+  assert.deepEqual(h.logs, [
+    { type: 'ui-ready' },
+    { type: 'ui-answer', prompt: 'found', answer: 'accept', auto: true }
+  ])
+  h.ui.dispose()
+
+  // 兜底：页面始终不就绪（加载失败或机器太慢），到点照常应答，演练不会卡住。
+  const stuck = setup(AUTO)
+  stuck.ui.checking()
+  stuck.emit('found', { version: '1.0.1', stage: 'not-downloaded' })
+  t.mock.timers.tick(9999)
+  assert.deepEqual(stuck.calls, [])
+  t.mock.timers.tick(1)
+  assert.deepEqual(stuck.calls, ['accept'])
 })
