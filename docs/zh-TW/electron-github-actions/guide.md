@@ -6,7 +6,7 @@
 
 ## 可直接複製的 .github/workflows/release.yml 呼叫工作流程
 
-這是 npx erk init 產生的標準呼叫檔案。它固定引用 @v1.8.1，依設定平行打包各平台，並在所有附件通過大小與 SHA-256 驗證後原子發布。
+這是 npx erk init 產生的標準呼叫檔案。它固定引用 @v1.9.0，依設定平行打包各平台，並在所有附件通過大小與 SHA-256 驗證後原子發布。
 
 ```yaml
 name: Release
@@ -21,7 +21,7 @@ jobs:
     if: >-
       github.event.pull_request.merged == true &&
       github.event.pull_request.head.repo.full_name == github.repository
-    uses: PZRvm/electron-release-kit/.github/workflows/release.yml@v1.8.1
+    uses: PZRvm/electron-release-kit/.github/workflows/release.yml@v1.9.0
     permissions:
       contents: write
     with:
@@ -41,7 +41,7 @@ jobs:
 | working-directory       | with:            | Monorepo 中應用程式所在目錄（預設 .），也是讀取 release-kit.config.json 的目錄       |
 | head-branch             | with:            | 可選的來源分支過濾，只發布從指定分支（如 dev）合併的 PR                              |
 | dry-run                 | with:            | 設為 true 時完整執行打包、簽章和驗證，但不打 tag 也不建立 Release（預設 false）      |
-| uses: ...@v1.8.1 與 @v1 | 呼叫任務         | erk init 預設固定與相依套件一致的版本標籤；加 --workflow-ref v1 可跟隨小版本自動前移 |
+| uses: ...@v1.9.0 與 @v1 | 呼叫任務         | erk init 預設固定與相依套件一致的版本標籤；加 --workflow-ref v1 可跟隨小版本自動前移 |
 
 ## 預覽多專案儲存庫的工作流程
 
