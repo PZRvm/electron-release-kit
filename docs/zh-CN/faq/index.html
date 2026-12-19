@@ -115,7 +115,7 @@
                 "https://github.com/PZRvm/electron-release-kit-demo"
               ]
             },
-            "dateModified": "2026-12-17"
+            "dateModified": "2026-12-20"
           },
           {
             "@type": "BreadcrumbList",
@@ -910,7 +910,7 @@ python3 -m http.server 8787 --directory &quot;$feed&quot;</code></pre>
             <h3 id="第-3-步使用示例应用联调开关可选">第 3 步：使用示例应用联调开关（可选）</h3>
             <p>
               仓库内置的
-              <code>examples/plain</code> 提供了五个环境变量开关，方便自动化观察完整升级事件：
+              <code>examples/plain</code> 提供了六个环境变量开关，方便自动化观察完整升级事件：
             </p>
             <div class="table-wrap" tabindex="0">
               <table>
@@ -933,6 +933,15 @@ python3 -m http.server 8787 --directory &quot;$feed&quot;</code></pre>
                     </td>
                   </tr>
                   <tr>
+                    <td><code>ERK_EXAMPLE_CUSTOM_UI=1|auto</code></td>
+                    <td>
+                      自绘更新界面（<code>ui: 'custom'</code
+                      >）：不弹任何原生窗口，示例自己画一个带下载进度的更新窗口，用
+                      <code>acceptUpdate()</code> / <code>cancelUpdate()</code> 应答。<code>1</code>
+                      等用户点；<code>auto</code> 自动应答“安装”，供升级演练用
+                    </td>
+                  </tr>
+                  <tr>
                     <td><code>ERK_EXAMPLE_EU_FEED=&lt;url&gt;</code></td>
                     <td>
                       只在 Windows / Linux 生效：让应用里的 electron-updater
@@ -945,7 +954,8 @@ python3 -m http.server 8787 --directory &quot;$feed&quot;</code></pre>
                     <td>
                       收到指定事件（如
                       <code>downloaded</code
-                      >）后自动退出。注意：退出会丢弃尚未确认的更新，不会触发安装——安装要走标准窗口的“安装更新”按钮，或用上面的无界面模式
+                      >）后自动退出。注意：退出会丢弃尚未确认的更新，不会触发安装——安装要走标准窗口的“安装更新”按钮，或用上面的无界面模式、自绘更新界面的
+                      <code>auto</code>
                     </td>
                   </tr>
                   <tr>

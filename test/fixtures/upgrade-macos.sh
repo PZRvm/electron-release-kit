@@ -9,6 +9,8 @@
 #   反例三：sparkle.signedFeed 打开时更新源自身带 EdDSA 签名，内容被改一个字节必须被拒绝
 #          （应用带 SURequireSignedFeed，对照 Sparkle 2.10.1 的 SUAppcastDriver.m）；
 #   正例（签名更新源）：未被篡改的签名更新源照常提供更新——打开 signedFeed 不影响升级链路；
+#   正例（自绘更新界面）：ui:'custom' 下没有任何原生窗口，found 与 ready-to-install 停下来等宿主应答，
+#          下载与解压的进度经事件到达 JavaScript，acceptUpdate() 之后照常替换重启；
 #   收尾时逐字节扫描本次构建产物（更新 ZIP 与解包目录），不含这次的一次性私钥。
 # 用法：bash test/fixtures/upgrade-macos.sh build-old | build-new | test
 # 前置：仓库与 examples/plain 都已 npm ci；ERK_KIT_CONFIG、SPARKLE_PUBLIC_ED_KEY、
@@ -104,15 +106,26 @@ start_server() {
   fi
 }
 
-# 启动一个已安装的旧版：自动检查更新，无界面模式，事件写进 ${2} 指定的日志。输出主进程的 pid。
+# 启动一个已安装的旧版：自动检查更新，事件写进 ${2} 指定的日志。输出主进程的 pid。
 # ${4} 是应用备份目录名（默认 old-app-backup，即不带 SURequireSignedFeed 的旧版）。
+# ${5} 是更新界面：headless（默认）为无界面模式，所有询问自动应答；
+# custom 是示例自绘的更新窗口（ui:'custom'，自动应答）。
 launch_old() {
-  local dir="${1}" backup="${4:-old-app-backup}"
+  local dir="${1}" backup="${4:-old-app-backup}" ui="${5:-headless}"
+  local ui_env
+  case "${ui}" in
+    headless) ui_env=(ERK_EXAMPLE_HEADLESS=1) ;;
+    custom) ui_env=(ERK_EXAMPLE_CUSTOM_UI=auto) ;;
+    *)
+      echo "未知的更新界面：${ui}" >&2
+      return 64
+      ;;
+  esac
   ( set +e; pkill -f "${dir}/${BUNDLE}" 2>/dev/null || true )
   sleep 1
   rm -rf "${dir:?}/${BUNDLE}"
   cp -R "${WORK}/${backup}/${BUNDLE}" "${dir}/${BUNDLE}"
-  ERK_EXAMPLE_CHECK=1 ERK_EXAMPLE_HEADLESS=1 ERK_EXAMPLE_EVENT_LOG="${2}" \
+  env ERK_EXAMPLE_CHECK=1 ERK_EXAMPLE_EVENT_LOG="${2}" "${ui_env[@]}" \
     "${dir}/${MAIN}" >>"${3}" 2>&1 &
   echo $!
 }
@@ -215,6 +228,72 @@ case "${PHASE}" in
     if [[ -z "${L_FOUND}" || -z "${L_DOWNLOADED}" || -z "${L_WILL_INSTALL}" ]] \
       || (( L_FOUND >= L_DOWNLOADED || L_DOWNLOADED >= L_WILL_INSTALL )); then
       echo '!!! 升级正例失败：事件日志里没有按顺序出现 found → downloaded → will-install'
+      exit 1
+    fi
+
+    # ---- 正例（自绘更新界面）：ui:'custom' 下没有任何原生窗口，宿主自己画进度并应答 ----
+    # 此时更新包与 appcast 都还没被动过。示例用 ERK_EXAMPLE_CUSTOM_UI=auto 自动应答“安装”；
+    # ui-* 条目是示例的自绘界面自己记的：页面加载成功、每个阶段都画了出来、两个询问都被应答。
+    CUSTOM_LOG="${WORK}/logs/custom-ui.log"
+    rm -f "${CUSTOM_LOG}" "${WORK}/logs/custom-ui-stdout.log"
+    OLD_PID=$(launch_old "${WORK}/install" "${CUSTOM_LOG}" "${WORK}/logs/custom-ui-stdout.log" \
+      old-app-backup custom)
+    echo "自绘更新界面的旧版已启动（pid ${OLD_PID}），等待 found → download-progress → extraction-progress → ready-to-install → will-install → 重启…"
+    CSTATUS=timeout
+    for _ in $(seq 1 100); do
+      if ! kill -0 "${OLD_PID}" 2>/dev/null && pgrep -f "${MAIN_EXE}" >/dev/null; then
+        CSTATUS=relaunched
+        break
+      fi
+      sleep 3
+    done
+    echo "自绘更新界面等待结束：${CSTATUS}"
+    echo '--- 自绘更新界面事件日志（进度条目很密，只列前 40 行）---'
+    head -40 "${CUSTOM_LOG}" || true
+    if [[ "${CSTATUS}" != relaunched ]]; then
+      echo '!!! 自绘更新界面失败：没有等到应用重启成新版本'
+      diagnose "${CUSTOM_LOG}" "${WORK}/logs/custom-ui-stdout.log"
+      exit 1
+    fi
+    if [[ "$(version "${WORK}/install/${BUNDLE}")" != "${NEW_VERSION}" ]]; then
+      echo '!!! 自绘更新界面失败：进程重启了，但安装目录里不是新版本'
+      exit 1
+    fi
+    for needle in '"type":"ui-ready"' \
+      '{"type":"ui-rendered","phase":"downloading"}' \
+      '{"type":"ui-rendered","phase":"ready"}' \
+      '{"type":"ui-answer","prompt":"found","answer":"accept","auto":true}' \
+      '{"type":"ui-answer","prompt":"ready-to-install","answer":"accept","auto":true}' \
+      '"type":"extraction-progress"'; do
+      if ! grep -q -F -- "${needle}" "${CUSTOM_LOG}"; then
+        echo "!!! 自绘更新界面失败：事件日志里没有 ${needle}"
+        exit 1
+      fi
+    done
+    # found 必须带 stage：宿主靠它区分“开始下载”和“已经在后台下载完”。
+    if ! grep -m1 '"type":"found"' "${CUSTOM_LOG}" | grep -q '"stage":"not-downloaded"'; then
+      echo '!!! 自绘更新界面失败：custom 模式的 found 事件没有带 stage'
+      exit 1
+    fi
+    # 下载进度要真的到过 JavaScript，并且走完（最后一块数据之后是 100%）。
+    C_MAX_PERCENT=$(grep -o '"type":"download-progress"[^}]*' "${CUSTOM_LOG}" \
+      | grep -o '"percent":[0-9.]*' | cut -d: -f2 | sort -g | tail -1)
+    echo "下载进度的最大百分比：${C_MAX_PERCENT:-（没有 download-progress 事件）}"
+    if [[ -z "${C_MAX_PERCENT}" ]] || ! awk -v percent="${C_MAX_PERCENT}" 'BEGIN { exit(percent >= 99 ? 0 : 1) }'; then
+      echo '!!! 自绘更新界面失败：没有收到走完的下载进度'
+      exit 1
+    fi
+    L_C_FOUND=$(line_of '"type":"found"' "${CUSTOM_LOG}")
+    L_C_PROGRESS=$(line_of '"type":"download-progress"' "${CUSTOM_LOG}")
+    L_C_DOWNLOADED=$(line_of '"type":"downloaded"' "${CUSTOM_LOG}")
+    L_C_EXTRACT=$(line_of '"type":"extraction-progress"' "${CUSTOM_LOG}")
+    L_C_READY=$(line_of '"type":"ready-to-install"' "${CUSTOM_LOG}")
+    L_C_WILL_INSTALL=$(line_of '"type":"will-install"' "${CUSTOM_LOG}")
+    if [[ -z "${L_C_FOUND}" || -z "${L_C_PROGRESS}" || -z "${L_C_DOWNLOADED}" || -z "${L_C_EXTRACT}" \
+      || -z "${L_C_READY}" || -z "${L_C_WILL_INSTALL}" ]] \
+      || ! (( L_C_FOUND < L_C_PROGRESS && L_C_PROGRESS < L_C_DOWNLOADED \
+      && L_C_DOWNLOADED < L_C_EXTRACT && L_C_EXTRACT < L_C_READY && L_C_READY < L_C_WILL_INSTALL )); then
+      echo '!!! 自绘更新界面失败：事件日志里没有按顺序出现 found → download-progress → downloaded → extraction-progress → ready-to-install → will-install'
       exit 1
     fi
 
@@ -454,7 +533,7 @@ ERKKEYSCAN
     fi
 
     cleanup
-    echo 'macOS 真实升级测试全部通过（含带构建号的旧版升级、篡改更新包被拒、构建版本回退不提示更新、篡改的签名更新源被拒、签名更新源照常提供更新、提高最低系统版本时旧系统不被推装不上的版本、构建产物无本次私钥）'
+    echo 'macOS 真实升级测试全部通过（含带构建号的旧版升级、自绘更新界面下照常升级并收到进度事件、篡改更新包被拒、构建版本回退不提示更新、篡改的签名更新源被拒、签名更新源照常提供更新、提高最低系统版本时旧系统不被推装不上的版本、构建产物无本次私钥）'
     ;;
 
   *)
