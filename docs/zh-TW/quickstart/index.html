@@ -143,7 +143,7 @@
                 "position": 2,
                 "name": "產生發布工作流程",
                 "url": "https://pzrvm.github.io/electron-release-kit/zh-TW/quickstart/#step-2",
-                "text": "在儲存庫根目錄執行指令，依提示選擇語言。加上 --print 可先預覽工作流程，不寫入檔案。 npx erk init 開啟產生的 .github/workflows/release.yml ，確認發布分支（預設 main ）和建置指令（預設 npm run build ）符合專案設定。升級套件時，記得一併更新 uses 中的版本標籤。 name: Release\non:\n  pull_request:\n    branches: [\"main\"]\n    types: [closed]\njobs:\n  release:\n    if: github.event.pull_request.merged == true && github.event.pull_request.head.repo.full_name == github.repository\n    uses: PZRvm/electron-release-kit/.github/workflows/release.yml@v1.8.1\n    permissions:\n      contents: write\n    with:\n      build-command: \"npm run build\"\n      sparkle-public-ed-key: ${{ vars.SPARKLE_PUBLIC_ED_KEY }}\n    secrets:\n      SPARKLE_PRIVATE_KEY: ${{ secrets.SPARKLE_PRIVATE_KEY }} 預設建置 mac-arm64 、 mac-x64 和 win-x64 。若要調整，請在應用程式根目錄的 release-kit.config.json 中設定 targets 。以下範例只建置 x64 版 Windows 和 Linux 安裝包。 { \"targets\": [\"win-x64\", \"linux-x64\"] }"
+                "text": "在儲存庫根目錄執行指令，依提示選擇語言。加上 --print 可先預覽工作流程，不寫入檔案。 npx erk init 開啟產生的 .github/workflows/release.yml ，確認發布分支（預設 main ）和建置指令（預設 npm run build ）符合專案設定。升級套件時，記得一併更新 uses 中的版本標籤。 name: Release\non:\n  pull_request:\n    branches: [\"main\"]\n    types: [closed]\njobs:\n  release:\n    if: github.event.pull_request.merged == true && github.event.pull_request.head.repo.full_name == github.repository\n    uses: PZRvm/electron-release-kit/.github/workflows/release.yml@v1.9.0\n    permissions:\n      contents: write\n    with:\n      build-command: \"npm run build\"\n      sparkle-public-ed-key: ${{ vars.SPARKLE_PUBLIC_ED_KEY }}\n    secrets:\n      SPARKLE_PRIVATE_KEY: ${{ secrets.SPARKLE_PRIVATE_KEY }} 預設建置 mac-arm64 、 mac-x64 和 win-x64 。若要調整，請在應用程式根目錄的 release-kit.config.json 中設定 targets 。以下範例只建置 x64 版 Windows 和 Linux 安裝包。 { \"targets\": [\"win-x64\", \"linux-x64\"] }"
               },
               {
                 "@type": "HowToStep",
@@ -405,7 +405,7 @@ on:
 jobs:
   release:
     if: github.event.pull_request.merged == true &amp;&amp; github.event.pull_request.head.repo.full_name == github.repository
-    uses: PZRvm/electron-release-kit/.github/workflows/release.yml@v1.8.1
+    uses: PZRvm/electron-release-kit/.github/workflows/release.yml@v1.9.0
     permissions:
       contents: write
     with:
